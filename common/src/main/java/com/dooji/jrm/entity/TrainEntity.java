@@ -1257,10 +1257,8 @@ public class TrainEntity extends Entity {
         }
 
         RailSegment railSegment = railTrace.railSegment();
-        RailAnchor frontAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(),
-                railSegment.endFacing(), frontDist);
-        RailAnchor rearAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(),
-                railSegment.endFacing(), rearDist);
+        RailAnchor frontAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), frontDist);
+        RailAnchor rearAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), rearDist);
 
         TrainBogieEntity front = new TrainBogieEntity(JRMEntities.trainBogie, level());
         front.setTrainType(trainType);
@@ -1444,8 +1442,7 @@ public class TrainEntity extends Entity {
 
     public Vec3 getCouplerPosition(TrainCouplerEnd couplerEnd) {
         TrainDefinition trainDefinition = getDefinition();
-        double offset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset()
-                : trainDefinition.couplerRearOffset();
+        double offset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset() : trainDefinition.couplerRearOffset();
 
         Vec3 railDirection = getRailDirection();
         return position().add(railDirection.scale(offset));
@@ -1546,8 +1543,7 @@ public class TrainEntity extends Entity {
         TrainDefinition trainDefinition = getDefinition();
         Vec3 trainPosition = position();
         double range = Math.max(32.0, trainDefinition.bodyLength() * 4.0);
-        AABB aabb = new AABB(trainPosition.x - range, trainPosition.y - range, trainPosition.z - range,
-                trainPosition.x + range, trainPosition.y + range, trainPosition.z + range);
+        AABB aabb = new AABB(trainPosition.x - range, trainPosition.y - range, trainPosition.z - range, trainPosition.x + range, trainPosition.y + range, trainPosition.z + range);
         List<TrainBogieEntity> bogies = level().getEntitiesOfClass(TrainBogieEntity.class, aabb);
         for (TrainBogieEntity bogie : bogies) {
             if (bogieId.equals(bogie.getUUID())) {
@@ -1653,9 +1649,7 @@ public class TrainEntity extends Entity {
 
     private List<TrainSeatEntity> findNearbySeatEntities(double searchRange) {
         Vec3 trainPosition = position();
-        AABB aabb = new AABB(trainPosition.x - searchRange, trainPosition.y - searchRange,
-                trainPosition.z - searchRange, trainPosition.x + searchRange, trainPosition.y + searchRange,
-                trainPosition.z + searchRange);
+        AABB aabb = new AABB(trainPosition.x - searchRange, trainPosition.y - searchRange, trainPosition.z - searchRange, trainPosition.x + searchRange, trainPosition.y + searchRange, trainPosition.z + searchRange);
         return level().getEntitiesOfClass(TrainSeatEntity.class, aabb);
     }
 
