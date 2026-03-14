@@ -1,0 +1,89 @@
+package com.dooji.jrm.client;
+
+import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.hud.TrainDrivingHud;
+import com.dooji.jrm.client.input.TrainDriverInput;
+import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
+import com.dooji.jrm.client.model.ObjBlockModelRegistry;
+import com.dooji.jrm.client.model.RailModelRegistry;
+import com.dooji.jrm.client.model.TrainModelRegistry;
+import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
+import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
+import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
+import com.dooji.jrm.client.render.SpeedLimitSignBlockEntityRenderer;
+import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
+import com.dooji.jrm.client.render.TrainEntityRenderer;
+import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
+import com.dooji.jrm.client.sound.RailCrossingSoundManager;
+import com.dooji.jrm.client.sound.TrainSoundManager;
+import com.dooji.jrm.registry.JRMBlocks;
+import com.dooji.jrm.registry.JRMBlockEntities;
+import com.dooji.jrm.registry.JRMEntities;
+import com.dooji.jrm.registry.JRMMenus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
+
+@EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class JRMClient {
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        NeoForge.EVENT_BUS.addListener(TrainDriverInput::onClientTick);
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tickEvent) -> {
+            Minecraft client = Minecraft.getInstance();
+            TrainSoundManager.onClientTick(client);
+            RailCrossingSoundManager.onClientTick(client);
+        });
+
+        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(JRMBlocks.railNode, RenderType.cutout()));
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(JRMBlockEntities.railNode, RailNodeBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(JRMBlockEntities.speedLimitSign, SpeedLimitSignBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(JRMBlockEntities.directionalSpeedLimitSign, DirectionalSpeedLimitSignBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(JRMBlockEntities.objModel, ObjModelBlockEntityRenderer::new);
+        event.registerEntityRenderer(JRMEntities.train, TrainEntityRenderer::new);
+        event.registerEntityRenderer(JRMEntities.trainBogie, TrainBogieEntityRenderer::new);
+        event.registerEntityRenderer(JRMEntities.trainSeat, TrainSeatEntityRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(TrainModelRegistry.instance);
+        event.registerReloadListener(RailModelRegistry.instance);
+        event.registerReloadListener(ObjBlockModelRegistry.instance);
+    }
+
+    @SubscribeEvent
+    public static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(JRMMenus.speedLimitSign, SpeedLimitSignScreen::new);
+    }
+
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "train_hud"),
+                (guiGraphics, tickDelta) -> TrainDrivingHud.render(guiGraphics));
+    }
+
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        TrainDriverInput.register(event);
+    }
+}

@@ -1,0 +1,514 @@
+package com.dooji.jrm.train;
+
+import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.train.simulation.BrakeCylinderState;
+import com.dooji.jrm.train.simulation.BrakePipeModel;
+import com.dooji.jrm.train.simulation.OrificeFlow;
+import com.dooji.jrm.train.simulation.PneumaticReservoir;
+import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
+import com.dooji.jrm.train.simulation.TrainPressureConfig;
+import com.dooji.jrm.train.simulation.TrainPhysics;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.List;
+
+public class TrainConsist {
+    private static final double compressorRateKpaPerSec = 5.0;
+    private static final double stopHoldSpeedMs = 0.15;
+
+    public static class CarState {
+        public final TrainEntity train;
+        public final TrainDefinition trainDefinition;
+        public final double lengthMeters;
+        public final double massKg;
+        public final double brakeForcePerKpaN;
+        public final double brakeEfficiency;
+        public final double maxBrakeForceN;
+        public final TrainBrakeCylinderConfig brakeCylinderConfig;
+        public final TrainPressureConfig pressureConfig;
+        public final double bcVolumeM3;
+        public final double applyPortAreaM2;
+        public final double releasePortAreaM2;
+        public final double emergencyPortAreaM2;
+        public final double dischargeCoeff;
+        public final double emergencyBpDropRateKpaPerS;
+        public final double emergencyBpAbsoluteKpa;
+        public final double lapDeadbandKpa;
+        private double brakeCylinderKpa;
+        private double brakePipeKpa;
+        private double brakePipeRefKpa;
+        private double brakePipeDropRateKpaPerSec;
+        private double mainReservoirKpa;
+        private double lastBrakePipeKpa = Double.NaN;
+        private double sampleDistanceMeters;
+        private double lineCurrentA;
+        private double tractionCurrentA;
+        private BrakeCylinderState.Mode brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
+        private boolean compressorActive;
+        private PneumaticReservoir brakeCylinder;
+
+        public CarState(TrainEntity train, TrainDefinition trainDefinition) {
+            this.train = train;
+            this.trainDefinition = trainDefinition;
+            this.lengthMeters = trainDefinition.carLengthMeters();
+            this.massKg = trainDefinition.carMassKg();
+            this.brakeForcePerKpaN = trainDefinition.brakeForcePerKpaN();
+            this.brakeEfficiency = trainDefinition.brakeEfficiency();
+            this.maxBrakeForceN = trainDefinition.maxBrakeForcePerCarN();
+            this.brakeCylinderConfig = trainDefinition.brakeCylinder();
+            this.pressureConfig = trainDefinition.pressure();
+            this.bcVolumeM3 = trainDefinition.bcVolumeM3();
+            this.applyPortAreaM2 = trainDefinition.applyPortAreaM2();
+            this.releasePortAreaM2 = trainDefinition.releasePortAreaM2();
+            this.emergencyPortAreaM2 = trainDefinition.emergencyPortAreaM2();
+            this.dischargeCoeff = trainDefinition.dischargeCoeff();
+            this.emergencyBpDropRateKpaPerS = trainDefinition.emergencyBpDropRateKpaPerS();
+            this.emergencyBpAbsoluteKpa = trainDefinition.emergencyBpAbsoluteKpa();
+            this.lapDeadbandKpa = trainDefinition.lapDeadbandKpa();
+            this.brakeCylinderKpa = Math.max(0.0, train.getBrakeCylinderKpa());
+            this.brakeCylinder = new PneumaticReservoir(this.bcVolumeM3, this.brakeCylinderKpa);
+            this.compressorActive = train.isCompressorActive();
+        }
+
+        public double weightTons() {
+            return massKg / 1000.0;
+        }
+
+        public double brakeCylinderKpa() {
+            return brakeCylinderKpa;
+        }
+
+        public double brakePipeKpa() {
+            return brakePipeKpa;
+        }
+
+        public double brakePipeRefKpa() {
+            return brakePipeRefKpa;
+        }
+
+        public double brakePipeDropRateKpaPerSec() {
+            return brakePipeDropRateKpaPerSec;
+        }
+
+        public double mainReservoirKpa() {
+            return mainReservoirKpa;
+        }
+
+        public BrakeCylinderState.Mode brakeCylinderMode() {
+            return brakeCylinderMode;
+        }
+
+        public boolean compressorActive() {
+            return compressorActive;
+        }
+    }
+
+    private final List<CarState> cars;
+    private BrakePipeModel brakePipe;
+    private double brakePipeNormalKpa;
+    private double totalLengthMeters;
+    private double pipeLengthMeters;
+    private double totalMassKg;
+    private double totalBrakeForceN;
+    private double totalLineCurrentA;
+    private PneumaticReservoir mainReservoir;
+    private boolean compressorActive;
+
+    public TrainConsist(List<TrainEntity> orderedCars) {
+        this.cars = new ArrayList<>();
+        for (TrainEntity train : orderedCars) {
+            TrainDefinition trainDefinition = train.getDefinition();
+            cars.add(new CarState(train, trainDefinition));
+        }
+
+        rebuildGeometry();
+        initReservoirs();
+    }
+
+    public List<CarState> cars() {
+        return List.copyOf(cars);
+    }
+
+    public double totalMassKg() {
+        return totalMassKg;
+    }
+
+    public double totalLengthMeters() {
+        return totalLengthMeters;
+    }
+
+    public double totalBrakeForceN() {
+        return totalBrakeForceN;
+    }
+
+    public double totalLineCurrentA() {
+        return totalLineCurrentA;
+    }
+
+    public double headPipeKpa() {
+        return brakePipe != null ? brakePipe.headKpa() : brakePipeNormalKpa;
+    }
+
+    public double tailPipeKpa() {
+        if (brakePipe == null || cars.isEmpty()) {
+            return brakePipeNormalKpa;
+        }
+
+        return brakePipe.localKpa(totalLengthMeters);
+    }
+
+    public double headBrakeCylinderKpa() {
+        return cars.isEmpty() ? 0.0 : cars.get(0).brakeCylinderKpa;
+    }
+
+    public double tailBrakeCylinderKpa() {
+        return cars.isEmpty() ? 0.0 : cars.get(cars.size() - 1).brakeCylinderKpa;
+    }
+
+    public double mainReservoirKpa() {
+        return mainReservoir != null ? mainReservoir.gaugeKpa() : 0.0;
+    }
+
+    public boolean isCompressorActive() {
+        return compressorActive;
+    }
+
+    public boolean isLead(TrainEntity train) {
+        return !cars.isEmpty() && cars.get(0).train == train;
+    }
+
+    public boolean isTail(TrainEntity train) {
+        return !cars.isEmpty() && cars.get(cars.size() - 1).train == train;
+    }
+
+    public TrainEntity lead() {
+        return cars.isEmpty() ? null : cars.get(0).train;
+    }
+
+    public void mergeTrailing(TrainConsist trailing) {
+        for (CarState car : trailing.cars) {
+            cars.add(car);
+        }
+
+        rebuildGeometry();
+    }
+
+    public void mergeLeading(TrainConsist leading) {
+        List<CarState> merged = new ArrayList<>(leading.cars);
+        merged.addAll(cars);
+        cars.clear();
+        cars.addAll(merged);
+        rebuildGeometry();
+    }
+
+    public int indexOf(TrainEntity train) {
+        if (train == null) {
+            return -1;
+        }
+
+        for (int i = 0; i < cars.size(); i++) {
+            if (cars.get(i).train == train) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    public boolean setLead(TrainEntity train) {
+        if (train == null || cars.isEmpty()) {
+            return false;
+        }
+
+        int index = -1;
+        for (int i = 0; i < cars.size(); i++) {
+            if (cars.get(i).train == train) {
+                index = i;
+                break;
+            }
+        }
+
+        if (index <= 0) {
+            return index == 0;
+        }
+
+        List<CarState> reordered = new ArrayList<>(cars.size());
+        reordered.addAll(cars.subList(index, cars.size()));
+        reordered.addAll(cars.subList(0, index));
+        cars.clear();
+        cars.addAll(reordered);
+        rebuildGeometry();
+        brakePipe = null;
+        return true;
+    }
+
+    public void updatePhysics(TrainEntity lead, int notch, double deltaTimeSeconds) {
+        if (cars.isEmpty()) {
+            return;
+        }
+
+        ensureBrakePipe(lead.getDefinition());
+        updateBrakePressures(lead, notch, deltaTimeSeconds);
+
+        double speedMs = lead.getSpeed() * 20.0;
+        double tractiveForce = computeTractiveForce(lead, notch, speedMs, deltaTimeSeconds);
+        double brakeForceMag = computeTotalBrakeForce(notch);
+        double brakeForce;
+        if (Math.abs(speedMs) > 1.0e-4) {
+            brakeForce = Math.copySign(brakeForceMag, speedMs);
+        } else {
+            brakeForce = 0.0;
+        }
+
+        double rollingResistanceForce = computeTotalRollingResistance(speedMs);
+        double aerodynamicDragForce = computeTotalAerodynamicDrag(speedMs);
+        double gradeForce = TrainPhysics.computeGradeForce(totalMassKg, lead.getRailDirection());
+        double netForce = tractiveForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
+        double nextSpeedMs;
+
+        if (shouldHoldAtZero(speedMs, tractiveForce, gradeForce, brakeForceMag)) {
+            nextSpeedMs = 0.0;
+        } else {
+            double accelMs2 = totalMassKg <= 0.0 ? 0.0 : netForce / totalMassKg;
+            nextSpeedMs = speedMs + accelMs2 * deltaTimeSeconds;
+            if (speedMs * nextSpeedMs < 0.0 && shouldHoldAtZero(0.0, tractiveForce, gradeForce, brakeForceMag)) {
+                nextSpeedMs = 0.0;
+            }
+        }
+
+        double maxSpeedMs = lead.getDefinition().maxSpeedKmh() / 3.6;
+        nextSpeedMs = Mth.clamp(nextSpeedMs, -maxSpeedMs, maxSpeedMs);
+        lead.setSpeed(nextSpeedMs / 20.0);
+        applyStatesToEntities();
+    }
+
+    public void applyStatesToEntities() {
+        TrainEntity lead = lead();
+        double speed = lead != null ? lead.getSpeed() : 0.0;
+        boolean doorLeft = lead != null && lead.isDoorLeftTargetOpen();
+        boolean doorRight = lead != null && lead.isDoorRightTargetOpen();
+        boolean lights = lead != null && lead.areInteriorLightsOn();
+        Vec3 leadDir = lead != null ? lead.getRailDirection() : new Vec3(0.0, 0.0, 1.0);
+        for (CarState car : cars) {
+            car.train.setSpeed(speed);
+            car.train.applyConsistBrakeState(car);
+            double lineCurrent = car.lineCurrentA;
+            if (lead != null && car.train == lead) {
+                lineCurrent = totalLineCurrentA;
+            }
+
+            car.train.setTractionCurrentA(car.tractionCurrentA);
+            car.train.setLineCurrentA(lineCurrent);
+            if (lead != null) {
+                boolean invertDoors = leadDir.dot(car.train.getRailDirection()) < 0.0;
+                car.train.setDoorLeftTarget(invertDoors ? doorRight : doorLeft);
+                car.train.setDoorRightTarget(invertDoors ? doorLeft : doorRight);
+                car.train.setInteriorLightsOn(lights);
+            }
+        }
+    }
+
+    private void rebuildGeometry() {
+        totalLengthMeters = 0.0;
+        totalMassKg = 0.0;
+        for (CarState car : cars) {
+            totalLengthMeters += car.lengthMeters;
+            totalMassKg += car.massKg;
+        }
+
+        double offset = 0.0;
+        for (CarState car : cars) {
+            double half = car.lengthMeters * 0.5;
+            car.sampleDistanceMeters = offset + half;
+            offset += car.lengthMeters;
+        }
+    }
+
+    private void initReservoirs() {
+        TrainEntity lead = lead();
+        TrainDefinition trainDefinition = lead != null ? lead.getDefinition() : cars.get(0).trainDefinition;
+        double initialMainReservoirKpa = lead != null ? lead.getMainReservoirKpa() : trainDefinition.pressure().mainReservoirMaxKpa();
+        if (initialMainReservoirKpa <= 0.0) {
+            initialMainReservoirKpa = trainDefinition.pressure().mainReservoirMaxKpa();
+        }
+
+        mainReservoir = new PneumaticReservoir(trainDefinition.mrVolumeM3(), Math.max(0.0, initialMainReservoirKpa));
+        compressorActive = lead != null && lead.isCompressorActive();
+    }
+
+    private void ensureBrakePipe(TrainDefinition trainDefinition) {
+        double brakePipeNormalKpa = Math.max(1.0, trainDefinition.pressure().brakePipeNormalKpa());
+        if (brakePipe == null || Math.abs(brakePipeNormalKpa - this.brakePipeNormalKpa) > 1.0e-3 || Math.abs(totalLengthMeters - pipeLengthMeters) > 1.0e-3) {
+            this.brakePipeNormalKpa = brakePipeNormalKpa;
+            pipeLengthMeters = totalLengthMeters;
+            int nodes = Math.max(5, (int) Math.ceil(totalLengthMeters / 2.0));
+            double seedBrakePipeKpa = brakePipe != null ? brakePipe.headKpa() : brakePipeNormalKpa;
+            brakePipe = new BrakePipeModel(totalLengthMeters, 0.032, nodes, seedBrakePipeKpa);
+        }
+    }
+
+    private void updateBrakePressures(TrainEntity lead, int notch, double deltaTimeSeconds) {
+        TrainDefinition trainDefinition = lead.getDefinition();
+        TrainPressureConfig pressureConfig = trainDefinition.pressure();
+        double brakePipeNormalKpa = Math.max(1.0, trainDefinition.pressure().brakePipeNormalKpa());
+        boolean emergencyHandle = notch <= lead.getEmergencyBrakeNotch();
+        double targetBrakePipeKpa = emergencyHandle ? 0.0 : brakePipeNormalKpa;
+        brakePipe.step(deltaTimeSeconds, targetBrakePipeKpa);
+        totalBrakeForceN = 0.0;
+
+        for (CarState car : cars) {
+            double localBrakePipeKpa = brakePipe.localKpa(car.sampleDistanceMeters);
+            if (!Double.isFinite(localBrakePipeKpa) || !Double.isFinite(brakePipeNormalKpa)) {
+                brakePipe.reset(brakePipeNormalKpa);
+                localBrakePipeKpa = brakePipeNormalKpa;
+                car.lastBrakePipeKpa = brakePipeNormalKpa;
+            }
+
+            car.brakePipeRefKpa = brakePipeNormalKpa;
+            car.brakePipeKpa = localBrakePipeKpa;
+            if (Double.isNaN(car.lastBrakePipeKpa)) {
+                car.lastBrakePipeKpa = localBrakePipeKpa;
+            }
+
+            car.brakePipeDropRateKpaPerSec = (car.lastBrakePipeKpa - localBrakePipeKpa) / deltaTimeSeconds;
+            car.lastBrakePipeKpa = localBrakePipeKpa;
+            TrainPressureConfig pressure = car.pressureConfig;
+            double maxAllowed = Math.max(pressure.brakeCylinderServiceMaxKpa(), pressure.brakeCylinderEmergencyMaxKpa());
+            if (car.brakeCylinderConfig != null) {
+                maxAllowed = Math.min(maxAllowed, car.brakeCylinderConfig.bcMaxKPa());
+            }
+
+            double serviceMax = Math.min(pressure.brakeCylinderServiceMaxKpa(), maxAllowed);
+            double emergencyMax = Math.min(pressure.brakeCylinderEmergencyMaxKpa(), maxAllowed);
+            boolean emergencyCommand = emergencyHandle || localBrakePipeKpa <= car.emergencyBpAbsoluteKpa || car.brakePipeDropRateKpaPerSec >= car.emergencyBpDropRateKpaPerS;
+            double commandedBrakeCylinderKpa = 0.0;
+
+            if (emergencyCommand) {
+                commandedBrakeCylinderKpa = emergencyMax;
+            } else if (notch < 0) {
+                int maxBrake = Math.max(1, lead.getMaxBrakeNotchForSounds());
+                double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+                commandedBrakeCylinderKpa = serviceMax * ratio;
+            }
+
+            double currentKpa = car.brakeCylinder.gaugeKpa();
+            if (emergencyCommand) {
+                car.brakeCylinderMode = BrakeCylinderState.Mode.EMERGENCY;
+            } else if (Math.abs(currentKpa - commandedBrakeCylinderKpa) <= car.lapDeadbandKpa) {
+                car.brakeCylinderMode = BrakeCylinderState.Mode.LAP;
+            } else if (currentKpa < commandedBrakeCylinderKpa) {
+                car.brakeCylinderMode = BrakeCylinderState.Mode.APPLY;
+            } else {
+                car.brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
+            }
+
+            if (car.brakeCylinderMode == BrakeCylinderState.Mode.APPLY || car.brakeCylinderMode == BrakeCylinderState.Mode.EMERGENCY) {
+                double area = car.brakeCylinderMode == BrakeCylinderState.Mode.EMERGENCY ? car.emergencyPortAreaM2 : car.applyPortAreaM2;
+                double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(mainReservoir.absPa(), car.brakeCylinder.absPa(), area, car.dischargeCoeff);
+                double deltaMass = massFlowKgPerSec * deltaTimeSeconds;
+
+                if (deltaMass > 0.0) {
+                    mainReservoir.addMassKg(-deltaMass);
+                    car.brakeCylinder.addMassKg(deltaMass);
+                }
+            } else if (car.brakeCylinderMode == BrakeCylinderState.Mode.RELEASE) {
+                double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(car.brakeCylinder.absPa(), PneumaticReservoir.atmosphericPressurePa, car.releasePortAreaM2, car.dischargeCoeff);
+                double deltaMass = massFlowKgPerSec * deltaTimeSeconds;
+                if (deltaMass > 0.0) {
+                    car.brakeCylinder.addMassKg(-deltaMass);
+                }
+            }
+
+            car.brakeCylinderKpa = car.brakeCylinder.gaugeKpa();
+            car.mainReservoirKpa = mainReservoir.gaugeKpa();
+        }
+
+        if (mainReservoir.gaugeKpa() < pressureConfig.mainReservoirMinKpa()) {
+            compressorActive = true;
+        }
+
+        if (compressorActive) {
+            mainReservoir.addGaugeKpa(compressorRateKpaPerSec * deltaTimeSeconds, pressureConfig.mainReservoirMaxKpa());
+            if (mainReservoir.gaugeKpa() >= pressureConfig.mainReservoirMaxKpa()) {
+                compressorActive = false;
+            }
+        }
+
+        double mainReservoirKpa = mainReservoir.gaugeKpa();
+        for (CarState car : cars) {
+            car.mainReservoirKpa = mainReservoirKpa;
+            car.compressorActive = compressorActive;
+        }
+    }
+
+    private double computeTractiveForce(TrainEntity lead, int notch, double speedMs, double deltaTimeSeconds) {
+        Vec3 railDir = lead.getRailDirection();
+        double total = 0.0;
+        totalLineCurrentA = 0.0;
+        
+        for (CarState car : cars) {
+            TrainElectricConfig trainElectricConfig = car.trainDefinition.electric();
+            if (trainElectricConfig != null && trainElectricConfig.isValid()) {
+                car.tractionCurrentA = TrainPhysics.updateTractionCurrent(car.trainDefinition, notch, lead.getReverser(), car.massKg, car.tractionCurrentA, deltaTimeSeconds);
+            } else {
+                car.tractionCurrentA = 0.0;
+            }
+
+            double force = TrainPhysics.computeTractionForce(car.trainDefinition, notch, speedMs, car.massKg, car.weightTons(), lead.getReverser(), railDir, car.tractionCurrentA);
+            total += force;
+            car.lineCurrentA = car.tractionCurrentA;
+            totalLineCurrentA += car.lineCurrentA;
+        }
+
+        return total;
+    }
+
+    private double computeTotalBrakeForce(int notch) {
+        double total = 0.0;
+        TrainEntity lead = lead();
+        int emergencyNotch = lead != null ? lead.getEmergencyBrakeNotch() : -1;
+        for (CarState car : cars) {
+            double force = TrainPhysics.computeBrakeForce(car.trainDefinition, car.brakeCylinderKpa, notch, car.massKg, car.weightTons(), emergencyNotch, car.brakeForcePerKpaN, car.brakeEfficiency, car.maxBrakeForceN);
+            total += force;
+        }
+
+        totalBrakeForceN = total;
+        return total;
+    }
+
+    private double computeTotalRollingResistance(double speedMs) {
+        double total = 0.0;
+        TrainEntity lead = lead();
+        Vec3 railDir = lead != null ? lead.getRailDirection() : new Vec3(0.0, 0.0, 1.0);
+        for (CarState car : cars) {
+            total += TrainPhysics.computeRollingResistance(car.trainDefinition, speedMs, car.massKg, railDir);
+        }
+
+        return total;
+    }
+
+    private double computeTotalAerodynamicDrag(double speedMs) {
+        double total = 0.0;
+        for (CarState car : cars) {
+            total += TrainPhysics.computeAeroDrag(car.trainDefinition, speedMs);
+        }
+
+        return total;
+    }
+
+    private boolean shouldHoldAtZero(double speedMs, double tractiveForceN, double gradeForceN, double brakeForceN) {
+        if (Math.abs(speedMs) >= stopHoldSpeedMs) {
+            return false;
+        }
+
+        TrainEntity lead = lead();
+        double sinTheta = lead != null ? lead.getRailDirection().y : 0.0;
+        double cosTheta = Math.sqrt(Math.max(0.0, 1.0 - sinTheta * sinTheta));
+        double normalForce = totalMassKg * 9.80665 * cosTheta;
+        double maxAdhesionForce = 0.30 * normalForce;
+        double maxHoldForce = Math.min(Math.max(0.0, brakeForceN), maxAdhesionForce);
+        double unbalancedAtStop = tractiveForceN - gradeForceN;
+        return Math.abs(unbalancedAtStop) <= maxHoldForce;
+    }
+}

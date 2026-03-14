@@ -1,0 +1,127 @@
+package com.dooji.jrm.client.obj;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+public class ObjMtl {
+    public static Map<String, MaterialInfo> load(ResourceManager resourceManager, ResourceLocation mtlId) {
+        Map<String, MaterialInfo> materials = new HashMap<>();
+        Resource resource = resourceManager.getResource(mtlId).orElse(null);
+        if (resource == null) {
+            return materials;
+        }
+
+        try (InputStream stream = resource.open()) {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(stream));
+            String currentMaterialName = null;
+            int currentColor = 0xFFFFFF;
+            String baseDirectory = directoryOf(mtlId.getPath());
+
+            String line;
+            while ((line = reader.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) {
+                    continue;
+                }
+
+                String[] tokens = line.split("\\s+");
+                if (tokens.length == 0) {
+                    continue;
+                }
+
+                if ("newmtl".equals(tokens[0])) {
+                    if (tokens.length >= 2) {
+                        currentMaterialName = tokens[1];
+                        currentColor = 0xFFFFFF;
+                        materials.putIfAbsent(currentMaterialName, new MaterialInfo(null, currentColor));
+                    }
+                    continue;
+                }
+
+                if ("Kd".equals(tokens[0]) || "Ka".equals(tokens[0])) {
+                    if (currentMaterialName != null && tokens.length >= 4) {
+                        currentColor = parseColor(tokens[1], tokens[2], tokens[3]);
+                        MaterialInfo existing = materials.get(currentMaterialName);
+                        ResourceLocation texture = existing != null ? existing.texture() : null;
+                        materials.put(currentMaterialName, new MaterialInfo(texture, currentColor));
+                    }
+                    continue;
+                }
+
+                if ("map_Kd".equals(tokens[0])) {
+                    if (currentMaterialName == null || tokens.length < 2) {
+                        continue;
+                    }
+
+                    String texturePath = tokens[tokens.length - 1].replace('\\', '/');
+                    ResourceLocation resolvedTexture = resolveTexture(mtlId.getNamespace(), baseDirectory, texturePath);
+                    ResourceLocation texture = BmpTextureLoader.loadTexture(resourceManager, resolvedTexture);
+                    materials.put(currentMaterialName, new MaterialInfo(texture, currentColor));
+                }
+            }
+        } catch (IOException ignored) {
+        }
+
+        return materials;
+    }
+
+    private static int parseColor(String redToken, String greenToken, String blueToken) {
+        float red = clampColor(Float.parseFloat(redToken));
+        float green = clampColor(Float.parseFloat(greenToken));
+        float blue = clampColor(Float.parseFloat(blueToken));
+
+        int redByte = (int) (red * 255.0f + 0.5f);
+        int greenByte = (int) (green * 255.0f + 0.5f);
+        int blueByte = (int) (blue * 255.0f + 0.5f);
+        return (redByte << 16) | (greenByte << 8) | blueByte;
+    }
+
+    private static float clampColor(float value) {
+        if (value < 0.0f) {
+            return 0.0f;
+        }
+
+        if (value > 1.0f) {
+            return 1.0f;
+        }
+
+        return value;
+    }
+
+    private static String directoryOf(String path) {
+        int slashIndex = path.lastIndexOf('/');
+        if (slashIndex < 0) {
+            return "";
+        }
+
+        return path.substring(0, slashIndex + 1);
+    }
+
+    private static ResourceLocation resolveTexture(String namespace, String baseDirectory, String texturePath) {
+        String path = texturePath.startsWith("/") ? texturePath.substring(1) : texturePath;
+        if (path.contains(":")) {
+            ResourceLocation parsed = ResourceLocation.tryParse(path);
+            if (parsed != null) {
+                return parsed;
+            }
+
+            ResourceLocation lowerParsed = ResourceLocation.tryParse(path.toLowerCase(Locale.ROOT));
+            if (lowerParsed != null) {
+                return lowerParsed;
+            }
+        }
+
+        return ResourceLocation.fromNamespaceAndPath(namespace, (baseDirectory + path).toLowerCase(Locale.ROOT));
+    }
+
+    public record MaterialInfo(ResourceLocation texture, int color) {}
+}

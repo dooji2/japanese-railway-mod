@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "jrm:block/speed_limit_sign"
+    }
+  }
+}

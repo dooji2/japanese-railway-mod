@@ -1,0 +1,120 @@
+package com.dooji.jrm.client.render.cache;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import org.joml.Matrix4fStack;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class RenderCacheCommon {
+    public static class CachedDraw {
+        private final RenderType renderType;
+        private final VertexBuffer vertexBuffer;
+
+        private CachedDraw(RenderType renderType, VertexBuffer vertexBuffer) {
+            this.renderType = renderType;
+            this.vertexBuffer = vertexBuffer;
+        }
+
+        public RenderType renderType() {
+            return renderType;
+        }
+
+        public VertexBuffer vertexBuffer() {
+            return vertexBuffer;
+        }
+    }
+
+    private static class CaptureBuilder {
+        private final ByteBufferBuilder byteBuffer;
+        private final BufferBuilder bufferBuilder;
+
+        private CaptureBuilder(RenderType renderType) {
+            this.byteBuffer = new ByteBufferBuilder(renderType.bufferSize());
+            this.bufferBuilder = new BufferBuilder(byteBuffer, renderType.mode(), renderType.format());
+        }
+
+        private void close() {
+            byteBuffer.close();
+        }
+    }
+
+    public static class CaptureBufferSource implements MultiBufferSource, AutoCloseable {
+        private final Map<RenderType, CaptureBuilder> builders = new LinkedHashMap<>();
+
+        @Override
+        public VertexConsumer getBuffer(RenderType renderType) {
+            return builders.computeIfAbsent(renderType, CaptureBuilder::new).bufferBuilder;
+        }
+
+        public List<CachedDraw> bakeDraws() {
+            List<CachedDraw> draws = new ArrayList<>();
+            try {
+                for (Map.Entry<RenderType, CaptureBuilder> entry : builders.entrySet()) {
+                    MeshData meshData = entry.getValue().bufferBuilder.build();
+                    if (meshData == null) {
+                        continue;
+                    }
+                    VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    vertexBuffer.bind();
+                    vertexBuffer.upload(meshData);
+                    draws.add(new CachedDraw(entry.getKey(), vertexBuffer));
+                }
+                VertexBuffer.unbind();
+                return draws;
+            } catch (Throwable throwable) {
+                closeDraws(draws);
+                VertexBuffer.unbind();
+                return List.of();
+            } finally {
+                close();
+            }
+        }
+
+        @Override
+        public void close() {
+            for (CaptureBuilder builder : builders.values()) {
+                builder.close();
+            }
+            builders.clear();
+        }
+    }
+
+    public static void drawCached(List<CachedDraw> draws, PoseStack poseStack) {
+        if (draws.isEmpty()) {
+            return;
+        }
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
+        modelView.mul(poseStack.last().pose());
+        RenderSystem.applyModelViewMatrix();
+        for (CachedDraw draw : draws) {
+            RenderType renderType = draw.renderType();
+            VertexBuffer vertexBuffer = draw.vertexBuffer();
+            renderType.setupRenderState();
+            vertexBuffer.bind();
+            vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(),
+                    RenderSystem.getShader());
+            renderType.clearRenderState();
+        }
+        VertexBuffer.unbind();
+        modelView.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+    }
+
+    public static void closeDraws(List<CachedDraw> draws) {
+        for (CachedDraw draw : draws) {
+            draw.vertexBuffer().close();
+        }
+    }
+}

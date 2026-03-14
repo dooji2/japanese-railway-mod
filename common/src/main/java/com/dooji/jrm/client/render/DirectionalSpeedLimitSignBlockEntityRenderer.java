@@ -1,0 +1,101 @@
+package com.dooji.jrm.client.render;
+
+import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.model.ObjBlockModelRegistry;
+import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Matrix4f;
+
+import java.util.Map;
+
+public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntityRenderer<DirectionalSpeedLimitSignBlockEntity> {
+    public DirectionalSpeedLimitSignBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public void render(DirectionalSpeedLimitSignBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        ObjModel model = ObjBlockModelRegistry.get(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "sign_speed"));
+        if (model == null) {
+            return;
+        }
+
+        float yaw = blockEntity.getPlacementYaw();
+        poseStack.pushPose();
+        poseStack.translate(0.5, 0.0, 0.5);
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
+
+        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds("Cube");
+        double scale = 1.0;
+        double offsetX = -(anchorBounds.minX() + anchorBounds.maxX()) * 0.5;
+        double offsetY = -anchorBounds.minY();
+        double offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
+
+        poseStack.translate(offsetX, offsetY, offsetZ);
+        poseStack.scale((float) scale, (float) scale, (float) scale);
+
+        model.render(poseStack, buffers, packedLight, packedOverlay, true);
+        renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
+
+        poseStack.popPose();
+    }
+
+    private static void renderSpeedText(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel model, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        Map<String, ObjModel.Bounds> parts = model.partBounds();
+        ObjModel.Bounds face = parts.get("Cube.001");
+        if (face == null) {
+            face = model.bounds();
+        }
+
+        double centerX = (face.minX() + face.maxX()) * 0.5;
+        double centerY = (face.minY() + face.maxY()) * 0.5;
+        double frontZ = face.maxZ();
+
+        int speedLimit = blockEntity.getSpeedLimit();
+        poseStack.pushPose();
+        poseStack.translate(centerX, centerY, frontZ + 0.001);
+        if (speedLimit == 0) {
+            renderUnlimitedSymbol(buffers, poseStack, packedLight, packedOverlay, face);
+        } else {
+            String text = Integer.toString(speedLimit);
+            Font font = Minecraft.getInstance().font;
+            int textWidth = Math.max(1, font.width(text));
+            double faceWidth = Math.max(1.0e-6, face.sizeX());
+            double scale = (faceWidth * 0.8) / textWidth;
+            poseStack.scale((float) scale, (float) -scale, (float) scale);
+            font.drawInBatch(text, -textWidth / 2f, -4, 0xFF000000, false, poseStack.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, packedLight);
+        }
+        
+        poseStack.popPose();
+    }
+
+    private static void renderUnlimitedSymbol(MultiBufferSource buffers, PoseStack poseStack, int packedLight, int packedOverlay, ObjModel.Bounds face) {
+        TextureAtlasSprite sprite = getSprite(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "block/unlimited"));
+        double size = Math.min(face.sizeX(), face.sizeY()) * 0.4;
+        Matrix4f matrix = poseStack.last().pose();
+        VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS));
+        buffer.addVertex(matrix, (float) -size, (float) -size, 0).setColor(255, 255, 255, 255)
+                .setUv(sprite.getU0(), sprite.getV1()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
+        buffer.addVertex(matrix, (float) size, (float) -size, 0).setColor(255, 255, 255, 255)
+                .setUv(sprite.getU1(), sprite.getV1()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
+        buffer.addVertex(matrix, (float) size, (float) size, 0).setColor(255, 255, 255, 255)
+                .setUv(sprite.getU1(), sprite.getV0()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
+        buffer.addVertex(matrix, (float) -size, (float) size, 0).setColor(255, 255, 255, 255)
+                .setUv(sprite.getU0(), sprite.getV0()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
+    }
+
+    private static TextureAtlasSprite getSprite(ResourceLocation location) {
+        return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(location);
+    }
+}

@@ -1,0 +1,281 @@
+{
+  "jnr_101_car_flange_0": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/flange0",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "jnr_101_car_flange_1": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/flange1",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+
+  "jnr_101_car_motor_0": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/motor0",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_motor_1": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/motor1",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_motor_2": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/motor2",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_motor_3": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/motor3",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+
+  "jnr_101_car_run_0": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/run0",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_run_1": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/run1",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_run_2": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/run2",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "jnr_101_car_run_3": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/run3",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+
+  "jnr_101_car_switch_0": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/point",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+
+  "jnr_101_car_brake_bc_release": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/air",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "jnr_101_car_brake_bc_release_full": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/airzero",
+        "attenuation_distance": 18
+      }
+    ]
+  },
+  "jnr_101_car_brake_emergency": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/emrbrake",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+
+  "jnr_101_car_brake_handle_min": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/brake",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "jnr_101_car_brake_handle_release": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/brake",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+
+  "jnr_101_car_master_controller_max": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/mcfull",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "jnr_101_car_master_controller_min": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/mcoff",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "jnr_101_car_master_controller_up": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/mcup",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "jnr_101_car_master_controller_down": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/mcdown",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+
+  "jnr_101_car_door_open_left": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/dooropn",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "jnr_101_car_door_open_right": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/dooropn",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "jnr_101_car_door_close_left": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/doorcls",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "jnr_101_car_door_close_right": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/doorcls",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+
+  "jnr_101_car_horn_primary": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/klaxon0",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+
+  "jnr_101_car_others_noise": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/loop",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
+  },
+
+  "jnr_101_car_ats_0": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/ats",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "jnr_101_car_ats_1": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/atscnt",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+
+  "jnr_101_car_compressor_release": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/cpend",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "jnr_101_car_compressor_loop": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/cploop",
+        "stream": true,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "jnr_101_car_compressor_attack": {
+    "sounds": [
+      {
+        "name": "jrm:train/jnr_101/cpstart",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+
+  "railway_crossing": {
+    "sounds": [
+      {
+        "name": "jrm:obj/railway_crossing/railway_crossing",
+        "stream": true,
+        "attenuation_distance": 30
+      }
+    ]
+  }
+}

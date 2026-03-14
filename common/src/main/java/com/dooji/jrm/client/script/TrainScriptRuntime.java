@@ -1,0 +1,32 @@
+package com.dooji.jrm.client.script;
+
+import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.entity.TrainEntity;
+
+import java.util.List;
+import java.util.Map;
+
+public class TrainScriptRuntime {
+    public static ScriptResult evaluate(TrainEntity train, ObjModel model, List<TrainScript> scripts, float partialTicks) {
+        if (model == null || scripts == null || scripts.isEmpty()) {
+            return ScriptResult.empty();
+        }
+
+        ScriptExecution execution = new ScriptExecution(train, model, partialTicks);
+        for (TrainScript script : scripts) {
+            execution.setActiveScriptId(script.scriptId());
+            for (ScriptStatement statement : script.statements()) {
+                statement.execute(execution);
+            }
+        }
+
+        return new ScriptResult(Map.copyOf(execution.transforms()), Map.copyOf(execution.emissive()), Map.copyOf(execution.emissiveColors()));
+    }
+
+    public record ScriptResult(Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> emissiveColors) {
+        private static ScriptResult empty() {
+            return new ScriptResult(Map.of(), Map.of(), Map.of());
+        }
+    }
+}

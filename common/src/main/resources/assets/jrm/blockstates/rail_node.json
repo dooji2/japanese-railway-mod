@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "facing=north,connected=false": {
+      "model": "jrm:block/rail_node",
+      "y": 180
+    },
+    "facing=south,connected=false": {
+      "model": "jrm:block/rail_node"
+    },
+    "facing=west,connected=false": {
+      "model": "jrm:block/rail_node",
+      "y": 90
+    },
+    "facing=east,connected=false": {
+      "model": "jrm:block/rail_node",
+      "y": 270
+    },
+    "facing=north,connected=true": {
+      "model": "minecraft:block/air"
+    },
+    "facing=south,connected=true": {
+      "model": "minecraft:block/air"
+    },
+    "facing=west,connected=true": {
+      "model": "minecraft:block/air"
+    },
+    "facing=east,connected=true": {
+      "model": "minecraft:block/air"
+    }
+  }
+}

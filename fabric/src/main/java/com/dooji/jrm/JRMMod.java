@@ -1,0 +1,37 @@
+package com.dooji.jrm;
+
+import com.dooji.jrm.network.JRMNetworking;
+import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.ApplyModelOptionPayload;
+import com.dooji.jrm.network.TrainAtsAckPayload;
+import com.dooji.jrm.network.TrainDoorPayload;
+import com.dooji.jrm.network.TrainHornPayload;
+import com.dooji.jrm.network.TrainHornClientPayload;
+import com.dooji.jrm.network.SpeedLimitSignPayload;
+import com.dooji.jrm.network.TrainInteriorLightsPayload;
+import com.dooji.jrm.network.TrainReverserPayload;
+import com.dooji.jrm.network.TrainTakeLeadPayload;
+import com.dooji.jrm.network.TrainThrottlePayload;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+
+public class JRMMod implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        CommonClass.init();
+        JRMFabricRegistries.init();
+        PayloadTypeRegistry.playC2S().register(TrainThrottlePayload.TYPE, TrainThrottlePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainHornPayload.TYPE, TrainHornPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainReverserPayload.TYPE, TrainReverserPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainDoorPayload.TYPE, TrainDoorPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainAtsAckPayload.TYPE, TrainAtsAckPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
+        JRMNetworking.register();
+    }
+}

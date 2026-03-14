@@ -1,0 +1,19 @@
+{
+  "track_types": {
+    "default": {
+      "name": "Wooden Rail (1067mm)",
+      "model": {
+        "modelFile": "tracks/default/model/default_1067mm.obj",
+        "mtlPath": "tracks/default/model/default_1067mm.mtl"
+      },
+      "railHeight": 0.115,
+      "componentHeight": 0.11,
+      "pieceLength": 0.62048,
+      "ui": {
+        "icon": "tracks/default/icon.png",
+        "details": "tracks/default/details.png",
+        "descriptionText": "tracks/default/default.txt"
+      }
+    }
+  }
+}

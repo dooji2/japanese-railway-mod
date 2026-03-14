@@ -1,0 +1,170 @@
+package com.dooji.jrm.client.render;
+
+import com.dooji.jrm.client.model.ObjBlockModelRegistry;
+import com.dooji.jrm.client.model.RailModelRegistry;
+import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.client.render.cache.ObjBlockRenderCache;
+import com.dooji.jrm.obj.ObjModelBlock;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailTrace;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModelBlockEntity> {
+    public ObjModelBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public void render(ObjModelBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        if (blockEntity.getModelId() == null) {
+            return;
+        }
+
+        ObjModel model = ObjBlockModelRegistry.get(blockEntity.getModelId());
+        if (model == null) {
+            return;
+        }
+
+        if (!(blockEntity.getBlockState().getBlock() instanceof ObjModelBlock modelBlock)) {
+            return;
+        }
+
+        float yaw = blockEntity.getPlacementYaw();
+        Vec3 origin = new Vec3(0.5, 0.0, 0.5);
+        RailAnchor railAnchor = blockEntity.getRailAnchor();
+        if (railAnchor != null) {
+            RailSegment railSegment = railAnchor.railSegment();
+            RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+            RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong());
+            Vec3 position = sample.position();
+            Vec3 tangent = sample.tangent();
+            Vec3 horizontalTangent = new Vec3(tangent.x, 0.0, tangent.z);
+            if (horizontalTangent.lengthSqr() > 1e-9) {
+                yaw = (float) (-Math.atan2(horizontalTangent.x, horizontalTangent.z) * Mth.RAD_TO_DEG);
+            }
+
+            RailModelRegistry.RailModel railModel = RailModelRegistry.getDefault();
+            double railHeight = railModel != null ? railModel.railHeight() : 0.0;
+            double componentHeight = railModel != null ? railModel.componentHeight() : 0.0;
+            BlockPos blockPos = blockEntity.getBlockPos();
+            origin = new Vec3(position.x - blockPos.getX(), position.y - blockPos.getY() + railHeight + componentHeight, position.z - blockPos.getZ());
+        }
+
+        poseStack.pushPose();
+        poseStack.translate(origin.x, origin.y, origin.z);
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
+        renderModel(model, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
+    private static void renderModel(
+            ObjModel model, ObjModelBlockEntity blockEntity, ObjModelBlock modelBlock, float partialTick,
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay
+    ) {
+        ObjModel.Bounds modelBounds = model.bounds();
+        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds(modelBlock.getAnchorPartPrefix());
+        double sizeX = Math.max(modelBounds.sizeX(), 1e-6);
+        double sizeY = Math.max(modelBounds.sizeY(), 1e-6);
+        double sizeZ = Math.max(modelBounds.sizeZ(), 1e-6);
+        double scale = modelBlock.isAutoFitToBlock() ? (1.0 / Math.max(sizeX, Math.max(sizeY, sizeZ))) * modelBlock.getModelScale() : modelBlock.getModelScale();
+        double offsetY = modelBlock.isAnchorToFloor() ? -anchorBounds.minY() : -(anchorBounds.minY() + anchorBounds.maxY()) * 0.5;
+        double offsetX = -(anchorBounds.minX() + anchorBounds.maxX()) * 0.5;
+        double offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
+
+        Map<String, Integer> ledTints = buildLedTints(model, blockEntity);
+        Map<String, ObjTransform> transforms = blockEntity.buildPartTransforms(model, partialTick);
+        Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
+
+        if (transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
+            return;
+        }
+
+        poseStack.translate(offsetX, offsetY, offsetZ);
+        poseStack.scale((float) scale, (float) scale, (float) scale);
+
+        model.render(poseStack, buffer, packedLight, packedOverlay, true, null, ledTints, null, null, transforms, null);
+
+        if (!emissiveTints.isEmpty()) {
+            int fullBright = LightTexture.FULL_BRIGHT;
+            Set<String> emissiveParts = emissiveTints.keySet();
+            model.render(poseStack, buffer, fullBright, packedOverlay, true, null, emissiveTints, emissiveParts, null, transforms, null);
+        }
+    }
+
+    private static Map<String, Integer> buildLedTints(ObjModel model, ObjModelBlockEntity entity) {
+        if (!entity.hasLeds()) {
+            return Map.of();
+        }
+
+        Map<String, Integer> tints = new HashMap<>();
+        for (Map.Entry<String, ObjModel.Bounds> entry : model.partBounds().entrySet()) {
+            String part = entry.getKey();
+            for (Map.Entry<String, Integer> led : entity.getLedColors().entrySet()) {
+                String ledName = led.getKey();
+                if (!part.startsWith(ledName)) {
+                    continue;
+                }
+
+                boolean isOn = Boolean.TRUE.equals(entity.getLedStates().get(ledName));
+                if (isOn) {
+                    tints.put(part, led.getValue());
+                } else if (entity.tintOffWhenOff()) {
+                    tints.put(part, darkenColor(led.getValue()));
+                } else {
+                    tints.put(part, entity.offTintColor());
+                }
+            }
+        }
+
+        return tints;
+    }
+
+    private static Map<String, Integer> buildLedEmissiveTints(ObjModel model, ObjModelBlockEntity entity) {
+        if (!entity.hasLeds()) {
+            return Map.of();
+        }
+
+        Map<String, Integer> tints = new HashMap<>();
+        for (Map.Entry<String, ObjModel.Bounds> entry : model.partBounds().entrySet()) {
+            String part = entry.getKey();
+            for (Map.Entry<String, Integer> led : entity.getLedColors().entrySet()) {
+                String ledName = led.getKey();
+                if (!part.startsWith(ledName)) {
+                    continue;
+                }
+
+                boolean isOn = Boolean.TRUE.equals(entity.getLedStates().get(ledName));
+                if (isOn) {
+                    tints.put(part, led.getValue());
+                }
+            }
+        }
+        
+        return tints;
+    }
+
+    private static int darkenColor(int color) {
+        int red = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int blue = color & 0xFF;
+        red = (int) Math.max(0, Math.min(255, red * 0.2));
+        green = (int) Math.max(0, Math.min(255, green * 0.2));
+        blue = (int) Math.max(0, Math.min(255, blue * 0.2));
+        return (red << 16) | (green << 8) | blue;
+    }
+}

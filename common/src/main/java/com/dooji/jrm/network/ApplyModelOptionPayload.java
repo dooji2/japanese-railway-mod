@@ -1,0 +1,74 @@
+package com.dooji.jrm.network;
+
+import com.dooji.jrm.Constants;
+import com.dooji.jrm.rail.RailSegment;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+
+public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSegment, int trainEntityId, ResourceLocation modelId, double railHeight, CompoundTag runtimeProfile) implements CustomPacketPayload {
+    public enum TargetType {
+        RAIL_SEGMENT,
+        TRAIN_ENTITY
+    }
+
+    public static final Type<ApplyModelOptionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "set_model"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, ApplyModelOptionPayload> STREAM_CODEC = StreamCodec.of(
+            (buffer, payload) -> {
+                buffer.writeEnum(payload.targetType());
+                if (payload.targetType() == TargetType.RAIL_SEGMENT) {
+                    RailSegment railSegment = payload.railSegment();
+                    buffer.writeBlockPos(railSegment.startPos());
+                    buffer.writeBlockPos(railSegment.endPos());
+                    buffer.writeEnum(railSegment.startFacing());
+                    buffer.writeEnum(railSegment.endFacing());
+                } else {
+                    buffer.writeVarInt(payload.trainEntityId());
+                }
+
+                buffer.writeResourceLocation(payload.modelId());
+                buffer.writeDouble(payload.railHeight());
+                boolean hasRuntimeProfile = payload.runtimeProfile() != null;
+                buffer.writeBoolean(hasRuntimeProfile);
+
+                if (hasRuntimeProfile) {
+                    buffer.writeNbt(payload.runtimeProfile());
+                }
+            },
+            buffer -> {
+                TargetType targetType = buffer.readEnum(TargetType.class);
+                if (targetType == TargetType.RAIL_SEGMENT) {
+                    RailSegment railSegment = new RailSegment(buffer.readBlockPos(), buffer.readBlockPos(), buffer.readEnum(Direction.class), buffer.readEnum(Direction.class));
+                    ResourceLocation modelId = buffer.readResourceLocation();
+                    double railHeight = buffer.readDouble();
+                    if (buffer.readBoolean()) {
+                        buffer.readNbt();
+                    }
+                    
+                    return forRail(railSegment, modelId, railHeight);
+                }
+
+                int trainEntityId = buffer.readVarInt();
+                ResourceLocation modelId = buffer.readResourceLocation();
+                buffer.readDouble();
+                CompoundTag runtimeProfile = buffer.readBoolean() ? buffer.readNbt() : null;
+                return forTrainEntity(trainEntityId, modelId, runtimeProfile);
+            }
+    );
+
+    public static ApplyModelOptionPayload forRail(RailSegment railSegment, ResourceLocation modelId, double railHeight) {
+        return new ApplyModelOptionPayload(TargetType.RAIL_SEGMENT, railSegment, -1, modelId, railHeight, null);
+    }
+
+    public static ApplyModelOptionPayload forTrainEntity(int trainEntityId, ResourceLocation modelId, CompoundTag runtimeProfile) {
+        return new ApplyModelOptionPayload(TargetType.TRAIN_ENTITY, null, trainEntityId, modelId, 0.0, runtimeProfile);
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

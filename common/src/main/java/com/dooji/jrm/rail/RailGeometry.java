@@ -1,0 +1,121 @@
+package com.dooji.jrm.rail;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class RailGeometry {
+    public static Vec3 sampleAtProgress(RailSegment railSegment, double progress) {
+        Curve curve = buildCurve(railSegment);
+        return sampleAtProgress(curve, progress);
+    }
+
+    public static Vec3 sampleAtProgress(Curve curve, double progress) {
+        progress = Math.clamp(progress, 0.0, 1.0);
+
+        double y = Mth.lerp(applyVerticalEase(progress, 0.0), curve.startY(), curve.endY());
+
+        if (curve.isStraight()) {
+            double x = Mth.lerp(progress, curve.startX(), curve.endX());
+            double z = Mth.lerp(progress, curve.startZ(), curve.endZ());
+            return new Vec3(x, y, z);
+        }
+
+        double x = cubicBezier(curve.startX(), curve.control1X(), curve.control2X(), curve.endX(), progress);
+        double z = cubicBezier(curve.startZ(), curve.control1Z(), curve.control2Z(), curve.endZ(), progress);
+        return new Vec3(x, y, z);
+    }
+
+    public static List<Vec3> samplePoints(RailSegment railSegment, int sampleCount) {
+        Curve curve = buildCurve(railSegment);
+        sampleCount = Math.max(2, sampleCount);
+        List<Vec3> points = new ArrayList<>(sampleCount + 1);
+
+        for (int i = 0; i <= sampleCount; i++) {
+            double progress = (double) i / (double) sampleCount;
+            points.add(sampleAtProgress(curve, progress));
+        }
+
+        return points;
+    }
+
+    private static Curve buildCurve(RailSegment railSegment) {
+        Vec3 startCenter = new Vec3(railSegment.startPos().getX() + 0.5, railSegment.startPos().getY(), railSegment.startPos().getZ() + 0.5);
+        Vec3 endCenter = new Vec3(railSegment.endPos().getX() + 0.5, railSegment.endPos().getY(), railSegment.endPos().getZ() + 0.5);
+        Vec3 startDirection = new Vec3(railSegment.startFacing().getStepX(), railSegment.startFacing().getStepY(), railSegment.startFacing().getStepZ());
+        Vec3 endDirection = new Vec3(railSegment.endFacing().getStepX(), railSegment.endFacing().getStepY(), railSegment.endFacing().getStepZ());
+
+        double startOffsetX = startDirection.x() * -0.5;
+        double startOffsetZ = startDirection.z() * -0.5;
+        double endOffsetX = endDirection.x() * 0.5;
+        double endOffsetZ = endDirection.z() * 0.5;
+
+        double startX = startCenter.x + startOffsetX;
+        double startZ = startCenter.z + startOffsetZ;
+        double endX = endCenter.x + endOffsetX;
+        double endZ = endCenter.z + endOffsetZ;
+
+        boolean colinear = railSegment.startFacing() == railSegment.endFacing() || railSegment.startFacing() == railSegment.endFacing().getOpposite();
+        boolean alignedOnAxis;
+        if (railSegment.startFacing().getStepX() != 0) {
+            alignedOnAxis = Math.abs(endZ - startZ) < 1e-6;
+        } else {
+            alignedOnAxis = Math.abs(endX - startX) < 1e-6;
+        }
+
+        boolean isStraight = colinear && alignedOnAxis;
+
+        double control1X = startX;
+        double control1Z = startZ;
+        double control2X = endX;
+        double control2Z = endZ;
+
+        if (!isStraight) {
+            double dx = Math.abs(endX - startX);
+            double dz = Math.abs(endZ - startZ);
+            double axisDistance = Math.max(dx, dz);
+
+            double kappa = 0.5522847498;
+            double startControlDistance = axisDistance * kappa;
+            double endControlDistance = axisDistance * kappa;
+
+            control1X = startX + railSegment.startFacing().getStepX() * startControlDistance;
+            control1Z = startZ + railSegment.startFacing().getStepZ() * startControlDistance;
+            control2X = endX - railSegment.endFacing().getStepX() * endControlDistance;
+            control2Z = endZ - railSegment.endFacing().getStepZ() * endControlDistance;
+        }
+
+        return new Curve(startX, startCenter.y(), startZ, endX, endCenter.y(), endZ, control1X, control1Z, control2X, control2Z, isStraight);
+    }
+
+    private static double cubicBezier(double p0, double p1, double p2, double p3, double progress) {
+        double u = 1.0 - progress;
+        return u * u * u * p0 + 3.0 * u * u * progress * p1 + 3.0 * u * progress * progress * p2 + progress * progress * progress * p3;
+    }
+
+    // TODO at some point somehow be able to customize the curvature, mayb on the model screen??
+    private static double applyVerticalEase(double progress, double curvature) {
+        double clampedProgress = Math.clamp(progress, 0.0, 1.0);
+        double clampedCurvature = Math.clamp(curvature, -1.0, 1.0);
+
+        double smooth = clampedProgress * clampedProgress * (3.0 - 2.0 * clampedProgress);
+        double smoother = clampedProgress * clampedProgress * clampedProgress * (clampedProgress * (clampedProgress * 6.0 - 15.0) + 10.0);
+
+        if (clampedCurvature < 0.0) {
+            double blend = -clampedCurvature;
+            return Mth.lerp(blend, smooth, clampedProgress);
+        }
+
+        if (clampedCurvature > 0.0) {
+            double blend = clampedCurvature;
+            return Mth.lerp(blend, smooth, smoother);
+        }
+
+        return smooth;
+    }
+
+    public record Curve(double startX, double startY, double startZ, double endX, double endY, double endZ, double control1X, double control1Z, double control2X, double control2Z, boolean isStraight) {}
+    public record RailSample(Vec3 position, Vec3 tangent) {}
+}

@@ -1,0 +1,466 @@
+package com.dooji.jrm.signal;
+
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailGraph;
+import com.dooji.jrm.rail.RailHit;
+import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentIndex;
+import com.dooji.jrm.rail.RailSegmentRegistry;
+import com.dooji.jrm.rail.RailSegmentRegistry.SegmentKey;
+import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.speed.SpeedLimitMarker;
+import com.dooji.jrm.entity.TrainBogieEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public class RailSignalRegistry extends SavedData {
+    private static final String dataName = "jrm_signals";
+    private static final Map<ResourceKey<Level>, RailSignalRegistry> clientRegistryByDimension = new HashMap<>();
+    private static final double signalMaxDistance = 2.5;
+    private static final double epsilon = 1.0e-4;
+    private static final int maxHops = 256;
+
+    private final Map<SegmentKey, List<SignalMarker>> markersBySegment = new HashMap<>();
+    private final Map<BlockPos, SegmentKey> segmentKeyBySignPos = new HashMap<>();
+    private final Map<BlockPos, SignalMarker> markerBySignPos = new HashMap<>();
+
+    public static RailSignalRegistry get(Level level) {
+        if (level instanceof ServerLevel serverLevel) {
+            return serverLevel.getDataStorage().computeIfAbsent(new SavedData.Factory<>(RailSignalRegistry::new, RailSignalRegistry::load, DataFixTypes.LEVEL), dataName);
+        }
+
+        return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new RailSignalRegistry());
+    }
+
+    public void updateSignal(Level level, BlockPos signPos, float yawDegrees) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        removeSignal(signPos);
+
+        RailHit railHit = RailSegmentIndex.get(level).findNearest(level, Vec3.atCenterOf(signPos), signalMaxDistance);
+        if (railHit == null) {
+            return;
+        }
+
+        RailSegment railSegment = railHit.railSegment();
+
+        int signDirection = RailSegmentRegistry.computeSignDirection(railSegment, railHit.bestDistanceAlong(), yawDegrees);
+        boolean forwardNormalized = signDirection == SpeedLimitMarker.directionForward;
+        double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railHit.bestDistanceAlong());
+        addMarker(railSegment, new SignalMarker(normalizedDistance, forwardNormalized, signPos));
+    }
+
+    public void removeSignal(BlockPos signPos) {
+        SegmentKey segmentKey = segmentKeyBySignPos.remove(signPos);
+        SignalMarker marker = markerBySignPos.remove(signPos);
+        if (segmentKey == null || marker == null) {
+            return;
+        }
+
+        List<SignalMarker> markers = markersBySegment.get(segmentKey);
+        if (markers != null) {
+            markers.removeIf(signalMarker -> signalMarker.signPos().equals(signPos));
+            if (markers.isEmpty()) {
+                markersBySegment.remove(segmentKey);
+            }
+        }
+
+        setDirty();
+    }
+
+    public SignalAspect getAspect(Level level, BlockPos signPos) {
+        SignalEntry entry = getEntry(signPos);
+        if (entry == null || level == null) {
+            return SignalAspect.RED;
+        }
+
+        RailSegment railSegment = RailSegmentIndex.createSegment(level, entry.segmentKey().startPos(), entry.segmentKey().endPos());
+        if (railSegment == null) {
+            return SignalAspect.RED;
+        }
+
+        SignalPathResult firstPath = buildPathToNextSignal(level, railSegment, entry.marker().distance(), entry.marker().forward(), signPos);
+        if (firstPath.marker() == null) {
+            return firstPath.blocked() ? SignalAspect.RED : SignalAspect.GREEN;
+        }
+
+        if (isOccupied(level, firstPath.ranges())) {
+            return SignalAspect.RED;
+        }
+
+        SignalPathResult secondPath = buildPathToNextSignal(level, firstPath.railSegment(), firstPath.marker().distance(), firstPath.marker().forward(), firstPath.marker().signPos());
+        if (secondPath.blocked() || (secondPath.marker() != null && isOccupied(level, secondPath.ranges()))) {
+            return SignalAspect.YELLOW;
+        }
+
+        return SignalAspect.GREEN;
+    }
+
+    public @Nullable BlockPos findNextSignalPos(Level level, RailAnchor railAnchor, boolean increasingRawDistance) {
+        if (level == null || railAnchor == null) {
+            return null;
+        }
+
+        RailSegment railSegment = railAnchor.railSegment();
+        SignalPathResult path = buildPathToNextSignalRaw(level, railSegment, railAnchor.distanceAlong(), increasingRawDistance, null);
+        return path.marker() == null ? null : path.marker().signPos();
+    }
+
+    public @Nullable SignalDistance findNextSignalDistance(Level level, RailAnchor railAnchor, boolean increasingRawDistance) {
+        if (level == null || railAnchor == null) {
+            return null;
+        }
+
+        RailSegment railSegment = railAnchor.railSegment();
+        SignalPathResult path = buildPathToNextSignalRaw(level, railSegment, railAnchor.distanceAlong(), increasingRawDistance, null);
+        if (path.marker() == null) {
+            return null;
+        }
+
+        double distanceMeters = distanceFromRanges(level, path.ranges());
+        SignalAspect aspect = getAspect(level, path.marker().signPos());
+        return new SignalDistance(path.marker().signPos(), distanceMeters, aspect);
+    }
+
+    public List<SignalDistance> findUpcomingSignals(Level level, RailAnchor railAnchor, boolean increasingRawDistance, int maxCount, double maxDistanceMeters) {
+        List<SignalDistance> results = new ArrayList<>();
+        if (level == null || railAnchor == null || maxCount <= 0 || maxDistanceMeters <= 0.0) {
+            return results;
+        }
+
+        RailSegment railSegment = railAnchor.railSegment();
+        double distanceAlong = railAnchor.distanceAlong();
+        boolean direction = increasingRawDistance;
+        BlockPos originSign = null;
+
+        for (int signalIndex = 0; signalIndex < maxCount; signalIndex++) {
+            SignalPathResult nextPath = buildPathToNextSignalRaw(level, railSegment, distanceAlong, direction, originSign);
+            if (nextPath.marker() == null) {
+                break;
+            }
+
+            double distanceMeters = distanceFromRanges(level, nextPath.ranges());
+            if (distanceMeters > maxDistanceMeters + 1.0e-6) {
+                break;
+            }
+
+            SignalAspect aspect = getAspect(level, nextPath.marker().signPos());
+            results.add(new SignalDistance(nextPath.marker().signPos(), distanceMeters, aspect));
+
+            RailSegment nextSegment = nextPath.railSegment();
+            if (nextSegment == null) {
+                break;
+            }
+
+            RailTrace railTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
+            double markerRawDistance = RailSegmentRegistry.denormalizeDistance(nextSegment, nextPath.marker().distance(), railTrace.length());
+
+            boolean nextDirection = RailSegmentRegistry.normalizedDirection(nextSegment, nextPath.marker().forward());
+            railSegment = nextSegment;
+            distanceAlong = markerRawDistance;
+            direction = nextDirection;
+            originSign = nextPath.marker().signPos();
+        }
+
+        return results;
+    }
+
+    private void addMarker(RailSegment railSegment, SignalMarker marker) {
+        SegmentKey segmentKey = SegmentKey.from(railSegment);
+
+        List<SignalMarker> markers = markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>());
+        markers.add(marker);
+        markers.sort(Comparator.naturalOrder());
+
+        segmentKeyBySignPos.put(marker.signPos(), segmentKey);
+        markerBySignPos.put(marker.signPos(), marker);
+        setDirty();
+    }
+
+    private @Nullable SignalEntry getEntry(BlockPos signPos) {
+        SegmentKey segmentKey = segmentKeyBySignPos.get(signPos);
+        SignalMarker marker = markerBySignPos.get(signPos);
+        if (segmentKey == null || marker == null) {
+            return null;
+        }
+
+        return new SignalEntry(segmentKey, marker);
+    }
+
+    private SignalPathResult buildPathToNextSignal(Level level, RailSegment railSegment, double normalizedDistance, boolean forwardNormalized, BlockPos originSign) {
+        RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+        double rawDistance = RailSegmentRegistry.denormalizeDistance(railSegment, normalizedDistance, railTrace.length());
+        boolean increasingRawDistance = RailSegmentRegistry.normalizedDirection(railSegment, forwardNormalized);
+
+        return buildPathToNextSignalRaw(level, railSegment, rawDistance, increasingRawDistance, originSign);
+    }
+
+    private SignalPathResult buildPathToNextSignalRaw(Level level, RailSegment railSegment, double distanceAlong, boolean increasingRawDistance, BlockPos originSign) {
+        List<SegmentRange> ranges = new ArrayList<>();
+
+        RailSegment currentSegment = railSegment;
+        double currentDistance = distanceAlong;
+        boolean currentDirection = increasingRawDistance;
+        boolean blocked = false;
+
+        Set<SegmentVisit> visited = new HashSet<>();
+
+        for (int hop = 0; hop < maxHops; hop++) {
+            if (currentSegment == null) {
+                break;
+            }
+
+            RailTrace railTrace = RailTrace.build(currentSegment, RailTrace.sampleCount(currentSegment));
+            double length = railTrace.length();
+
+            SegmentKey segmentKey = SegmentKey.from(currentSegment);
+            boolean forwardNormalized = RailSegmentRegistry.normalizedDirection(currentSegment, currentDirection);
+            double normalizedDistance = RailSegmentRegistry.normalizeDistance(currentSegment, currentDistance);
+
+            SignalMarker marker = findNextMarkerOnSegment(segmentKey, normalizedDistance, forwardNormalized, originSign);
+            if (marker != null) {
+                ranges.add(new SegmentRange(segmentKey, normalizedDistance, marker.distance()));
+                return new SignalPathResult(marker, currentSegment, ranges, false);
+            }
+
+            double endNormalized = forwardNormalized ? length : 0.0;
+            ranges.add(new SegmentRange(segmentKey, normalizedDistance, endNormalized));
+
+            if (!visited.add(new SegmentVisit(segmentKey, forwardNormalized))) {
+                break;
+            }
+
+            BlockPos junctionPos = currentDirection ? currentSegment.endPos() : currentSegment.startPos();
+            Vec3 exitTangent = railTrace.sampleAtDistance(currentDirection ? length : 0.0).tangent();
+            if (!currentDirection) {
+                exitTangent = exitTangent.scale(-1.0);
+            }
+
+            RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent);
+            if (nextSegment == null) {
+                blocked = true;
+                break;
+            }
+
+            RailTrace nextTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
+            boolean entersAtStart = nextSegment.startPos().distManhattan(junctionPos) <= 1;
+
+            currentSegment = nextSegment;
+            currentDirection = entersAtStart;
+            currentDistance = currentDirection ? 0.0 : nextTrace.length();
+        }
+
+        return new SignalPathResult(null, currentSegment, ranges, blocked);
+    }
+
+    private SignalMarker findNextMarkerOnSegment(SegmentKey segmentKey, double normalizedDistance, boolean forwardNormalized, BlockPos originSign) {
+        List<SignalMarker> markers = markersBySegment.get(segmentKey);
+        if (markers == null || markers.isEmpty()) {
+            return null;
+        }
+
+        SignalMarker best = null;
+        if (forwardNormalized) {
+            for (SignalMarker marker : markers) {
+                if (marker.forward() != forwardNormalized) {
+                    continue;
+                }
+
+                if (originSign != null && marker.signPos().equals(originSign)) {
+                    continue;
+                }
+
+                if (marker.distance() >= normalizedDistance - epsilon && (best == null || marker.distance() < best.distance())) {
+                    best = marker;
+                }
+            }
+        } else {
+            for (SignalMarker marker : markers) {
+                if (marker.forward() != forwardNormalized) {
+                    continue;
+                }
+
+                if (originSign != null && marker.signPos().equals(originSign)) {
+                    continue;
+                }
+
+                if (marker.distance() <= normalizedDistance + epsilon && (best == null || marker.distance() > best.distance())) {
+                    best = marker;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private boolean isOccupied(Level level, List<SegmentRange> ranges) {
+        if (ranges.isEmpty()) {
+            return false;
+        }
+
+        AABB aabb = buildBounds(level, ranges);
+        if (aabb == null) {
+            return false;
+        }
+
+        List<TrainBogieEntity> bogies = level.getEntitiesOfClass(TrainBogieEntity.class, aabb);
+        if (bogies.isEmpty()) {
+            return false;
+        }
+
+        for (TrainBogieEntity bogie : bogies) {
+            RailAnchor railAnchor = bogie.getAnchor();
+            if (railAnchor == null) {
+                continue;
+            }
+
+            RailSegment railSegment = railAnchor.railSegment();
+            SegmentKey segmentKey = SegmentKey.from(railSegment);
+            double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railAnchor.distanceAlong());
+
+            for (SegmentRange range : ranges) {
+                if (!range.segmentKey().equals(segmentKey)) {
+                    continue;
+                }
+
+                double min = Math.min(range.min(), range.max());
+                double max = Math.max(range.min(), range.max());
+                if (normalizedDistance + epsilon >= min && normalizedDistance - epsilon <= max) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static AABB buildBounds(Level level, List<SegmentRange> ranges) {
+        double minX = Double.POSITIVE_INFINITY;
+        double minY = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+
+        Set<SegmentKey> seen = new HashSet<>();
+        for (SegmentRange range : ranges) {
+            if (!seen.add(range.segmentKey())) {
+                continue;
+            }
+
+            RailSegment railSegment = RailSegmentIndex.createSegment(level, range.segmentKey().startPos(), range.segmentKey().endPos());
+            if (railSegment == null) {
+                continue;
+            }
+
+            int samples = RailTrace.sampleCount(railSegment);
+            for (Vec3 point : RailGeometry.samplePoints(railSegment, samples)) {
+                minX = Math.min(minX, point.x);
+                minY = Math.min(minY, point.y);
+                minZ = Math.min(minZ, point.z);
+                maxX = Math.max(maxX, point.x);
+                maxY = Math.max(maxY, point.y);
+                maxZ = Math.max(maxZ, point.z);
+            }
+        }
+
+        if (!Double.isFinite(minX)) {
+            return null;
+        }
+
+        return new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(2.0);
+    }
+
+    private static double distanceFromRanges(Level level, List<SegmentRange> ranges) {
+        double total = 0.0;
+
+        for (SegmentRange range : ranges) {
+            RailSegment railSegment = RailSegmentIndex.createSegment(level, range.segmentKey().startPos(), range.segmentKey().endPos());
+            if (railSegment == null) {
+                continue;
+            }
+
+            total += Math.abs(range.max() - range.min());
+        }
+
+        return total;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        ListTag markerList = new ListTag();
+
+        for (Map.Entry<SegmentKey, List<SignalMarker>> entry : markersBySegment.entrySet()) {
+            SegmentKey segmentKey = entry.getKey();
+
+            for (SignalMarker marker : entry.getValue()) {
+                CompoundTag markerTag = new CompoundTag();
+                markerTag.putLong("StartPos", segmentKey.startPos().asLong());
+                markerTag.putLong("EndPos", segmentKey.endPos().asLong());
+                markerTag.putDouble("Distance", marker.distance());
+                markerTag.putBoolean("Forward", marker.forward());
+                markerTag.putLong("SignPos", marker.signPos().asLong());
+                markerList.add(markerTag);
+            }
+        }
+
+        tag.put("Markers", markerList);
+        return tag;
+    }
+
+    private static RailSignalRegistry load(CompoundTag tag, HolderLookup.Provider provider) {
+        RailSignalRegistry registry = new RailSignalRegistry();
+        ListTag markerList = tag.getList("Markers", Tag.TAG_COMPOUND);
+
+        for (int markerIndex = 0; markerIndex < markerList.size(); markerIndex++) {
+            CompoundTag markerTag = markerList.getCompound(markerIndex);
+
+            BlockPos startPos = BlockPos.of(markerTag.getLong("StartPos"));
+            BlockPos endPos = BlockPos.of(markerTag.getLong("EndPos"));
+            double distance = markerTag.getDouble("Distance");
+            boolean forward = markerTag.getBoolean("Forward");
+            BlockPos signPos = BlockPos.of(markerTag.getLong("SignPos"));
+
+            SegmentKey segmentKey = SegmentKey.from(startPos, endPos);
+            SignalMarker marker = new SignalMarker(distance, forward, signPos);
+
+            registry.markersBySegment.computeIfAbsent(segmentKey, ignored -> new ArrayList<>()).add(marker);
+            registry.segmentKeyBySignPos.put(signPos, segmentKey);
+            registry.markerBySignPos.put(signPos, marker);
+        }
+
+        for (List<SignalMarker> markers : registry.markersBySegment.values()) {
+            markers.sort(Comparator.naturalOrder());
+        }
+
+        return registry;
+    }
+
+    private record SegmentRange(SegmentKey segmentKey, double min, double max) {}
+    private record SegmentVisit(SegmentKey segmentKey, boolean forward) {}
+    private record SignalEntry(SegmentKey segmentKey, SignalMarker marker) {}
+    private record SignalPathResult(SignalMarker marker, RailSegment railSegment, List<SegmentRange> ranges, boolean blocked) {}
+    public record SignalDistance(BlockPos signPos, double distanceMeters, SignalAspect aspect) {}
+}
