@@ -49,7 +49,9 @@ public class TrainMotionSystem {
             }
         }
 
-        train.setLineCurrentA(train.getTractionCurrentA());
+        double lineSpeedMs = train.getSpeed() * 20.0;
+        double tractiveForceForLine = TrainPhysics.computeTractionForce(trainDefinition, notch, lineSpeedMs, massKg, train.getWeight(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
+        train.setLineCurrentA(TrainPhysics.estimateLineCurrent(trainDefinition, lineSpeedMs, tractiveForceForLine));
         syncMotionData(train);
     }
 
@@ -63,8 +65,7 @@ public class TrainMotionSystem {
             double speedMs = train.getSpeed() * 20.0;
             double poweredMassKg = trainDefinition.carMassKg();
             double poweredWeightTons = poweredMassKg / 1000.0;
-            double tractionForce = TrainPhysics.computeTractionForce(trainDefinition, notch, speedMs, poweredMassKg, poweredWeightTons,
-                    train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
+            double tractionForce = TrainPhysics.computeTractionForce(trainDefinition, notch, speedMs, poweredMassKg, poweredWeightTons, train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
             double totalMassKg = Math.max(1.0, consist.totalMassKg());
             train.setMotorAccelKmhPerSec((tractionForce / totalMassKg) * 3.6);
         }

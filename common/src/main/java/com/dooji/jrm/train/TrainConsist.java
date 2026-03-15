@@ -457,7 +457,7 @@ public class TrainConsist {
 
             double force = TrainPhysics.computeTractionForce(car.trainDefinition, notch, speedMs, car.massKg, car.weightTons(), lead.getReverser(), railDir, car.tractionCurrentA);
             total += force;
-            car.lineCurrentA = car.tractionCurrentA;
+            car.lineCurrentA = TrainPhysics.estimateLineCurrent(car.trainDefinition, speedMs, force);
             totalLineCurrentA += car.lineCurrentA;
         }
 
