@@ -23,16 +23,16 @@ public class TrainDriverInput {
     private static KeyMapping takeLead;
 
     public static void register() {
-        throttleUp = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_W, category));
-        throttleDown = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_throttle_down", GLFW.GLFW_KEY_S, category));
+        throttleUp = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_UP, category));
+        throttleDown = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_throttle_down", GLFW.GLFW_KEY_DOWN, category));
         horn = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_horn", GLFW.GLFW_KEY_H, category));
-        reverserForward = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_forward", GLFW.GLFW_KEY_F, category));
-        reverserNeutral = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_neutral", GLFW.GLFW_KEY_D, category));
-        reverserReverse = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_reverse", GLFW.GLFW_KEY_R, category));
+        reverserForward = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_forward", GLFW.GLFW_KEY_U, category));
+        reverserNeutral = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_neutral", GLFW.GLFW_KEY_I, category));
+        reverserReverse = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_reverser_reverse", GLFW.GLFW_KEY_O, category));
         doorLeft = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_door_left", GLFW.GLFW_KEY_Z, category));
-        doorRight = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_X, category));
+        doorRight = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_V, category));
         atsAck = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_ats_ack", GLFW.GLFW_KEY_C, category));
-        interiorLights = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_L, category));
+        interiorLights = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_K, category));
         takeLead = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category));
         ClientTickEvents.END_CLIENT_TICK.register(TrainDriverInput::onClientTick);
     }

@@ -23,16 +23,16 @@ public class TrainDriverInput {
     private static KeyMapping takeLead;
 
     public static void register(RegisterKeyMappingsEvent event) {
-        throttleUp = new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_W, category);
-        throttleDown = new KeyMapping("key.jrm.train_throttle_down", GLFW.GLFW_KEY_S, category);
+        throttleUp = new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_UP, category);
+        throttleDown = new KeyMapping("key.jrm.train_throttle_down", GLFW.GLFW_KEY_DOWN, category);
         horn = new KeyMapping("key.jrm.train_horn", GLFW.GLFW_KEY_H, category);
-        reverserForward = new KeyMapping("key.jrm.train_reverser_forward", GLFW.GLFW_KEY_F, category);
-        reverserNeutral = new KeyMapping("key.jrm.train_reverser_neutral", GLFW.GLFW_KEY_D, category);
-        reverserReverse = new KeyMapping("key.jrm.train_reverser_reverse", GLFW.GLFW_KEY_R, category);
+        reverserForward = new KeyMapping("key.jrm.train_reverser_forward", GLFW.GLFW_KEY_U, category);
+        reverserNeutral = new KeyMapping("key.jrm.train_reverser_neutral", GLFW.GLFW_KEY_I, category);
+        reverserReverse = new KeyMapping("key.jrm.train_reverser_reverse", GLFW.GLFW_KEY_O, category);
         doorLeft = new KeyMapping("key.jrm.train_door_left", GLFW.GLFW_KEY_Z, category);
-        doorRight = new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_X, category);
+        doorRight = new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_V, category);
         atsAck = new KeyMapping("key.jrm.train_ats_ack", GLFW.GLFW_KEY_C, category);
-        interiorLights = new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_L, category);
+        interiorLights = new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_K, category);
         takeLead = new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category);
         event.register(throttleUp);
         event.register(throttleDown);
