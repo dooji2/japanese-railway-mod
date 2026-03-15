@@ -4,6 +4,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMItems;
@@ -30,14 +31,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
 
 import java.util.List;
 import java.util.UUID;
 
 public class TrainBogieEntity extends Entity {
-    private static final EntityDataAccessor<Float> syncTanX = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> syncTanY = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> syncTanZ = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Long> syncRailStart = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> syncRailEnd = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Float> syncRailDistance = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> syncRailDirection = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    
     private RailAnchor railAnchor;
     private RailSegment railSegment;
     private RailTrace railTrace;
@@ -47,6 +51,7 @@ public class TrainBogieEntity extends Entity {
     private double railHeight;
     private RailCursor cursor;
     private double railDirection = 1.0;
+    private double railTravelDirection = 1.0;
     private int currentSpeedLimit = 0;
     private boolean blocked;
     private int lerpSteps;
@@ -56,6 +61,9 @@ public class TrainBogieEntity extends Entity {
     private float lerpYRot;
     private float lerpXRot;
     private long lastLerpGameTime = Long.MIN_VALUE;
+    private long clientRailStartPacked = Long.MIN_VALUE;
+    private long clientRailEndPacked = Long.MIN_VALUE;
+    private RailTrace clientRailTrace;
 
     public TrainBogieEntity(EntityType<? extends TrainBogieEntity> type, Level level) {
         super(type, level);
@@ -66,9 +74,10 @@ public class TrainBogieEntity extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(syncTanX, 0.0f);
-        builder.define(syncTanY, 0.0f);
-        builder.define(syncTanZ, 1.0f);
+        builder.define(syncRailStart, 0L);
+        builder.define(syncRailEnd, 0L);
+        builder.define(syncRailDistance, -1.0f);
+        builder.define(syncRailDirection, 1.0f);
     }
 
     @Override
@@ -94,6 +103,12 @@ public class TrainBogieEntity extends Entity {
 
         if (tag.contains("RailDirection")) {
             railDirection = tag.getDouble("RailDirection");
+        }
+
+        if (tag.contains("RailTravelDirection")) {
+            railTravelDirection = tag.getDouble("RailTravelDirection");
+        } else {
+            railTravelDirection = railDirection >= 0.0 ? 1.0 : -1.0;
         }
 
         if (tag.contains("SpeedLimit")) {
@@ -129,6 +144,7 @@ public class TrainBogieEntity extends Entity {
         }
 
         tag.putDouble("RailDirection", railDirection);
+        tag.putDouble("RailTravelDirection", railTravelDirection);
 
         if (currentSpeedLimit > 0) {
             tag.putInt("SpeedLimit", currentSpeedLimit);
@@ -139,8 +155,15 @@ public class TrainBogieEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
+            RailGeometry.RailSample sample = sampleClientSyncedRail();
+            if (sample != null) {
+                Vec3 position = sample.position();
+                setPos(position.x, position.y, position.z);
+                applyClientPoseFromSyncedRail(sample);
+                return;
+            }
+
             runLerpOncePerGameTime();
-            applyClientPoseFromSyncedTangent();
             return;
         }
 
@@ -215,6 +238,7 @@ public class TrainBogieEntity extends Entity {
 
         railTrace = null;
         railDirection = 1.0;
+        railTravelDirection = 1.0;
         cursor = railAnchor == null ? null : new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
         updateFromAnchor();
     }
@@ -235,6 +259,7 @@ public class TrainBogieEntity extends Entity {
         this.railSegment = railSegment;
         railTrace = null;
         railDirection = 1.0;
+        railTravelDirection = 1.0;
         railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distance);
         cursor = new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
         updateFromAnchor();
@@ -373,10 +398,15 @@ public class TrainBogieEntity extends Entity {
 
         cursor.move(distanceDelta);
         railDirection = cursor.direction();
+        double signedStep = distanceDelta * railDirection;
+        if (Math.abs(signedStep) > 1.0e-6) {
+            railTravelDirection = signedStep > 0.0 ? 1.0 : -1.0;
+        }
+
         blocked = cursor.isBlocked();
         if (cursor.segment() != null) {
             double currentDist = cursor.distanceAlong();
-            boolean increasingRawDistance = distanceDelta * railDirection > 0.0;
+            boolean increasingRawDistance = signedStep > 0.0;
             int queriedLimit = RailSegmentRegistry.get(level()).getSpeedLimitAt(cursor.segment(), currentDist, increasingRawDistance);
             if (queriedLimit >= 0) {
                 currentSpeedLimit = queriedLimit;
@@ -441,6 +471,11 @@ public class TrainBogieEntity extends Entity {
             return position();
         }
 
+        RailGeometry.RailSample sample = sampleClientSyncedRail();
+        if (sample != null) {
+            return sample.position();
+        }
+
         long gameTime = level().getGameTime();
         if (lastLerpGameTime == gameTime || lerpSteps <= 0) {
             return position();
@@ -465,33 +500,75 @@ public class TrainBogieEntity extends Entity {
 
         RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong());
         Vec3 tangent = sample.tangent();
-        if (railDirection < 0.0) {
+        if (railTravelDirection < 0.0) {
             tangent = tangent.scale(-1.0);
         }
 
         lastTangent = tangent;
-        syncTangentForClient(lastTangent);
+        syncRailForClient();
         updateFromVector(sample.position(), lastTangent, lastTangent);
     }
 
-    private void syncTangentForClient(Vec3 tangent) {
+    private void syncRailForClient() {
         if (level().isClientSide) {
             return;
         }
 
-        Vec3 normalizedTangent = tangent.lengthSqr() > 1e-9 ? tangent.normalize() : new Vec3(0.0, 0.0, 1.0);
-        entityData.set(syncTanX, (float) normalizedTangent.x);
-        entityData.set(syncTanY, (float) normalizedTangent.y);
-        entityData.set(syncTanZ, (float) normalizedTangent.z);
+        if (railAnchor == null) {
+            entityData.set(syncRailDistance, -1.0f);
+            return;
+        }
+
+        RailSegment anchorSegment = railAnchor.railSegment();
+        entityData.set(syncRailStart, anchorSegment.startPos().asLong());
+        entityData.set(syncRailEnd, anchorSegment.endPos().asLong());
+        entityData.set(syncRailDistance, (float) railAnchor.distanceAlong());
+        entityData.set(syncRailDirection, railTravelDirection >= 0.0 ? 1.0f : -1.0f);
     }
 
-    private void applyClientPoseFromSyncedTangent() {
+    private RailGeometry.RailSample sampleClientSyncedRail() {
+        if (!level().isClientSide) {
+            return null;
+        }
+
+        float distance = entityData.get(syncRailDistance);
+        if (distance < 0.0f) {
+            return null;
+        }
+
+        long startPacked = entityData.get(syncRailStart);
+        long endPacked = entityData.get(syncRailEnd);
+        if (startPacked == 0L && endPacked == 0L) {
+            return null;
+        }
+
+        if (clientRailTrace == null || clientRailStartPacked != startPacked || clientRailEndPacked != endPacked) {
+            RailSegment segment = RailSegmentIndex.createSegment(level(), BlockPos.of(startPacked), BlockPos.of(endPacked));
+            if (segment == null) {
+                clientRailTrace = null;
+                return null;
+            }
+
+            clientRailTrace = RailTrace.build(segment, RailTrace.sampleCount(segment));
+            clientRailStartPacked = startPacked;
+            clientRailEndPacked = endPacked;
+        }
+
+        RailGeometry.RailSample sample = clientRailTrace.sampleAtDistance(distance);
+        Vec3 tangent = sample.tangent();
+        if (entityData.get(syncRailDirection) < 0.0f) {
+            tangent = tangent.scale(-1.0);
+        }
+
+        return new RailGeometry.RailSample(sample.position(), tangent);
+    }
+
+    private void applyClientPoseFromSyncedRail(RailGeometry.RailSample sample) {
         if (!level().isClientSide) {
             return;
         }
 
-        float packetYaw = getYRot();
-        Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
+        Vec3 syncedTangent = sample.tangent();
         if (syncedTangent.lengthSqr() <= 1e-9) {
             return;
         }
@@ -507,8 +584,7 @@ public class TrainBogieEntity extends Entity {
             tangentZ = 0.0;
         }
 
-        float targetYaw = (float) (-Math.atan2(tangentX, tangentZ) * Mth.RAD_TO_DEG);
-        float yaw = packetYaw + Mth.wrapDegrees(targetYaw - packetYaw);
+        float yaw = (float) (-Math.atan2(tangentX, tangentZ) * Mth.RAD_TO_DEG);
         float pitch = (float) (Math.atan2(syncedTangent.y, Math.sqrt(tangentX * tangentX + tangentZ * tangentZ)) * Mth.RAD_TO_DEG);
         setYRot(yaw);
         setXRot(pitch);

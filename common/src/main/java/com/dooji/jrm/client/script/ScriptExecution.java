@@ -3,8 +3,10 @@ package com.dooji.jrm.client.script;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -231,19 +233,31 @@ public class ScriptExecution {
 
         double speed = train.getSpeed();
         double speedKmh = speed * 72.0;
-        int driveSign = train.getDriveSign();
-        double travelDirection = Math.signum(speed) * driveSign;
+        int reverser = train.getReverser();
 
         vars.put("speed", speed);
         vars.put("speed_kmh", speedKmh);
-        vars.put("direction", travelDirection);
-        vars.put("reverser", (double) train.getReverser());
+        vars.put("reverser", (double) reverser);
 
-        Vec3 railDir = train.getRailDirection();
-        Vec3 deltaMove = train.getDeltaMovement();
-        double movementStep = deltaMove.dot(railDir);
-        double movementDir = Math.signum(movementStep);
-        vars.put("movement_dir", movementDir);
+        int directionSign = 1;
+
+        Entity frontEntity = train.level().getEntity(train.getFrontBogieEntityId());
+        Entity rearEntity = train.level().getEntity(train.getRearBogieEntityId());
+        if (frontEntity instanceof TrainBogieEntity front && rearEntity instanceof TrainBogieEntity rear) {
+            Vec3 bodyForward = front.position().subtract(rear.position());
+            Vec3 travelTangent = front.getTangent().add(rear.getTangent());
+            if (travelTangent.lengthSqr() <= 1.0e-9) {
+                travelTangent = front.getTangent();
+            }
+
+            if (bodyForward.lengthSqr() > 1.0e-9 && travelTangent.lengthSqr() > 1.0e-9) {
+                directionSign = bodyForward.normalize().dot(travelTangent.normalize()) >= 0.0 ? 1 : -1;
+            }
+        }
+
+        double movementStep = train.getDeltaMovement().length() * directionSign;
+        vars.put("direction", (double) directionSign);
+        vars.put("movement_dir", (double) directionSign);
 
         float doorLeft = Mth.lerp(partialTicks, train.getDoorLeftProgressO(), train.getDoorLeftProgress());
         float doorRight = Mth.lerp(partialTicks, train.getDoorRightProgressO(), train.getDoorRightProgress());
@@ -264,12 +278,12 @@ public class ScriptExecution {
         }
 
         if (deltaTicks > 0) {
-            state.distance += speed * deltaTicks * driveSign;
+            state.distance += movementStep * deltaTicks;
             state.movementDistance += movementStep * deltaTicks;
             state.lastGameTime = gameTime;
         }
 
-        double renderDistance = state.distance + speed * partialTicks * driveSign;
+        double renderDistance = state.distance + movementStep * partialTicks;
         vars.put("distance", renderDistance);
         double renderMovementDistance = state.movementDistance + movementStep * partialTicks;
         vars.put("movement_distance", renderMovementDistance);
