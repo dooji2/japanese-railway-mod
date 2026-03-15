@@ -6,7 +6,6 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
-import com.dooji.jrm.rail.block.SpeedLimitSignBlockEntity;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -35,9 +34,6 @@ public class JRMFabricRegistries {
         ResourceLocation railId = resourceId("rail_node");
         registerBlockWithItem(railId, JRMBlocks.railNode, JRMItems.railNode);
 
-        ResourceLocation speedLimitId = resourceId("speed_limit_sign");
-        registerBlockWithItem(speedLimitId, JRMBlocks.speedLimitSign, JRMItems.speedLimitSign);
-
         ResourceLocation directionalSpeedLimitId = resourceId("speed_limit_sign_directional");
         registerBlockWithItem(directionalSpeedLimitId, JRMBlocks.directionalSpeedLimitSign, JRMItems.directionalSpeedLimitSign);
 
@@ -60,10 +56,6 @@ public class JRMFabricRegistries {
         JRMBlockEntities.setRailNode(railNodeType);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, railId, railNodeType);
 
-        BlockEntityType<SpeedLimitSignBlockEntity> speedLimitType = BlockEntityType.Builder.of(SpeedLimitSignBlockEntity::new, JRMBlocks.speedLimitSign).build(null);
-        JRMBlockEntities.setSpeedLimitSign(speedLimitType);
-        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, speedLimitId, speedLimitType);
-
         BlockEntityType<DirectionalSpeedLimitSignBlockEntity> directionalSpeedLimitType = BlockEntityType.Builder.of(DirectionalSpeedLimitSignBlockEntity::new, JRMBlocks.directionalSpeedLimitSign).build(null);
         JRMBlockEntities.setDirectionalSpeedLimitSign(directionalSpeedLimitType);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, directionalSpeedLimitId, directionalSpeedLimitType);
@@ -74,7 +66,7 @@ public class JRMFabricRegistries {
 
         MenuType<SpeedLimitSignMenu> speedLimitMenu = new MenuType<>(SpeedLimitSignMenu::new, FeatureFlags.VANILLA_SET);
         JRMMenus.setSpeedLimitSign(speedLimitMenu);
-        Registry.register(BuiltInRegistries.MENU, speedLimitId, speedLimitMenu);
+        Registry.register(BuiltInRegistries.MENU, resourceId("speed_limit_sign"), speedLimitMenu);
 
         EntityType<TrainEntity> trainType = EntityType.Builder.of(TrainEntity::new, MobCategory.MISC)
                 .sized(1.4f, 1.1f)
@@ -105,7 +97,6 @@ public class JRMFabricRegistries {
                 .icon(() -> new ItemStack(JRMItems.railNode))
                 .displayItems((params, output) -> {
                     output.accept(JRMItems.railNode);
-                    output.accept(JRMItems.speedLimitSign);
                     output.accept(JRMItems.directionalSpeedLimitSign);
                     output.accept(JRMItems.signalLed1);
                     output.accept(JRMItems.railroadCrossing);

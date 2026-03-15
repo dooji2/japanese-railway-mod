@@ -70,6 +70,7 @@ public class RenderCacheCommon {
                     vertexBuffer.upload(meshData);
                     draws.add(new CachedDraw(entry.getKey(), vertexBuffer));
                 }
+
                 VertexBuffer.unbind();
                 return draws;
             } catch (Throwable throwable) {
@@ -86,6 +87,7 @@ public class RenderCacheCommon {
             for (CaptureBuilder builder : builders.values()) {
                 builder.close();
             }
+
             builders.clear();
         }
     }
@@ -94,6 +96,7 @@ public class RenderCacheCommon {
         if (draws.isEmpty()) {
             return;
         }
+
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         modelView.mul(poseStack.last().pose());
@@ -103,10 +106,10 @@ public class RenderCacheCommon {
             VertexBuffer vertexBuffer = draw.vertexBuffer();
             renderType.setupRenderState();
             vertexBuffer.bind();
-            vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(),
-                    RenderSystem.getShader());
+            vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
             renderType.clearRenderState();
         }
+
         VertexBuffer.unbind();
         modelView.popMatrix();
         RenderSystem.applyModelViewMatrix();

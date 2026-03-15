@@ -47,6 +47,7 @@ public class ObjBlockRenderCache {
         if (model == null || entity == null || poseStack == null || entity.getModelId() == null || entity.getLevel() == null) {
             return false;
         }
+
         Level level = entity.getLevel();
         long nowNanos = System.nanoTime();
         StaticRenderKey cacheKey = new StaticRenderKey(
@@ -63,16 +64,16 @@ public class ObjBlockRenderCache {
                 emissive.hashCode());
         StaticCacheEntry cacheEntry = staticCache.get(cacheKey);
         if (cacheEntry == null) {
-            cacheEntry = buildStaticCache(
-                    model, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, tints, emissive, nowNanos
-            );
+            cacheEntry = buildStaticCache(model, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, tints, emissive, nowNanos);
             if (cacheEntry != null) {
                 staticCache.put(cacheKey, cacheEntry);
             }
         }
+
         if (cacheEntry == null) {
             return false;
         }
+
         cacheEntry.touch(nowNanos);
         drawCached(cacheEntry, poseStack);
         pruneStaticCache(nowNanos);
@@ -96,10 +97,12 @@ public class ObjBlockRenderCache {
             Set<String> emissiveParts = emissive.keySet();
             model.render(capturePose, capture, fullBright, packedOverlay, true, null, emissive, emissiveParts, null, null, null);
         }
+
         List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
         if (draws.isEmpty()) {
             return null;
         }
+
         return new StaticCacheEntry(draws, nowNanos);
     }
 
@@ -111,6 +114,7 @@ public class ObjBlockRenderCache {
         if (nowNanos - lastCachePruneNanos < cachePruneIntervalNanos) {
             return;
         }
+
         lastCachePruneNanos = nowNanos;
         Iterator<Map.Entry<StaticRenderKey, StaticCacheEntry>> iterator = staticCache.entrySet().iterator();
         while (iterator.hasNext()) {

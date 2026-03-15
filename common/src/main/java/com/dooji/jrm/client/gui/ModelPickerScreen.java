@@ -41,8 +41,7 @@ public class ModelPickerScreen extends Screen {
             modelOptions = TrainModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
                     .toList();
-            if (this.minecraft != null && this.minecraft.level != null
-                    && this.minecraft.level.getEntity(payload.trainEntityId()) instanceof TrainEntity train) {
+            if (this.minecraft != null && this.minecraft.level != null && this.minecraft.level.getEntity(payload.trainEntityId()) instanceof TrainEntity train) {
                 activeModelId = train.getTrainType();
             }
         }

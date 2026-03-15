@@ -50,11 +50,10 @@ public class RailSegmentRenderCache {
         if (level == null || origin == null || railSegment == null || railModel == null || railModel.model() == null) {
             return false;
         }
+
         long nowNanos = System.nanoTime();
         double pieceLength = Math.max(0.05, railModel.pieceLength());
-        SegmentKey key = new SegmentKey(level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(),
-                railSegment.startFacing(), railSegment.endFacing(),
-                System.identityHashCode(railModel.model()), Double.doubleToLongBits(pieceLength));
+        SegmentKey key = new SegmentKey(level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(), railSegment.startFacing(), railSegment.endFacing(), System.identityHashCode(railModel.model()), Double.doubleToLongBits(pieceLength));
         SegmentCacheEntry cacheEntry = segmentCache.get(key);
         if (cacheEntry == null) {
             cacheEntry = buildSegmentCache(level, origin, railSegment, railModel, packedOverlay, pieceLength, nowNanos);
@@ -62,9 +61,11 @@ public class RailSegmentRenderCache {
                 segmentCache.put(key, cacheEntry);
             }
         }
+
         if (cacheEntry == null) {
             return false;
         }
+
         cacheEntry.touch(nowNanos);
         drawCachedSegment(cacheEntry, poseStack);
         pruneSegmentCache(nowNanos);
@@ -100,10 +101,12 @@ public class RailSegmentRenderCache {
             renderModel(railModel.model(), railModel.transform(), poseStack, capture, pieceLight, packedOverlay, pieceLength);
             poseStack.popPose();
         }
+
         List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
         if (draws.isEmpty()) {
             return null;
         }
+
         return new SegmentCacheEntry(draws, nowNanos);
     }
 
@@ -115,6 +118,7 @@ public class RailSegmentRenderCache {
         if (nowNanos - lastCachePruneNanos < cachePruneIntervalNanos) {
             return;
         }
+
         lastCachePruneNanos = nowNanos;
         Iterator<Map.Entry<SegmentKey, SegmentCacheEntry>> iterator = segmentCache.entrySet().iterator();
         while (iterator.hasNext()) {

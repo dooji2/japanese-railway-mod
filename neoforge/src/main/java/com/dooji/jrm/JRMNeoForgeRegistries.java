@@ -6,7 +6,6 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
-import com.dooji.jrm.rail.block.SpeedLimitSignBlockEntity;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -39,8 +38,6 @@ public class JRMNeoForgeRegistries {
 
     private static final DeferredHolder<Block, Block> railNodeBlock = blocks.register("rail_node", () -> JRMBlocks.railNode);
     private static final DeferredHolder<Item, Item> railNodeItem = items.register("rail_node", () -> JRMItems.railNode);
-    private static final DeferredHolder<Block, Block> speedLimitSignBlock = blocks.register("speed_limit_sign", () -> JRMBlocks.speedLimitSign);
-    private static final DeferredHolder<Item, Item> speedLimitSignItem = items.register("speed_limit_sign", () -> JRMItems.speedLimitSign);
     private static final DeferredHolder<Block, Block> directionalSpeedLimitSignBlock = blocks.register("speed_limit_sign_directional", () -> JRMBlocks.directionalSpeedLimitSign);
     private static final DeferredHolder<Item, Item> directionalSpeedLimitSignItem = items.register("speed_limit_sign_directional", () -> JRMItems.directionalSpeedLimitSign);
     private static final DeferredHolder<Block, Block> signalLed1Block = blocks.register("signal_led_1", () -> JRMBlocks.signalLed1);
@@ -58,13 +55,6 @@ public class JRMNeoForgeRegistries {
             blockEntities.register("rail_node", () -> {
                 BlockEntityType<RailNodeBlockEntity> type = BlockEntityType.Builder.of(RailNodeBlockEntity::new, JRMBlocks.railNode).build(null);
                 JRMBlockEntities.setRailNode(type);
-                return type;
-            });
-    private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpeedLimitSignBlockEntity>>
-            speedLimitSignEntity =
-            blockEntities.register("speed_limit_sign", () -> {
-                BlockEntityType<SpeedLimitSignBlockEntity> type = BlockEntityType.Builder.of(SpeedLimitSignBlockEntity::new, JRMBlocks.speedLimitSign).build(null);
-                JRMBlockEntities.setSpeedLimitSign(type);
                 return type;
             });
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DirectionalSpeedLimitSignBlockEntity>>
@@ -128,7 +118,6 @@ public class JRMNeoForgeRegistries {
                     .icon(() -> new ItemStack(JRMItems.railNode))
                     .displayItems((params, output) -> {
                         output.accept(JRMItems.railNode);
-                        output.accept(JRMItems.speedLimitSign);
                         output.accept(JRMItems.directionalSpeedLimitSign);
                         output.accept(JRMItems.signalLed1);
                         output.accept(JRMItems.railroadCrossing);

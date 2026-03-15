@@ -10,7 +10,6 @@ import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
-import com.dooji.jrm.client.render.SpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
@@ -55,7 +54,6 @@ public class JRMClient {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(JRMBlockEntities.railNode, RailNodeBlockEntityRenderer::new);
-        event.registerBlockEntityRenderer(JRMBlockEntities.speedLimitSign, SpeedLimitSignBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JRMBlockEntities.directionalSpeedLimitSign, DirectionalSpeedLimitSignBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JRMBlockEntities.objModel, ObjModelBlockEntityRenderer::new);
         event.registerEntityRenderer(JRMEntities.train, TrainEntityRenderer::new);

@@ -7,7 +7,6 @@ import net.minecraft.world.item.Item;
 
 public class JRMItems {
     public static final Item railNode = new BlockItem(JRMBlocks.railNode, new Item.Properties());
-    public static final Item speedLimitSign = new BlockItem(JRMBlocks.speedLimitSign, new Item.Properties());
     public static final Item directionalSpeedLimitSign = new BlockItem(JRMBlocks.directionalSpeedLimitSign, new Item.Properties());
 
     public static final Item signalLed1 = new BlockItem(JRMBlocks.signalLed1, new Item.Properties());

@@ -7,7 +7,6 @@ import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.obj.ObjTrackBeaconBlock;
 import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlock;
-import com.dooji.jrm.rail.block.SpeedLimitSignBlock;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -24,10 +23,6 @@ public class JRMBlocks {
             .sound(SoundType.STONE)
             .noOcclusion());
 
-    public static final Block speedLimitSign = new SpeedLimitSignBlock(BlockBehaviour.Properties.of()
-            .strength(0.5f)
-            .sound(SoundType.METAL)
-            .noOcclusion());
     public static final Block directionalSpeedLimitSign = new DirectionalSpeedLimitSignBlock(BlockBehaviour.Properties.of()
             .strength(0.5f)
             .sound(SoundType.METAL)

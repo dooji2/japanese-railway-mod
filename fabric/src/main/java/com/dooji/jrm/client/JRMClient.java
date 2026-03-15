@@ -10,7 +10,6 @@ import com.dooji.jrm.client.input.TrainDriverInput;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
-import com.dooji.jrm.client.render.SpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
@@ -45,7 +44,6 @@ public class JRMClient implements ClientModInitializer {
 
     private static void registerRenderers() {
         BlockEntityRenderers.register(JRMBlockEntities.railNode, RailNodeBlockEntityRenderer::new);
-        BlockEntityRenderers.register(JRMBlockEntities.speedLimitSign, SpeedLimitSignBlockEntityRenderer::new);
         BlockEntityRenderers.register(JRMBlockEntities.directionalSpeedLimitSign, DirectionalSpeedLimitSignBlockEntityRenderer::new);
         BlockEntityRenderers.register(JRMBlockEntities.objModel, ObjModelBlockEntityRenderer::new);
         EntityRendererRegistry.register(JRMEntities.train, TrainEntityRenderer::new);

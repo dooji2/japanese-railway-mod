@@ -89,9 +89,7 @@ public class ObjRenderer {
             RenderType renderType = resolveRenderType(mesh.texture(), backfaceCulling);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
-            int tint = tints != null && tints.containsKey(mesh.name())
-                    ? tints.get(mesh.name())
-                    : model.materialColor(mesh.material());
+            int tint = tints != null && tints.containsKey(mesh.name()) ? tints.get(mesh.name()) : model.materialColor(mesh.material());
             float red = ((tint >> 16) & 0xFF) / 255.0f;
             float green = ((tint >> 8) & 0xFF) / 255.0f;
             float blue = (tint & 0xFF) / 255.0f;

@@ -1,7 +1,6 @@
 {
   "block.jrm.rail_node": "Rail Arrow",
   "block.jrm.sign_1": "Station Sign (Stand)",
-  "block.jrm.speed_limit_sign": "Speed Limit Sign",
   "block.jrm.speed_limit_sign_directional": "Speed Limit Sign (Directional)",
   "item.jrm.train": "Train",
   "item.jrm.wrench": "Wrench",
