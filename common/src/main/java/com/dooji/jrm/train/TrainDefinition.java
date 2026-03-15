@@ -24,7 +24,8 @@ public record TrainDefinition(
         double brakeEfficiency, double maxBrakeForcePerCarN, BrakeSystemType brakeSystemType, double bcVolumeM3,
         double mrVolumeM3, double applyPortAreaM2, double releasePortAreaM2, double emergencyPortAreaM2,
         double dischargeCoeff, double emergencyBpDropRateKpaPerS, double emergencyBpAbsoluteKpa, double lapDeadbandKpa,
-        TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric
+        TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric, TrainSuspensionConfig suspension,
+        double suspensionPivotY, double suspensionPivotZ
 ) {
     public TrainDefinition {
         if (seats == null) {
@@ -143,6 +144,18 @@ public record TrainDefinition(
             atsPConfig = new TrainAtsPConfig(serviceBrakeDecelKmhPerSec, emergencyBrakeDecelKmhPerSec,
                     30.0, 2.0, 0.8, 45.0,
                     0.2, 0.5, 1.0, 0.0, 8.0, 2.0, 0.5, 0.5, 1.0);
+        }
+
+        if (suspension == null) {
+            suspension = TrainSuspensionConfig.defaults();
+        }
+
+        if (!Double.isFinite(suspensionPivotY)) {
+            suspensionPivotY = bodyHeight * 0.45;
+        }
+
+        if (!Double.isFinite(suspensionPivotZ)) {
+            suspensionPivotZ = 0.0;
         }
     }
 

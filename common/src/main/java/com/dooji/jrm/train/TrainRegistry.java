@@ -45,7 +45,8 @@ public class TrainRegistry {
                 1.0, 0.0, BrakeSystemType.EP_STRAIGHT_AIR, 0.03,
                 0.25, 5.0e-4, 5.0e-4, 1.0e-3,
                 0.7, 50.0, 300.0, 5.0,
-                TrainAtsType.ATS_P, null, null
+                TrainAtsType.ATS_P, null, null, null,
+                0.0, 0.0
         ));
     }
 

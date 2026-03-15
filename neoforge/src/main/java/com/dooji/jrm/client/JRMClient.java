@@ -46,6 +46,7 @@ public class JRMClient {
             Minecraft client = Minecraft.getInstance();
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
+            TrainCameraHandler.onClientTick(client);
         });
 
         event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(JRMBlocks.railNode, RenderType.cutout()));

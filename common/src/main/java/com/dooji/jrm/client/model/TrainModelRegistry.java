@@ -14,11 +14,11 @@ import com.dooji.jrm.train.TrainMotorEntry;
 import com.dooji.jrm.train.TrainMotorTable;
 import com.dooji.jrm.train.TrainMoveConfig;
 import com.dooji.jrm.train.TrainRegistry;
+import com.dooji.jrm.train.TrainSuspensionConfig;
 import com.dooji.jrm.train.door.TrainDoorAxis;
 import com.dooji.jrm.train.door.TrainDoorConfig;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
-import com.dooji.jrm.train.format.json.JsonTrainFormat;
 import com.dooji.jrm.train.format.openbve.TrainDatDefinition;
 import com.dooji.jrm.train.format.openbve.TrainDatParser;
 import com.dooji.jrm.train.safety.ats.TrainAtsPConfig;
@@ -253,6 +253,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     TrainBrakeCylinderConfig brakeCylinder = parseBrakeCylinder(trainObject, fallback.brakeCylinder());
                     TrainMotorTable motorTable = parseMotorTable(trainObject, trainDatDefinition != null ? trainDatDefinition.motorTable() : fallback.motorTable());
                     List<TrainAccelCurve> accelCurves = parseAccelCurves(trainObject, trainDatDefinition != null && !trainDatDefinition.accelCurves().isEmpty() ? trainDatDefinition.accelCurves() : fallback.accelCurves());
+                    TrainSuspensionConfig suspension = parseSuspension(trainObject, fallback.suspension());
                     List<TrainSeatDefinition> seats = parseSeats(trainObject);
                     TrainDoorConfig doors = parseDoors(trainObject, body);
                     List<String> interiorLights = parseInteriorLights(trainObject, body);
@@ -380,7 +381,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             brakeEfficiency, maxBrakeForcePerCarN, brakeSystemType, bcVolumeM3,
                             mrVolumeM3, applyPortAreaM2, releasePortAreaM2, emergencyPortAreaM2,
                             dischargeCoeff, emergencyBpDropRateKpaPerS, emergencyBpAbsoluteKpa, lapDeadbandKpa,
-                            atsType, atsPConfig, trainElectricConfig
+                            atsType, atsPConfig, trainElectricConfig, suspension,
+                            fallback.suspensionPivotY(), fallback.suspensionPivotZ()
                     );
 
                     TrainRegistry.register(trainModelId, trainDefinition);
@@ -516,6 +518,28 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         double mainReservoirMaxKpa = GsonHelper.getAsDouble(pressureObject, "mainReservoirMaxKpa", fallback.mainReservoirMaxKpa());
         double brakePipeNormalKpa = GsonHelper.getAsDouble(pressureObject, "brakePipeNormalKpa", fallback.brakePipeNormalKpa());
         return new TrainPressureConfig(serviceMaxKpa, emergencyMaxKpa, mainReservoirMinKpa, mainReservoirMaxKpa, brakePipeNormalKpa);
+    }
+
+    private static TrainSuspensionConfig parseSuspension(JsonObject train, TrainSuspensionConfig fallback) {
+        TrainSuspensionConfig defaults = fallback != null ? fallback : TrainSuspensionConfig.defaults();
+        if (!train.has("suspension") || !train.get("suspension").isJsonObject()) {
+            return defaults;
+        }
+
+        JsonObject suspensionObject = train.getAsJsonObject("suspension");
+        return new TrainSuspensionConfig(
+                GsonHelper.getAsDouble(suspensionObject, "motionScale", defaults.motionScale()),
+                GsonHelper.getAsDouble(suspensionObject, "dampingScale", defaults.dampingScale()),
+                GsonHelper.getAsDouble(suspensionObject, "rollResponse", defaults.rollResponse()),
+                GsonHelper.getAsDouble(suspensionObject, "pitchResponse", defaults.pitchResponse()),
+                GsonHelper.getAsDouble(suspensionObject, "swayResponse", defaults.swayResponse()),
+                GsonHelper.getAsDouble(suspensionObject, "heaveResponse", defaults.heaveResponse()),
+                GsonHelper.getAsDouble(suspensionObject, "huntingStartKmh", defaults.huntingStartKmh()),
+                GsonHelper.getAsDouble(suspensionObject, "huntingFullKmh", defaults.huntingFullKmh()),
+                GsonHelper.getAsDouble(suspensionObject, "huntingStrength", defaults.huntingStrength()),
+                GsonHelper.getAsDouble(suspensionObject, "comfortSoftLimitScale", defaults.comfortSoftLimitScale()),
+                GsonHelper.getAsDouble(suspensionObject, "responsiveness", defaults.responsiveness())
+        );
     }
 
     private static TrainMoveConfig parseMove(JsonObject train, TrainMoveConfig fallback) {

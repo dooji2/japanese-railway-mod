@@ -245,13 +245,6 @@ public class TrainSeatEntity extends Entity {
         return true;
     }
 
-    private static Vec3 rotateOffset(Vec3 offset, float yawDeg, float pitchDeg) {
-        float yawRad = -yawDeg * Mth.DEG_TO_RAD;
-        float pitchRad = pitchDeg * Mth.DEG_TO_RAD;
-        Vec3 rotated = offset.xRot(pitchRad);
-        return rotated.yRot(yawRad);
-    }
-
     private boolean updateFromBogiesClient() {
         TrainEntity train = getTrain();
         if (train == null || train.level() == null) {
@@ -289,12 +282,51 @@ public class TrainSeatEntity extends Entity {
 
     private void applySeatPoseFromTrain(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees) {
         TrainDefinition trainDefinition = train.getDefinition();
-        Vec3 baseOffset = new Vec3(0.0, train.getRailHeight() + trainDefinition.bogieOffsetY(), 0.0);
-        Vec3 rotatedOffset = rotateOffset(baseOffset.add(getSyncedOffset()), yawDegrees, pitchDegrees);
-        Vec3 seatPosition = referencePosition.add(rotatedOffset);
+
+        float roll = train.getBodyRoll(1.0f);
+        float extraPitch = train.getBodyPitch(1.0f);
+        float heave = train.getBodyHeave(1.0f);
+        float sway = train.getBodySway(1.0f);
+        float huntYaw = train.getBodyHuntYaw(1.0f);
+
+        double pivotY = trainDefinition.suspensionPivotY();
+        double pivotZ = trainDefinition.suspensionPivotZ();
+
+        double bodyBaseY = train.getRailHeight() + trainDefinition.bogieOffsetY();
+        Vec3 localSeatOffset = getSyncedOffset();
+        Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
+        Vec3 relToPivot = localSeatOffset.subtract(pivot);
+        Vec3 rotatedRel = relToPivot.zRot(roll).xRot(extraPitch).yRot(huntYaw);
+        Vec3 suspendedLocal = pivot.add(rotatedRel).add(sway, heave, 0.0).add(0.0, bodyBaseY, 0.0);
+        Vec3 worldOffset = rotateOffset(suspendedLocal, yawDegrees, pitchDegrees, 0.0f);
+
+        Vec3 seatPosition = referencePosition.add(worldOffset);
         setPos(seatPosition.x, seatPosition.y, seatPosition.z);
-        setYRot(yawDegrees);
-        setXRot(pitchDegrees);
+        
+        setYRot(yawDegrees + (float) (huntYaw * Mth.RAD_TO_DEG));
+        setXRot(pitchDegrees + (float) (extraPitch * Mth.RAD_TO_DEG));
+    }
+
+    private Vec3 rotateOffset(Vec3 offset, float yawDegrees, float pitchDegrees, float rollDegrees) {
+        float yawRad = -yawDegrees * Mth.DEG_TO_RAD;
+        float pitchRad = -pitchDegrees * Mth.DEG_TO_RAD;
+        float rollRad = rollDegrees * Mth.DEG_TO_RAD;
+
+        double rx = offset.x * Math.cos(rollRad) - offset.y * Math.sin(rollRad);
+        double ry = offset.x * Math.sin(rollRad) + offset.y * Math.cos(rollRad);
+        double rz = offset.z;
+        Vec3 rolled = new Vec3(rx, ry, rz);
+
+        double px = rolled.x;
+        double py = rolled.y * Math.cos(pitchRad) - rolled.z * Math.sin(pitchRad);
+        double pz = rolled.y * Math.sin(pitchRad) + rolled.z * Math.cos(pitchRad);
+        Vec3 pitched = new Vec3(px, py, pz);
+
+        double yx = pitched.x * Math.cos(yawRad) + pitched.z * Math.sin(yawRad);
+        double yy = pitched.y;
+        double yz = -pitched.x * Math.sin(yawRad) + pitched.z * Math.cos(yawRad);
+        
+        return new Vec3(yx, yy, yz);
     }
 
     private Vec3 getSyncedOffset() {

@@ -254,8 +254,8 @@ public class ScriptExecution {
         vars.put("door_right_target", train.isDoorRightTargetOpen() ? 1.0 : 0.0);
 
         long gameTime = train.level().getGameTime();
-        double timeSec = (gameTime + partialTicks) / 20.0;
-        vars.put("time_sec", timeSec);
+        double rawTime = (double)gameTime + (double)partialTicks;
+        vars.put("time_sec", rawTime / 20.0);
 
         ScriptState state = states.computeIfAbsent(train, key -> new ScriptState(gameTime));
         long deltaTicks = gameTime - state.lastGameTime;

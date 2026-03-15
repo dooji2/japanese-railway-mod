@@ -90,6 +90,24 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         poseStack.translate(0.0, railHeight + trainDefinition.bogieOffsetY(), 0.0);
 
+        float heave = entity.getBodyHeave(partialTicks);
+        float roll = entity.getBodyRoll(partialTicks);
+        float extraPitch = entity.getBodyPitch(partialTicks);
+        float sway = entity.getBodySway(partialTicks);
+        float huntYaw = entity.getBodyHuntYaw(partialTicks);
+
+        double pivotY = trainDefinition.suspensionPivotY();
+        double pivotZ = trainDefinition.suspensionPivotZ();
+
+        poseStack.translate(sway, heave, pivotZ);
+        poseStack.translate(0.0, pivotY, 0.0);
+
+        poseStack.mulPose(Axis.ZP.rotationDegrees(roll * Mth.RAD_TO_DEG));
+        poseStack.mulPose(Axis.XP.rotationDegrees(extraPitch * Mth.RAD_TO_DEG));
+        poseStack.mulPose(Axis.YP.rotationDegrees(huntYaw * Mth.RAD_TO_DEG));
+        
+        poseStack.translate(0.0, -pivotY, -pivotZ);
+
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(entity.getTrainType());
         if (model != null && model.body() != null) {
             Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, trainDefinition, model.body(), partialTicks);

@@ -1,5 +1,6 @@
 package com.dooji.jrm.mixin;
 
+import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -30,6 +31,14 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
         float seatPitch = Mth.lerp(partialTicks, seat.xRotO, seat.getXRot());
         if (Math.abs(seatPitch) > 1.0e-3f) {
             poseStack.mulPose(Axis.XP.rotationDegrees(seatPitch));
+        }
+
+        TrainEntity train = seat.getTrain();
+        if (train != null) {
+            float roll = train.getBodyRoll(partialTicks);
+            if (Math.abs(roll) > 1.0e-5f) {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(roll * Mth.RAD_TO_DEG));
+            }
         }
     }
 }

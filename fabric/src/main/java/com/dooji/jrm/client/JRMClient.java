@@ -67,6 +67,7 @@ public class JRMClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
+            TrainCameraHandler.onClientTick(client);
         });
     }
 

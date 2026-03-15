@@ -36,6 +36,13 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Boolean> dataAtsPEmergencyActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataInteriorLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<String> dataTrainType = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.STRING);
+    public static final EntityDataAccessor<Float> dataBodyRoll = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataBodyPitch = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataBodyHeave = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataBodySway = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataBodyHuntYaw = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataLongAccel = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataLongJerk = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
 
     public static void init() {
     }
@@ -70,5 +77,12 @@ public class TrainEntityDataKeys {
         builder.define(dataAtsPEmergencyActive, false);
         builder.define(dataInteriorLights, true);
         builder.define(dataTrainType, TrainRegistry.defaultId.toString());
+        builder.define(dataBodyRoll, 0.0f);
+        builder.define(dataBodyPitch, 0.0f);
+        builder.define(dataBodyHeave, 0.0f);
+        builder.define(dataBodySway, 0.0f);
+        builder.define(dataBodyHuntYaw, 0.0f);
+        builder.define(dataLongAccel, 0.0f);
+        builder.define(dataLongJerk, 0.0f);
     }
 }

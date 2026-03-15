@@ -70,6 +70,7 @@ public class TrainRuntimeProfile {
         tag.putDouble("EmergencyBpAbsoluteKpa", trainDefinition.emergencyBpAbsoluteKpa());
         tag.putDouble("LapDeadbandKpa", trainDefinition.lapDeadbandKpa());
         tag.putString("AtsType", trainDefinition.atsType().name());
+        tag.put("Suspension", saveSuspension(trainDefinition.suspension()));
 
         if (trainDefinition.atsPConfig() != null) {
             tag.put("AtsPConfig", saveAtsPConfig(trainDefinition.atsPConfig()));
@@ -78,6 +79,9 @@ public class TrainRuntimeProfile {
         if (trainDefinition.electric() != null) {
             tag.put("Electric", saveElectric(trainDefinition.electric()));
         }
+
+        tag.putDouble("SuspensionPivotY", trainDefinition.suspensionPivotY());
+        tag.putDouble("SuspensionPivotZ", trainDefinition.suspensionPivotZ());
 
         return tag;
     }
@@ -118,6 +122,9 @@ public class TrainRuntimeProfile {
         TrainElectricConfig electric = tag.contains("Electric", Tag.TAG_COMPOUND)
                 ? loadElectric(tag.getCompound("Electric"), fallback.electric())
                 : fallback.electric();
+        TrainSuspensionConfig suspension = tag.contains("Suspension", Tag.TAG_COMPOUND)
+                ? loadSuspension(tag.getCompound("Suspension"), fallback.suspension())
+                : fallback.suspension();
 
         BrakeSystemType brakeSystemType = fallback.brakeSystemType();
         if (tag.contains("BrakeSystemType")) {
@@ -184,7 +191,43 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "LapDeadbandKpa", fallback.lapDeadbandKpa()),
                 atsType,
                 atsPConfig,
-                electric
+                electric,
+                suspension,
+                readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
+                readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ())
+        );
+    }
+
+    private static CompoundTag saveSuspension(TrainSuspensionConfig suspension) {
+        CompoundTag tag = new CompoundTag();
+        tag.putDouble("MotionScale", suspension.motionScale());
+        tag.putDouble("DampingScale", suspension.dampingScale());
+        tag.putDouble("RollResponse", suspension.rollResponse());
+        tag.putDouble("PitchResponse", suspension.pitchResponse());
+        tag.putDouble("SwayResponse", suspension.swayResponse());
+        tag.putDouble("HeaveResponse", suspension.heaveResponse());
+        tag.putDouble("HuntingStartKmh", suspension.huntingStartKmh());
+        tag.putDouble("HuntingFullKmh", suspension.huntingFullKmh());
+        tag.putDouble("HuntingStrength", suspension.huntingStrength());
+        tag.putDouble("ComfortSoftLimitScale", suspension.comfortSoftLimitScale());
+        tag.putDouble("Responsiveness", suspension.responsiveness());
+        return tag;
+    }
+
+    private static TrainSuspensionConfig loadSuspension(CompoundTag tag, TrainSuspensionConfig fallback) {
+        TrainSuspensionConfig defaults = fallback != null ? fallback : TrainSuspensionConfig.defaults();
+        return new TrainSuspensionConfig(
+                readDouble(tag, "MotionScale", defaults.motionScale()),
+                readDouble(tag, "DampingScale", defaults.dampingScale()),
+                readDouble(tag, "RollResponse", defaults.rollResponse()),
+                readDouble(tag, "PitchResponse", defaults.pitchResponse()),
+                readDouble(tag, "SwayResponse", defaults.swayResponse()),
+                readDouble(tag, "HeaveResponse", defaults.heaveResponse()),
+                readDouble(tag, "HuntingStartKmh", defaults.huntingStartKmh()),
+                readDouble(tag, "HuntingFullKmh", defaults.huntingFullKmh()),
+                readDouble(tag, "HuntingStrength", defaults.huntingStrength()),
+                readDouble(tag, "ComfortSoftLimitScale", defaults.comfortSoftLimitScale()),
+                readDouble(tag, "Responsiveness", defaults.responsiveness())
         );
     }
 

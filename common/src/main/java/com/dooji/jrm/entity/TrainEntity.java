@@ -1,5 +1,6 @@
 package com.dooji.jrm.entity;
 
+import com.dooji.jrm.train.physics.TrainSuspensionSystem;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailAnchor;
@@ -133,6 +134,28 @@ public class TrainEntity extends Entity {
     private double lastSpeedSample;
     private double currentAccelKmhPerSec;
     private double motorAccelKmhPerSec;
+    private double lastAccelMs2;
+    private double currentJerkMs3;
+    private double lastTravelSpeedMs;
+    private double lastLateralAccelMs2;
+    private double lastCurvaturePerMeter;
+    private double lastSlopeRadians;
+    private final TrainSuspensionSystem suspension = new TrainSuspensionSystem();
+    
+    private float bodyRollPrev;
+    private float bodyRollNow;
+    private float bodyPitchPrev;
+    private float bodyPitchNow;
+    private float bodyHeavePrev;
+    private float bodyHeaveNow;
+    private float bodySwayPrev;
+    private float bodySwayNow;
+    private float bodyHuntYawPrev;
+    private float bodyHuntYawNow;
+    private float longAccelPrev;
+    private float longAccelNow;
+    private float longJerkPrev;
+    private float longJerkNow;
 
     private int currentSpeedLimit;
     private int atsState;
@@ -212,6 +235,20 @@ public class TrainEntity extends Entity {
         this.setLineCurrentA(0.0);
         this.lastSpeedSample = 0.0;
         this.currentAccelKmhPerSec = 0.0;
+        this.lastAccelMs2 = 0.0;
+        this.currentJerkMs3 = 0.0;
+        this.lastTravelSpeedMs = 0.0;
+        this.lastLateralAccelMs2 = 0.0;
+        this.lastCurvaturePerMeter = 0.0;
+        this.lastSlopeRadians = 0.0;
+        this.suspension.reset();
+        this.entityData.set(TrainEntityDataKeys.dataBodyRoll, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataBodyPitch, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataBodyHeave, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataBodySway, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataBodyHuntYaw, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataLongAccel, 0.0f);
+        this.entityData.set(TrainEntityDataKeys.dataLongJerk, 0.0f);
     }
 
     @Override
@@ -235,6 +272,22 @@ public class TrainEntity extends Entity {
         tickDoors();
 
         if (level().isClientSide) {
+            bodyRollPrev = bodyRollNow;
+            bodyPitchPrev = bodyPitchNow;
+            bodyHeavePrev = bodyHeaveNow;
+            bodySwayPrev = bodySwayNow;
+            bodyHuntYawPrev = bodyHuntYawNow;
+            longAccelPrev = longAccelNow;
+            longJerkPrev = longJerkNow;
+
+            bodyRollNow = entityData.get(TrainEntityDataKeys.dataBodyRoll);
+            bodyPitchNow = entityData.get(TrainEntityDataKeys.dataBodyPitch);
+            bodyHeaveNow = entityData.get(TrainEntityDataKeys.dataBodyHeave);
+            bodySwayNow = entityData.get(TrainEntityDataKeys.dataBodySway);
+            bodyHuntYawNow = entityData.get(TrainEntityDataKeys.dataBodyHuntYaw);
+            longAccelNow = entityData.get(TrainEntityDataKeys.dataLongAccel);
+            longJerkNow = entityData.get(TrainEntityDataKeys.dataLongJerk);
+
             double speedNow = getSpeed();
             currentAccelKmhPerSec = (speedNow - lastSpeedSample) * 72.0 * 20.0;
             lastSpeedSample = speedNow;
@@ -303,8 +356,90 @@ public class TrainEntity extends Entity {
 
         updateFromBogies(front, rear);
         tickSeatSpawn();
+        updateSuspension(front, rear);
+        
         currentAccelKmhPerSec = (speed - lastSpeedSample) * 72.0 * 20.0;
         lastSpeedSample = speed;
+    }
+
+    private void updateSuspension(TrainBogieEntity front, TrainBogieEntity rear) {
+        double deltaTimeSeconds = 0.05;
+        Vec3 bodyForward = front.position().subtract(rear.position());
+        if (bodyForward.lengthSqr() <= 1.0e-9) {
+            return;
+        }
+
+        bodyForward = bodyForward.normalize();
+        Vec3 travelTangent = front.getTangent().add(rear.getTangent());
+        if (travelTangent.lengthSqr() <= 1.0e-9) {
+            travelTangent = front.getTangent();
+        }
+
+        travelTangent = travelTangent.normalize();
+        int directionSign = bodyForward.dot(travelTangent) >= 0.0 ? 1 : -1;
+
+        double speedMetersPerSecond = speed * 20.0;
+        double speedKmh = speed * 72.0;
+        double travelSpeedMetersPerSecond = speedMetersPerSecond * directionSign;
+
+        double accelRaw = (travelSpeedMetersPerSecond - lastTravelSpeedMs) / deltaTimeSeconds;
+        lastTravelSpeedMs = travelSpeedMetersPerSecond;
+        double accelMetersPerSecondSquared = Mth.clamp(accelRaw, -2.4, 1.8);
+        double jerkRaw = (accelMetersPerSecondSquared - lastAccelMs2) / deltaTimeSeconds;
+        double jerkLimited = Mth.clamp(jerkRaw, -3.5, 3.5);
+        currentJerkMs3 = Mth.lerp(0.18, currentJerkMs3, jerkLimited);
+        lastAccelMs2 = accelMetersPerSecondSquared;
+
+        double curvature = 0.0;
+        double bogieSpacing = front.position().distanceTo(rear.position());
+        if (bogieSpacing > 1.0) {
+            Vec3 frontTangent = front.getTangent();
+            Vec3 rearTangent = rear.getTangent();
+            double frontYawRadians = Math.atan2(frontTangent.x, frontTangent.z);
+            double rearYawRadians = Math.atan2(rearTangent.x, rearTangent.z);
+            double deltaYaw = Mth.wrapDegrees(Mth.RAD_TO_DEG * (frontYawRadians - rearYawRadians)) * Mth.DEG_TO_RAD;
+            curvature = deltaYaw / bogieSpacing;
+        }
+
+        curvature *= directionSign;
+        double lateralAccel = speedMetersPerSecond * speedMetersPerSecond * curvature;
+        double lateralAccelRateRaw = (lateralAccel - lastLateralAccelMs2) / deltaTimeSeconds;
+        double lateralAccelRate = Mth.clamp(lateralAccelRateRaw, -6.0, 6.0);
+        lastLateralAccelMs2 = lateralAccel;
+
+        Vec3 frontTangent = front.getTangent();
+        Vec3 rearTangent = rear.getTangent();
+        double frontSlopeRadians = Math.atan2(frontTangent.y, frontTangent.horizontalDistance());
+        double rearSlopeRadians = Math.atan2(rearTangent.y, rearTangent.horizontalDistance());
+        double trackSlopeRadians = (frontSlopeRadians + rearSlopeRadians) * 0.5;
+        double slopeRateRaw = (trackSlopeRadians - lastSlopeRadians) / deltaTimeSeconds;
+        double slopeRate = Mth.clamp(slopeRateRaw, -0.40, 0.40);
+        lastSlopeRadians = trackSlopeRadians;
+
+        double curvatureRateRaw = (curvature - lastCurvaturePerMeter) / deltaTimeSeconds;
+        double curvatureRate = Mth.clamp(curvatureRateRaw, -0.50, 0.50);
+        lastCurvaturePerMeter = curvature;
+
+        double geometryExcitation = curvatureRate * 0.70 + slopeRate * 0.90;
+        geometryExcitation = Mth.clamp(geometryExcitation, -0.35, 0.35);
+
+        if (Math.abs(speedKmh) < 0.5 && Math.abs(accelMetersPerSecondSquared) < 0.08) {
+            accelMetersPerSecondSquared = 0.0;
+            currentJerkMs3 = Mth.lerp(0.30, currentJerkMs3, 0.0);
+            lateralAccelRate = Mth.lerp(0.30, lateralAccelRate, 0.0);
+        }
+
+        suspension.tick(speedKmh, accelMetersPerSecondSquared, lateralAccel, geometryExcitation, lateralAccelRate, deltaTimeSeconds, getDefinition().suspension());
+
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataBodyRoll, (float) suspension.getRollDisplacement());
+            entityData.set(TrainEntityDataKeys.dataBodyPitch, (float) suspension.getPitchDisplacement());
+            entityData.set(TrainEntityDataKeys.dataBodyHeave, (float) suspension.getHeaveDisplacement());
+            entityData.set(TrainEntityDataKeys.dataBodySway, (float) suspension.getSwayDisplacement());
+            entityData.set(TrainEntityDataKeys.dataBodyHuntYaw, (float) suspension.getHuntYawDisplacement());
+            entityData.set(TrainEntityDataKeys.dataLongAccel, (float) accelMetersPerSecondSquared);
+            entityData.set(TrainEntityDataKeys.dataLongJerk, (float) currentJerkMs3);
+        }
     }
 
     private void updateSpeedWithConsist(TrainConsist consist) {
@@ -499,6 +634,61 @@ public class TrainEntity extends Entity {
     public EntityDimensions getDimensions(Pose pose) {
         TrainDefinition trainDefinition = getDefinition();
         return EntityDimensions.scalable(trainDefinition.bogieWidth(), trainDefinition.bogieHeight());
+    }
+
+    public float getBodyRoll(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataBodyRoll);
+        }
+        return Mth.lerp(partialTicks, bodyRollPrev, bodyRollNow);
+    }
+
+    public float getBodyPitch(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataBodyPitch);
+        }
+
+        return Mth.lerp(partialTicks, bodyPitchPrev, bodyPitchNow);
+    }
+
+    public float getBodyHeave(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataBodyHeave);
+        }
+
+        return Mth.lerp(partialTicks, bodyHeavePrev, bodyHeaveNow);
+    }
+
+    public float getBodySway(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataBodySway);
+        }
+
+        return Mth.lerp(partialTicks, bodySwayPrev, bodySwayNow);
+    }
+
+    public float getBodyHuntYaw(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataBodyHuntYaw);
+        }
+
+        return Mth.lerp(partialTicks, bodyHuntYawPrev, bodyHuntYawNow);
+    }
+
+    public float getLongAccel(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataLongAccel);
+        }
+
+        return Mth.lerp(partialTicks, longAccelPrev, longAccelNow);
+    }
+
+    public float getLongJerk(float partialTicks) {
+        if (level() == null || !level().isClientSide) {
+            return entityData.get(TrainEntityDataKeys.dataLongJerk);
+        }
+        
+        return Mth.lerp(partialTicks, longJerkPrev, longJerkNow);
     }
 
     @Override
@@ -1750,5 +1940,13 @@ public class TrainEntity extends Entity {
         }
 
         return InteractionResult.PASS;
+    }
+
+    public double getMotorAccelMs2() {
+        return motorAccelKmhPerSec / 3.6;
+    }
+
+    public double getAccelMs2() {
+        return lastAccelMs2;
     }
 }
