@@ -9,6 +9,7 @@ import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.gui.GuiGraphics;
@@ -172,12 +173,20 @@ public class ModelPickerScreen extends Screen {
             Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight));
         } else {
             CompoundTag runtimeProfile = null;
-            if (this.minecraft != null && this.minecraft.level != null && this.minecraft.level.getEntity(payload.trainEntityId()) instanceof TrainEntity train) {
-                TrainDefinition trainDefinition = train.getDefinition();
-                runtimeProfile = TrainRuntimeProfile.save(trainDefinition);
+            double couplerFrontOffset = Double.NaN;
+            double couplerRearOffset = Double.NaN;
+            TrainDefinition selectedDefinition = activeModelId != null ? TrainRegistry.get(activeModelId) : null;
+            if (selectedDefinition == null && this.minecraft != null && this.minecraft.level != null && this.minecraft.level.getEntity(payload.trainEntityId()) instanceof TrainEntity train) {
+                selectedDefinition = train.getDefinition();
             }
 
-            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forTrainEntity(payload.trainEntityId(), activeModelId, runtimeProfile));
+            if (selectedDefinition != null) {
+                runtimeProfile = TrainRuntimeProfile.save(selectedDefinition);
+                couplerFrontOffset = selectedDefinition.couplerFrontOffset();
+                couplerRearOffset = selectedDefinition.couplerRearOffset();
+            }
+
+            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forTrainEntity(payload.trainEntityId(), activeModelId, runtimeProfile, couplerFrontOffset, couplerRearOffset));
         }
 
         super.onClose();

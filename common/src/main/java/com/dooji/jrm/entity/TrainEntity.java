@@ -195,6 +195,8 @@ public class TrainEntity extends Entity {
     private float lerpXRot;
     private UUID pendingConsistLead;
     private int pendingConsistIndex = -1;
+    private double couplerFrontOffsetOverride = Double.NaN;
+    private double couplerRearOffsetOverride = Double.NaN;
 
     private double lineCurrentA;
     private double tractionCurrentA;
@@ -892,6 +894,19 @@ public class TrainEntity extends Entity {
 
     public void setRearBogieUuid(UUID bogieUuid) {
         rearBogieUuid = bogieUuid;
+    }
+
+    public void setCouplerOffsets(double couplerFrontOffset, double couplerRearOffset) {
+        couplerFrontOffsetOverride = Double.isFinite(couplerFrontOffset) ? couplerFrontOffset : Double.NaN;
+        couplerRearOffsetOverride = Double.isFinite(couplerRearOffset) ? couplerRearOffset : Double.NaN;
+    }
+
+    public double getCouplerFrontOffsetOverride() {
+        return couplerFrontOffsetOverride;
+    }
+
+    public double getCouplerRearOffsetOverride() {
+        return couplerRearOffsetOverride;
     }
 
     public ResourceLocation getTrainType() {
@@ -1632,7 +1647,9 @@ public class TrainEntity extends Entity {
 
     public Vec3 getCouplerPosition(TrainCouplerEnd couplerEnd) {
         TrainDefinition trainDefinition = getDefinition();
-        double offset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset() : trainDefinition.couplerRearOffset();
+        double definitionOffset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset() : trainDefinition.couplerRearOffset();
+        double overrideOffset = couplerEnd == TrainCouplerEnd.FRONT ? couplerFrontOffsetOverride : couplerRearOffsetOverride;
+        double offset = Double.isFinite(overrideOffset) ? overrideOffset : definitionOffset;
 
         Vec3 railDirection = getRailDirection();
         return position().add(railDirection.scale(offset));

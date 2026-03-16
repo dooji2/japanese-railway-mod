@@ -158,6 +158,7 @@ public class JRMNetworking {
                     }
 
                     train.setTrainType(payload.modelId());
+                    train.setCouplerOffsets(payload.couplerFrontOffset(), payload.couplerRearOffset());
                 }
             }
         });

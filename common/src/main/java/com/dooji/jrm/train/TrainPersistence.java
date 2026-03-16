@@ -102,6 +102,10 @@ public class TrainPersistence {
             }
         }
 
+        double couplerFrontOffsetOverride = tag.contains("CouplerFrontOffsetOverride") ? tag.getDouble("CouplerFrontOffsetOverride") : Double.NaN;
+        double couplerRearOffsetOverride = tag.contains("CouplerRearOffsetOverride") ? tag.getDouble("CouplerRearOffsetOverride") : Double.NaN;
+        train.setCouplerOffsets(couplerFrontOffsetOverride, couplerRearOffsetOverride);
+
         train.data().set(TrainEntityDataKeys.dataTrainType, train.getTrainType().toString());
 
         if (tag.contains("RuntimeProfile", Tag.TAG_COMPOUND)) {
@@ -433,6 +437,14 @@ public class TrainPersistence {
 
         if (train.getTrainType() != null) {
             tag.putString("TrainType", train.getTrainType().toString());
+        }
+
+        if (Double.isFinite(train.getCouplerFrontOffsetOverride())) {
+            tag.putDouble("CouplerFrontOffsetOverride", train.getCouplerFrontOffsetOverride());
+        }
+
+        if (Double.isFinite(train.getCouplerRearOffsetOverride())) {
+            tag.putDouble("CouplerRearOffsetOverride", train.getCouplerRearOffsetOverride());
         }
 
         TrainDefinition runtimeDefinition = train.getRuntimeDefinition();

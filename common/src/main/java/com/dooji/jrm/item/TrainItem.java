@@ -111,6 +111,7 @@ public class TrainItem extends Item {
 
         train.setRuntimeDefinition(trainDefinition);
         train.setTrainType(trainDefinition.id());
+        train.setCouplerOffsets(trainDefinition.couplerFrontOffset(), trainDefinition.couplerRearOffset());
         train.setForwardSign(directionSign);
         train.setRailHeight(railHeight);
         train.setAnchor(railAnchor);
