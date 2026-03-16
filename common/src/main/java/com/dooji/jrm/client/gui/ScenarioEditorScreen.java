@@ -1,0 +1,32 @@
+package com.dooji.jrm.client.gui;
+
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+public class ScenarioEditorScreen extends Screen {
+    public ScenarioEditorScreen() {
+        super(Component.translatable("screen.jrm.scenario_editor"));
+    }
+
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (ScenarioEditorClient.isToggleKey(keyCode, scanCode)) {
+            this.onClose();
+            return true;
+        }
+
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+}

@@ -4,6 +4,7 @@
   "block.jrm.speed_limit_sign_directional": "Speed Limit Sign (Directional)",
   "item.jrm.train": "Train",
   "item.jrm.wrench": "Wrench",
+  "item.jrm.scenario_editor": "Scenario Editor",
   "itemGroup.jrm": "Japanese Railway Mod",
   "key.categories.jrm": "Japanese Railway Mod",
   "key.jrm.train_throttle_up": "Train Throttle Up",
@@ -17,6 +18,7 @@
   "key.jrm.train_ats_ack": "Train ATS Acknowledge",
   "key.jrm.train_interior_lights": "Train Interior Lights",
   "key.jrm.train_take_lead": "Train Take Lead",
+  "key.jrm.scenario_editor_toggle": "Toggle Scenario Editor",
   "message.jrm.coupling.coupler_must_be_end": "Coupler must be at the end of the consist",
   "message.jrm.coupling.canceled": "Coupling canceled",
   "message.jrm.coupling.select_other": "Select another coupler to connect",
@@ -29,5 +31,6 @@
   "screen.jrm.speed_limit_sign.loading": "Loading...",
   "screen.jrm.speed_limit_sign.save": "Save",
   "screen.jrm.speed_limit_sign.cancel": "Cancel",
-  "screen.jrm.speed_limit_sign.speed_label": "Speed (km/h)"
+  "screen.jrm.speed_limit_sign.speed_label": "Speed (km/h)",
+  "screen.jrm.scenario_editor": "Scenario Editor"
 }

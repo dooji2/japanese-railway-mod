@@ -50,6 +50,7 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> sign1Item = items.register("sign_1", () -> JRMItems.sign1);
     private static final DeferredHolder<Item, Item> trainItem = items.register("train", () -> JRMItems.train);
     private static final DeferredHolder<Item, Item> wrenchItem = items.register("wrench", () -> JRMItems.wrench);
+    private static final DeferredHolder<Item, Item> scenarioEditorItem = items.register("scenario_editor", () -> JRMItems.scenarioEditor);
 
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailNodeBlockEntity>> railNodeEntity =
             blockEntities.register("rail_node", () -> {
@@ -125,6 +126,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.sign1);
                         output.accept(JRMItems.train);
                         output.accept(JRMItems.wrench);
+                        output.accept(JRMItems.scenarioEditor);
                     })
                     .build());
 

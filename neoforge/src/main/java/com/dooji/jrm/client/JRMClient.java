@@ -2,6 +2,7 @@ package com.dooji.jrm.client;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
+import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
@@ -42,6 +43,7 @@ public class JRMClient {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(TrainDriverInput::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ScenarioEditorInput::onClientTick);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tickEvent) -> {
             Minecraft client = Minecraft.getInstance();
             TrainSoundManager.onClientTick(client);
@@ -84,5 +86,6 @@ public class JRMClient {
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         TrainDriverInput.register(event);
+        ScenarioEditorInput.register(event);
     }
 }

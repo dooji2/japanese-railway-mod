@@ -1,6 +1,7 @@
 package com.dooji.jrm.client;
 
 import com.dooji.jrm.client.hud.TrainDrivingHud;
+import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
 import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
@@ -57,6 +58,7 @@ public class JRMClient implements ClientModInitializer {
 
     private static void registerInput() {
         TrainDriverInput.register();
+        ScenarioEditorInput.register();
     }
 
     private static void registerHud() {

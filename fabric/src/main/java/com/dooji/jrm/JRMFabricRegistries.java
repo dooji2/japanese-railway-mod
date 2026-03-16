@@ -51,6 +51,7 @@ public class JRMFabricRegistries {
 
         Registry.register(BuiltInRegistries.ITEM, resourceId("train"), JRMItems.train);
         Registry.register(BuiltInRegistries.ITEM, resourceId("wrench"), JRMItems.wrench);
+        Registry.register(BuiltInRegistries.ITEM, resourceId("scenario_editor"), JRMItems.scenarioEditor);
 
         BlockEntityType<RailNodeBlockEntity> railNodeType = BlockEntityType.Builder.of(RailNodeBlockEntity::new, JRMBlocks.railNode).build(null);
         JRMBlockEntities.setRailNode(railNodeType);
@@ -104,6 +105,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.sign1);
                     output.accept(JRMItems.train);
                     output.accept(JRMItems.wrench);
+                    output.accept(JRMItems.scenarioEditor);
                 })
                 .build();
 
