@@ -195,6 +195,7 @@ public class TrainEntity extends Entity {
     private float lerpXRot;
     private UUID pendingConsistLead;
     private int pendingConsistIndex = -1;
+    private int pendingConsistSize = 1;
     private double couplerFrontOffsetOverride = Double.NaN;
     private double couplerRearOffsetOverride = Double.NaN;
 
@@ -304,9 +305,13 @@ public class TrainEntity extends Entity {
         }
 
         if (pendingConsistLead != null) {
-            TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex);
+            boolean rebuilt = TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex, pendingConsistSize);
             pendingConsistLead = null;
             pendingConsistIndex = -1;
+            pendingConsistSize = 1;
+            if (!rebuilt) {
+                return;
+            }
         }
 
         TrainBogieEntity front = findBogie(frontBogieUuid);
@@ -729,9 +734,10 @@ public class TrainEntity extends Entity {
         runtimeDefinition = null;
     }
 
-    public void setPendingConsist(UUID consistLead, int consistIndex) {
+    public void setPendingConsist(UUID consistLead, int consistIndex, int consistSize) {
         pendingConsistLead = consistLead;
         pendingConsistIndex = consistIndex;
+        pendingConsistSize = Math.max(1, consistSize);
     }
 
     public void setTrainType(ResourceLocation trainTypeId) {

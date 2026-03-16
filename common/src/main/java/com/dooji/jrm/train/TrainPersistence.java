@@ -133,7 +133,8 @@ public class TrainPersistence {
         }
 
         if (tag.hasUUID("ConsistLead")) {
-            train.setPendingConsist(tag.getUUID("ConsistLead"), tag.getInt("ConsistIndex"));
+            int consistSize = tag.contains("ConsistSize") ? tag.getInt("ConsistSize") : 1;
+            train.setPendingConsist(tag.getUUID("ConsistLead"), tag.getInt("ConsistIndex"), consistSize);
         }
 
         if (tag.contains("BrakePipeKpa")) {
@@ -469,6 +470,7 @@ public class TrainPersistence {
             if (lead != null && index >= 0) {
                 tag.putUUID("ConsistLead", lead.getUUID());
                 tag.putInt("ConsistIndex", index);
+                tag.putInt("ConsistSize", consist.cars().size());
             }
         }
 

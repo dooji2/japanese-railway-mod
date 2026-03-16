@@ -97,9 +97,9 @@ public class TrainConsistManager {
         return true;
     }
 
-    public static void registerPending(TrainEntity train, UUID leadId, int index) {
+    public static boolean registerPending(TrainEntity train, UUID leadId, int index, int totalCount) {
         if (train == null || leadId == null) {
-            return;
+            return false;
         }
 
         List<PendingCar> pendingCars = pending.computeIfAbsent(leadId, ignored -> new ArrayList<>());
@@ -107,17 +107,17 @@ public class TrainConsistManager {
         for (int i = 0; i < pendingCars.size(); i++) {
             PendingCar pendingCar = pendingCars.get(i);
             if (pendingCar.train == train) {
-                pendingCars.set(i, new PendingCar(train, index));
+                pendingCars.set(i, new PendingCar(train, index, totalCount));
                 updated = true;
                 break;
             }
         }
 
         if (!updated) {
-            pendingCars.add(new PendingCar(train, index));
+            pendingCars.add(new PendingCar(train, index, totalCount));
         }
 
-        rebuildPending(leadId);
+        return rebuildPending(leadId);
     }
 
     private static void register(TrainConsist consist) {
@@ -131,16 +131,16 @@ public class TrainConsistManager {
         }
     }
 
-    private static void rebuildPending(UUID leadId) {
+    private static boolean rebuildPending(UUID leadId) {
         List<PendingCar> pendingCars = pending.get(leadId);
         if (pendingCars == null || pendingCars.isEmpty()) {
-            return;
+            return false;
         }
 
         pendingCars.removeIf(pendingCar -> pendingCar.train == null || pendingCar.train.isRemoved());
         if (pendingCars.isEmpty()) {
             pending.remove(leadId);
-            return;
+            return false;
         }
 
         boolean hasLead = false;
@@ -152,7 +152,16 @@ public class TrainConsistManager {
         }
 
         if (!hasLead) {
-            return;
+            return false;
+        }
+
+        int expectedCount = 1;
+        for (PendingCar pendingCar : pendingCars) {
+            expectedCount = Math.max(expectedCount, pendingCar.totalCount);
+        }
+
+        if (pendingCars.size() < expectedCount) {
+            return false;
         }
 
         pendingCars.sort((firstPendingCar, secondPendingCar) -> {
@@ -173,7 +182,8 @@ public class TrainConsistManager {
 
         TrainConsist consist = new TrainConsist(orderedTrains);
         register(consist);
+        return true;
     }
 
-    private record PendingCar(TrainEntity train, int index) {}
+    private record PendingCar(TrainEntity train, int index, int totalCount) {}
 }
