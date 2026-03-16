@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioEditorPanelsRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -12,6 +13,7 @@ public class ScenarioEditorScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        ScenarioEditorPanelsRenderer.renderInteraction(guiGraphics, mouseX, mouseY, partialTick);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 

@@ -14,6 +14,7 @@ import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
+import com.dooji.jrm.client.scenario.ScenarioEditorPanelsRenderer;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -81,6 +82,9 @@ public class JRMClient {
         event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "train_hud"),
                 (guiGraphics, tickDelta) -> TrainDrivingHud.render(guiGraphics));
+        event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_editor_hud"),
+                ScenarioEditorPanelsRenderer::renderHud);
     }
 
     @SubscribeEvent
