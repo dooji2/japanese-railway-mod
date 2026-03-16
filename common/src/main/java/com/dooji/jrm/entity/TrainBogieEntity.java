@@ -41,6 +41,9 @@ public class TrainBogieEntity extends Entity {
     private static final EntityDataAccessor<Long> syncRailEnd = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Float> syncRailDistance = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> syncRailDirection = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> syncTanX = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> syncTanY = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> syncTanZ = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     
     private RailAnchor railAnchor;
     private RailSegment railSegment;
@@ -78,6 +81,9 @@ public class TrainBogieEntity extends Entity {
         builder.define(syncRailEnd, 0L);
         builder.define(syncRailDistance, -1.0f);
         builder.define(syncRailDirection, 1.0f);
+        builder.define(syncTanX, 0.0f);
+        builder.define(syncTanY, 0.0f);
+        builder.define(syncTanZ, 1.0f);
     }
 
     @Override
@@ -506,7 +512,19 @@ public class TrainBogieEntity extends Entity {
 
         lastTangent = tangent;
         syncRailForClient();
+        syncTangentForClient(lastTangent);
         updateFromVector(sample.position(), lastTangent, lastTangent);
+    }
+
+    private void syncTangentForClient(Vec3 tangent) {
+        if (level().isClientSide) {
+            return;
+        }
+
+        Vec3 normalizedTangent = tangent.lengthSqr() > 1.0e-9 ? tangent.normalize() : new Vec3(0.0, 0.0, 1.0);
+        entityData.set(syncTanX, (float) normalizedTangent.x);
+        entityData.set(syncTanY, (float) normalizedTangent.y);
+        entityData.set(syncTanZ, (float) normalizedTangent.z);
     }
 
     private void syncRailForClient() {
@@ -568,7 +586,12 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
-        Vec3 syncedTangent = sample.tangent();
+        float packetYaw = getYRot();
+        Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
+        if (syncedTangent.lengthSqr() <= 1.0e-9) {
+            syncedTangent = sample.tangent();
+        }
+
         if (syncedTangent.lengthSqr() <= 1e-9) {
             return;
         }
@@ -584,7 +607,8 @@ public class TrainBogieEntity extends Entity {
             tangentZ = 0.0;
         }
 
-        float yaw = (float) (-Math.atan2(tangentX, tangentZ) * Mth.RAD_TO_DEG);
+        float targetYaw = (float) (-Math.atan2(tangentX, tangentZ) * Mth.RAD_TO_DEG);
+        float yaw = packetYaw + Mth.wrapDegrees(targetYaw - packetYaw);
         float pitch = (float) (Math.atan2(syncedTangent.y, Math.sqrt(tangentX * tangentX + tangentZ * tangentZ)) * Mth.RAD_TO_DEG);
         setYRot(yaw);
         setXRot(pitch);
