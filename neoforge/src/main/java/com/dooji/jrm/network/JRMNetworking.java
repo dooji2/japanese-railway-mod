@@ -40,6 +40,7 @@ public class JRMNetworking {
         registrar.playToServer(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreate);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
+        registrar.playToClient(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreateClient);
         registrar.playToClient(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
     }
 
@@ -196,11 +197,15 @@ public class JRMNetworking {
         context.enqueueWork(() -> {
             ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
             markerRegistry.addMarker(payload.marker());
-            ScenarioPlatformMarkersSyncPayload syncPayload = new ScenarioPlatformMarkersSyncPayload(markerRegistry.markers());
+            ScenarioPlatformMarkersCreatePayload createPayload = new ScenarioPlatformMarkersCreatePayload(payload.marker());
             for (ServerPlayer target : player.serverLevel().players()) {
-                PacketDistributor.sendToPlayer(target, syncPayload);
+                PacketDistributor.sendToPlayer(target, createPayload);
             }
         });
+    }
+
+    private static void handleScenarioPlatformMarkersCreateClient(ScenarioPlatformMarkersCreatePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioPlatformMarkerClient.addSyncedMarker(payload.marker()));
     }
 
     private static void handleScenarioPlatformMarkersSyncClient(ScenarioPlatformMarkersSyncPayload payload, IPayloadContext context) {

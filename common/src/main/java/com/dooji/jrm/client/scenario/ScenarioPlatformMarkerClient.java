@@ -431,4 +431,8 @@ public class ScenarioPlatformMarkerClient {
         platformMarkers.clear();
         platformMarkers.addAll(markers);
     }
+
+    public static void addSyncedMarker(PlatformMarker marker) {
+        platformMarkers.add(marker);
+    }
 }

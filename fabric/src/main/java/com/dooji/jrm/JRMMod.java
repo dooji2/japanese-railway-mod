@@ -37,6 +37,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersRequestPayload.TYPE, ScenarioPlatformMarkersRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC);
         JRMNetworking.register();
     }

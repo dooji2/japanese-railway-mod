@@ -35,6 +35,7 @@ public class JRMNetworking {
 
         ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
         ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreateClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
     }
 
@@ -186,11 +187,15 @@ public class JRMNetworking {
             ServerPlayer player = context.player();
             ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
             markerRegistry.addMarker(payload.marker());
-            ScenarioPlatformMarkersSyncPayload syncPayload = new ScenarioPlatformMarkersSyncPayload(markerRegistry.markers());
+            ScenarioPlatformMarkersCreatePayload createPayload = new ScenarioPlatformMarkersCreatePayload(payload.marker());
             for (ServerPlayer target : player.serverLevel().players()) {
-                ServerPlayNetworking.send(target, syncPayload);
+                ServerPlayNetworking.send(target, createPayload);
             }
         });
+    }
+
+    private static void handleScenarioPlatformMarkersCreateClient(ScenarioPlatformMarkersCreatePayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> ScenarioPlatformMarkerClient.addSyncedMarker(payload.marker()));
     }
 
     private static void handleScenarioPlatformMarkersSyncClient(ScenarioPlatformMarkersSyncPayload payload, ClientPlayNetworking.Context context) {
