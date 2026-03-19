@@ -31,4 +31,13 @@ public class ScenarioEditorScreen extends Screen {
 
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (ScenarioEditorPanelsRenderer.mouseClicked((int) mouseX, (int) mouseY, button)) {
+            return true;
+        }
+
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 }

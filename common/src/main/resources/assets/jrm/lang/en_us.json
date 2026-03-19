@@ -32,5 +32,7 @@
   "screen.jrm.speed_limit_sign.save": "Save",
   "screen.jrm.speed_limit_sign.cancel": "Cancel",
   "screen.jrm.speed_limit_sign.speed_label": "Speed (km/h)",
-  "screen.jrm.scenario_editor": "Scenario Editor"
+  "screen.jrm.scenario_editor": "Scenario Editor",
+  "screen.jrm.scenario_editor.tab.trains": "Trains",
+  "screen.jrm.scenario_editor.tab.tracks": "Tracks"
 }
