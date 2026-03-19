@@ -1,4 +1,4 @@
-package com.dooji.jrm.client.scenario;
+package com.dooji.jrm.client.scenario.render;
 
 import java.util.ArrayList;
 import java.util.List;

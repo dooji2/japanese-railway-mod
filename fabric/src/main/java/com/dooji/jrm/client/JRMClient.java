@@ -2,7 +2,7 @@ package com.dooji.jrm.client;
 
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
-import com.dooji.jrm.client.scenario.ScenarioEditorPanelsRenderer;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
 import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;

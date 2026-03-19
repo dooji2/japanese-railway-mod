@@ -1,7 +1,7 @@
 package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
-import com.dooji.jrm.client.scenario.ScenarioEditorPanelsRenderer;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

@@ -14,7 +14,7 @@ import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
-import com.dooji.jrm.client.scenario.ScenarioEditorPanelsRenderer;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.registry.JRMBlocks;
