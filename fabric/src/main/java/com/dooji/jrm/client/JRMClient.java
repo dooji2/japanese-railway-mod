@@ -1,7 +1,9 @@
 package com.dooji.jrm.client;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
@@ -24,11 +26,13 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 
 public class JRMClient implements ClientModInitializer {
@@ -38,6 +42,7 @@ public class JRMClient implements ClientModInitializer {
         registerMenuScreens();
         registerInput();
         registerHud();
+        registerWorldRender();
         registerClientTicks();
         registerReloadListeners();
 
@@ -74,6 +79,17 @@ public class JRMClient implements ClientModInitializer {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
+        });
+    }
+
+    private static void registerWorldRender() {
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            if (context.consumers() == null) {
+                return;
+            }
+
+            RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
+            ScenarioPlatformMarkerClient.render(context.matrixStack(), context.camera().getPosition(), context.consumers().getBuffer(markerRenderType));
         });
     }
 

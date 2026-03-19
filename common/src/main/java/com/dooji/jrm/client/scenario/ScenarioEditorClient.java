@@ -71,15 +71,18 @@ public class ScenarioEditorClient {
                 client.setScreen(null);
             }
             
+            ScenarioPlatformMarkerClient.onClientTick(client);
             return;
         }
+
+        ScenarioPlatformMarkerClient.onClientTick(client);
 
         if (!(client.screen instanceof ScenarioEditorScreen)) {
             return;
         }
     }
 
-    private static boolean isHoldingScenarioEditor(Player player) {
+    public static boolean isHoldingScenarioEditor(Player player) {
         ItemStack mainHand = player.getMainHandItem();
         if (mainHand.is(JRMItems.scenarioEditor)) {
             return true;

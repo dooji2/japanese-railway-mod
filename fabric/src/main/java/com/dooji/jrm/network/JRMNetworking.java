@@ -1,10 +1,12 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
@@ -28,9 +30,12 @@ public class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
         ServerPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerRequest);
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersRequestPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersRequest);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreate);
 
         ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
         ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
     }
 
     public static void sendThrottleDelta(int throttleDelta) {
@@ -166,6 +171,30 @@ public class JRMNetworking {
 
     private static void handleHornClient(TrainHornClientPayload payload, ClientPlayNetworking.Context context) {
         context.client().execute(() -> TrainSoundManager.playHorn(context.client().level, payload.trainId()));
+    }
+
+    private static void handleScenarioPlatformMarkersRequest(ScenarioPlatformMarkersRequestPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
+            ServerPlayNetworking.send(player, new ScenarioPlatformMarkersSyncPayload(markerRegistry.markers()));
+        });
+    }
+
+    private static void handleScenarioPlatformMarkersCreate(ScenarioPlatformMarkersCreatePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
+            markerRegistry.addMarker(payload.marker());
+            ScenarioPlatformMarkersSyncPayload syncPayload = new ScenarioPlatformMarkersSyncPayload(markerRegistry.markers());
+            for (ServerPlayer target : player.serverLevel().players()) {
+                ServerPlayNetworking.send(target, syncPayload);
+            }
+        });
+    }
+
+    private static void handleScenarioPlatformMarkersSyncClient(ScenarioPlatformMarkersSyncPayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> ScenarioPlatformMarkerClient.applySyncedMarkers(payload.markers()));
     }
 
     private static void broadcastHorn(ServerPlayer player) {

@@ -314,7 +314,7 @@ public final class RailGraph {
         return null;
     }
 
-    private static boolean sameSegment(RailSegment a, RailSegment b) {
+    public static boolean sameSegment(RailSegment a, RailSegment b) {
         if (a == null || b == null) {
             return false;
         }

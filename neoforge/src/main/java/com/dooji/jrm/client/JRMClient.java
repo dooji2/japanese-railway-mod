@@ -14,6 +14,7 @@ import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
@@ -23,6 +24,7 @@ import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.registry.JRMMenus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -35,6 +37,7 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -45,6 +48,17 @@ public class JRMClient {
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(TrainDriverInput::onClientTick);
         NeoForge.EVENT_BUS.addListener(ScenarioEditorInput::onClientTick);
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent renderEvent) -> {
+            if (renderEvent.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+                return;
+            }
+
+            Minecraft client = Minecraft.getInstance();
+            BufferSource bufferSource = client.renderBuffers().bufferSource();
+            RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
+            ScenarioPlatformMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType));
+            bufferSource.endBatch(markerRenderType);
+        });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tickEvent) -> {
             Minecraft client = Minecraft.getInstance();
             TrainSoundManager.onClientTick(client);

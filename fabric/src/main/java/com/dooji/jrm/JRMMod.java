@@ -3,6 +3,9 @@ package com.dooji.jrm;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
+import com.dooji.jrm.network.ScenarioPlatformMarkersCreatePayload;
+import com.dooji.jrm.network.ScenarioPlatformMarkersRequestPayload;
+import com.dooji.jrm.network.ScenarioPlatformMarkersSyncPayload;
 import com.dooji.jrm.network.TrainAtsAckPayload;
 import com.dooji.jrm.network.TrainDoorPayload;
 import com.dooji.jrm.network.TrainHornPayload;
@@ -32,6 +35,9 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersRequestPayload.TYPE, ScenarioPlatformMarkersRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC);
         JRMNetworking.register();
     }
 }
