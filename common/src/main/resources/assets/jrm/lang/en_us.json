@@ -34,5 +34,8 @@
   "screen.jrm.speed_limit_sign.speed_label": "Speed (km/h)",
   "screen.jrm.scenario_editor": "Scenario Editor",
   "screen.jrm.scenario_editor.tab.trains": "Trains",
-  "screen.jrm.scenario_editor.tab.tracks": "Tracks"
+  "screen.jrm.scenario_editor.tab.tracks": "Tracks",
+  "screen.jrm.scenario_platform_marker_name": "Platform Marker",
+  "screen.jrm.scenario_platform_marker_name.label": "Display Name",
+  "screen.jrm.scenario_platform_marker_name.delete": "Delete"
 }

@@ -34,6 +34,7 @@ public class ScenarioEditorPanelsRenderer {
 
         PanelTab routeTab = new PanelTab("screen.jrm.scenario_editor.tab.tracks", () -> {});
         routeTab.buttons().add(new PanelButton(0, 123, () -> ScenarioEditorClient.startPlatformMarkerMode(Minecraft.getInstance())));
+        routeTab.buttons().add(new PanelButton(29, 123, () -> ScenarioEditorClient.startPlatformMarkerManageMode(Minecraft.getInstance())));
         main.tabs().add(routeTab);
 
         panels.add(main);

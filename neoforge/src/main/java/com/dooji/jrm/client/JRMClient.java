@@ -56,8 +56,8 @@ public class JRMClient {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
-            ScenarioPlatformMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType));
-            bufferSource.endBatch(markerRenderType);
+            ScenarioPlatformMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
+            bufferSource.endBatch();
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tickEvent) -> {
             Minecraft client = Minecraft.getInstance();

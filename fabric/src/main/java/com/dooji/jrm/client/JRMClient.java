@@ -30,6 +30,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.resources.ResourceLocation;
@@ -84,12 +86,11 @@ public class JRMClient implements ClientModInitializer {
 
     private static void registerWorldRender() {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
-            if (context.consumers() == null) {
-                return;
-            }
-
+            Minecraft client = Minecraft.getInstance();
+            BufferSource bufferSource = client.renderBuffers().bufferSource();
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
-            ScenarioPlatformMarkerClient.render(context.matrixStack(), context.camera().getPosition(), context.consumers().getBuffer(markerRenderType));
+            ScenarioPlatformMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
+            bufferSource.endBatch();
         });
     }
 

@@ -23,6 +23,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
     private static final Map<ResourceKey<Level>, ScenarioPlatformMarkerRegistry> clientRegistryByDimension = new HashMap<>();
 
     private final List<PlatformMarker> markers = new ArrayList<>();
+    private int nextMarkerId = 1;
 
     public static ScenarioPlatformMarkerRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -35,12 +36,56 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
     public void setMarkers(List<PlatformMarker> nextMarkers) {
         markers.clear();
         markers.addAll(nextMarkers);
+        nextMarkerId = 1;
+        for (PlatformMarker marker : markers) {
+            nextMarkerId = Math.max(nextMarkerId, marker.markerId() + 1);
+        }
+        
         setDirty();
     }
 
     public void addMarker(PlatformMarker marker) {
-        markers.add(marker);
+        PlatformMarker normalized = normalizeMarker(marker);
+        markers.add(normalized);
         setDirty();
+    }
+
+    public PlatformMarker addAndReturn(PlatformMarker marker) {
+        PlatformMarker normalized = normalizeMarker(marker);
+        markers.add(normalized);
+        setDirty();
+        return normalized;
+    }
+
+    public boolean renameMarker(int markerId, String displayName) {
+        for (int markerIndex = 0; markerIndex < markers.size(); markerIndex++) {
+            PlatformMarker marker = markers.get(markerIndex);
+            if (marker.markerId() != markerId) {
+                continue;
+            }
+
+            String trimmedName = displayName == null ? "" : displayName.trim();
+            String resolvedName = trimmedName.isEmpty() ? ("Platform" + markerId) : trimmedName;
+            markers.set(markerIndex, new PlatformMarker(marker.markerId(), resolvedName, marker.pathSections(), marker.startPoint(), marker.endPoint()));
+            setDirty();
+            return true;
+        }
+
+        return false;
+    }
+
+    public boolean removeMarker(int markerId) {
+        for (int markerIndex = 0; markerIndex < markers.size(); markerIndex++) {
+            if (markers.get(markerIndex).markerId() != markerId) {
+                continue;
+            }
+
+            markers.remove(markerIndex);
+            setDirty();
+            return true;
+        }
+
+        return false;
     }
 
     public List<PlatformMarker> markers() {
@@ -52,6 +97,8 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         ListTag markerList = new ListTag();
         for (PlatformMarker marker : markers) {
             CompoundTag markerTag = new CompoundTag();
+            markerTag.putInt("MarkerId", marker.markerId());
+            markerTag.putString("DisplayName", marker.displayName());
 
             ListTag sectionList = new ListTag();
             for (PathSection pathSection : marker.pathSections()) {
@@ -85,6 +132,8 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         ListTag markerList = tag.getList("Markers", Tag.TAG_COMPOUND);
         for (int markerIndex = 0; markerIndex < markerList.size(); markerIndex++) {
             CompoundTag markerTag = markerList.getCompound(markerIndex);
+            int markerId = markerTag.getInt("MarkerId");
+            String displayName = markerTag.getString("DisplayName");
 
             List<PathSection> pathSections = new ArrayList<>();
             ListTag sectionList = markerTag.getList("Sections", Tag.TAG_COMPOUND);
@@ -99,10 +148,23 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             CompoundTag endTag = markerTag.getCompound("EndPoint");
             SegmentPoint endPoint = new SegmentPoint(loadRailSegment(endTag), endTag.getDouble("Distance"));
 
-            registry.markers.add(new PlatformMarker(pathSections, startPoint, endPoint));
+            PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, pathSections, startPoint, endPoint);
+            PlatformMarker normalizedMarker = registry.normalizeMarker(loadedMarker);
+            registry.markers.add(normalizedMarker);
+            registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
         }
 
         return registry;
+    }
+
+    private PlatformMarker normalizeMarker(PlatformMarker marker) {
+        int markerId = marker.markerId() > 0 ? marker.markerId() : nextMarkerId++;
+        String displayName = marker.displayName() == null ? "" : marker.displayName().trim();
+        if (displayName.isEmpty()) {
+            displayName = "Platform" + markerId;
+        }
+
+        return new PlatformMarker(markerId, displayName, marker.pathSections(), marker.startPoint(), marker.endPoint());
     }
 
     private static void saveRailSegment(CompoundTag tag, RailSegment railSegment) {
@@ -116,7 +178,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         return new RailSegment(BlockPos.of(tag.getLong("StartPos")), BlockPos.of(tag.getLong("EndPos")), Direction.values()[tag.getInt("StartFacing")], Direction.values()[tag.getInt("EndFacing")]);
     }
 
-    public record PlatformMarker(List<PathSection> pathSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
+    public record PlatformMarker(int markerId, String displayName, List<PathSection> pathSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
     public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}
     public record PathSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong) {}
 }

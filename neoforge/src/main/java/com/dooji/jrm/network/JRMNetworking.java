@@ -38,10 +38,14 @@ public class JRMNetworking {
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
         registrar.playToServer(ScenarioPlatformMarkersRequestPayload.TYPE, ScenarioPlatformMarkersRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersRequest);
         registrar.playToServer(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreate);
+        registrar.playToServer(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRename);
+        registrar.playToServer(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDelete);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
         registrar.playToClient(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreateClient);
         registrar.playToClient(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
+        registrar.playToClient(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
+        registrar.playToClient(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
     }
 
     public static void sendThrottleDelta(int throttleDelta) {
@@ -196,10 +200,37 @@ public class JRMNetworking {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
             ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
-            markerRegistry.addMarker(payload.marker());
-            ScenarioPlatformMarkersCreatePayload createPayload = new ScenarioPlatformMarkersCreatePayload(payload.marker());
+            ScenarioPlatformMarkersCreatePayload createPayload = new ScenarioPlatformMarkersCreatePayload(markerRegistry.addAndReturn(payload.marker()));
             for (ServerPlayer target : player.serverLevel().players()) {
                 PacketDistributor.sendToPlayer(target, createPayload);
+            }
+        });
+    }
+
+    private static void handleScenarioPlatformMarkerRename(ScenarioPlatformMarkerRenamePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
+            if (!markerRegistry.renameMarker(payload.markerId(), payload.displayName())) {
+                return;
+            }
+
+            for (ServerPlayer target : player.serverLevel().players()) {
+                PacketDistributor.sendToPlayer(target, payload);
+            }
+        });
+    }
+
+    private static void handleScenarioPlatformMarkerDelete(ScenarioPlatformMarkerDeletePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
+            if (!markerRegistry.removeMarker(payload.markerId())) {
+                return;
+            }
+
+            for (ServerPlayer target : player.serverLevel().players()) {
+                PacketDistributor.sendToPlayer(target, payload);
             }
         });
     }
@@ -210,6 +241,14 @@ public class JRMNetworking {
 
     private static void handleScenarioPlatformMarkersSyncClient(ScenarioPlatformMarkersSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioPlatformMarkerClient.applySyncedMarkers(payload.markers()));
+    }
+
+    private static void handleScenarioPlatformMarkerRenameClient(ScenarioPlatformMarkerRenamePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioPlatformMarkerClient.updateSyncedMarkerName(payload.markerId(), payload.displayName()));
+    }
+
+    private static void handleScenarioPlatformMarkerDeleteClient(ScenarioPlatformMarkerDeletePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioPlatformMarkerClient.removeSyncedMarker(payload.markerId()));
     }
 
     private static void broadcastHorn(ServerPlayer player) {

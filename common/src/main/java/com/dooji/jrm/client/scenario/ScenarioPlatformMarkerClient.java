@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.scenario;
 
+import com.dooji.jrm.client.gui.ScenarioPlatformMarkerNameScreen;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.network.ScenarioPlatformMarkersCreatePayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersRequestPayload;
@@ -11,12 +12,15 @@ import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PathSection;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.SegmentPoint;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -24,8 +28,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class ScenarioPlatformMarkerClient {
@@ -35,6 +41,7 @@ public class ScenarioPlatformMarkerClient {
     private static RailSegment startRailSegment;
     private static double startDistanceAlong;
     private static List<PathSection> previewPathSections = List.of();
+    private static PlatformMarker hoveredPlatformMarker;
     private static boolean useKeyDown;
     private static final List<RailSegment> raycastSegments = new ArrayList<>();
     private static ResourceKey<Level> raycastDimension;
@@ -43,10 +50,6 @@ public class ScenarioPlatformMarkerClient {
     private static long lastRefreshTick;
 
     public static void onClientTick(Minecraft client) {
-        if (client == null) {
-            return;
-        }
-
         if (client.level != null && client.player != null && ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
             if (markerSyncDimension == null || !markerSyncDimension.equals(client.level.dimension())) {
                 markerSyncDimension = client.level.dimension();
@@ -59,8 +62,9 @@ public class ScenarioPlatformMarkerClient {
         }
 
         boolean mouseDownNow = client.options.keyUse.isDown();
-        if (!ScenarioEditorClient.isPlatformMarkerMode() || client.level == null || client.player == null) {
+        if ((!ScenarioEditorClient.isPlatformMarkerMode() && !ScenarioEditorClient.isPlatformMarkerManageMode()) || client.level == null || client.player == null) {
             clearPreview();
+            hoveredPlatformMarker = null;
             useKeyDown = mouseDownNow;
             return;
         }
@@ -69,24 +73,33 @@ public class ScenarioPlatformMarkerClient {
         Vec3 rayDirection = client.player.getViewVector(1.0F);
         currentRailHit = raycast(client.level, rayOrigin, rayDirection, 48.0, 0.65);
         currentRailPoint = currentRailHit == null ? null : RailGeometry.sampleAtProgress(currentRailHit.railSegment(), currentRailHit.bestProgress());
-        if (startRailSegment != null && currentRailHit != null) {
+
+        if (ScenarioEditorClient.isPlatformMarkerMode() && startRailSegment != null && currentRailHit != null) {
             previewPathSections = buildPathSections(client.level, startRailSegment, startDistanceAlong, currentRailHit.railSegment(), currentRailHit.bestDistanceAlong());
         } else {
             previewPathSections = List.of();
         }
 
-        if (mouseDownNow && !useKeyDown && currentRailHit != null) {
-            handleRightClick(client.level, currentRailHit);
+        if (ScenarioEditorClient.isPlatformMarkerManageMode() && currentRailHit != null) {
+            hoveredPlatformMarker = findHoveredPlatformMarker(currentRailHit);
+        } else {
+            hoveredPlatformMarker = null;
+        }
+
+        if (mouseDownNow && !useKeyDown) {
+            if (ScenarioEditorClient.isPlatformMarkerMode() && currentRailHit != null) {
+                handleRightClick(client.level, currentRailHit);
+            }
+
+            if (ScenarioEditorClient.isPlatformMarkerManageMode() && hoveredPlatformMarker != null) {
+                client.setScreen(new ScenarioPlatformMarkerNameScreen(hoveredPlatformMarker.markerId(), hoveredPlatformMarker.displayName()));
+            }
         }
 
         useKeyDown = mouseDownNow;
     }
 
-    public static void render(PoseStack poseStack, Vec3 cameraPosition, VertexConsumer vertexConsumer) {
-        if (poseStack == null || cameraPosition == null || vertexConsumer == null) {
-            return;
-        }
-
+    public static void render(PoseStack poseStack, Vec3 cameraPosition, VertexConsumer vertexConsumer, MultiBufferSource bufferSource) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
             return;
@@ -109,46 +122,137 @@ public class ScenarioPlatformMarkerClient {
         }
 
         for (PlatformMarker platformMarker : platformMarkers) {
-            double markerHeight = 0.0;
-            for (PathSection pathSection : platformMarker.pathSections()) {
-                markerHeight = Math.max(markerHeight, railSegmentComponentHeight(client.level, pathSection.railSegment()));
+            if (ScenarioEditorClient.isPlatformMarkerManageMode() && hoveredPlatformMarker != null && platformMarker.markerId() == hoveredPlatformMarker.markerId()) {
+                continue;
             }
 
+            double markerHeight = platformMarkerHeight(client.level, platformMarker);
+
             for (PathSection pathSection : platformMarker.pathSections()) {
-                drawPath(vertexConsumer, pose, cameraPosition, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), markerHeight);
+                drawPath(vertexConsumer, pose, cameraPosition, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), markerHeight, 0.06, 1.0f);
             }
 
+            Vec3 startPoint = segmentPointPosition(platformMarker.startPoint());
+            drawCircle(vertexConsumer, pose, cameraPosition, startPoint, markerHeight, 0.36, 1.0f);
+
+            Vec3 endPoint = segmentPointPosition(platformMarker.endPoint());
+            drawCircle(vertexConsumer, pose, cameraPosition, endPoint, markerHeight, 0.36, 1.0f);
+        }
+
+        if (ScenarioEditorClient.isPlatformMarkerManageMode() && hoveredPlatformMarker != null) {
+            double markerHeight = platformMarkerHeight(client.level, hoveredPlatformMarker);
+
+            float pulse = (float) ((Math.sin(client.player.tickCount * 0.25) + 1.0) * 0.5);
+            for (PathSection pathSection : hoveredPlatformMarker.pathSections()) {
+                drawPath(vertexConsumer, pose, cameraPosition, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), markerHeight, 0.06 + 0.04 * pulse, 1.0f);
+            }
+
+            Vec3 startPoint = segmentPointPosition(hoveredPlatformMarker.startPoint());
+            drawCircle(vertexConsumer, pose, cameraPosition, startPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
+
+            Vec3 endPoint = segmentPointPosition(hoveredPlatformMarker.endPoint());
+            drawCircle(vertexConsumer, pose, cameraPosition, endPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
+        }
+
+        if (ScenarioEditorClient.isPlatformMarkerMode()) {
+            if (startRailSegment != null) {
+                RailTrace startTrace = RailTrace.build(startRailSegment, RailTrace.sampleCount(startRailSegment));
+                double startClampedDistance = Math.clamp(startDistanceAlong, 0.0, startTrace.length());
+                Vec3 startPoint = startTrace.sampleAtDistance(startClampedDistance).position();
+                drawCircle(vertexConsumer, pose, cameraPosition, startPoint, previewHeight, 0.36, 1.0f);
+            }
+
+            if (currentRailPoint != null) {
+                drawCircle(vertexConsumer, pose, cameraPosition, currentRailPoint, previewHeight, 0.36, 1.0f);
+            }
+
+            if (startRailSegment != null && !previewPathSections.isEmpty()) {
+                for (PathSection pathSection : previewPathSections) {
+                    drawPath(vertexConsumer, pose, cameraPosition, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), previewHeight, 0.06, 1.0f);
+                }
+            }
+        }
+
+        renderMarkerNames(poseStack, bufferSource);
+    }
+
+    private static void renderMarkerNames(PoseStack poseStack, MultiBufferSource bufferSource) {
+        Minecraft client = Minecraft.getInstance();
+        for (PlatformMarker platformMarker : platformMarkers) {
+            if (platformMarker.displayName().isEmpty()) {
+                continue;
+            }
+
+            Vec3 centerPoint = centerPoint(platformMarker);
+            double markerHeight = platformMarkerHeight(client.level, platformMarker);
+
+            DebugRenderer.renderFloatingText(poseStack, bufferSource, platformMarker.displayName(), centerPoint.x, centerPoint.y + markerHeight + 0.9, centerPoint.z, 0xFFFFFF);
+        }
+    }
+
+    private static Vec3 centerPoint(PlatformMarker platformMarker) {
+        if (platformMarker.pathSections().isEmpty()) {
             RailTrace startTrace = RailTrace.build(platformMarker.startPoint().railSegment(), RailTrace.sampleCount(platformMarker.startPoint().railSegment()));
-            double startClampedDistance = Math.clamp(platformMarker.startPoint().distanceAlong(), 0.0, startTrace.length());
-            Vec3 startPoint = startTrace.sampleAtDistance(startClampedDistance).position();
-            drawCircle(vertexConsumer, pose, cameraPosition, startPoint, markerHeight);
-
             RailTrace endTrace = RailTrace.build(platformMarker.endPoint().railSegment(), RailTrace.sampleCount(platformMarker.endPoint().railSegment()));
-            double endClampedDistance = Math.clamp(platformMarker.endPoint().distanceAlong(), 0.0, endTrace.length());
-            Vec3 endPoint = endTrace.sampleAtDistance(endClampedDistance).position();
-            drawCircle(vertexConsumer, pose, cameraPosition, endPoint, markerHeight);
+            Vec3 startPoint = startTrace.sampleAtDistance(Math.clamp(platformMarker.startPoint().distanceAlong(), 0.0, startTrace.length())).position();
+            Vec3 endPoint = endTrace.sampleAtDistance(Math.clamp(platformMarker.endPoint().distanceAlong(), 0.0, endTrace.length())).position();
+            return startPoint.add(endPoint).scale(0.5);
         }
 
-        if (!ScenarioEditorClient.isPlatformMarkerMode()) {
-            return;
+        double totalLength = 0.0;
+        for (PathSection pathSection : platformMarker.pathSections()) {
+            totalLength += Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
         }
 
-        if (startRailSegment != null) {
-            RailTrace startTrace = RailTrace.build(startRailSegment, RailTrace.sampleCount(startRailSegment));
-            double startClampedDistance = Math.clamp(startDistanceAlong, 0.0, startTrace.length());
-            Vec3 startPoint = startTrace.sampleAtDistance(startClampedDistance).position();
-            drawCircle(vertexConsumer, pose, cameraPosition, startPoint, previewHeight);
+        if (totalLength < 1.0e-6) {
+            PathSection firstSection = platformMarker.pathSections().get(0);
+            RailTrace railTrace = RailTrace.build(firstSection.railSegment(), RailTrace.sampleCount(firstSection.railSegment()));
+            return railTrace.sampleAtDistance(Math.clamp(firstSection.startDistanceAlong(), 0.0, railTrace.length())).position();
         }
 
-        if (currentRailPoint != null) {
-            drawCircle(vertexConsumer, pose, cameraPosition, currentRailPoint, previewHeight);
+        double targetDistance = totalLength * 0.5;
+        double currentDistance = 0.0;
+        for (PathSection pathSection : platformMarker.pathSections()) {
+            double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            if (currentDistance + sectionLength < targetDistance) {
+                currentDistance += sectionLength;
+                continue;
+            }
+
+            double remaining = targetDistance - currentDistance;
+            double direction = Math.signum(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            double sampleDistance = pathSection.startDistanceAlong() + direction * remaining;
+            RailTrace railTrace = RailTrace.build(pathSection.railSegment(), RailTrace.sampleCount(pathSection.railSegment()));
+            return railTrace.sampleAtDistance(Math.clamp(sampleDistance, 0.0, railTrace.length())).position();
         }
 
-        if (startRailSegment != null && !previewPathSections.isEmpty()) {
-            for (PathSection pathSection : previewPathSections) {
-                drawPath(vertexConsumer, pose, cameraPosition, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), previewHeight);
+        PathSection lastSection = platformMarker.pathSections().get(platformMarker.pathSections().size() - 1);
+        RailTrace railTrace = RailTrace.build(lastSection.railSegment(), RailTrace.sampleCount(lastSection.railSegment()));
+        return railTrace.sampleAtDistance(Math.clamp(lastSection.endDistanceAlong(), 0.0, railTrace.length())).position();
+    }
+
+    private static PlatformMarker findHoveredPlatformMarker(RailHit railHit) {
+        Vec3 hoveredRailPoint = RailGeometry.sampleAtProgress(railHit.railSegment(), railHit.bestProgress());
+        PlatformMarker bestMarker = null;
+        double bestDistanceSquared = 0.49;
+        for (PlatformMarker platformMarker : platformMarkers) {
+            for (PathSection pathSection : platformMarker.pathSections()) {
+                RailTrace railTrace = RailTrace.build(pathSection.railSegment(), RailTrace.sampleCount(pathSection.railSegment()));
+                RailHit pathHit = railTrace.nearest(hoveredRailPoint);
+                double minDistance = Math.min(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) - 0.4;
+                double maxDistance = Math.max(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) + 0.4;
+                if (pathHit.bestDistanceAlong() < minDistance || pathHit.bestDistanceAlong() > maxDistance) {
+                    continue;
+                }
+
+                if (pathHit.bestDistanceSquared() < bestDistanceSquared) {
+                    bestDistanceSquared = pathHit.bestDistanceSquared();
+                    bestMarker = platformMarker;
+                }
             }
         }
+
+        return bestMarker;
     }
 
     private static void handleRightClick(Level level, RailHit railHit) {
@@ -171,7 +275,7 @@ public class ScenarioPlatformMarkerClient {
 
         List<PathSection> pathSections = buildPathSections(level, startRailSegment, startDistanceAlong, railHit.railSegment(), railHit.bestDistanceAlong());
         if (!pathSections.isEmpty()) {
-            PlatformMarker marker = new PlatformMarker(List.copyOf(pathSections), new SegmentPoint(startRailSegment, startDistanceAlong), new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()));
+            PlatformMarker marker = new PlatformMarker(0, "", List.copyOf(pathSections), new SegmentPoint(startRailSegment, startDistanceAlong), new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()));
             Services.PLATFORM.sendToServer(new ScenarioPlatformMarkersCreatePayload(marker));
         }
 
@@ -267,7 +371,7 @@ public class ScenarioPlatformMarkerClient {
     }
 
     private static void refreshRaycastSegments(Level level, Vec3 origin) {
-        long tick = Minecraft.getInstance().level == null ? 0L : Minecraft.getInstance().level.getGameTime();
+        long tick = level.getGameTime();
         if (raycastDimension != null && raycastDimension.equals(level.dimension()) && lastRefreshPosition != null && lastRefreshPosition.distanceToSqr(origin) < 64.0 && tick - lastRefreshTick < 10L) {
             return;
         }
@@ -294,81 +398,83 @@ public class ScenarioPlatformMarkerClient {
     }
 
     private static List<PathSection> buildPathSections(Level level, RailSegment startSegment, double startDistance, RailSegment endSegment, double endDistance) {
-        if (level == null || startSegment == null || endSegment == null) {
+        if (startSegment == null || endSegment == null) {
             return List.of();
         }
 
-        List<PathSection> forward = traversePath(level, startSegment, startDistance, true, endSegment, endDistance);
-        List<PathSection> backward = traversePath(level, startSegment, startDistance, false, endSegment, endDistance);
-        if (forward.isEmpty()) {
-            return backward;
+        if (RailGraph.sameSegment(startSegment, endSegment)) {
+            return List.of(new PathSection(startSegment, startDistance, endDistance));
         }
 
-        if (backward.isEmpty()) {
-            return forward;
-        }
+        RailTrace startTrace = RailTrace.build(startSegment, RailTrace.sampleCount(startSegment));
+        double startLength = startTrace.length();
+        List<PathCandidate> pathCandidates = new ArrayList<>();
+        Map<String, Double> bestPathCostByState = new HashMap<>();
 
-        return pathLength(forward) <= pathLength(backward) ? forward : backward;
-    }
+        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.startPos(), startSegment, sectionOrEmpty(startSegment, startDistance, 0.0), startDistance));
+        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.endPos(), startSegment, sectionOrEmpty(startSegment, startDistance, startLength), startLength - startDistance));
 
-    private static List<PathSection> traversePath(Level level, RailSegment startSegment, double startDistance, boolean moveTowardEnd, RailSegment endSegment, double endDistance) {
-        List<PathSection> sections = new ArrayList<>();
-        RailSegment currentSegment = startSegment;
-        double currentDistance = startDistance;
-        boolean movingTowardSegmentEnd = moveTowardEnd;
-
-        for (int hop = 0; hop < 256; hop++) {
-            RailTrace currentTrace = RailTrace.build(currentSegment, RailTrace.sampleCount(currentSegment));
-            double currentLength = currentTrace.length();
-
-            if (RailGraph.sameSegment(currentSegment, endSegment)) {
-                if (movingTowardSegmentEnd && endDistance >= currentDistance) {
-                    sections.add(new PathSection(currentSegment, currentDistance, endDistance));
-                    return sections;
-                }
-
-                if (!movingTowardSegmentEnd && endDistance <= currentDistance) {
-                    sections.add(new PathSection(currentSegment, currentDistance, endDistance));
-                    return sections;
+        while (!pathCandidates.isEmpty()) {
+            int bestCandidateIndex = 0;
+            for (int candidateIndex = 1; candidateIndex < pathCandidates.size(); candidateIndex++) {
+                if (pathCandidates.get(candidateIndex).cost() < pathCandidates.get(bestCandidateIndex).cost()) {
+                    bestCandidateIndex = candidateIndex;
                 }
             }
 
-            double edgeDistance = movingTowardSegmentEnd ? currentLength - currentDistance : currentDistance;
-            double segmentEndDistance = movingTowardSegmentEnd ? currentLength : 0.0;
-            if (edgeDistance > 1.0e-6) {
-                sections.add(new PathSection(currentSegment, currentDistance, segmentEndDistance));
-            }
+            PathCandidate pathCandidate = pathCandidates.remove(bestCandidateIndex);
 
-            Vec3 exitTangent = currentTrace.sampleAtDistance(segmentEndDistance).tangent();
-            if (!movingTowardSegmentEnd) {
-                exitTangent = exitTangent.scale(-1.0);
-            }
+            List<RailSegment> connections = RailGraph.getConnections(level, pathCandidate.nodePos(), pathCandidate.previousSegment());
+            for (RailSegment railSegment : connections) {
+                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+                double length = railTrace.length();
+                boolean entersAtStart = railSegment.startPos().distManhattan(pathCandidate.nodePos()) <= 1;
 
-            RailSegment nextSegment = RailGraph.chooseConnection(level, movingTowardSegmentEnd ? currentSegment.endPos() : currentSegment.startPos(), currentSegment, exitTangent);
-            if (nextSegment == null) {
-                return List.of();
-            }
+                if (RailGraph.sameSegment(railSegment, endSegment)) {
+                    List<PathSection> sections = new ArrayList<>(pathCandidate.sections());
+                    double sectionStart = entersAtStart ? 0.0 : length;
+                    if (Math.abs(endDistance - sectionStart) > 1.0e-6) {
+                        sections.add(new PathSection(railSegment, sectionStart, endDistance));
+                    }
+                    return sections;
+                }
 
-            boolean entersAtStart = nextSegment.startPos().distManhattan(movingTowardSegmentEnd ? currentSegment.endPos() : currentSegment.startPos()) <= 1;
-            RailTrace nextTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
-            currentSegment = nextSegment;
-            currentDistance = entersAtStart ? 0.0 : nextTrace.length();
-            movingTowardSegmentEnd = entersAtStart;
+                BlockPos nextNode = entersAtStart ? railSegment.endPos() : railSegment.startPos();
+                List<PathSection> sections = new ArrayList<>(pathCandidate.sections());
+                sections.add(new PathSection(railSegment, entersAtStart ? 0.0 : length, entersAtStart ? length : 0.0));
+                addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(nextNode, railSegment, sections, pathCandidate.cost() + length));
+            }
         }
 
         return List.of();
     }
 
-    private static double pathLength(List<PathSection> sections) {
-        double total = 0.0;
-        for (PathSection section : sections) {
-            total += Math.abs(section.endDistanceAlong() - section.startDistanceAlong());
+    private static List<PathSection> sectionOrEmpty(RailSegment railSegment, double startDistance, double endDistance) {
+        if (Math.abs(endDistance - startDistance) <= 1.0e-6) {
+            return List.of();
         }
 
-        return total;
+        return List.of(new PathSection(railSegment, startDistance, endDistance));
     }
 
-    private static void drawPath(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double componentHeight) {
+    private static void addPathCandidate(List<PathCandidate> pathCandidates, Map<String, Double> bestPathCostByState, PathCandidate pathCandidate) {
+        String key = pathCandidateKey(pathCandidate.nodePos(), pathCandidate.previousSegment());
+        Double bestPathCost = bestPathCostByState.get(key);
+        if (bestPathCost != null && bestPathCost <= pathCandidate.cost()) {
+            return;
+        }
+
+        bestPathCostByState.put(key, pathCandidate.cost());
+        pathCandidates.add(pathCandidate);
+    }
+
+    private static String pathCandidateKey(BlockPos nodePos, RailSegment railSegment) {
+        long start = railSegment.startPos().asLong();
+        long end = railSegment.endPos().asLong();
+        return nodePos.asLong() + ":" + Math.min(start, end) + ":" + Math.max(start, end);
+    }
+
+    private static void drawPath(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double componentHeight, double lineHalfWidth, float alpha) {
         double delta = endDistanceAlong - startDistanceAlong;
         int sampleCount = Math.max(2, (int) Math.ceil(Math.abs(delta) / 0.18));
         RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
@@ -379,11 +485,11 @@ public class ScenarioPlatformMarkerClient {
             double secondDistance = Math.clamp(startDistanceAlong + delta * sampleEndProgress, 0.0, railTrace.length());
             Vec3 firstPoint = railTrace.sampleAtDistance(firstDistance).position().add(0.0, componentHeight + 0.02, 0.0);
             Vec3 secondPoint = railTrace.sampleAtDistance(secondDistance).position().add(0.0, componentHeight + 0.02, 0.0);
-            drawLineSprite(vertexConsumer, pose, cameraPosition, firstPoint, secondPoint);
+            drawLineSprite(vertexConsumer, pose, cameraPosition, firstPoint, secondPoint, lineHalfWidth, alpha);
         }
     }
 
-    private static void drawLineSprite(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 firstPoint, Vec3 secondPoint) {
+    private static void drawLineSprite(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 firstPoint, Vec3 secondPoint, double lineHalfWidth, float alpha) {
         Vec3 direction = secondPoint.subtract(firstPoint);
         Vec3 horizontalDirection = new Vec3(direction.x, 0.0, direction.z);
         double horizontalLength = horizontalDirection.length();
@@ -391,22 +497,21 @@ public class ScenarioPlatformMarkerClient {
             return;
         }
 
-        Vec3 sideOffset = new Vec3(-horizontalDirection.z / horizontalLength, 0.0, horizontalDirection.x / horizontalLength).scale(0.06);
+        Vec3 sideOffset = new Vec3(-horizontalDirection.z / horizontalLength, 0.0, horizontalDirection.x / horizontalLength).scale(lineHalfWidth);
         Vec3 firstLeft = firstPoint.add(sideOffset).subtract(cameraPosition);
         Vec3 firstRight = firstPoint.subtract(sideOffset).subtract(cameraPosition);
         Vec3 secondLeft = secondPoint.add(sideOffset).subtract(cameraPosition);
         Vec3 secondRight = secondPoint.subtract(sideOffset).subtract(cameraPosition);
-        drawTexturedQuad(vertexConsumer, pose, firstLeft, secondLeft, secondRight, firstRight, 8.0f / 320.0f, 170.0f / 320.0f, 10.0f / 320.0f, 171.0f / 320.0f);
+        drawTexturedQuad(vertexConsumer, pose, firstLeft, secondLeft, secondRight, firstRight, 8.0f / 320.0f, 170.0f / 320.0f, 10.0f / 320.0f, 171.0f / 320.0f, alpha);
     }
 
-    private static void drawCircle(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 center, double componentHeight) {
+    private static void drawCircle(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 center, double componentHeight, double size, float alpha) {
         Vec3 localCenter = center.add(0.0, componentHeight + 0.03, 0.0).subtract(cameraPosition);
-        double size = 0.36;
         Vec3 topLeft = new Vec3(localCenter.x - size, localCenter.y, localCenter.z - size);
         Vec3 topRight = new Vec3(localCenter.x + size, localCenter.y, localCenter.z - size);
         Vec3 bottomRight = new Vec3(localCenter.x + size, localCenter.y, localCenter.z + size);
         Vec3 bottomLeft = new Vec3(localCenter.x - size, localCenter.y, localCenter.z + size);
-        drawTexturedQuad(vertexConsumer, pose, topLeft, topRight, bottomRight, bottomLeft, 0.0f / 320.0f, 152.0f / 320.0f, 18.0f / 320.0f, 170.0f / 320.0f);
+        drawTexturedQuad(vertexConsumer, pose, topLeft, topRight, bottomRight, bottomLeft, 0.0f / 320.0f, 152.0f / 320.0f, 18.0f / 320.0f, 170.0f / 320.0f, alpha);
     }
 
     private static double railSegmentComponentHeight(Level level, RailSegment railSegment) {
@@ -419,20 +524,69 @@ public class ScenarioPlatformMarkerClient {
         return railModel.componentHeight();
     }
 
-    private static void drawTexturedQuad(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, float u0, float v0, float u1, float v1) {
+    private static double platformMarkerHeight(Level level, PlatformMarker platformMarker) {
+        double markerHeight = 0.0;
+        for (PathSection pathSection : platformMarker.pathSections()) {
+            markerHeight = Math.max(markerHeight, railSegmentComponentHeight(level, pathSection.railSegment()));
+        }
+
+        return markerHeight;
+    }
+
+    private static Vec3 segmentPointPosition(SegmentPoint segmentPoint) {
+        RailTrace railTrace = RailTrace.build(segmentPoint.railSegment(), RailTrace.sampleCount(segmentPoint.railSegment()));
+        double clampedDistance = Math.clamp(segmentPoint.distanceAlong(), 0.0, railTrace.length());
+        return railTrace.sampleAtDistance(clampedDistance).position();
+    }
+
+    private static void drawTexturedQuad(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, float u0, float v0, float u1, float v1, float alpha) {
         Matrix4f matrix = pose.pose();
-        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(1.0f, 1.0f, 1.0f, 1.0f).setUv(u0, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(1.0f, 1.0f, 1.0f, 1.0f).setUv(u1, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(1.0f, 1.0f, 1.0f, 1.0f).setUv(u1, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(1.0f, 1.0f, 1.0f, 1.0f).setUv(u0, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
     }
 
     public static void applySyncedMarkers(List<PlatformMarker> markers) {
         platformMarkers.clear();
         platformMarkers.addAll(markers);
+        hoveredPlatformMarker = null;
     }
 
     public static void addSyncedMarker(PlatformMarker marker) {
         platformMarkers.add(marker);
     }
+
+    public static void updateSyncedMarkerName(int markerId, String displayName) {
+        for (int markerIndex = 0; markerIndex < platformMarkers.size(); markerIndex++) {
+            PlatformMarker marker = platformMarkers.get(markerIndex);
+            if (marker.markerId() != markerId) {
+                continue;
+            }
+
+            platformMarkers.set(markerIndex, new PlatformMarker(marker.markerId(), displayName, marker.pathSections(), marker.startPoint(), marker.endPoint()));
+            if (hoveredPlatformMarker != null && hoveredPlatformMarker.markerId() == markerId) {
+                hoveredPlatformMarker = platformMarkers.get(markerIndex);
+            }
+
+            return;
+        }
+    }
+
+    public static void removeSyncedMarker(int markerId) {
+        for (int markerIndex = 0; markerIndex < platformMarkers.size(); markerIndex++) {
+            if (platformMarkers.get(markerIndex).markerId() != markerId) {
+                continue;
+            }
+
+            platformMarkers.remove(markerIndex);
+            if (hoveredPlatformMarker != null && hoveredPlatformMarker.markerId() == markerId) {
+                hoveredPlatformMarker = null;
+            }
+
+            return;
+        }
+    }
+
+    private record PathCandidate(BlockPos nodePos, RailSegment previousSegment, List<PathSection> sections, double cost) {}
 }

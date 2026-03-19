@@ -35,6 +35,8 @@ public record ScenarioPlatformMarkersSyncPayload(List<PlatformMarker> markers) i
     );
 
     private static void writeMarker(RegistryFriendlyByteBuf buffer, PlatformMarker marker) {
+        buffer.writeVarInt(marker.markerId());
+        buffer.writeUtf(marker.displayName(), 64);
         buffer.writeVarInt(marker.pathSections().size());
         for (PathSection pathSection : marker.pathSections()) {
             writePathSection(buffer, pathSection);
@@ -45,6 +47,8 @@ public record ScenarioPlatformMarkersSyncPayload(List<PlatformMarker> markers) i
     }
 
     private static PlatformMarker readMarker(RegistryFriendlyByteBuf buffer) {
+        int markerId = buffer.readVarInt();
+        String displayName = buffer.readUtf(64);
         int sectionCount = buffer.readVarInt();
         List<PathSection> pathSections = new ArrayList<>(sectionCount);
         for (int sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
@@ -53,7 +57,7 @@ public record ScenarioPlatformMarkersSyncPayload(List<PlatformMarker> markers) i
 
         SegmentPoint startPoint = readSegmentPoint(buffer);
         SegmentPoint endPoint = readSegmentPoint(buffer);
-        return new PlatformMarker(pathSections, startPoint, endPoint);
+        return new PlatformMarker(markerId, displayName, pathSections, startPoint, endPoint);
     }
 
     private static void writePathSection(RegistryFriendlyByteBuf buffer, PathSection pathSection) {
