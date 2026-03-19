@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class ScenarioEditorClient {
     private static KeyMapping toggleKey;
+    private static boolean platformMarkerMode;
 
     public static void setToggleKey(KeyMapping keyMapping) {
         toggleKey = keyMapping;
@@ -20,6 +21,17 @@ public class ScenarioEditorClient {
 
     public static void toggle(Minecraft client) {
         if (client == null || client.player == null) {
+            return;
+        }
+
+        if (platformMarkerMode) {
+            platformMarkerMode = false;
+            if (isHoldingScenarioEditor(client.player)) {
+                client.setScreen(new ScenarioEditorScreen());
+            } else {
+                client.setScreen(null);
+            }
+
             return;
         }
 
@@ -35,17 +47,35 @@ public class ScenarioEditorClient {
         client.setScreen(new ScenarioEditorScreen());
     }
 
+    public static void startPlatformMarkerMode(Minecraft client) {
+        if (client == null || client.player == null || !isHoldingScenarioEditor(client.player)) {
+            return;
+        }
+
+        platformMarkerMode = true;
+        client.setScreen(null);
+    }
+
+    public static boolean isPlatformMarkerMode() {
+        return platformMarkerMode;
+    }
+
     public static void onClientTick(Minecraft client) {
         if (client == null) {
             return;
         }
 
-        if (!(client.screen instanceof ScenarioEditorScreen)) {
+        if (client.player == null || !isHoldingScenarioEditor(client.player)) {
+            platformMarkerMode = false;
+            if (client.screen instanceof ScenarioEditorScreen) {
+                client.setScreen(null);
+            }
+            
             return;
         }
 
-        if (client.player == null || !isHoldingScenarioEditor(client.player)) {
-            client.setScreen(null);
+        if (!(client.screen instanceof ScenarioEditorScreen)) {
+            return;
         }
     }
 

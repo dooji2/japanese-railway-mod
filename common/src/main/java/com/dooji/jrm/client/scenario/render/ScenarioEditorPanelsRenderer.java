@@ -5,6 +5,8 @@ import java.util.List;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioEditorMap;
 import com.dooji.jrm.registry.JRMItems;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,7 @@ public class ScenarioEditorPanelsRenderer {
         main.tabs().add(mainTab);
 
         PanelTab routeTab = new PanelTab("screen.jrm.scenario_editor.tab.tracks", () -> {});
+        routeTab.buttons().add(new PanelButton(0, 123, () -> ScenarioEditorClient.startPlatformMarkerMode(Minecraft.getInstance())));
         main.tabs().add(routeTab);
 
         panels.add(main);
@@ -126,7 +129,6 @@ public class ScenarioEditorPanelsRenderer {
     private static void render(GuiGraphics guiGraphics, int mouseX, int mouseY, boolean interactive) {
         Minecraft client = Minecraft.getInstance();
         long currentTick = client.player.tickCount;
-        ScenarioEditorMap.render(guiGraphics, mouseX, mouseY, interactive);
         for (Panel panel : panels) {
             int panelHeight = panel.renderHeight();
             int expandedX = panel.side() == Side.LEFT ? 0 : guiGraphics.guiWidth() - panel.width();
