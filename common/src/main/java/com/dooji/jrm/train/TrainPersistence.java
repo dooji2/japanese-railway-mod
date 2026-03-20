@@ -132,6 +132,10 @@ public class TrainPersistence {
             train.setRearBogieUuid(tag.getUUID("RearBogie"));
         }
 
+        if (tag.hasUUID("ConsistId")) {
+            train.setConsistId(tag.getUUID("ConsistId"));
+        }
+
         if (tag.hasUUID("ConsistLead")) {
             int consistSize = tag.contains("ConsistSize") ? tag.getInt("ConsistSize") : 1;
             train.setPendingConsist(tag.getUUID("ConsistLead"), tag.getInt("ConsistIndex"), consistSize);
@@ -461,6 +465,10 @@ public class TrainPersistence {
 
         if (train.getRearBogieUuid() != null) {
             tag.putUUID("RearBogie", train.getRearBogieUuid());
+        }
+
+        if (train.getConsistId() != null) {
+            tag.putUUID("ConsistId", train.getConsistId());
         }
 
         TrainConsist consist = TrainConsistManager.getConsist(train);

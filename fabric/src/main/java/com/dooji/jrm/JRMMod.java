@@ -8,6 +8,9 @@ import com.dooji.jrm.network.ScenarioPlatformMarkerDeletePayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkerRenamePayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersRequestPayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersSyncPayload;
+import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
+import com.dooji.jrm.network.ScenarioTrainRouteSavePayload;
+import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.network.TrainAtsAckPayload;
 import com.dooji.jrm.network.TrainDoorPayload;
 import com.dooji.jrm.network.TrainHornPayload;
@@ -41,10 +44,13 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainSelectionModePayload.TYPE, ScenarioTrainSelectionModePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainRouteSavePayload.TYPE, ScenarioTrainRouteSavePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
         JRMNetworking.register();
     }
 }

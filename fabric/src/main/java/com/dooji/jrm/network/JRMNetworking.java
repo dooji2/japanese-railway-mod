@@ -1,12 +1,15 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
@@ -34,6 +37,8 @@ public class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRename);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDelete);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainSelectionModePayload.TYPE, JRMNetworking::handleScenarioTrainSelectionMode);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainRouteSavePayload.TYPE, JRMNetworking::handleScenarioTrainRouteSave);
 
         ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
         ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
@@ -41,6 +46,7 @@ public class JRMNetworking {
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, JRMNetworking::handleScenarioSelectedTrainSyncClient);
     }
 
     public static void sendThrottleDelta(int throttleDelta) {
@@ -225,6 +231,18 @@ public class JRMNetworking {
         });
     }
 
+    private static void handleScenarioTrainSelectionMode(ScenarioTrainSelectionModePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainSelectionManager.setSelecting(context.player(), payload.active()));
+    }
+
+    private static void handleScenarioTrainRouteSave(ScenarioTrainRouteSavePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(player.serverLevel());
+            trainRouteRegistry.setRoute(payload.consistId(), payload.routeStops());
+        });
+    }
+
     private static void handleScenarioPlatformMarkersCreateClient(ScenarioPlatformMarkersCreatePayload payload, ClientPlayNetworking.Context context) {
         context.client().execute(() -> ScenarioPlatformMarkerClient.addSyncedMarker(payload.marker()));
     }
@@ -239,6 +257,10 @@ public class JRMNetworking {
 
     private static void handleScenarioPlatformMarkerDeleteClient(ScenarioPlatformMarkerDeletePayload payload, ClientPlayNetworking.Context context) {
         context.client().execute(() -> ScenarioPlatformMarkerClient.removeSyncedMarker(payload.markerId()));
+    }
+
+    private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeStops()));
     }
 
     private static void broadcastHorn(ServerPlayer player) {

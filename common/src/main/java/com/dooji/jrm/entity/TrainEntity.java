@@ -128,6 +128,7 @@ public class TrainEntity extends Entity {
     private TrainDefinition runtimeDefinition;
     private UUID frontBogieUuid;
     private UUID rearBogieUuid;
+    private UUID consistId = UUID.randomUUID();
     private double railHeight;
 
     private int throttleNotch;
@@ -212,6 +213,14 @@ public class TrainEntity extends Entity {
 
     public SynchedEntityData data() {
         return entityData;
+    }
+
+    public UUID getConsistId() {
+        return consistId;
+    }
+
+    public void setConsistId(UUID consistId) {
+        this.consistId = consistId;
     }
 
     private boolean isServerSide() {

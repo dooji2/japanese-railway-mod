@@ -1,12 +1,15 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
@@ -40,12 +43,15 @@ public class JRMNetworking {
         registrar.playToServer(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreate);
         registrar.playToServer(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRename);
         registrar.playToServer(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDelete);
+        registrar.playToServer(ScenarioTrainSelectionModePayload.TYPE, ScenarioTrainSelectionModePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainSelectionMode);
+        registrar.playToServer(ScenarioTrainRouteSavePayload.TYPE, ScenarioTrainRouteSavePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainRouteSave);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
         registrar.playToClient(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersCreateClient);
         registrar.playToClient(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
         registrar.playToClient(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
         registrar.playToClient(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
+        registrar.playToClient(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectedTrainSyncClient);
     }
 
     public static void sendThrottleDelta(int throttleDelta) {
@@ -235,6 +241,19 @@ public class JRMNetworking {
         });
     }
 
+    private static void handleScenarioTrainSelectionMode(ScenarioTrainSelectionModePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScenarioTrainSelectionManager.setSelecting(player, payload.active()));
+    }
+
+    private static void handleScenarioTrainRouteSave(ScenarioTrainRouteSavePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(player.serverLevel());
+            trainRouteRegistry.setRoute(payload.consistId(), payload.routeStops());
+        });
+    }
+
     private static void handleScenarioPlatformMarkersCreateClient(ScenarioPlatformMarkersCreatePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioPlatformMarkerClient.addSyncedMarker(payload.marker()));
     }
@@ -249,6 +268,10 @@ public class JRMNetworking {
 
     private static void handleScenarioPlatformMarkerDeleteClient(ScenarioPlatformMarkerDeletePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioPlatformMarkerClient.removeSyncedMarker(payload.markerId()));
+    }
+
+    private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeStops()));
     }
 
     private static void broadcastHorn(ServerPlayer player) {

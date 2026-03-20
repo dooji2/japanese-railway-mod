@@ -7,9 +7,14 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
+import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainCouplingManager;
+import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
@@ -28,6 +33,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -207,6 +213,18 @@ public class TrainBogieEntity extends Entity {
         }
 
         TrainEntity train = findTrain();
+        if (player instanceof ServerPlayer serverPlayer && player.getItemInHand(hand).is(JRMItems.scenarioEditor) && ScenarioTrainSelectionManager.isSelecting(serverPlayer)) {
+            if (train == null) {
+                return InteractionResult.PASS;
+            }
+
+            ScenarioTrainSelectionManager.setSelecting(serverPlayer, false);
+            ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(level());
+            UUID consistId = TrainConsistManager.getConsistId(train);
+            Services.PLATFORM.sendToPlayer(serverPlayer, new ScenarioSelectedTrainSyncPayload(consistId, trainRouteRegistry.route(consistId)));
+            return InteractionResult.CONSUME;
+        }
+
         TrainSeatFacing seatFacing = getSeatFacingForBogie(train);
         if (player.getItemInHand(hand).is(JRMItems.wrench)) {
             if (train == null || seatFacing == null) {

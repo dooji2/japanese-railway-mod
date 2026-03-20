@@ -21,6 +21,15 @@ public class TrainConsistManager {
         return getConsist(train) != null;
     }
 
+    public static UUID getConsistId(TrainEntity train) {
+        TrainConsist consist = getConsist(train);
+        if (consist != null) {
+            return consist.consistId();
+        }
+
+        return train.getConsistId();
+    }
+
     public static void clear(Level level) {
         if (level == null) {
             return;
@@ -127,6 +136,7 @@ public class TrainConsistManager {
         }
 
         for (TrainEntity train : trains) {
+            train.setConsistId(consist.consistId());
             consists.put(train.getUUID(), consist);
         }
     }

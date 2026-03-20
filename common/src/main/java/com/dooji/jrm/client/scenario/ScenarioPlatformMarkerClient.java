@@ -588,5 +588,25 @@ public class ScenarioPlatformMarkerClient {
         }
     }
 
+    public static String markerName(int markerId) {
+        for (PlatformMarker platformMarker : platformMarkers) {
+            if (platformMarker.markerId() == markerId) {
+                return platformMarker.displayName();
+            }
+        }
+
+        return "";
+    }
+
+    public static List<PlatformOption> platformOptions() {
+        List<PlatformOption> platformOptions = new ArrayList<>();
+        for (PlatformMarker platformMarker : platformMarkers) {
+            platformOptions.add(new PlatformOption(platformMarker.markerId(), platformMarker.displayName()));
+        }
+
+        return platformOptions;
+    }
+
     private record PathCandidate(BlockPos nodePos, RailSegment previousSegment, List<PathSection> sections, double cost) {}
+    public record PlatformOption(int markerId, String displayName) {}
 }

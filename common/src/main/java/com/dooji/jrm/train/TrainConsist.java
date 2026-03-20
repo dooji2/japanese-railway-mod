@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class TrainConsist {
     private static final double compressorRateKpaPerSec = 5.0;
@@ -105,6 +106,7 @@ public class TrainConsist {
     }
 
     private final List<CarState> cars;
+    private final UUID consistId;
     private BrakePipeModel brakePipe;
     private double brakePipeNormalKpa;
     private double totalLengthMeters;
@@ -116,6 +118,11 @@ public class TrainConsist {
     private boolean compressorActive;
 
     public TrainConsist(List<TrainEntity> orderedCars) {
+        this(orderedCars.isEmpty() ? UUID.randomUUID() : orderedCars.get(0).getConsistId(), orderedCars);
+    }
+
+    public TrainConsist(UUID consistId, List<TrainEntity> orderedCars) {
+        this.consistId = consistId;
         this.cars = new ArrayList<>();
         for (TrainEntity train : orderedCars) {
             TrainDefinition trainDefinition = train.getDefinition();
@@ -124,6 +131,10 @@ public class TrainConsist {
 
         rebuildGeometry();
         initReservoirs();
+    }
+
+    public UUID consistId() {
+        return consistId;
     }
 
     public List<CarState> cars() {
