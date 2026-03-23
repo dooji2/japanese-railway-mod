@@ -1,11 +1,12 @@
 package com.dooji.jrm.client.scenario;
 
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
-import com.dooji.jrm.network.ScenarioTrainRouteSavePayload;
+import com.dooji.jrm.network.SaveScenarioTrainRoutePayload;
+import com.dooji.jrm.network.ScenarioTrainDriverLoopPayload;
+import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
-import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry.RouteStop;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -20,12 +21,11 @@ public class ScenarioEditorClient {
     private static boolean platformMarkerMode;
     private static boolean platformMarkerManageMode;
     private static boolean trainSelectionMode;
-    private static boolean routePlatformDropdownOpen;
-    private static boolean trainRoutePanelOpen;
     private static UUID selectedTrainConsistId;
-    private static final List<RouteStop> selectedTrainRoute = new ArrayList<>();
+    private static boolean selectedTrainDriverEnabled;
+    private static boolean selectedTrainLoopRoute;
+    private static final List<UUID> selectedTrainRoute = new ArrayList<>();
     private static int selectedTrainRouteIndex = -1;
-    private static int routePlatformEditIndex = -1;
 
     public static void setToggleKey(KeyMapping keyMapping) {
         toggleKey = keyMapping;
@@ -40,7 +40,7 @@ public class ScenarioEditorClient {
             return;
         }
 
-        if (platformMarkerMode || platformMarkerManageMode || trainSelectionMode || routePlatformDropdownOpen) {
+        if (platformMarkerMode || platformMarkerManageMode || trainSelectionMode) {
             if (trainSelectionMode) {
                 Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(false));
             }
@@ -48,8 +48,6 @@ public class ScenarioEditorClient {
             platformMarkerMode = false;
             platformMarkerManageMode = false;
             trainSelectionMode = false;
-            routePlatformDropdownOpen = false;
-            routePlatformEditIndex = -1;
             if (isHoldingScenarioEditor(client.player)) {
                 client.setScreen(new ScenarioEditorScreen());
             } else {
@@ -79,8 +77,6 @@ public class ScenarioEditorClient {
         platformMarkerMode = true;
         platformMarkerManageMode = false;
         trainSelectionMode = false;
-        routePlatformDropdownOpen = false;
-        routePlatformEditIndex = -1;
         client.setScreen(null);
     }
 
@@ -92,8 +88,6 @@ public class ScenarioEditorClient {
         platformMarkerMode = false;
         platformMarkerManageMode = true;
         trainSelectionMode = false;
-        routePlatformDropdownOpen = false;
-        routePlatformEditIndex = -1;
         client.setScreen(null);
     }
 
@@ -105,33 +99,12 @@ public class ScenarioEditorClient {
         platformMarkerMode = false;
         platformMarkerManageMode = false;
         trainSelectionMode = true;
-        routePlatformDropdownOpen = false;
-        routePlatformEditIndex = -1;
         Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(true));
         client.setScreen(null);
     }
 
-    public static void openTrainRoutePanel(Minecraft client) {
-        if (client == null || client.player == null || !isHoldingScenarioEditor(client.player)) {
-            return;
-        }
-
-        trainRoutePanelOpen = true;
-        if (client.screen == null && !trainSelectionMode && !routePlatformDropdownOpen && !platformMarkerMode && !platformMarkerManageMode) {
-            client.setScreen(new ScenarioEditorScreen());
-        }
-    }
-
     public static boolean isTrainSelectionMode() {
         return trainSelectionMode;
-    }
-
-    public static boolean isRoutePlatformDropdownOpen() {
-        return routePlatformDropdownOpen;
-    }
-
-    public static boolean isTrainRoutePanelOpen() {
-        return trainRoutePanelOpen;
     }
 
     public static boolean isPlatformMarkerMode() {
@@ -146,7 +119,15 @@ public class ScenarioEditorClient {
         return selectedTrainConsistId;
     }
 
-    public static List<RouteStop> selectedTrainRoute() {
+    public static boolean selectedTrainDriverEnabled() {
+        return selectedTrainDriverEnabled;
+    }
+
+    public static boolean selectedTrainLoopRoute() {
+        return selectedTrainLoopRoute;
+    }
+
+    public static List<UUID> selectedTrainRoute() {
         return List.copyOf(selectedTrainRoute);
     }
 
@@ -156,15 +137,6 @@ public class ScenarioEditorClient {
 
     public static void setSelectedTrainRouteIndex(int selectedIndex) {
         selectedTrainRouteIndex = Math.clamp(selectedIndex, -1, selectedTrainRoute.size() - 1);
-    }
-
-    public static void toggleSelectedTrainRouteStop() {
-        if (selectedTrainRouteIndex < 0 || selectedTrainRouteIndex >= selectedTrainRoute.size()) {
-            return;
-        }
-
-        RouteStop routeStop = selectedTrainRoute.get(selectedTrainRouteIndex);
-        selectedTrainRoute.set(selectedTrainRouteIndex, new RouteStop(routeStop.platformMarkerId(), !routeStop.enabled()));
     }
 
     public static void removeSelectedTrainRouteStop() {
@@ -181,9 +153,9 @@ public class ScenarioEditorClient {
             return;
         }
 
-        RouteStop routeStop = selectedTrainRoute.remove(selectedTrainRouteIndex);
+        UUID routeId = selectedTrainRoute.remove(selectedTrainRouteIndex);
         selectedTrainRouteIndex--;
-        selectedTrainRoute.add(selectedTrainRouteIndex, routeStop);
+        selectedTrainRoute.add(selectedTrainRouteIndex, routeId);
     }
 
     public static void moveSelectedTrainRouteStopDown() {
@@ -191,38 +163,9 @@ public class ScenarioEditorClient {
             return;
         }
 
-        RouteStop routeStop = selectedTrainRoute.remove(selectedTrainRouteIndex);
+        UUID routeId = selectedTrainRoute.remove(selectedTrainRouteIndex);
         selectedTrainRouteIndex++;
-        selectedTrainRoute.add(selectedTrainRouteIndex, routeStop);
-    }
-
-    public static void openRoutePlatformDropdown(Minecraft client, int editIndex) {
-        if (client == null || client.player == null || !isHoldingScenarioEditor(client.player) || selectedTrainConsistId == null) {
-            return;
-        }
-
-        routePlatformDropdownOpen = true;
-        routePlatformEditIndex = editIndex;
-        if (!(client.screen instanceof ScenarioEditorScreen)) {
-            client.setScreen(new ScenarioEditorScreen());
-        }
-    }
-
-    public static void selectRoutePlatform(Minecraft client, int platformMarkerId) {
-        if (routePlatformEditIndex >= 0 && routePlatformEditIndex < selectedTrainRoute.size()) {
-            RouteStop routeStop = selectedTrainRoute.get(routePlatformEditIndex);
-            selectedTrainRoute.set(routePlatformEditIndex, new RouteStop(platformMarkerId, routeStop.enabled()));
-            selectedTrainRouteIndex = routePlatformEditIndex;
-        } else {
-            selectedTrainRoute.add(new RouteStop(platformMarkerId, true));
-            selectedTrainRouteIndex = selectedTrainRoute.size() - 1;
-        }
-
-        routePlatformDropdownOpen = false;
-        routePlatformEditIndex = -1;
-        if (client != null && client.player != null && isHoldingScenarioEditor(client.player)) {
-            client.setScreen(new ScenarioEditorScreen());
-        }
+        selectedTrainRoute.add(selectedTrainRouteIndex, routeId);
     }
 
     public static void saveSelectedTrainRoute() {
@@ -230,19 +173,38 @@ public class ScenarioEditorClient {
             return;
         }
 
-        Services.PLATFORM.sendToServer(new ScenarioTrainRouteSavePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
+        Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
     }
 
-    public static void applySelectedTrain(UUID consistId, List<RouteStop> routeStops) {
+    public static void toggleSelectedTrainDriver() {
+        if (selectedTrainConsistId == null) {
+            return;
+        }
+
+        Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
+        selectedTrainDriverEnabled = !selectedTrainDriverEnabled;
+        Services.PLATFORM.sendToServer(new ScenarioTrainDriverTogglePayload(selectedTrainConsistId, selectedTrainDriverEnabled));
+    }
+
+    public static void toggleSelectedTrainLoopRoute() {
+        if (selectedTrainConsistId == null) {
+            return;
+        }
+
+        Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
+        selectedTrainLoopRoute = !selectedTrainLoopRoute;
+        Services.PLATFORM.sendToServer(new ScenarioTrainDriverLoopPayload(selectedTrainConsistId, selectedTrainLoopRoute));
+    }
+
+    public static void applySelectedTrain(UUID consistId, List<UUID> routeIds, boolean driverEnabled, boolean loopRoute) {
         Minecraft client = Minecraft.getInstance();
         selectedTrainConsistId = consistId;
+        selectedTrainDriverEnabled = driverEnabled;
+        selectedTrainLoopRoute = loopRoute;
         selectedTrainRoute.clear();
-        selectedTrainRoute.addAll(routeStops);
-        selectedTrainRouteIndex = routeStops.isEmpty() ? -1 : 0;
+        selectedTrainRoute.addAll(routeIds);
+        selectedTrainRouteIndex = routeIds.isEmpty() ? -1 : 0;
         trainSelectionMode = false;
-        routePlatformDropdownOpen = false;
-        routePlatformEditIndex = -1;
-        trainRoutePanelOpen = true;
         if (client.player != null && isHoldingScenarioEditor(client.player)) {
             client.setScreen(new ScenarioEditorScreen());
         }
@@ -261,17 +223,16 @@ public class ScenarioEditorClient {
             platformMarkerMode = false;
             platformMarkerManageMode = false;
             trainSelectionMode = false;
-            routePlatformDropdownOpen = false;
-            trainRoutePanelOpen = false;
-            routePlatformEditIndex = -1;
             if (client.screen instanceof ScenarioEditorScreen) {
                 client.setScreen(null);
             }
-            
+
+            ScenarioNetworkClient.onClientTick(client);
             ScenarioPlatformMarkerClient.onClientTick(client);
             return;
         }
 
+        ScenarioNetworkClient.onClientTick(client);
         ScenarioPlatformMarkerClient.onClientTick(client);
 
         if (!(client.screen instanceof ScenarioEditorScreen)) {

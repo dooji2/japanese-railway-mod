@@ -1,5 +1,6 @@
 package com.dooji.jrm.entity;
 
+import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
@@ -153,6 +154,11 @@ public class TrainSeatEntity extends Entity {
         }
 
         if (!getPassengers().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+
+        TrainEntity train = getTrain();
+        if (getSeatType().isDriver() && ScenarioTrainDriverController.isDriverEnabled(train)) {
             return InteractionResult.PASS;
         }
 

@@ -20,7 +20,7 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_train_routes";
     private static final Map<ResourceKey<Level>, ScenarioTrainRouteRegistry> clientRegistryByDimension = new HashMap<>();
 
-    private final Map<UUID, List<RouteStop>> routesByConsist = new HashMap<>();
+    private final Map<UUID, List<UUID>> routesByConsist = new HashMap<>();
 
     public static ScenarioTrainRouteRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -30,20 +30,21 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
         return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new ScenarioTrainRouteRegistry());
     }
 
-    public List<RouteStop> route(UUID consistId) {
-        List<RouteStop> routeStops = routesByConsist.get(consistId);
-        if (routeStops == null) {
-            return List.of();
+    public List<UUID> route(UUID consistId) {
+        List<UUID> routeIds = routesByConsist.get(consistId);
+        if (routeIds != null) {
+            return List.copyOf(routeIds);
         }
 
-        return List.copyOf(routeStops);
+        return List.of();
     }
 
-    public void setRoute(UUID consistId, List<RouteStop> routeStops) {
-        if (routeStops.isEmpty()) {
+    public void setRoute(UUID consistId, List<UUID> routeIds) {
+        List<UUID> savedRouteIds = routeIds == null ? List.of() : List.copyOf(routeIds);
+        if (savedRouteIds.isEmpty()) {
             routesByConsist.remove(consistId);
         } else {
-            routesByConsist.put(consistId, List.copyOf(routeStops));
+            routesByConsist.put(consistId, savedRouteIds);
         }
 
         setDirty();
@@ -52,19 +53,18 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag routeList = new ListTag();
-        for (Map.Entry<UUID, List<RouteStop>> entry : routesByConsist.entrySet()) {
+        for (Map.Entry<UUID, List<UUID>> entry : routesByConsist.entrySet()) {
             CompoundTag routeTag = new CompoundTag();
             routeTag.putUUID("ConsistId", entry.getKey());
 
-            ListTag stopList = new ListTag();
-            for (RouteStop routeStop : entry.getValue()) {
-                CompoundTag stopTag = new CompoundTag();
-                stopTag.putInt("PlatformMarkerId", routeStop.platformMarkerId());
-                stopTag.putBoolean("Enabled", routeStop.enabled());
-                stopList.add(stopTag);
+            ListTag routeIdsTag = new ListTag();
+            for (UUID routeId : entry.getValue()) {
+                CompoundTag routeIdTag = new CompoundTag();
+                routeIdTag.putUUID("RouteId", routeId);
+                routeIdsTag.add(routeIdTag);
             }
 
-            routeTag.put("Stops", stopList);
+            routeTag.put("RouteIds", routeIdsTag);
             routeList.add(routeTag);
         }
 
@@ -79,20 +79,17 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
             CompoundTag routeTag = routeList.getCompound(routeIndex);
             UUID consistId = routeTag.getUUID("ConsistId");
 
-            List<RouteStop> routeStops = new ArrayList<>();
-            ListTag stopList = routeTag.getList("Stops", Tag.TAG_COMPOUND);
-            for (int stopIndex = 0; stopIndex < stopList.size(); stopIndex++) {
-                CompoundTag stopTag = stopList.getCompound(stopIndex);
-                routeStops.add(new RouteStop(stopTag.getInt("PlatformMarkerId"), stopTag.getBoolean("Enabled")));
+            List<UUID> routeIds = new ArrayList<>();
+            ListTag routeIdsTag = routeTag.getList("RouteIds", Tag.TAG_COMPOUND);
+            for (int routeIdIndex = 0; routeIdIndex < routeIdsTag.size(); routeIdIndex++) {
+                routeIds.add(routeIdsTag.getCompound(routeIdIndex).getUUID("RouteId"));
             }
 
-            if (!routeStops.isEmpty()) {
-                registry.routesByConsist.put(consistId, List.copyOf(routeStops));
+            if (!routeIds.isEmpty()) {
+                registry.routesByConsist.put(consistId, List.copyOf(routeIds));
             }
         }
 
         return registry;
     }
-
-    public record RouteStop(int platformMarkerId, boolean enabled) {}
 }

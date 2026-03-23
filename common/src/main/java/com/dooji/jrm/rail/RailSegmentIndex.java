@@ -43,6 +43,24 @@ public final class RailSegmentIndex extends SavedData {
     public RailHit findNearest(Level level, Vec3 target, double maxDistance) {
         resolvePending(level);
 
+        List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
+        if (!allSegments.isEmpty()) {
+            double bestDistanceSquared = maxDistance * maxDistance;
+            RailHit bestHit = null;
+
+            for (RailSegment railSegment : allSegments) {
+                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+                RailHit railHit = railTrace.nearest(target);
+
+                if (railHit.bestDistanceSquared() < bestDistanceSquared) {
+                    bestDistanceSquared = railHit.bestDistanceSquared();
+                    bestHit = railHit;
+                }
+            }
+
+            return bestHit;
+        }
+
         if (railSegmentByKey.isEmpty()) {
             int radius = Math.max(1, (int) Math.ceil(maxDistance) + 2);
             RailHit fallbackHit = RailQuery.findNearest(level, target, radius, radius);
@@ -75,6 +93,24 @@ public final class RailSegmentIndex extends SavedData {
 
     public List<RailHit> findWithin(Level level, Vec3 target, double maxDistance) {
         resolvePending(level);
+
+        List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
+        if (!allSegments.isEmpty()) {
+            double maxDistanceSquared = maxDistance * maxDistance;
+            List<RailHit> hits = new ArrayList<>();
+
+            for (RailSegment railSegment : allSegments) {
+                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+                RailHit railHit = railTrace.nearest(target);
+
+                if (railHit.bestDistanceSquared() <= maxDistanceSquared) {
+                    hits.add(railHit);
+                }
+            }
+
+            hits.sort(Comparator.comparingDouble(RailHit::bestDistanceSquared));
+            return hits;
+        }
 
         if (railSegmentByKey.isEmpty()) {
             int radius = Math.max(1, (int) Math.ceil(maxDistance) + 2);
@@ -191,6 +227,11 @@ public final class RailSegmentIndex extends SavedData {
 
     public List<RailSegment> getSegments(Level level, BlockPos nodePos) {
         resolvePending(level);
+        List<RailSegment> networkSegments = RailNetworkRegistry.get(level).getSegments(nodePos);
+        if (!networkSegments.isEmpty()) {
+            return networkSegments;
+        }
+
         return getSegments(nodePos);
     }
 
@@ -269,6 +310,7 @@ public final class RailSegmentIndex extends SavedData {
             railSegmentByKey.put(key, railSegment);
             railSegmentKeysByNode.computeIfAbsent(railSegment.startPos(), ignored -> new HashSet<>()).add(key);
             railSegmentKeysByNode.computeIfAbsent(railSegment.endPos(), ignored -> new HashSet<>()).add(key);
+            RailNetworkRegistry.get(level).refreshSegment(level, nodePair.a(), nodePair.b());
         }
 
         pendingPairs.clear();
@@ -310,6 +352,11 @@ public final class RailSegmentIndex extends SavedData {
     }
 
     public static RailSegment createSegment(Level level, BlockPos startPos, BlockPos endPos) {
+        RailSegment railSegment = RailNetworkRegistry.get(level).createSegment(startPos, endPos);
+        if (railSegment != null) {
+            return railSegment;
+        }
+
         BlockState startState = level.getBlockState(startPos);
         BlockState endState = level.getBlockState(endPos);
         if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {

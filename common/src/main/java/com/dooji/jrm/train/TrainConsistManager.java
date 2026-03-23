@@ -11,6 +11,7 @@ import java.util.UUID;
 
 public class TrainConsistManager {
     private static final Map<UUID, TrainConsist> consists = new HashMap<>();
+    private static final Map<UUID, TrainConsist> consistsById = new HashMap<>();
     private static final Map<UUID, List<PendingCar>> pending = new HashMap<>();
 
     public static TrainConsist getConsist(TrainEntity train) {
@@ -30,12 +31,35 @@ public class TrainConsistManager {
         return train.getConsistId();
     }
 
+    public static TrainEntity getLead(Level level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return null;
+        }
+
+        TrainConsist consist = consistsById.get(consistId);
+        if (consist == null) {
+            return null;
+        }
+
+        TrainEntity lead = consist.lead();
+        if (lead == null || lead.level() != level || lead.isRemoved()) {
+            return null;
+        }
+
+        return lead;
+    }
+
     public static void clear(Level level) {
         if (level == null) {
             return;
         }
 
         consists.entrySet().removeIf(entry -> {
+            TrainEntity lead = entry.getValue().lead();
+            return lead == null || lead.level() != level;
+        });
+
+        consistsById.entrySet().removeIf(entry -> {
             TrainEntity lead = entry.getValue().lead();
             return lead == null || lead.level() != level;
         });
@@ -135,6 +159,7 @@ public class TrainConsistManager {
             trains.add(car.train);
         }
 
+        consistsById.put(consist.consistId(), consist);
         for (TrainEntity train : trains) {
             train.setConsistId(consist.consistId());
             consists.put(train.getUUID(), consist);

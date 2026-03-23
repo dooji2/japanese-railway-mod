@@ -10,6 +10,8 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
+import com.dooji.jrm.scenario.ScenarioTrainDriverController;
+import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainCouplerEnd;
@@ -221,7 +223,8 @@ public class TrainBogieEntity extends Entity {
             ScenarioTrainSelectionManager.setSelecting(serverPlayer, false);
             ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(level());
             UUID consistId = TrainConsistManager.getConsistId(train);
-            Services.PLATFORM.sendToPlayer(serverPlayer, new ScenarioSelectedTrainSyncPayload(consistId, trainRouteRegistry.route(consistId)));
+            ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverController.state(level(), consistId);
+            Services.PLATFORM.sendToPlayer(serverPlayer, new ScenarioSelectedTrainSyncPayload(consistId, trainRouteRegistry.route(consistId), driverState.enabled(), driverState.loopRoute()));
             return InteractionResult.CONSUME;
         }
 
@@ -237,6 +240,10 @@ public class TrainBogieEntity extends Entity {
         }
 
         if (train == null || seatFacing == null) {
+            return InteractionResult.PASS;
+        }
+
+        if (ScenarioTrainDriverController.isDriverEnabled(train)) {
             return InteractionResult.PASS;
         }
 

@@ -3,6 +3,9 @@ package com.dooji.jrm.client.gui;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -12,9 +15,16 @@ public class ScenarioEditorScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        ScenarioEditorPanelsRenderer.initScreen(this);
+    }
+
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         ScenarioEditorPanelsRenderer.renderInteraction(guiGraphics, mouseX, mouseY, partialTick);
+        ScenarioEditorPanelsRenderer.renderWidgets(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -29,6 +39,10 @@ public class ScenarioEditorScreen extends Screen {
             return true;
         }
 
+        if (ScenarioEditorPanelsRenderer.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
@@ -39,5 +53,13 @@ public class ScenarioEditorScreen extends Screen {
         }
 
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    public void resetScenarioWidgets() {
+        clearWidgets();
+    }
+
+    public <T extends GuiEventListener & Renderable & NarratableEntry> T addScenarioWidget(T widget) {
+        return addRenderableWidget(widget);
     }
 }

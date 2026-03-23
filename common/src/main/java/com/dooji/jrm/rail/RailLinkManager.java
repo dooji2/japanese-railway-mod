@@ -61,6 +61,8 @@ public class RailLinkManager {
             return;
         }
 
+        RailNetworkRegistry.get(level).refreshNode(level, aPos);
+        RailNetworkRegistry.get(level).refreshNode(level, bPos);
         RailSegmentIndex.get(level).refreshNode(level, aPos);
         RailSegmentIndex.get(level).refreshNode(level, bPos);
     }
@@ -74,12 +76,14 @@ public class RailLinkManager {
         List<BlockPos> links = node.getLinkPositions();
 
         node.clearLinks();
+        RailNetworkRegistry.get(level).removeNode(blockPos);
         RailSegmentIndex.get(level).refreshNode(level, blockPos);
 
         for (BlockPos link : links) {
             BlockEntity otherBlockEntity = level.getBlockEntity(link);
             if (otherBlockEntity instanceof RailNodeBlockEntity other && other.hasLink(blockPos)) {
                 other.removeLink(blockPos);
+                RailNetworkRegistry.get(level).refreshNode(level, link);
                 RailSegmentIndex.get(level).refreshNode(level, link);
             }
         }

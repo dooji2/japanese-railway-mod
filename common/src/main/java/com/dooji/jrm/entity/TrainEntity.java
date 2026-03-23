@@ -11,6 +11,7 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.registry.JRMItems;
+import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainCouplerEnd;
@@ -337,6 +338,7 @@ public class TrainEntity extends Entity {
         }
 
         TrainCouplingManager.tick(level());
+        ScenarioTrainDriverController.tick(this);
         TrainConsist consist = getConsist();
         if (consist != null) {
             if (consist.isLead(this)) {

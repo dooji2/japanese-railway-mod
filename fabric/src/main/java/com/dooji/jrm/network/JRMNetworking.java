@@ -7,8 +7,8 @@ import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
@@ -37,8 +37,15 @@ public class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRename);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDelete);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioNetworkRequestPayload.TYPE, JRMNetworking::handleScenarioNetworkRequest);
+        ServerPlayNetworking.registerGlobalReceiver(SaveScenarioStationPayload.TYPE, JRMNetworking::handleSaveScenarioStation);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioStationDeletePayload.TYPE, JRMNetworking::handleScenarioStationDelete);
+        ServerPlayNetworking.registerGlobalReceiver(SaveScenarioRoutePayload.TYPE, JRMNetworking::handleSaveScenarioRoute);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioRouteDeletePayload.TYPE, JRMNetworking::handleScenarioRouteDelete);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainSelectionModePayload.TYPE, JRMNetworking::handleScenarioTrainSelectionMode);
-        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainRouteSavePayload.TYPE, JRMNetworking::handleScenarioTrainRouteSave);
+        ServerPlayNetworking.registerGlobalReceiver(SaveScenarioTrainRoutePayload.TYPE, JRMNetworking::handleSaveScenarioTrainRoute);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverTogglePayload.TYPE, JRMNetworking::handleScenarioTrainDriverToggle);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
 
         ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
         ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
@@ -46,6 +53,7 @@ public class JRMNetworking {
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioNetworkSyncPayload.TYPE, JRMNetworking::handleScenarioNetworkSyncClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, JRMNetworking::handleScenarioSelectedTrainSyncClient);
     }
 
@@ -180,10 +188,6 @@ public class JRMNetworking {
         });
     }
 
-    private static void handleHornClient(TrainHornClientPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> TrainSoundManager.playHorn(context.client().level, payload.trainId()));
-    }
-
     private static void handleScenarioPlatformMarkersRequest(ScenarioPlatformMarkersRequestPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
@@ -231,16 +235,62 @@ public class JRMNetworking {
         });
     }
 
+    private static void handleScenarioNetworkRequest(ScenarioNetworkRequestPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> sendScenarioNetworkSync(context.player()));
+    }
+
+    private static void handleSaveScenarioStation(SaveScenarioStationPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioNetworkRegistry.get(player.serverLevel()).upsertStation(payload.station());
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
+    private static void handleScenarioStationDelete(ScenarioStationDeletePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            if (!ScenarioNetworkRegistry.get(player.serverLevel()).removeStation(payload.stationId())) {
+                return;
+            }
+
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
+    private static void handleSaveScenarioRoute(SaveScenarioRoutePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioNetworkRegistry.get(player.serverLevel()).upsertRoute(payload.route());
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
+    private static void handleScenarioRouteDelete(ScenarioRouteDeletePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            if (!ScenarioNetworkRegistry.get(player.serverLevel()).removeRoute(payload.routeId())) {
+                return;
+            }
+
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
     private static void handleScenarioTrainSelectionMode(ScenarioTrainSelectionModePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> ScenarioTrainSelectionManager.setSelecting(context.player(), payload.active()));
     }
 
-    private static void handleScenarioTrainRouteSave(ScenarioTrainRouteSavePayload payload, ServerPlayNetworking.Context context) {
-        context.server().execute(() -> {
-            ServerPlayer player = context.player();
-            ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(player.serverLevel());
-            trainRouteRegistry.setRoute(payload.consistId(), payload.routeStops());
-        });
+    private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleRouteSave(context.player(), payload.consistId(), payload.routeIds()));
+    }
+
+    private static void handleScenarioTrainDriverToggle(ScenarioTrainDriverTogglePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleToggle(context.player(), payload.consistId(), payload.enabled()));
+    }
+
+    private static void handleScenarioTrainDriverLoop(ScenarioTrainDriverLoopPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleLoop(context.player(), payload.consistId(), payload.loopRoute()));
     }
 
     private static void handleScenarioPlatformMarkersCreateClient(ScenarioPlatformMarkersCreatePayload payload, ClientPlayNetworking.Context context) {
@@ -259,8 +309,26 @@ public class JRMNetworking {
         context.client().execute(() -> ScenarioPlatformMarkerClient.removeSyncedMarker(payload.markerId()));
     }
 
+    private static void handleScenarioNetworkSyncClient(ScenarioNetworkSyncPayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> {
+            if (Minecraft.getInstance().level == null) {
+                return;
+            }
+
+            ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
+        });
+    }
+
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeStops()));
+        context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute()));
+    }
+
+    private static void handleHornClient(TrainHornClientPayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> {
+            if (context.player() != null) {
+                TrainSoundManager.playHorn(context.player().level(), payload.trainId());
+            }
+        });
     }
 
     private static void broadcastHorn(ServerPlayer player) {
@@ -270,6 +338,19 @@ public class JRMNetworking {
         }
 
         TrainHornClientPayload payload = new TrainHornClientPayload(hornTrainId);
+        for (ServerPlayer target : player.serverLevel().players()) {
+            ServerPlayNetworking.send(target, payload);
+        }
+    }
+
+    private static void sendScenarioNetworkSync(ServerPlayer player) {
+        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
+        ServerPlayNetworking.send(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
+    }
+
+    private static void broadcastScenarioNetworkSync(ServerPlayer player) {
+        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
+        ScenarioNetworkSyncPayload payload = new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes());
         for (ServerPlayer target : player.serverLevel().players()) {
             ServerPlayNetworking.send(target, payload);
         }

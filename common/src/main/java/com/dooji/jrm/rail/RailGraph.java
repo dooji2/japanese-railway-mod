@@ -173,6 +173,11 @@ public final class RailGraph {
     }
 
     private static RailSegment buildSegment(Level level, BlockPos startPos, BlockPos endPos) {
+        RailSegment railSegment = RailNetworkRegistry.get(level).createSegment(startPos, endPos);
+        if (railSegment != null) {
+            return railSegment;
+        }
+
         BlockState startState = level.getBlockState(startPos);
         BlockState endState = level.getBlockState(endPos);
         if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {

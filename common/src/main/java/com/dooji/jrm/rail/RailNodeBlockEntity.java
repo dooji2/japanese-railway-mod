@@ -233,6 +233,10 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkRailHeightB = railHeight;
         }
 
+        if (level != null && !level.isClientSide && hasLink(blockPos)) {
+            RailNetworkRegistry.get(level).refreshSegment(level, worldPosition, blockPos);
+        }
+
         sync();
     }
 
@@ -261,6 +265,12 @@ public class RailNodeBlockEntity extends BlockEntity {
     }
 
     public static ResourceLocation getSegmentModelId(Level level, RailSegment railSegment) {
+        RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
+        ResourceLocation modelId = railNetworkRegistry.getModelId(railSegment);
+        if (modelId != null && !modelId.equals(defaultId)) {
+            return modelId;
+        }
+
         BlockEntity start = level.getBlockEntity(railSegment.startPos());
         if (start instanceof RailNodeBlockEntity railNode) {
             return railNode.getLinkModelId(railSegment.endPos());
@@ -270,6 +280,12 @@ public class RailNodeBlockEntity extends BlockEntity {
     }
 
     public static double getSegmentRailHeight(Level level, RailSegment railSegment) {
+        RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
+        double railHeight = railNetworkRegistry.getRailHeight(railSegment);
+        if (Math.abs(railHeight - RailConfig.defaultRailHeight()) > 1.0e-9) {
+            return railHeight;
+        }
+
         BlockEntity start = level.getBlockEntity(railSegment.startPos());
         if (start instanceof RailNodeBlockEntity railNode) {
             return railNode.getLinkRailHeight(railSegment.endPos());
