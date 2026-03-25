@@ -2,6 +2,7 @@ package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
@@ -44,6 +45,8 @@ public class JRMNetworking {
         registrar.playToServer(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRename);
         registrar.playToServer(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDelete);
         registrar.playToServer(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkRequest);
+        registrar.playToServer(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapRequest);
+        registrar.playToServer(ScenarioMapSubscriptionPayload.TYPE, ScenarioMapSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapSubscription);
         registrar.playToServer(SaveScenarioStationPayload.TYPE, SaveScenarioStationPayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioStation);
         registrar.playToServer(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioStationDelete);
         registrar.playToServer(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioRoute);
@@ -59,6 +62,8 @@ public class JRMNetworking {
         registrar.playToClient(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
         registrar.playToClient(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
+        registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
+        registrar.playToClient(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDynamicClient);
         registrar.playToClient(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectedTrainSyncClient);
     }
 
@@ -219,6 +224,7 @@ public class JRMNetworking {
         context.enqueueWork(() -> {
             ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
             ScenarioPlatformMarkersCreatePayload createPayload = new ScenarioPlatformMarkersCreatePayload(markerRegistry.addAndReturn(payload.marker()));
+            ScenarioMapPushManager.markStaticDirty(player.serverLevel());
             for (ServerPlayer target : player.serverLevel().players()) {
                 PacketDistributor.sendToPlayer(target, createPayload);
             }
@@ -247,6 +253,7 @@ public class JRMNetworking {
                 return;
             }
 
+            ScenarioMapPushManager.markStaticDirty(player.serverLevel());
             for (ServerPlayer target : player.serverLevel().players()) {
                 PacketDistributor.sendToPlayer(target, payload);
             }
@@ -256,6 +263,16 @@ public class JRMNetworking {
     private static void handleScenarioNetworkRequest(ScenarioNetworkRequestPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> sendScenarioNetworkSync(player));
+    }
+
+    private static void handleScenarioMapRequest(ScenarioMapRequestPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> PacketDistributor.sendToPlayer(player, ScenarioMapSync.build(player.serverLevel(), payload)));
+    }
+
+    private static void handleScenarioMapSubscription(ScenarioMapSubscriptionPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScenarioMapPushManager.updateSubscription(player, payload));
     }
 
     private static void handleSaveScenarioStation(SaveScenarioStationPayload payload, IPayloadContext context) {
@@ -340,6 +357,14 @@ public class JRMNetworking {
 
             ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
         });
+    }
+
+    private static void handleScenarioMapDataClient(ScenarioMapDataPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioEditorMapRenderer.applyNetworkData(payload));
+    }
+
+    private static void handleScenarioMapDynamicClient(ScenarioMapDynamicPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioEditorMapRenderer.applyDynamicData(payload));
     }
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {

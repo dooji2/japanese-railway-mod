@@ -1,7 +1,10 @@
 package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioEditorMap;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -17,6 +20,8 @@ public class ScenarioEditorScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        ScenarioEditorMap.captureCenterAtScreenOpen(Minecraft.getInstance());
+        ScenarioEditorMapRenderer.onScreenOpened();
         ScenarioEditorPanelsRenderer.initScreen(this);
     }
 
@@ -30,6 +35,12 @@ public class ScenarioEditorScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    @Override
+    public void onClose() {
+        ScenarioEditorMapRenderer.onScreenClosed();
+        super.onClose();
     }
 
     @Override
@@ -53,6 +64,33 @@ public class ScenarioEditorScreen extends Screen {
         }
 
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (ScenarioEditorPanelsRenderer.mouseDragged((int) mouseX, (int) mouseY, button, dragX, dragY)) {
+            return true;
+        }
+
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (ScenarioEditorPanelsRenderer.mouseReleased(button)) {
+            return true;
+        }
+
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (ScenarioEditorPanelsRenderer.mouseScrolled((int) mouseX, (int) mouseY, scrollY)) {
+            return true;
+        }
+
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     public void resetScenarioWidgets() {

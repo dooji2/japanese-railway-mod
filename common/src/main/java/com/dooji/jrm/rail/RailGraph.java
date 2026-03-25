@@ -3,7 +3,6 @@ package com.dooji.jrm.rail;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -133,18 +132,14 @@ public final class RailGraph {
             return null;
         }
 
-        BlockEntity blockEntity = level.getBlockEntity(junctionAnchor);
-        if (blockEntity instanceof RailNodeBlockEntity railNode && railNode.getLinkPositions().size() > 1) {
-            boolean redstone = level.getBlockState(junctionAnchor.below()).is(Blocks.REDSTONE_BLOCK);
+        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
+        if (junctionState != null) {
             List<RailSegment> junctionConnections = getConnections(level, junctionAnchor, null);
-            BlockState junctionState = level.getBlockState(junctionAnchor);
-            Direction facing = junctionState.getBlock() instanceof RailNodeBlock ? junctionState.getValue(RailNodeBlock.facing) : null;
-            Vec3 axis = facing != null ? new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ()) : exitDirection;
-
-            RailSegment straight = findMostAligned(junctionConnections, junctionAnchor, axis);
-            RailSegment stem = findLeastAligned(junctionConnections, junctionAnchor, axis);
-            RailSegment diverging = findOtherSegment(junctionConnections, straight, stem);
-            RailSegment desired = redstone ? diverging : straight;
+            JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionAnchor, junctionState.facing(), junctionState.divergingSelected());
+            RailSegment straight = junctionChoice.straight();
+            RailSegment stem = junctionChoice.stem();
+            RailSegment diverging = junctionChoice.diverging();
+            RailSegment desired = junctionChoice.desired();
 
             if (ignoredSegment != null) {
                 if (desired != null && sameSegment(ignoredSegment, desired)) {
@@ -156,7 +151,7 @@ public final class RailGraph {
                 }
 
                 if (straight != null && sameSegment(ignoredSegment, straight)) {
-                    return redstone ? null : stem;
+                    return junctionState.divergingSelected() ? null : stem;
                 }
 
                 if (diverging != null && sameSegment(ignoredSegment, diverging)) {
@@ -170,6 +165,16 @@ public final class RailGraph {
         }
 
         return chooseBestAlignment(connections.isEmpty() ? allConnections : connections, junctionAnchor, exitDirection);
+    }
+
+    public static RailSegment selectedJunctionConnection(Level level, BlockPos junction) {
+        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junction);
+        if (junctionState == null) {
+            return null;
+        }
+
+        List<RailSegment> junctionConnections = getConnections(level, junctionState.nodePos(), null);
+        return junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), junctionState.divergingSelected()).desired();
     }
 
     private static RailSegment buildSegment(Level level, BlockPos startPos, BlockPos endPos) {
@@ -336,4 +341,18 @@ public final class RailGraph {
         
         return a.dot(b) / (aLength * bLength);
     }
+
+    private static JunctionChoice junctionChoice(List<RailSegment> junctionConnections, BlockPos junctionAnchor, Direction facing, boolean divergingSelected) {
+        if (junctionConnections.size() < 2) {
+            return new JunctionChoice(null, null, null, null);
+        }
+
+        Vec3 axis = new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        RailSegment straight = findMostAligned(junctionConnections, junctionAnchor, axis);
+        RailSegment stem = findLeastAligned(junctionConnections, junctionAnchor, axis);
+        RailSegment diverging = findOtherSegment(junctionConnections, straight, stem);
+        return new JunctionChoice(straight, stem, diverging, divergingSelected ? diverging : straight);
+    }
+
+    private record JunctionChoice(RailSegment straight, RailSegment stem, RailSegment diverging, RailSegment desired) {}
 }

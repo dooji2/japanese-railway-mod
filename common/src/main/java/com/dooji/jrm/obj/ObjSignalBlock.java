@@ -1,5 +1,6 @@
 package com.dooji.jrm.obj;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.signal.RailSignalRegistry;
@@ -78,6 +79,7 @@ public class ObjSignalBlock extends ObjModelBlock {
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
             RailSignalRegistry.get(level).removeSignal(blockPos);
+            ScenarioMapPushManager.markDirty(level);
         }
 
         super.onRemove(state, level, blockPos, newState, isMoving);

@@ -89,6 +89,22 @@ public class RailNodeBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos blockPos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, blockPos, oldState, isMoving);
+        if (!level.isClientSide) {
+            RailNetworkRegistry.get(level).syncJunctionInput(level, blockPos);
+        }
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos blockPos, Block block, BlockPos fromPos, boolean isMoving) {
+        super.neighborChanged(state, level, blockPos, block, fromPos, isMoving);
+        if (!level.isClientSide) {
+            RailNetworkRegistry.get(level).syncJunctionInput(level, blockPos);
+        }
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock() && level instanceof ServerLevel serverLevel) {
             RailLinkManager.unlink(serverLevel, blockPos);

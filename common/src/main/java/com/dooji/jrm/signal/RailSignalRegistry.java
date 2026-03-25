@@ -1,5 +1,6 @@
 package com.dooji.jrm.signal;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
@@ -61,6 +62,7 @@ public class RailSignalRegistry extends SavedData {
 
         RailHit railHit = RailSegmentIndex.get(level).findNearest(level, Vec3.atCenterOf(signPos), signalMaxDistance);
         if (railHit == null) {
+            ScenarioMapPushManager.markDirty(level);
             return;
         }
 
@@ -70,6 +72,7 @@ public class RailSignalRegistry extends SavedData {
         boolean forwardNormalized = signDirection == SpeedLimitMarker.directionForward;
         double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railHit.bestDistanceAlong());
         addMarker(railSegment, new SignalMarker(normalizedDistance, forwardNormalized, signPos));
+        ScenarioMapPushManager.markDirty(level);
     }
 
     public void removeSignal(BlockPos signPos) {
@@ -116,6 +119,27 @@ public class RailSignalRegistry extends SavedData {
         }
 
         return SignalAspect.GREEN;
+    }
+
+    public List<BlockPos> getSignalPositionsInArea(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        List<BlockPos> positions = new ArrayList<>();
+        for (BlockPos signPos : markerBySignPos.keySet()) {
+            if (signPos.getX() < minX || signPos.getX() > maxX) {
+                continue;
+            }
+
+            if (signPos.getY() < minY || signPos.getY() > maxY) {
+                continue;
+            }
+
+            if (signPos.getZ() < minZ || signPos.getZ() > maxZ) {
+                continue;
+            }
+
+            positions.add(signPos);
+        }
+
+        return positions;
     }
 
     public @Nullable BlockPos findNextSignalPos(Level level, RailAnchor railAnchor, boolean increasingRawDistance) {

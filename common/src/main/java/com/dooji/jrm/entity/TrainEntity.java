@@ -1,5 +1,6 @@
 package com.dooji.jrm.entity;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.train.physics.TrainSuspensionSystem;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
@@ -16,6 +17,7 @@ import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainCouplingManager;
+import com.dooji.jrm.train.TrainChunkLoader;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainPersistence;
 import com.dooji.jrm.train.TrainRegistry;
@@ -310,6 +312,7 @@ public class TrainEntity extends Entity {
             return;
         }
 
+        TrainChunkLoader.update(this);
         if (railAnchor == null) {
             return;
         }
@@ -358,6 +361,9 @@ public class TrainEntity extends Entity {
             consistSign = consist.lead().getDriveSign();
         }
 
+        double previousX = getX();
+        double previousZ = getZ();
+        Vec3 previousRailDirection = getRailDirection();
         double travelDelta = speed * consistSign;
         front.advance(travelDelta);
         rear.advance(travelDelta);
@@ -373,6 +379,14 @@ public class TrainEntity extends Entity {
         }
 
         updateFromBogies(front, rear);
+        Vec3 currentRailDirection = getRailDirection();
+        if (Math.abs(getX() - previousX) > 1.0e-4
+                || Math.abs(getZ() - previousZ) > 1.0e-4
+                || Math.abs(currentRailDirection.x - previousRailDirection.x) > 1.0e-4
+                || Math.abs(currentRailDirection.z - previousRailDirection.z) > 1.0e-4) {
+            ScenarioMapPushManager.markDirty(level());
+        }
+
         tickSeatSpawn();
         updateSuspension(front, rear);
         
@@ -638,6 +652,11 @@ public class TrainEntity extends Entity {
 
     @Override
     public void remove(RemovalReason reason) {
+        if (level() != null && !level().isClientSide) {
+            ScenarioMapPushManager.markDirty(level());
+            TrainChunkLoader.clear(this);
+        }
+
         super.remove(reason);
         if (level() == null || level().isClientSide) {
             return;

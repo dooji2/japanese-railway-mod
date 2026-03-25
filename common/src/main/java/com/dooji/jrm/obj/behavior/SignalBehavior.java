@@ -1,5 +1,6 @@
 package com.dooji.jrm.obj.behavior;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
@@ -52,6 +53,7 @@ public class SignalBehavior implements ObjBlockBehavior {
         }
 
         signalAspect = nextAspect;
+        ScenarioMapPushManager.markDirty(level);
 
         boolean changed = false;
         if (ledPartNames.length > 0) {

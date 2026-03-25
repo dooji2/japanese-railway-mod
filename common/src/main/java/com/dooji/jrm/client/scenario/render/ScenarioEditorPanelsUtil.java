@@ -47,6 +47,7 @@ final class ScenarioEditorPanelsUtil {
 
     static final int browseRows = 7;
     static final int selectedRows = 4;
+    static final int routeSelectedRows = 5;
     static final int pickerRows = 8;
 
     static final int tabInsetX = 4;
@@ -96,7 +97,7 @@ final class ScenarioEditorPanelsUtil {
         drawNine(guiGraphics, 0, 0, screenWidth, topHeight, 291, 0, 291, 32, 5);
     }
 
-    static void renderTabs(GuiGraphics guiGraphics, boolean networkActive, int mouseX, int mouseY) {
+    static void renderTabs(GuiGraphics guiGraphics, boolean networkActive) {
         int width = (screenWidth - tabInsetX * 2 - tabGap) / 2;
         int x = tabInsetX;
         int y = tabInsetY;
@@ -305,7 +306,7 @@ final class ScenarioEditorPanelsUtil {
     }
 
     static int currentSelectedRows(boolean stationsSection) {
-        return stationsSection ? selectedRows : 5;
+        return stationsSection ? selectedRows : routeSelectedRows;
     }
 
     static boolean hover(int mouseX, int mouseY, int x, int y, int w, int h) {
@@ -370,6 +371,7 @@ final class ScenarioEditorPanelsUtil {
 
     static void renderMap(GuiGraphics guiGraphics, int x, int y, int width, int height) {
         drawNine(guiGraphics, x, y, width, height, 291, 76, 32, 33, 2);
+        ScenarioEditorMapRenderer.render(guiGraphics, x, y, width, height);
     }
 
     static void renderIconButton(GuiGraphics guiGraphics, int x, int y, int width, int height, boolean hovered, String text) {

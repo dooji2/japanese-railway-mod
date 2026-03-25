@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -11,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -20,6 +22,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public final class RailNetworkRegistry extends SavedData {
@@ -29,6 +32,7 @@ public final class RailNetworkRegistry extends SavedData {
 
     private final Map<Long, SegmentData> segmentDataByKey = new HashMap<>();
     private final Map<BlockPos, Set<Long>> segmentKeysByNode = new HashMap<>();
+    private final Map<BlockPos, JunctionData> junctionDataByNode = new HashMap<>();
 
     public static RailNetworkRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -68,7 +72,9 @@ public final class RailNetworkRegistry extends SavedData {
             }
         }
 
+        refreshJunction(level, nodePos);
         setDirty();
+        ScenarioMapPushManager.markStaticDirty(level);
     }
 
     public void refreshSegment(Level level, BlockPos startPos, BlockPos endPos) {
@@ -80,6 +86,7 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         setDirty();
+        ScenarioMapPushManager.markStaticDirty(level);
     }
 
     public void removeSegment(BlockPos startPos, BlockPos endPos) {
@@ -96,7 +103,11 @@ public final class RailNetworkRegistry extends SavedData {
 
     public void removeNode(BlockPos nodePos) {
         Set<Long> keys = segmentKeysByNode.remove(nodePos);
+        JunctionData removedJunction = junctionDataByNode.remove(nodePos);
         if (keys == null || keys.isEmpty()) {
+            if (removedJunction != null) {
+                setDirty();
+            }
             return;
         }
 
@@ -147,6 +158,29 @@ public final class RailNetworkRegistry extends SavedData {
         return segments;
     }
 
+    public List<RailSegment> getSegments(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        if (segmentDataByKey.isEmpty()) {
+            return List.of();
+        }
+
+        List<RailSegment> segments = new ArrayList<>();
+        for (SegmentData segmentData : segmentDataByKey.values()) {
+            int segmentMinX = Math.min(segmentData.startPos().getX(), segmentData.endPos().getX());
+            int segmentMaxX = Math.max(segmentData.startPos().getX(), segmentData.endPos().getX());
+            int segmentMinY = Math.min(segmentData.startPos().getY(), segmentData.endPos().getY());
+            int segmentMaxY = Math.max(segmentData.startPos().getY(), segmentData.endPos().getY());
+            int segmentMinZ = Math.min(segmentData.startPos().getZ(), segmentData.endPos().getZ());
+            int segmentMaxZ = Math.max(segmentData.startPos().getZ(), segmentData.endPos().getZ());
+            if (segmentMaxX < minX || segmentMinX > maxX || segmentMaxY < minY || segmentMinY > maxY || segmentMaxZ < minZ || segmentMinZ > maxZ) {
+                continue;
+            }
+
+            segments.add(segmentData.toSegment());
+        }
+
+        return segments;
+    }
+
     public List<RailSegment> allSegments() {
         if (segmentDataByKey.isEmpty()) {
             return List.of();
@@ -158,6 +192,76 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         return segments;
+    }
+
+    public JunctionState junctionState(Level level, BlockPos nodePos) {
+        refreshJunction(level, nodePos);
+        JunctionData junctionData = junctionDataByNode.get(nodePos);
+        return junctionData == null ? null : junctionData.toState(nodePos);
+    }
+
+    public void syncJunctionInput(Level level, BlockPos nodePos) {
+        refreshJunction(level, nodePos);
+        ScenarioMapPushManager.markDirty(level);
+    }
+
+    public List<JunctionState> junctions(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        if (junctionDataByNode.isEmpty()) {
+            return List.of();
+        }
+
+        List<JunctionState> junctions = new ArrayList<>();
+        for (Map.Entry<BlockPos, JunctionData> entry : junctionDataByNode.entrySet()) {
+            BlockPos nodePos = entry.getKey();
+            if (nodePos.getX() < minX || nodePos.getX() > maxX || nodePos.getY() < minY || nodePos.getY() > maxY || nodePos.getZ() < minZ || nodePos.getZ() > maxZ) {
+                continue;
+            }
+
+            junctions.add(entry.getValue().toState(nodePos));
+        }
+
+        return junctions;
+    }
+
+    public List<JunctionState> allJunctions() {
+        if (junctionDataByNode.isEmpty()) {
+            return List.of();
+        }
+
+        List<JunctionState> junctions = new ArrayList<>(junctionDataByNode.size());
+        for (Map.Entry<BlockPos, JunctionData> entry : junctionDataByNode.entrySet()) {
+            junctions.add(entry.getValue().toState(entry.getKey()));
+        }
+
+        return junctions;
+    }
+
+    public void setJunctionOverride(Level level, BlockPos nodePos, boolean divergingSelected) {
+        refreshJunction(level, nodePos);
+        JunctionData junctionData = junctionDataByNode.get(nodePos);
+        if (junctionData == null) {
+            return;
+        }
+
+        JunctionData next = new JunctionData(junctionData.facing(), divergingSelected, true);
+        if (Objects.equals(junctionData, next)) {
+            return;
+        }
+
+        junctionDataByNode.put(nodePos, next);
+        setDirty();
+        ScenarioMapPushManager.markDirty(level);
+    }
+
+    public void clearJunctionOverride(Level level, BlockPos nodePos) {
+        JunctionData junctionData = junctionDataByNode.get(nodePos);
+        if (junctionData == null || !junctionData.overrideSelection()) {
+            refreshJunction(level, nodePos);
+            return;
+        }
+
+        junctionDataByNode.put(nodePos, new JunctionData(junctionData.facing(), junctionData.divergingSelected(), false));
+        refreshJunction(level, nodePos);
     }
 
     public ResourceLocation getModelId(RailSegment railSegment) {
@@ -185,6 +289,17 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         tag.put("Segments", segments);
+        ListTag junctions = new ListTag();
+        for (Map.Entry<BlockPos, JunctionData> entry : junctionDataByNode.entrySet()) {
+            CompoundTag junctionTag = new CompoundTag();
+            junctionTag.putLong("Pos", entry.getKey().asLong());
+            junctionTag.putString("Facing", entry.getValue().facing().getName());
+            junctionTag.putBoolean("DivergingSelected", entry.getValue().divergingSelected());
+            junctionTag.putBoolean("OverrideSelection", entry.getValue().overrideSelection());
+            junctions.add(junctionTag);
+        }
+
+        tag.put("Junctions", junctions);
         return tag;
     }
 
@@ -204,6 +319,17 @@ public final class RailNetworkRegistry extends SavedData {
             }
 
             registry.putSegment(new SegmentData(startPos, endPos, startFacing, endFacing, modelId == null ? defaultModelId : modelId, railHeight));
+        }
+
+        ListTag junctions = tag.getList("Junctions", Tag.TAG_COMPOUND);
+        for (int i = 0; i < junctions.size(); i++) {
+            CompoundTag entry = junctions.getCompound(i);
+            Direction facing = Direction.byName(entry.getString("Facing"));
+            if (facing == null) {
+                continue;
+            }
+
+            registry.junctionDataByNode.put(BlockPos.of(entry.getLong("Pos")), new JunctionData(facing, entry.getBoolean("DivergingSelected"), entry.getBoolean("OverrideSelection")));
         }
 
         return registry;
@@ -239,6 +365,33 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         return segmentDataByKey.get(RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()));
+    }
+
+    private void refreshJunction(Level level, BlockPos nodePos) {
+        if (level == null || !level.isLoaded(nodePos)) {
+            return;
+        }
+
+        JunctionData previous = junctionDataByNode.get(nodePos);
+        JunctionData next = null;
+        BlockEntity blockEntity = level.getBlockEntity(nodePos);
+        BlockState blockState = level.getBlockState(nodePos);
+        if (blockEntity instanceof RailNodeBlockEntity railNode && blockState.getBlock() instanceof RailNodeBlock && railNode.getLinkPositions().size() > 1) {
+            boolean divergingSelected = previous != null && previous.overrideSelection() ? previous.divergingSelected() : level.getBlockState(nodePos.below()).is(Blocks.REDSTONE_BLOCK);
+            next = new JunctionData(blockState.getValue(RailNodeBlock.facing), divergingSelected, previous != null && previous.overrideSelection());
+        }
+
+        if (Objects.equals(previous, next)) {
+            return;
+        }
+
+        if (next == null) {
+            junctionDataByNode.remove(nodePos);
+        } else {
+            junctionDataByNode.put(nodePos, next);
+        }
+
+        setDirty();
     }
 
     private static SegmentData createSegmentData(Level level, BlockPos startPos, BlockPos endPos) {
@@ -284,6 +437,14 @@ public final class RailNetworkRegistry extends SavedData {
 
         private RailSegment toReversedSegment() {
             return new RailSegment(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite());
+        }
+    }
+
+    public record JunctionState(BlockPos nodePos, Direction facing, boolean divergingSelected) {}
+
+    private record JunctionData(Direction facing, boolean divergingSelected, boolean overrideSelection) {
+        private JunctionState toState(BlockPos nodePos) {
+            return new JunctionState(nodePos, facing, divergingSelected);
         }
     }
 }

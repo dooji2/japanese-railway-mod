@@ -16,8 +16,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-import static com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsUtil.*;
-
 public final class ScenarioEditorPanelsRenderer {
     private static Tab activeTab = Tab.NETWORK;
     private static Section activeSection = Section.HOME;
@@ -71,58 +69,59 @@ public final class ScenarioEditorPanelsRenderer {
 
         applyWidgetLayout();
 
-        float scale = layoutScale(guiGraphics.guiWidth(), guiGraphics.guiHeight());
-        int left = layoutLeft(guiGraphics.guiWidth(), scale);
-        int top = layoutTop(guiGraphics.guiHeight(), scale);
+        float scale = ScenarioEditorPanelsUtil.layoutScale(guiGraphics.guiWidth(), guiGraphics.guiHeight());
+        int left = ScenarioEditorPanelsUtil.layoutLeft(guiGraphics.guiWidth(), scale);
+        int top = ScenarioEditorPanelsUtil.layoutTop(guiGraphics.guiHeight(), scale);
         int localMouseX = Math.round((mouseX - left) / scale);
         int localMouseY = Math.round((mouseY - top) / scale);
+        ScenarioEditorMapRenderer.setRenderTransform(left, top, scale);
 
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(left, top, 0.0F);
         guiGraphics.pose().scale(scale, scale, 1.0F);
 
-        int bottomY = topHeight + contentGapY;
+        int bottomY = ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY;
 
-        renderBase(guiGraphics);
-        renderTabs(guiGraphics, activeTab == Tab.NETWORK, localMouseX, localMouseY);
+        ScenarioEditorPanelsUtil.renderBase(guiGraphics);
+        ScenarioEditorPanelsUtil.renderTabs(guiGraphics, activeTab == Tab.NETWORK);
 
         if (activeTab == Tab.MARKERS) {
-            renderMarkers(guiGraphics, bottomY, localMouseX, localMouseY);
+            ScenarioEditorPanelsUtil.renderMarkers(guiGraphics, bottomY, localMouseX, localMouseY);
             guiGraphics.pose().popPose();
             return;
         }
 
         if (activeSection == Section.HOME) {
-            renderHome(guiGraphics, bottomY, localMouseX, localMouseY);
+            ScenarioEditorPanelsUtil.renderHome(guiGraphics, bottomY, localMouseX, localMouseY);
             guiGraphics.pose().popPose();
             return;
         }
 
         if (activeMode == Mode.BROWSE) {
-            List<ScenarioEditorPanelsUtil.BrowseEntry> entries = browseEntries(activeSection == Section.STATIONS, browseSearch);
-            browsePage = Math.clamp(browsePage, 0, pages(entries.size(), browseRows) - 1);
-            renderBrowse(guiGraphics, bottomY, localMouseX, localMouseY, page(entries, browsePage, browseRows).stream().map(ScenarioEditorPanelsUtil.BrowseEntry::name).toList(), browsePage, pages(entries.size(), browseRows));
+            List<ScenarioEditorPanelsUtil.BrowseEntry> entries = ScenarioEditorPanelsUtil.browseEntries(activeSection == Section.STATIONS, browseSearch);
+            browsePage = Math.clamp(browsePage, 0, ScenarioEditorPanelsUtil.pages(entries.size(), ScenarioEditorPanelsUtil.browseRows) - 1);
+            ScenarioEditorPanelsUtil.renderBrowse(guiGraphics, bottomY, localMouseX, localMouseY, ScenarioEditorPanelsUtil.page(entries, browsePage, ScenarioEditorPanelsUtil.browseRows).stream().map(ScenarioEditorPanelsUtil.BrowseEntry::name).toList(), browsePage, ScenarioEditorPanelsUtil.pages(entries.size(), ScenarioEditorPanelsUtil.browseRows));
             guiGraphics.pose().popPose();
             return;
         }
 
-        List<PlatformOption> selected = filteredSelected(editingPlatformIds);
-        List<PlatformOption> picker = filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch);
-        selectedPage = Math.clamp(selectedPage, 0, pages(selected.size(), currentSelectedRows(activeSection == Section.STATIONS)) - 1);
-        pickerPage = Math.clamp(pickerPage, 0, pages(picker.size(), pickerRows) - 1);
-        renderEditor(
+        List<PlatformOption> selected = ScenarioEditorPanelsUtil.filteredSelected(editingPlatformIds);
+        List<PlatformOption> picker = ScenarioEditorPanelsUtil.filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch);
+        selectedPage = Math.clamp(selectedPage, 0, ScenarioEditorPanelsUtil.pages(selected.size(), ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)) - 1);
+        pickerPage = Math.clamp(pickerPage, 0, ScenarioEditorPanelsUtil.pages(picker.size(), ScenarioEditorPanelsUtil.pickerRows) - 1);
+        ScenarioEditorPanelsUtil.renderEditor(
                 guiGraphics,
                 bottomY,
                 localMouseX,
                 localMouseY,
                 activeSection == Section.STATIONS,
                 editingId == null,
-                page(selected, selectedPage, currentSelectedRows(activeSection == Section.STATIONS)).stream().map(PlatformOption::displayName).toList(),
+                ScenarioEditorPanelsUtil.page(selected, selectedPage, ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)).stream().map(PlatformOption::displayName).toList(),
                 selectedPage,
-                pages(selected.size(), currentSelectedRows(activeSection == Section.STATIONS)),
-                page(picker, pickerPage, pickerRows).stream().map(PlatformOption::displayName).toList(),
+                ScenarioEditorPanelsUtil.pages(selected.size(), ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)),
+                ScenarioEditorPanelsUtil.page(picker, pickerPage, ScenarioEditorPanelsUtil.pickerRows).stream().map(PlatformOption::displayName).toList(),
                 pickerPage,
-                pages(picker.size(), pickerRows)
+                ScenarioEditorPanelsUtil.pages(picker.size(), ScenarioEditorPanelsUtil.pickerRows)
         );
         guiGraphics.pose().popPose();
     }
@@ -147,12 +146,12 @@ public final class ScenarioEditorPanelsRenderer {
             return false;
         }
 
-        float scale = layoutScale(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
-        int left = layoutLeft(client.getWindow().getGuiScaledWidth(), scale);
-        int top = layoutTop(client.getWindow().getGuiScaledHeight(), scale);
+        float scale = ScenarioEditorPanelsUtil.layoutScale(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+        int left = ScenarioEditorPanelsUtil.layoutLeft(client.getWindow().getGuiScaledWidth(), scale);
+        int top = ScenarioEditorPanelsUtil.layoutTop(client.getWindow().getGuiScaledHeight(), scale);
         int localMouseX = Math.round((mouseX - left) / scale);
         int localMouseY = Math.round((mouseY - top) / scale);
-        int bottomY = topHeight + contentGapY;
+        int bottomY = ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY;
 
         if (hitVisibleBox(mouseX, mouseY, browseSearchBox) || hitVisibleBox(mouseX, mouseY, nameBox) || hitVisibleBox(mouseX, mouseY, pickerSearchBox)) {
             return false;
@@ -163,14 +162,59 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         if (activeTab == Tab.MARKERS) {
-            return clickMarkers(localMouseX, localMouseY, 0, bottomY);
+            if (clickMarkers(localMouseX, localMouseY, 0, bottomY)) {
+                return true;
+            }
+
+            return ScenarioEditorMapRenderer.mouseClicked(localMouseX, localMouseY, button, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
         }
 
         if (activeSection == Section.HOME) {
-            return clickHome(localMouseX, localMouseY, 0, bottomY);
+            if (clickHome(localMouseX, localMouseY, 0, bottomY)) {
+                return true;
+            }
+
+            return ScenarioEditorMapRenderer.mouseClicked(localMouseX, localMouseY, button, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
         }
 
-        return activeMode == Mode.BROWSE ? clickBrowse(localMouseX, localMouseY, 0, bottomY) : clickEditor(localMouseX, localMouseY, 0, bottomY);
+        if (activeMode == Mode.BROWSE) {
+            if (clickBrowse(localMouseX, localMouseY, 0, bottomY)) {
+                return true;
+            }
+        } else if (clickEditor(localMouseX, localMouseY, 0, bottomY)) {
+            return true;
+        }
+
+        return ScenarioEditorMapRenderer.mouseClicked(localMouseX, localMouseY, button, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
+    }
+
+    public static boolean mouseDragged(int mouseX, int mouseY, int button, double dragX, double dragY) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+            return false;
+        }
+
+        float scale = ScenarioEditorPanelsUtil.layoutScale(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+        return ScenarioEditorMapRenderer.mouseDragged(button, dragX / scale, dragY / scale);
+    }
+
+    public static boolean mouseReleased(int button) {
+        return ScenarioEditorMapRenderer.mouseReleased(button);
+    }
+
+    public static boolean mouseScrolled(int mouseX, int mouseY, double scrollY) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+            return false;
+        }
+
+        float scale = ScenarioEditorPanelsUtil.layoutScale(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+        int left = ScenarioEditorPanelsUtil.layoutLeft(client.getWindow().getGuiScaledWidth(), scale);
+        int top = ScenarioEditorPanelsUtil.layoutTop(client.getWindow().getGuiScaledHeight(), scale);
+        int localMouseX = Math.round((mouseX - left) / scale);
+        int localMouseY = Math.round((mouseY - top) / scale);
+        int bottomY = ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY;
+        return ScenarioEditorMapRenderer.mouseScrolled(localMouseX, localMouseY, scrollY, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
     }
 
     public static boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -183,7 +227,7 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static EditBox createBox(ScenarioEditorScreen screen, Font font, int maxLength, Consumer<String> responder) {
-        EditBox box = new EditBox(font, 0, 0, sidebarWidth, searchHeight, Component.empty());
+        EditBox box = new EditBox(font, 0, 0, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.searchHeight, Component.empty());
         box.setBordered(true);
         box.setCanLoseFocus(true);
         box.setTextColor(0xFFFFFFFF);
@@ -198,29 +242,29 @@ public final class ScenarioEditorPanelsRenderer {
             return;
         }
 
-        float scale = layoutScale(currentScreen.width, currentScreen.height);
-        int left = layoutLeft(currentScreen.width, scale);
-        int top = layoutTop(currentScreen.height, scale);
-        int bottomY = top + scaled(topHeight + contentGapY, scale);
+        float scale = ScenarioEditorPanelsUtil.layoutScale(currentScreen.width, currentScreen.height);
+        int left = ScenarioEditorPanelsUtil.layoutLeft(currentScreen.width, scale);
+        int top = ScenarioEditorPanelsUtil.layoutTop(currentScreen.height, scale);
+        int bottomY = top + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY, scale);
 
         boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.BROWSE;
         boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.EDIT;
         boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.EDIT;
 
         if (showBrowse) {
-            show(browseSearchBox, left + scaled(padding, scale), bottomY + scaled(browseSearchY, scale), scaled(sidebarWidth, scale), scaled(searchHeight, scale), null);
+            show(browseSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.browseSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), null);
         } else {
             hide(browseSearchBox);
         }
 
         if (showName) {
-            show(nameBox, left + scaled(padding, scale), bottomY + scaled(editorNameFieldY, scale), scaled(sidebarWidth, scale), scaled(searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.station_name" : "screen.jrm.scenario_editor.route_name").withStyle(ChatFormatting.GRAY));
+            show(nameBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.editorNameFieldY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.station_name" : "screen.jrm.scenario_editor.route_name").withStyle(ChatFormatting.GRAY));
         } else {
             hide(nameBox);
         }
 
         if (showPicker) {
-            show(pickerSearchBox, left + scaled(padding + sidebarWidth + columnGap, scale), bottomY + scaled(pickerSearchY, scale), scaled(sidebarWidth, scale), scaled(searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.find_platforms" : "screen.jrm.scenario_editor.find_all").withStyle(ChatFormatting.GRAY));
+            show(pickerSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.pickerSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.find_platforms" : "screen.jrm.scenario_editor.find_all").withStyle(ChatFormatting.GRAY));
         } else {
             hide(pickerSearchBox);
         }
@@ -279,17 +323,17 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static boolean clickTabs(int mouseX, int mouseY, int left, int top) {
-        int width = (screenWidth - tabInsetX * 2 - tabGap) / 2;
-        int x = left + tabInsetX;
-        int y = top + tabInsetY;
-        if (hover(mouseX, mouseY, x, y, width, tabHeight)) {
+        int width = (ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.tabInsetX * 2 - ScenarioEditorPanelsUtil.tabGap) / 2;
+        int x = left + ScenarioEditorPanelsUtil.tabInsetX;
+        int y = top + ScenarioEditorPanelsUtil.tabInsetY;
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, width, ScenarioEditorPanelsUtil.tabHeight)) {
             activeTab = Tab.NETWORK;
             focus(activeSection == Section.HOME || activeMode != Mode.EDIT ? browseSearchBox : nameBox);
             return true;
         }
 
-        x += width + tabGap;
-        if (hover(mouseX, mouseY, x, y, width, tabHeight)) {
+        x += width + ScenarioEditorPanelsUtil.tabGap;
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, width, ScenarioEditorPanelsUtil.tabHeight)) {
             activeTab = Tab.MARKERS;
             focus(null);
             return true;
@@ -299,8 +343,8 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static boolean clickHome(int mouseX, int mouseY, int left, int top) {
-        int x = left + padding;
-        if (hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight)) {
+        int x = left + ScenarioEditorPanelsUtil.padding;
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonOneY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             activeSection = Section.STATIONS;
             activeMode = Mode.BROWSE;
             browsePage = 0;
@@ -308,7 +352,7 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        if (hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonTwoY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             activeSection = Section.ROUTES;
             activeMode = Mode.BROWSE;
             browsePage = 0;
@@ -320,15 +364,15 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static boolean clickMarkers(int mouseX, int mouseY, int left, int top) {
-        int x = left + padding;
+        int x = left + ScenarioEditorPanelsUtil.padding;
         Minecraft client = Minecraft.getInstance();
-        if (hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonOneY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             ScenarioEditorClient.startPlatformMarkerMode(client);
             focus(null);
             return true;
         }
 
-        if (hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonTwoY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             ScenarioEditorClient.startPlatformMarkerManageMode(client);
             focus(null);
             return true;
@@ -338,16 +382,16 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static boolean clickBrowse(int mouseX, int mouseY, int left, int top) {
-        int x = left + padding;
-        List<ScenarioEditorPanelsUtil.BrowseEntry> entries = page(browseEntries(activeSection == Section.STATIONS, browseSearch), browsePage, browseRows);
+        int x = left + ScenarioEditorPanelsUtil.padding;
+        List<ScenarioEditorPanelsUtil.BrowseEntry> entries = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.browseEntries(activeSection == Section.STATIONS, browseSearch), browsePage, ScenarioEditorPanelsUtil.browseRows);
         for (int i = 0; i < entries.size(); i++) {
-            int y = top + browseListY + i * rowHeight;
-            if (!hover(mouseX, mouseY, x, y, sidebarWidth, rowHeight)) {
+            int y = top + ScenarioEditorPanelsUtil.browseListY + i * ScenarioEditorPanelsUtil.rowHeight;
+            if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
                 continue;
             }
 
-            if (mouseX >= x + sidebarWidth - 14) {
-                sendDelete(activeSection == Section.STATIONS, entries.get(i).id());
+            if (mouseX >= x + ScenarioEditorPanelsUtil.sidebarWidth - 14) {
+                ScenarioEditorPanelsUtil.sendDelete(activeSection == Section.STATIONS, entries.get(i).id());
             } else {
                 edit(entries.get(i).id());
             }
@@ -355,11 +399,11 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        if (clickPager(mouseX, mouseY, x, top + browsePagerY, PagerTarget.BROWSE)) {
+        if (clickPager(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.browsePagerY, PagerTarget.BROWSE)) {
             return true;
         }
 
-        if (hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.browseAddY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
             activeMode = Mode.EDIT;
             editingId = null;
             editingPlatformIds.clear();
@@ -372,7 +416,7 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        if (hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.browseBackY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
             activeSection = Section.HOME;
             activeMode = Mode.BROWSE;
             browsePage = 0;
@@ -384,61 +428,61 @@ public final class ScenarioEditorPanelsRenderer {
     }
 
     private static boolean clickEditor(int mouseX, int mouseY, int left, int top) {
-        int primaryX = left + padding;
-        int secondaryX = primaryX + sidebarWidth + columnGap;
+        int primaryX = left + ScenarioEditorPanelsUtil.padding;
+        int secondaryX = primaryX + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap;
 
-        List<PlatformOption> selected = page(filteredSelected(editingPlatformIds), selectedPage, currentSelectedRows(activeSection == Section.STATIONS));
+        List<PlatformOption> selected = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.filteredSelected(editingPlatformIds), selectedPage, ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS));
         for (int i = 0; i < selected.size(); i++) {
-            int y = top + editorSelectedListY + i * rowHeight;
-            if (!hover(mouseX, mouseY, primaryX, y, sidebarWidth, rowHeight)) {
+            int y = top + ScenarioEditorPanelsUtil.editorSelectedListY + i * ScenarioEditorPanelsUtil.rowHeight;
+            if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, primaryX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
                 continue;
             }
 
-            if (activeSection == Section.ROUTES && mouseX >= primaryX + sidebarWidth - 36 && mouseX < primaryX + sidebarWidth - 26) {
-                moveMarker(editingPlatformIds, selected.get(i).markerId(), -1);
-            } else if (activeSection == Section.ROUTES && mouseX >= primaryX + sidebarWidth - 26 && mouseX < primaryX + sidebarWidth - 16) {
-                moveMarker(editingPlatformIds, selected.get(i).markerId(), 1);
+            if (activeSection == Section.ROUTES && mouseX >= primaryX + ScenarioEditorPanelsUtil.sidebarWidth - 36 && mouseX < primaryX + ScenarioEditorPanelsUtil.sidebarWidth - 26) {
+                ScenarioEditorPanelsUtil.moveMarker(editingPlatformIds, selected.get(i).markerId(), -1);
+            } else if (activeSection == Section.ROUTES && mouseX >= primaryX + ScenarioEditorPanelsUtil.sidebarWidth - 26 && mouseX < primaryX + ScenarioEditorPanelsUtil.sidebarWidth - 16) {
+                ScenarioEditorPanelsUtil.moveMarker(editingPlatformIds, selected.get(i).markerId(), 1);
             } else {
-                removeMarker(activeSection == Section.STATIONS, editingPlatformIds, selected.get(i).markerId());
+                ScenarioEditorPanelsUtil.removeMarker(activeSection == Section.STATIONS, editingPlatformIds, selected.get(i).markerId());
             }
 
             return true;
         }
 
-        if (clickPager(mouseX, mouseY, primaryX, top + editorSelectedPagerY, PagerTarget.SELECTED)) {
+        if (clickPager(mouseX, mouseY, primaryX, top + ScenarioEditorPanelsUtil.editorSelectedPagerY, PagerTarget.SELECTED)) {
             return true;
         }
 
-        if (hover(mouseX, mouseY, primaryX, top + editorSaveY, sidebarWidth, actionButtonHeight)) {
-            sendSave(activeSection == Section.STATIONS, editingId, editName, editingPlatformIds);
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, primaryX, top + ScenarioEditorPanelsUtil.editorSaveY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorPanelsUtil.sendSave(activeSection == Section.STATIONS, editingId, editName, editingPlatformIds);
             exitEditor();
             return true;
         }
 
-        if (hover(mouseX, mouseY, primaryX, top + editorBackY, sidebarWidth, actionButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, primaryX, top + ScenarioEditorPanelsUtil.editorBackY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
             exitEditor();
             return true;
         }
 
-        List<PlatformOption> picker = page(filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch), pickerPage, pickerRows);
+        List<PlatformOption> picker = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch), pickerPage, ScenarioEditorPanelsUtil.pickerRows);
         for (int i = 0; i < picker.size(); i++) {
-            int y = top + pickerListY + i * rowHeight;
-            if (hover(mouseX, mouseY, secondaryX, y, sidebarWidth, rowHeight)) {
-                addMarker(activeSection == Section.STATIONS, editingPlatformIds, picker.get(i).markerId());
+            int y = top + ScenarioEditorPanelsUtil.pickerListY + i * ScenarioEditorPanelsUtil.rowHeight;
+            if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, secondaryX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                ScenarioEditorPanelsUtil.addMarker(activeSection == Section.STATIONS, editingPlatformIds, picker.get(i).markerId());
                 return true;
             }
         }
 
-        return clickPager(mouseX, mouseY, secondaryX, top + pickerPagerY, PagerTarget.PICKER);
+        return clickPager(mouseX, mouseY, secondaryX, top + ScenarioEditorPanelsUtil.pickerPagerY, PagerTarget.PICKER);
     }
 
     private static boolean clickPager(int mouseX, int mouseY, int x, int y, PagerTarget pagerTarget) {
         int count = switch (pagerTarget) {
-            case BROWSE -> pages(browseEntries(activeSection == Section.STATIONS, browseSearch).size(), browseRows);
-            case SELECTED -> pages(filteredSelected(editingPlatformIds).size(), currentSelectedRows(activeSection == Section.STATIONS));
-            case PICKER -> pages(filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch).size(), pickerRows);
+            case BROWSE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.browseEntries(activeSection == Section.STATIONS, browseSearch).size(), ScenarioEditorPanelsUtil.browseRows);
+            case SELECTED -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.filteredSelected(editingPlatformIds).size(), ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS));
+            case PICKER -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch).size(), ScenarioEditorPanelsUtil.pickerRows);
         };
-        if (hover(mouseX, mouseY, x, y, pagerButtonWidth, pagerButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
             switch (pagerTarget) {
                 case BROWSE -> browsePage = Math.max(0, browsePage - 1);
                 case SELECTED -> selectedPage = Math.max(0, selectedPage - 1);
@@ -448,7 +492,7 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        if (hover(mouseX, mouseY, x + sidebarWidth - pagerButtonWidth, y, pagerButtonWidth, pagerButtonHeight)) {
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + ScenarioEditorPanelsUtil.sidebarWidth - ScenarioEditorPanelsUtil.pagerButtonWidth, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
             switch (pagerTarget) {
                 case BROWSE -> browsePage = Math.min(count - 1, browsePage + 1);
                 case SELECTED -> selectedPage = Math.min(count - 1, selectedPage + 1);
@@ -464,7 +508,7 @@ public final class ScenarioEditorPanelsRenderer {
     private static void edit(UUID id) {
         editingId = id;
         editingPlatformIds.clear();
-        ScenarioEditorPanelsUtil.Draft draft = loadDraft(activeSection == Section.STATIONS, id);
+        ScenarioEditorPanelsUtil.Draft draft = ScenarioEditorPanelsUtil.loadDraft(activeSection == Section.STATIONS, id);
         editName = draft.name();
         editingPlatformIds.addAll(draft.markerIds());
         pickerSearch = "";
@@ -493,6 +537,22 @@ public final class ScenarioEditorPanelsRenderer {
         if (pickerSearchBox != null) {
             pickerSearchBox.setValue(pickerSearch);
         }
+    }
+
+    private static int currentMapX() {
+        if (activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.EDIT) {
+            return ScenarioEditorPanelsUtil.padding + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap;
+        }
+
+        return ScenarioEditorPanelsUtil.padding + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap;
+    }
+
+    private static int currentMapY(int top) {
+        return top + ScenarioEditorPanelsUtil.padding;
+    }
+
+    private static int currentMapWidth() {
+        return ScenarioEditorPanelsUtil.screenWidth - currentMapX() - ScenarioEditorPanelsUtil.padding;
     }
 
     private enum Tab {

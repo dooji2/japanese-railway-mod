@@ -3,6 +3,11 @@ package com.dooji.jrm;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.ScenarioMapDataPayload;
+import com.dooji.jrm.network.ScenarioMapDynamicPayload;
+import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.ScenarioMapRequestPayload;
+import com.dooji.jrm.network.ScenarioMapSubscriptionPayload;
 import com.dooji.jrm.network.ScenarioNetworkRequestPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkerDeletePayload;
@@ -29,6 +34,7 @@ import com.dooji.jrm.network.TrainReverserPayload;
 import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 public class JRMMod implements ModInitializer {
@@ -53,6 +59,8 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMapSubscriptionPayload.TYPE, ScenarioMapSubscriptionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioStationPayload.TYPE, SaveScenarioStationPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC);
@@ -66,7 +74,10 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
         JRMNetworking.register();
     }
 }

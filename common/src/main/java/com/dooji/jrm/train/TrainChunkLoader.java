@@ -1,0 +1,161 @@
+package com.dooji.jrm.train;
+
+import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.scenario.ScenarioTrainAiController;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public final class TrainChunkLoader {
+    private static final Map<ResourceKey<Level>, DimensionState> stateByDimension = new HashMap<>();
+
+    private TrainChunkLoader() {
+    }
+
+    public static void update(TrainEntity train) {
+        if (!(train.level() instanceof ServerLevel level)) {
+            return;
+        }
+
+        updateTrainChunks(level, train.getUUID(), desiredChunks(train));
+    }
+
+    public static void clear(TrainEntity train) {
+        if (!(train.level() instanceof ServerLevel level)) {
+            return;
+        }
+
+        updateTrainChunks(level, train.getUUID(), Set.of());
+    }
+
+    private static Set<Long> desiredChunks(TrainEntity train) {
+        if (!shouldForce(train)) {
+            return Set.of();
+        }
+
+        int minChunkX = chunkX(train);
+        int maxChunkX = minChunkX;
+        int minChunkZ = chunkZ(train);
+        int maxChunkZ = minChunkZ;
+
+        Entity frontEntity = train.level().getEntity(train.getFrontBogieEntityId());
+        if (frontEntity instanceof TrainBogieEntity frontBogie) {
+            minChunkX = Math.min(minChunkX, chunkX(frontBogie));
+            maxChunkX = Math.max(maxChunkX, chunkX(frontBogie));
+            minChunkZ = Math.min(minChunkZ, chunkZ(frontBogie));
+            maxChunkZ = Math.max(maxChunkZ, chunkZ(frontBogie));
+        }
+
+        Entity rearEntity = train.level().getEntity(train.getRearBogieEntityId());
+        if (rearEntity instanceof TrainBogieEntity rearBogie) {
+            minChunkX = Math.min(minChunkX, chunkX(rearBogie));
+            maxChunkX = Math.max(maxChunkX, chunkX(rearBogie));
+            minChunkZ = Math.min(minChunkZ, chunkZ(rearBogie));
+            maxChunkZ = Math.max(maxChunkZ, chunkZ(rearBogie));
+        }
+
+        Set<Long> chunks = new HashSet<>();
+        for (int chunkX = minChunkX - 1; chunkX <= maxChunkX + 1; chunkX++) {
+            for (int chunkZ = minChunkZ - 1; chunkZ <= maxChunkZ + 1; chunkZ++) {
+                chunks.add(ChunkPos.asLong(chunkX, chunkZ));
+            }
+        }
+
+        return chunks;
+    }
+
+    private static boolean shouldForce(TrainEntity train) {
+        UUID consistId = TrainConsistManager.getConsistId(train);
+        return Math.abs(train.getSpeed()) > 1.0e-4
+                || train.getThrottleNotch() != 0
+                || doorAnimating(train.getDoorLeftProgress(), train.isDoorLeftTargetOpen())
+                || doorAnimating(train.getDoorRightProgress(), train.isDoorRightTargetOpen())
+                || consistId != null && ScenarioTrainAiController.isRunning(train.level(), consistId);
+    }
+
+    private static boolean doorAnimating(float progress, boolean targetOpen) {
+        return targetOpen ? progress < 0.999f : progress > 0.001f;
+    }
+
+    private static int chunkX(Entity entity) {
+        return new ChunkPos(entity.blockPosition()).x;
+    }
+
+    private static int chunkZ(Entity entity) {
+        return new ChunkPos(entity.blockPosition()).z;
+    }
+
+    private static void updateTrainChunks(ServerLevel level, UUID trainId, Set<Long> desiredChunks) {
+        if (trainId == null) {
+            return;
+        }
+
+        DimensionState dimensionState = stateByDimension.computeIfAbsent(level.dimension(), ignored -> new DimensionState());
+        Set<Long> previousChunks = dimensionState.chunksByTrain.get(trainId);
+        Set<Long> nextChunks = desiredChunks.isEmpty() ? Set.of() : Set.copyOf(desiredChunks);
+
+        if (previousChunks != null) {
+            for (Long chunkKey : previousChunks) {
+                if (!nextChunks.contains(chunkKey)) {
+                    decrementChunk(level, dimensionState, chunkKey.longValue());
+                }
+            }
+        }
+
+        for (Long chunkKey : nextChunks) {
+            if (previousChunks == null || !previousChunks.contains(chunkKey)) {
+                incrementChunk(level, dimensionState, chunkKey.longValue());
+            }
+        }
+
+        if (nextChunks.isEmpty()) {
+            dimensionState.chunksByTrain.remove(trainId);
+        } else {
+            dimensionState.chunksByTrain.put(trainId, nextChunks);
+        }
+
+        if (dimensionState.chunksByTrain.isEmpty() && dimensionState.countByChunk.isEmpty()) {
+            stateByDimension.remove(level.dimension());
+        }
+    }
+
+    private static void incrementChunk(ServerLevel level, DimensionState dimensionState, long chunkKey) {
+        Integer count = dimensionState.countByChunk.get(chunkKey);
+        if (count == null) {
+            level.setChunkForced(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey), true);
+            dimensionState.countByChunk.put(chunkKey, 1);
+            return;
+        }
+
+        dimensionState.countByChunk.put(chunkKey, count + 1);
+    }
+
+    private static void decrementChunk(ServerLevel level, DimensionState dimensionState, long chunkKey) {
+        Integer count = dimensionState.countByChunk.get(chunkKey);
+        if (count == null) {
+            return;
+        }
+
+        if (count <= 1) {
+            dimensionState.countByChunk.remove(chunkKey);
+            level.setChunkForced(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey), false);
+            return;
+        }
+
+        dimensionState.countByChunk.put(chunkKey, count - 1);
+    }
+
+    private static final class DimensionState {
+        private final Map<UUID, Set<Long>> chunksByTrain = new HashMap<>();
+        private final Map<Long, Integer> countByChunk = new HashMap<>();
+    }
+}
