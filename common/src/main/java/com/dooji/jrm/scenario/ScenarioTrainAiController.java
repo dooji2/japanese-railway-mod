@@ -30,6 +30,7 @@ import java.util.UUID;
 public final class ScenarioTrainAiController {
     private static final double trainSearchRadius = 256.0;
     private static final long controlStepTicks = 10L;
+    private static final long platformDoorDelayTicks = 20L;
     private static final double platformStopMargin = 1.0;
     private static final double stopSnapDistance = 0.6;
 
@@ -152,7 +153,17 @@ public final class ScenarioTrainAiController {
         }
 
         activeRoute.nextStopIndex = Math.min(driverRuntime.nextStopIndex(), activeRoute.stops.size());
-        activeRoute.dwellUntilTick = driverRuntime.dwellTicksRemaining() > 0L ? level.getGameTime() + driverRuntime.dwellTicksRemaining() : 0L;
+        if (driverRuntime.dwellTicksRemaining() > 0L) {
+            activeRoute.dwellUntilTick = level.getGameTime();
+            activeRoute.doorsOpenTick = level.getGameTime();
+            activeRoute.doorsCloseTick = level.getGameTime() + driverRuntime.dwellTicksRemaining();
+            activeRoute.departAfterCloseTick = 0L;
+        } else {
+            activeRoute.dwellUntilTick = 0L;
+            activeRoute.doorsOpenTick = 0L;
+            activeRoute.doorsCloseTick = 0L;
+            activeRoute.departAfterCloseTick = 0L;
+        }
         activeRoute.completedLoop = driverRuntime.completedLoop();
         activeRoute.searchCenter = driverRuntime.searchCenter();
         saveRuntime(level, consistId, activeRoute, level.getGameTime());
@@ -275,12 +286,11 @@ public final class ScenarioTrainAiController {
         double speedMs = Math.abs(train.getSpeed() * 20.0);
         activeRoute.lastProgress = resolveProgress(activeRoute, anchor, speedMs);
 
-        if (activeRoute.dwellUntilTick > gameTime) {
-            applyTargetNotch(train, dwellHoldNotch(train), activeRoute, gameTime);
-            applyPlatformDoors(level, train, currentDwellMarker(level, activeRoute));
-            saveRuntime(level, consistId, activeRoute, gameTime);
-
-            return;
+        if (activeRoute.dwellUntilTick > 0L) {
+            if (tickDwell(level, train, activeRoute, gameTime)) {
+                saveRuntime(level, consistId, activeRoute, gameTime);
+                return;
+            }
         }
 
         if (activeRoute.completedLoop) {
@@ -314,9 +324,13 @@ public final class ScenarioTrainAiController {
         if (remainingDistance <= 0.0 || (remainingDistance <= stopSnapDistance && speedMs <= 0.35) || (remainingDistance <= 1.5 && speedMs <= 1.1)) {
             train.setSpeed(0.0);
             applyImmediateNotch(train, dwellHoldNotch(train));
-            applyPlatformDoors(level, train, markerById(level, stopPlan.markerId()));
             activeRoute.nextStopIndex++;
-            activeRoute.dwellUntilTick = gameTime + dwellTicks(markerById(level, stopPlan.markerId()));
+            activeRoute.dwellUntilTick = gameTime;
+            activeRoute.doorsOpenTick = gameTime + platformDoorDelayTicks;
+            activeRoute.doorsCloseTick = activeRoute.doorsOpenTick + dwellTicks(markerById(level, stopPlan.markerId()));
+            activeRoute.departAfterCloseTick = 0L;
+            train.setDoorLeftTarget(false);
+            train.setDoorRightTarget(false);
             saveRuntime(level, consistId, activeRoute, gameTime);
             return;
         }
@@ -662,6 +676,63 @@ public final class ScenarioTrainAiController {
         return -Math.min(2, train.getMaxBrakeNotch());
     }
 
+    private static boolean tickDwell(ServerLevel level, TrainEntity train, ActiveRoute activeRoute, long gameTime) {
+        applyTargetNotch(train, dwellHoldNotch(train), activeRoute, gameTime);
+        train.setSpeed(0.0);
+
+        PlatformMarker platformMarker = currentDwellMarker(level, activeRoute);
+        if (platformMarker == null) {
+            activeRoute.dwellUntilTick = 0L;
+            activeRoute.doorsOpenTick = 0L;
+            activeRoute.doorsCloseTick = 0L;
+            activeRoute.departAfterCloseTick = 0L;
+            train.setDoorLeftTarget(false);
+            train.setDoorRightTarget(false);
+            return false;
+        }
+
+        if (activeRoute.departAfterCloseTick > 0L) {
+            train.setDoorLeftTarget(false);
+            train.setDoorRightTarget(false);
+            if (!doorsFullyClosed(train)) {
+                return true;
+            }
+
+            if (gameTime < activeRoute.departAfterCloseTick) {
+                return true;
+            }
+
+            activeRoute.dwellUntilTick = 0L;
+            activeRoute.doorsOpenTick = 0L;
+            activeRoute.doorsCloseTick = 0L;
+            activeRoute.departAfterCloseTick = 0L;
+            return false;
+        }
+
+        if (gameTime >= activeRoute.doorsCloseTick) {
+            train.setDoorLeftTarget(false);
+            train.setDoorRightTarget(false);
+            if (doorsFullyClosed(train)) {
+                activeRoute.departAfterCloseTick = gameTime + platformDoorDelayTicks;
+            }
+
+            return true;
+        }
+
+        if (gameTime >= activeRoute.doorsOpenTick) {
+            applyPlatformDoors(level, train, platformMarker);
+            return true;
+        }
+
+        train.setDoorLeftTarget(false);
+        train.setDoorRightTarget(false);
+        return true;
+    }
+
+    private static boolean doorsFullyClosed(TrainEntity train) {
+        return !train.isDoorLeftTargetOpen() && !train.isDoorRightTargetOpen() && train.getDoorLeftProgress() <= 1.0e-3f && train.getDoorRightProgress() <= 1.0e-3f;
+    }
+
     private static PlatformMarker markerById(ServerLevel level, int markerId) {
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
             if (platformMarker.markerId() == markerId) {
@@ -797,7 +868,15 @@ public final class ScenarioTrainAiController {
             return;
         }
 
-        long dwellTicksRemaining = Math.max(0L, activeRoute.dwellUntilTick - gameTime);
+        long dwellTicksRemaining = 0L;
+        if (activeRoute.departAfterCloseTick > gameTime) {
+            dwellTicksRemaining = activeRoute.departAfterCloseTick - gameTime;
+        } else if (activeRoute.doorsCloseTick > gameTime) {
+            dwellTicksRemaining = activeRoute.doorsCloseTick - gameTime;
+        } else if (activeRoute.doorsOpenTick > gameTime) {
+            dwellTicksRemaining = activeRoute.doorsOpenTick - gameTime;
+        }
+
         ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, new ScenarioTrainDriverRegistry.DriverRuntime(
                 activeRoute.leadTrainId,
                 activeRoute.useRearAnchor,
@@ -828,6 +907,9 @@ public final class ScenarioTrainAiController {
         private int nextStopIndex;
         private int currentSectionIndex;
         private long dwellUntilTick;
+        private long doorsOpenTick;
+        private long doorsCloseTick;
+        private long departAfterCloseTick;
         private double lastProgress;
         private boolean completedLoop;
         private int lastTargetNotch;
@@ -843,6 +925,9 @@ public final class ScenarioTrainAiController {
             nextStopIndex = 0;
             currentSectionIndex = 0;
             dwellUntilTick = 0L;
+            doorsOpenTick = 0L;
+            doorsCloseTick = 0L;
+            departAfterCloseTick = 0L;
             lastProgress = 0.0;
             completedLoop = false;
             lastTargetNotch = 0;
