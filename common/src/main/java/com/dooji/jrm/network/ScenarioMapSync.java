@@ -286,7 +286,7 @@ public final class ScenarioMapSync {
             for (PathSection pathSection : sidingMarker.pathSections()) {
                 RailSegment railSegment = pathSection.railSegment();
                 RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-                addSegmentRangeLines(minX, maxX, minZ, maxZ, lines, railSegment, railTrace, pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), 0xFF36B37E, true);
+                addSegmentRangeLines(minX, maxX, minZ, maxZ, lines, railSegment, railTrace, pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), 0xFFFFC83D, true);
             }
         }
     }
