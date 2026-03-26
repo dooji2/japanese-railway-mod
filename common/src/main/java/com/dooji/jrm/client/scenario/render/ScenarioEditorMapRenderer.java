@@ -7,6 +7,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorMap;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioMapDynamicPayload;
 import com.dooji.jrm.network.ScenarioMapRequestPayload;
+import com.dooji.jrm.network.ScenarioSelectTrainPayload;
 import com.dooji.jrm.network.ScenarioMapSubscriptionPayload;
 import com.dooji.jrm.platform.Services;
 import net.minecraft.client.Minecraft;
@@ -172,6 +173,14 @@ public final class ScenarioEditorMapRenderer {
     static boolean mouseClicked(int mouseX, int mouseY, int button, int x, int y, int width, int height) {
         if (button != 0 || !ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2))) {
             return false;
+        }
+
+        if (ScenarioEditorPanelsRenderer.isTrainSection()) {
+            UUID consistId = findClickedTrain(mouseX, mouseY, x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2));
+            if (consistId != null) {
+                Services.PLATFORM.sendToServer(new ScenarioSelectTrainPayload(consistId));
+                return true;
+            }
         }
 
         draggingMap = true;
@@ -367,6 +376,53 @@ public final class ScenarioEditorMapRenderer {
         }
     }
 
+    private static UUID findClickedTrain(int mouseX, int mouseY, int x, int y, int width, int height) {
+        double pixelsPerBlock = ScenarioEditorMap.zoom();
+        double centerX = x + width * 0.5;
+        double centerY = y + height * 0.5;
+        UUID bestConsistId = null;
+        double bestDistanceSquared = Double.POSITIVE_INFINITY;
+        tickTrainVisuals();
+        for (TrainVisual trainVisual : trainVisuals.values()) {
+            double screenX = worldToScreenX(trainVisual.displayX(), centerX, pixelsPerBlock);
+            double screenY = worldToScreenY(trainVisual.displayZ(), centerY, pixelsPerBlock);
+            double distanceSquared = trainHitDistanceSquared(mouseX, mouseY, screenX, screenY, trainVisual.dirX(), trainVisual.dirZ(), trainVisual.length() * pixelsPerBlock, trainVisual.locomotive());
+            if (Double.isInfinite(distanceSquared) || distanceSquared >= bestDistanceSquared) {
+                continue;
+            }
+
+            bestDistanceSquared = distanceSquared;
+            bestConsistId = trainVisual.consistId();
+        }
+
+        return bestConsistId;
+    }
+
+    private static double trainHitDistanceSquared(double mouseX, double mouseY, double centerX, double centerY, double dirX, double dirZ, double lengthPixels, boolean locomotive) {
+        double directionLength = Math.sqrt(dirX * dirX + dirZ * dirZ);
+        if (directionLength < 1.0e-6) {
+            dirX = 1.0;
+            dirZ = 0.0;
+        } else {
+            dirX /= directionLength;
+            dirZ /= directionLength;
+        }
+
+        int spriteHeight = 7;
+        int leftWidth = 3;
+        int rightWidth = locomotive ? 5 : 3;
+        int totalWidth = Math.max(leftWidth + rightWidth, (int) Math.round(lengthPixels) - 1);
+        double localX = (mouseX - centerX) * dirX + (mouseY - centerY) * dirZ;
+        double localY = -(mouseX - centerX) * dirZ + (mouseY - centerY) * dirX;
+        double halfWidth = totalWidth * 0.5;
+        double halfHeight = spriteHeight * 0.5;
+        if (localX < -halfWidth || localX > halfWidth || localY < -halfHeight || localY > halfHeight) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        return localX * localX + localY * localY;
+    }
+
     private static void drawTrainSprite(GuiGraphics guiGraphics, double centerDrawX, double centerDrawY, double dirX, double dirZ, double lengthPixels, boolean locomotive, int x, int y, int width, int height) {
         int drawX = (int) Math.round(centerDrawX);
         int drawY = (int) Math.round(centerDrawY);
@@ -451,6 +507,7 @@ public final class ScenarioEditorMapRenderer {
             if (trainVisual == null) {
                 trainVisuals.put(train.trainId(), new TrainVisual(
                         train.trainId(),
+                        train.consistId(),
                         train.locomotive(),
                         train.length(),
                         train.x(),
@@ -470,6 +527,7 @@ public final class ScenarioEditorMapRenderer {
             double currentZ = trainVisual.displayZ();
             trainVisuals.put(train.trainId(), new TrainVisual(
                     train.trainId(),
+                    train.consistId(),
                     train.locomotive(),
                     train.length(),
                     currentX,
@@ -492,6 +550,7 @@ public final class ScenarioEditorMapRenderer {
             double animation = Math.min(1.0, (now - trainVisual.lastSyncMs()) / (double) trainInterpolationNanos);
             updated.add(new TrainVisual(
                     trainVisual.trainId(),
+                    trainVisual.consistId(),
                     trainVisual.locomotive(),
                     trainVisual.length(),
                     trainVisual.startX() + (trainVisual.targetX() - trainVisual.startX()) * animation,
@@ -622,5 +681,5 @@ public final class ScenarioEditorMapRenderer {
         zoomAnchored = false;
     }
 
-    private record TrainVisual(UUID trainId, boolean locomotive, double length, double displayX, double displayZ, double startX, double startZ, double targetX, double targetZ, double dirX, double dirZ, long lastSyncMs) {}
+    private record TrainVisual(UUID trainId, UUID consistId, boolean locomotive, double length, double displayX, double displayZ, double startX, double startZ, double targetX, double targetZ, double dirX, double dirZ, long lastSyncMs) {}
 }

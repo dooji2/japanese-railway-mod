@@ -37,7 +37,7 @@
   "screen.jrm.scenario_editor.tab.tracks": "Tracks",
   "screen.jrm.scenario_editor.no_train_selected": "No Train Selected",
   "screen.jrm.scenario_editor.train_select": "Select Train",
-  "screen.jrm.scenario_editor.train_select_hint": "Right click a train bogie",
+  "screen.jrm.scenario_editor.train_select_hint": "Select a train",
   "screen.jrm.scenario_editor.platform_pick": "Select Platform",
   "screen.jrm.scenario_editor.platform_pick_none": "No Platforms Available",
   "screen.jrm.scenario_editor.platform_unknown": "Unknown Platform",

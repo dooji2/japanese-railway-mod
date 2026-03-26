@@ -111,7 +111,31 @@ final class ScenarioEditorPanelsUtil {
         int x = padding;
         renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.stations"));
         renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"));
+        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"));
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+    }
+
+    static void renderTrains(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
+        Font font = Minecraft.getInstance().font;
+        int x = padding;
+        drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.train_select"), x + sidebarWidth / 2, top + editorTitleY, 0xFFFFFFFF);
+        renderActionButton(guiGraphics, x, top + browseBackY, sidebarWidth, hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
+        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+    }
+
+    static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
+        Font font = Minecraft.getInstance().font;
+        int panelX = padding;
+        int panelY = top + padding;
+        int panelWidth = screenWidth - padding * 2;
+        int panelHeight = mapHeight;
+        int buttonY = panelY + panelHeight - actionButtonHeight - 12;
+        int backButtonX = panelX + 12;
+        int saveButtonX = panelX + panelWidth - sidebarWidth - 12;
+        drawNine(guiGraphics, panelX, panelY, panelWidth, panelHeight, 291, 76, 32, 33, 2);
+        drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.tab.trains"), panelX + panelWidth / 2, top + editorTitleY, 0xFFFFFFFF);
+        renderActionButton(guiGraphics, backButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, backButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
+        renderActionButton(guiGraphics, saveButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, saveButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.save"));
     }
 
     static void renderMarkers(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {

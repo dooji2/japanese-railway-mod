@@ -40,6 +40,10 @@ public final class ScenarioEditorPanelsRenderer {
     private ScenarioEditorPanelsRenderer() {
     }
 
+    static boolean isTrainSection() {
+        return activeTab == Tab.NETWORK && activeSection == Section.TRAINS;
+    }
+
     public static void initScreen(ScenarioEditorScreen screen) {
         currentScreen = screen;
         screen.resetScenarioWidgets();
@@ -94,6 +98,17 @@ public final class ScenarioEditorPanelsRenderer {
 
         if (activeSection == Section.HOME) {
             ScenarioEditorPanelsUtil.renderHome(guiGraphics, bottomY, localMouseX, localMouseY);
+            guiGraphics.pose().popPose();
+            return;
+        }
+
+        if (activeSection == Section.TRAINS) {
+            if (ScenarioEditorClient.selectedTrainConsistId() == null) {
+                ScenarioEditorPanelsUtil.renderTrains(guiGraphics, bottomY, localMouseX, localMouseY);
+            } else {
+                ScenarioEditorPanelsUtil.renderTrainEditor(guiGraphics, bottomY, localMouseX, localMouseY);
+            }
+            
             guiGraphics.pose().popPose();
             return;
         }
@@ -178,6 +193,22 @@ public final class ScenarioEditorPanelsRenderer {
             return ScenarioEditorMapRenderer.mouseClicked(localMouseX, localMouseY, button, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
         }
 
+        if (activeSection == Section.TRAINS) {
+            if (ScenarioEditorClient.selectedTrainConsistId() == null) {
+                if (clickTrains(localMouseX, localMouseY, 0, bottomY)) {
+                    return true;
+                }
+
+                return ScenarioEditorMapRenderer.mouseClicked(localMouseX, localMouseY, button, currentMapX(), currentMapY(bottomY), currentMapWidth(), ScenarioEditorPanelsUtil.mapHeight);
+            }
+
+            if (clickTrainEditor(localMouseX, localMouseY, 0, bottomY)) {
+                return true;
+            }
+
+            return false;
+        }
+
         if (activeMode == Mode.BROWSE) {
             if (clickBrowse(localMouseX, localMouseY, 0, bottomY)) {
                 return true;
@@ -248,9 +279,9 @@ public final class ScenarioEditorPanelsRenderer {
         int top = ScenarioEditorPanelsUtil.layoutTop(currentScreen.height, scale);
         int bottomY = top + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY, scale);
 
-        boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.BROWSE;
-        boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.EDIT;
-        boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeMode == Mode.EDIT;
+        boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.BROWSE;
+        boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
+        boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
 
         if (showBrowse) {
             show(browseSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.browseSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), null);
@@ -358,6 +389,48 @@ public final class ScenarioEditorPanelsRenderer {
             activeMode = Mode.BROWSE;
             browsePage = 0;
             focus(browseSearchBox);
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonThreeY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
+            activeSection = Section.TRAINS;
+            activeMode = Mode.BROWSE;
+            focus(null);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static boolean clickTrains(int mouseX, int mouseY, int left, int top) {
+        int x = left + ScenarioEditorPanelsUtil.padding;
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.browseBackY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            activeSection = Section.HOME;
+            activeMode = Mode.BROWSE;
+            browsePage = 0;
+            focus(null);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static boolean clickTrainEditor(int mouseX, int mouseY, int left, int top) {
+        int panelX = left + ScenarioEditorPanelsUtil.padding;
+        int panelY = top + ScenarioEditorPanelsUtil.padding;
+        int panelWidth = ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2;
+        int panelHeight = ScenarioEditorPanelsUtil.mapHeight;
+        int buttonY = panelY + panelHeight - ScenarioEditorPanelsUtil.actionButtonHeight - 12;
+        int backButtonX = panelX + 12;
+        int saveButtonX = panelX + panelWidth - ScenarioEditorPanelsUtil.sidebarWidth - 12;
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, saveButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorClient.saveSelectedTrainRoute();
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, backButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorClient.clearSelectedTrain();
+            focus(null);
             return true;
         }
 
@@ -570,7 +643,8 @@ public final class ScenarioEditorPanelsRenderer {
     private enum Section {
         HOME,
         STATIONS,
-        ROUTES
+        ROUTES,
+        TRAINS
     }
 
     private enum Mode {

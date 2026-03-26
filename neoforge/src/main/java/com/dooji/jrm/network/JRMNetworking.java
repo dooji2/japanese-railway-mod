@@ -67,6 +67,7 @@ public final class JRMNetworking {
         registrar.playToServer(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioTrainRoute);
         registrar.playToServer(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverToggle);
         registrar.playToServer(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverLoop);
+        registrar.playToServer(ScenarioSelectTrainPayload.TYPE, ScenarioSelectTrainPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectTrain);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
         registrar.playToClient(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersCreateClient);
@@ -390,6 +391,11 @@ public final class JRMNetworking {
     private static void handleScenarioTrainDriverLoop(ScenarioTrainDriverLoopPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleLoop(player, payload.consistId(), payload.loopRoute()));
+    }
+
+    private static void handleScenarioSelectTrain(ScenarioSelectTrainPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScenarioTrainDriverHandlers.syncSelectedTrain(player, payload.consistId()));
     }
 
     private static void handleScenarioMarkersCreateClient(ScenarioMarkersCreatePayload payload, IPayloadContext context) {

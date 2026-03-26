@@ -129,6 +129,14 @@ public final class ScenarioEditorClient {
         return selectedTrainConsistId;
     }
 
+    public static void clearSelectedTrain() {
+        selectedTrainConsistId = null;
+        selectedTrainDriverEnabled = false;
+        selectedTrainLoopRoute = false;
+        selectedTrainRoute.clear();
+        selectedTrainRouteIndex = -1;
+    }
+
     public static boolean selectedTrainDriverEnabled() {
         return selectedTrainDriverEnabled;
     }
@@ -215,7 +223,7 @@ public final class ScenarioEditorClient {
         selectedTrainRoute.addAll(routeIds);
         selectedTrainRouteIndex = routeIds.isEmpty() ? -1 : 0;
         trainSelectionMode = false;
-        if (client.player != null && isHoldingScenarioEditor(client.player)) {
+        if (client.player != null && isHoldingScenarioEditor(client.player) && !(client.screen instanceof ScenarioEditorScreen)) {
             client.setScreen(new ScenarioEditorScreen());
         }
     }
