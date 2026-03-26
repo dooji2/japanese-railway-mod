@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.scenario.render;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
 import com.dooji.jrm.network.ScenarioRouteDeletePayload;
@@ -123,19 +124,69 @@ final class ScenarioEditorPanelsUtil {
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 
-    static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
+    static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, int routePage, int availableRoutePage) {
         Font font = Minecraft.getInstance().font;
         int panelX = padding;
         int panelY = top + padding;
         int panelWidth = screenWidth - padding * 2;
         int panelHeight = mapHeight;
+        int leftX = panelX + 12;
+        int rightX = leftX + sidebarWidth + 10;
+        int controlsY = panelY + 18;
+        int listStartY = panelY + 66;
+        int routeRows = 5;
+        int availableRouteRows = 5;
+        int pagerY = panelY + 153;
+        int startButtonX = leftX;
+        int saveButtonX = rightX;
+        int backButtonX = panelX + panelWidth - 12 - sidebarWidth;
         int buttonY = panelY + panelHeight - actionButtonHeight - 12;
-        int backButtonX = panelX + 12;
-        int saveButtonX = panelX + panelWidth - sidebarWidth - 12;
         drawNine(guiGraphics, panelX, panelY, panelWidth, panelHeight, 291, 76, 32, 33, 2);
         drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.tab.trains"), panelX + panelWidth / 2, top + editorTitleY, 0xFFFFFFFF);
-        renderActionButton(guiGraphics, backButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, backButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
+
+        String driverKey = ScenarioEditorClient.selectedTrainDriverEnabled() ? "screen.jrm.scenario_editor.driver_ai_on" : "screen.jrm.scenario_editor.driver_ai_off";
+        String loopKey = ScenarioEditorClient.selectedTrainLoopRoute() ? "screen.jrm.scenario_editor.loop_route_on" : "screen.jrm.scenario_editor.loop_route_off";
+        renderActionButton(guiGraphics, leftX, controlsY, sidebarWidth, hover(mouseX, mouseY, leftX, controlsY, sidebarWidth, actionButtonHeight), translate(driverKey));
+        renderActionButton(guiGraphics, rightX, controlsY, sidebarWidth, hover(mouseX, mouseY, rightX, controlsY, sidebarWidth, actionButtonHeight), translate(loopKey));
+
+        drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.route_queue"), leftX + sidebarWidth / 2, panelY + 44, 0xFFFFFFFF);
+        List<TrainRouteOption> selectedRoutes = selectedTrainRouteOptions();
+        List<TrainRouteOption> routePageOptions = page(selectedRoutes, routePage, routeRows);
+        for (int routeIndex = 0; routeIndex < routePageOptions.size(); routeIndex++) {
+            TrainRouteOption routeOption = routePageOptions.get(routeIndex);
+            int y = listStartY + routeIndex * rowHeight;
+            boolean hovered = hover(mouseX, mouseY, leftX, y, sidebarWidth, rowHeight);
+            int actualIndex = Math.clamp(routePage, 0, pages(selectedRoutes.size(), routeRows) - 1) * routeRows + routeIndex;
+            boolean selected = actualIndex == ScenarioEditorClient.selectedTrainRouteIndex();
+            drawListRow(guiGraphics, leftX, y, hovered || selected);
+            guiGraphics.drawString(font, fit(routeOption.displayName(), sidebarWidth - 38), leftX + 4, y + 5, 0xFFFFFFFF, true);
+            if (hovered) {
+                guiGraphics.drawString(font, "\u2191", leftX + sidebarWidth - 31, y + 5, 0xFFFFFFFF, true);
+                guiGraphics.drawString(font, "\u2193", leftX + sidebarWidth - 21, y + 5, 0xFFFFFFFF, true);
+                guiGraphics.drawString(font, "x", leftX + sidebarWidth - 11, y + 5, 0xFFFFFFFF, true);
+            }
+        }
+
+        renderPager(guiGraphics, leftX, pagerY, routePage, pages(selectedRoutes.size(), routeRows), mouseX, mouseY);
+
+        drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.available_routes"), rightX + sidebarWidth / 2, panelY + 44, 0xFFFFFFFF);
+        List<TrainRouteOption> availableRoutes = trainRouteOptions();
+        List<TrainRouteOption> availableRoutePageOptions = page(availableRoutes, availableRoutePage, availableRouteRows);
+        for (int routeIndex = 0; routeIndex < availableRoutePageOptions.size(); routeIndex++) {
+            TrainRouteOption routeOption = availableRoutePageOptions.get(routeIndex);
+            int y = listStartY + routeIndex * rowHeight;
+            boolean hovered = hover(mouseX, mouseY, rightX, y, sidebarWidth, rowHeight);
+            drawListRow(guiGraphics, rightX, y, hovered);
+            guiGraphics.drawString(font, fit(routeOption.displayName(), sidebarWidth - 20), rightX + 4, y + 5, 0xFFFFFFFF, true);
+            if (hovered) {
+                guiGraphics.drawString(font, "+", rightX + sidebarWidth - 12, y + 5, 0xFFFFFFFF, true);
+            }
+        }
+
+        renderPager(guiGraphics, rightX, pagerY, availableRoutePage, pages(availableRoutes.size(), availableRouteRows), mouseX, mouseY);
+        renderActionButton(guiGraphics, startButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, startButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.start"));
         renderActionButton(guiGraphics, saveButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, saveButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.save"));
+        renderActionButton(guiGraphics, backButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, backButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
     }
 
     static void renderMarkers(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
@@ -335,6 +386,32 @@ final class ScenarioEditorPanelsUtil {
         return stationsSection ? selectedRows : routeSelectedRows;
     }
 
+    static List<TrainRouteOption> trainRouteOptions() {
+        return routes().stream()
+                .sorted(Comparator.comparing(RouteDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
+                .map(route -> new TrainRouteOption(route.routeId(), route.displayName()))
+                .toList();
+    }
+
+    static List<TrainRouteOption> selectedTrainRouteOptions() {
+        List<TrainRouteOption> options = new ArrayList<>();
+        for (UUID routeId : ScenarioEditorClient.selectedTrainRoute()) {
+            options.add(new TrainRouteOption(routeId, trainRouteName(routeId)));
+        }
+
+        return options;
+    }
+
+    static String trainRouteName(UUID routeId) {
+        for (RouteDefinition route : routes()) {
+            if (route.routeId().equals(routeId)) {
+                return route.displayName();
+            }
+        }
+
+        return translate("screen.jrm.scenario_editor.route_unknown");
+    }
+
     static boolean hover(int mouseX, int mouseY, int x, int y, int w, int h) {
         return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
     }
@@ -463,4 +540,5 @@ final class ScenarioEditorPanelsUtil {
 
     record BrowseEntry(UUID id, String name) {}
     record Draft(String name, List<Integer> markerIds) {}
+    record TrainRouteOption(UUID routeId, String displayName) {}
 }

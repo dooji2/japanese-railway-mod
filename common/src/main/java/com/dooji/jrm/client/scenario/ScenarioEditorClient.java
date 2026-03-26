@@ -3,6 +3,7 @@ package com.dooji.jrm.client.scenario;
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.network.SaveScenarioTrainRoutePayload;
 import com.dooji.jrm.network.ScenarioTrainDriverLoopPayload;
+import com.dooji.jrm.network.ScenarioTrainDriverStartPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.platform.Services;
@@ -157,6 +158,15 @@ public final class ScenarioEditorClient {
         selectedTrainRouteIndex = Math.clamp(selectedIndex, -1, selectedTrainRoute.size() - 1);
     }
 
+    public static void addSelectedTrainRoute(UUID routeId) {
+        if (routeId == null) {
+            return;
+        }
+
+        selectedTrainRoute.add(routeId);
+        selectedTrainRouteIndex = selectedTrainRoute.size() - 1;
+    }
+
     public static void removeSelectedTrainRouteStop() {
         if (selectedTrainRouteIndex < 0 || selectedTrainRouteIndex >= selectedTrainRoute.size()) {
             return;
@@ -186,7 +196,7 @@ public final class ScenarioEditorClient {
         selectedTrainRoute.add(selectedTrainRouteIndex, routeId);
     }
 
-    public static void saveSelectedTrainRoute() {
+    public static void saveSelectedTrain() {
         if (selectedTrainConsistId == null) {
             return;
         }
@@ -199,19 +209,28 @@ public final class ScenarioEditorClient {
             return;
         }
 
-        Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
+        saveSelectedTrain();
         selectedTrainDriverEnabled = !selectedTrainDriverEnabled;
         Services.PLATFORM.sendToServer(new ScenarioTrainDriverTogglePayload(selectedTrainConsistId, selectedTrainDriverEnabled));
     }
 
     public static void toggleSelectedTrainLoopRoute() {
-        if (selectedTrainConsistId == null) {
+        if (selectedTrainConsistId == null || !selectedTrainDriverEnabled) {
             return;
         }
 
-        Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(selectedTrainConsistId, List.copyOf(selectedTrainRoute)));
+        saveSelectedTrain();
         selectedTrainLoopRoute = !selectedTrainLoopRoute;
         Services.PLATFORM.sendToServer(new ScenarioTrainDriverLoopPayload(selectedTrainConsistId, selectedTrainLoopRoute));
+    }
+
+    public static void startSelectedTrainDriver() {
+        if (selectedTrainConsistId == null || !selectedTrainDriverEnabled) {
+            return;
+        }
+
+        saveSelectedTrain();
+        Services.PLATFORM.sendToServer(new ScenarioTrainDriverStartPayload(selectedTrainConsistId));
     }
 
     public static void applySelectedTrain(UUID consistId, List<UUID> routeIds, boolean driverEnabled, boolean loopRoute) {
@@ -259,12 +278,12 @@ public final class ScenarioEditorClient {
     }
 
     public static boolean isHoldingScenarioEditor(Player player) {
-        ItemStack mainHand = player.getMainHandItem();
-        if (mainHand.is(JRMItems.scenarioEditor)) {
-            return true;
+        if (player == null) {
+            return false;
         }
 
-        ItemStack offHand = player.getOffhandItem();
-        return offHand.is(JRMItems.scenarioEditor);
+        ItemStack mainHandItem = player.getMainHandItem();
+        ItemStack offhandItem = player.getOffhandItem();
+        return mainHandItem.is(JRMItems.scenarioEditor) || offhandItem.is(JRMItems.scenarioEditor);
     }
 }

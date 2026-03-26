@@ -5,6 +5,7 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
+import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
@@ -14,6 +15,7 @@ import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.door.TrainDoorSide;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -33,6 +35,9 @@ public final class ScenarioTrainAiController {
     private static final long platformDoorDelayTicks = 20L;
     private static final double platformStopMargin = 1.0;
     private static final double stopSnapDistance = 0.6;
+    private static final double junctionSwitchRadius = 12.0;
+    private static final double junctionPassedMargin = 2.0;
+    private static final double junctionResetRadius = 6.0;
 
     private static final Map<ResourceKey<Level>, Map<UUID, ActiveRoute>> activeRoutesByDimension = new HashMap<>();
 
@@ -128,7 +133,8 @@ public final class ScenarioTrainAiController {
 
         ActiveRoute activeRoute = new ActiveRoute(bestRoute);
         applyImmediateNotch(bestRoute.leadTrain, 0);
-        routes(level).put(consistId, activeRoute);
+        ActiveRoute previousRoute = routes(level).put(consistId, activeRoute);
+        clearActiveJunctionOverrides(level, previousRoute);
         saveRuntime(level, consistId, activeRoute, level.getGameTime());
         return true;
     }
@@ -245,6 +251,8 @@ public final class ScenarioTrainAiController {
             return;
         }
 
+        clearActiveJunctionOverrides(serverLevel, activeRoute);
+
         TrainEntity leadTrain = null;
         Entity entity = serverLevel.getEntity(activeRoute.leadTrainId);
         if (entity instanceof TrainEntity train) {
@@ -285,6 +293,7 @@ public final class ScenarioTrainAiController {
         activeRoute.searchCenter = anchorPosition(anchor);
         double speedMs = Math.abs(train.getSpeed() * 20.0);
         activeRoute.lastProgress = resolveProgress(activeRoute, anchor, speedMs);
+        updateJunctionOverrides(level, train, activeRoute);
 
         if (activeRoute.dwellUntilTick > 0L) {
             if (tickDwell(level, train, activeRoute, gameTime)) {
@@ -325,12 +334,12 @@ public final class ScenarioTrainAiController {
             train.setSpeed(0.0);
             applyImmediateNotch(train, dwellHoldNotch(train));
             activeRoute.nextStopIndex++;
+            train.setDoorLeftTarget(false);
+            train.setDoorRightTarget(false);
             activeRoute.dwellUntilTick = gameTime;
             activeRoute.doorsOpenTick = gameTime + platformDoorDelayTicks;
             activeRoute.doorsCloseTick = activeRoute.doorsOpenTick + dwellTicks(markerById(level, stopPlan.markerId()));
             activeRoute.departAfterCloseTick = 0L;
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
             saveRuntime(level, consistId, activeRoute, gameTime);
             return;
         }
@@ -397,7 +406,8 @@ public final class ScenarioTrainAiController {
             currentDistance = markerPathChoice.endPoint.distanceAlong();
         }
 
-        return new PlannedRoute(leadTrain, useRearAnchor, List.copyOf(sections), List.copyOf(stops), totalLength, anchorPosition(startAnchor));
+        List<RouteSection> routeSections = List.copyOf(sections);
+        return new PlannedRoute(leadTrain, useRearAnchor, routeSections, List.copyOf(stops), buildJunctionPlans(level, routeSections), totalLength, anchorPosition(startAnchor));
     }
 
     private static MarkerPathChoice chooseMarkerPath(Level level, RailSegment startSegment, double startDistance, PlatformMarker platformMarker, PlatformMarker nextPlatformMarker) {
@@ -480,7 +490,7 @@ public final class ScenarioTrainAiController {
         return Math.min(markerPathChoice.markerLength, Math.max(0.0, leadOffset + platformStopMargin));
     }
 
-    private static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
+    public static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
         if (level == null || bogieEntityId == -1) {
             return null;
         }
@@ -511,6 +521,131 @@ public final class ScenarioTrainAiController {
         }
 
         return activeRoute.lastProgress;
+    }
+
+    private static void updateJunctionOverrides(ServerLevel level, TrainEntity train, ActiveRoute activeRoute) {
+        if (activeRoute == null || activeRoute.junctions.isEmpty()) {
+            return;
+        }
+
+        RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
+        double releaseProgress = activeRoute.lastProgress - consistLength(train) - junctionResetRadius;
+        for (int junctionIndex = activeRoute.activeJunctions.size() - 1; junctionIndex >= 0; junctionIndex--) {
+            ActiveJunction activeJunction = activeRoute.activeJunctions.get(junctionIndex);
+            if (releaseProgress < activeJunction.progress) {
+                continue;
+            }
+
+            railNetworkRegistry.clearJunctionOverride(level, activeJunction.nodePos);
+            activeRoute.activeJunctions.remove(junctionIndex);
+        }
+
+        while (activeRoute.nextJunctionIndex < activeRoute.junctions.size()) {
+            JunctionPlan junctionPlan = activeRoute.junctions.get(activeRoute.nextJunctionIndex);
+            if (activeRoute.lastProgress > junctionPlan.progress + junctionPassedMargin) {
+                activeRoute.nextJunctionIndex++;
+                continue;
+            }
+
+            if (junctionPlan.progress - activeRoute.lastProgress > junctionSwitchRadius) {
+                return;
+            }
+
+            if (hasActiveJunction(activeRoute, junctionPlan.nodePos)) {
+                activeRoute.nextJunctionIndex++;
+                continue;
+            }
+
+            RailNetworkRegistry.JunctionState junctionState = railNetworkRegistry.junctionState(level, junctionPlan.nodePos);
+            if (junctionState == null) {
+                activeRoute.nextJunctionIndex++;
+                continue;
+            }
+
+            if (junctionState.divergingSelected() != junctionPlan.divergingSelected) {
+                railNetworkRegistry.setJunctionOverride(level, junctionPlan.nodePos, junctionPlan.divergingSelected);
+                activeRoute.activeJunctions.add(new ActiveJunction(junctionPlan.nodePos, junctionPlan.progress));
+                activeRoute.nextJunctionIndex++;
+                continue;
+            }
+
+            return;
+        }
+    }
+
+    private static boolean hasActiveJunction(ActiveRoute activeRoute, BlockPos nodePos) {
+        for (ActiveJunction activeJunction : activeRoute.activeJunctions) {
+            if (activeJunction.nodePos.equals(nodePos)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void clearActiveJunctionOverrides(ServerLevel level, ActiveRoute activeRoute) {
+        if (level == null || activeRoute == null || activeRoute.activeJunctions.isEmpty()) {
+            return;
+        }
+
+        RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
+        for (ActiveJunction activeJunction : activeRoute.activeJunctions) {
+            railNetworkRegistry.clearJunctionOverride(level, activeJunction.nodePos);
+        }
+
+        activeRoute.activeJunctions.clear();
+    }
+
+    private static double consistLength(TrainEntity train) {
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist != null) {
+            return Math.max(train.getDefinition().bodyLength(), consist.totalLengthMeters());
+        }
+
+        return train.getDefinition().bodyLength();
+    }
+
+    private static List<JunctionPlan> buildJunctionPlans(Level level, List<RouteSection> sections) {
+        if (sections.size() < 2) {
+            return List.of();
+        }
+
+        List<JunctionPlan> junctions = new ArrayList<>();
+        for (int sectionIndex = 0; sectionIndex + 1 < sections.size(); sectionIndex++) {
+            RouteSection currentSection = sections.get(sectionIndex);
+            RouteSection nextSection = sections.get(sectionIndex + 1);
+            if (RailGraph.sameSegment(currentSection.railSegment, nextSection.railSegment)) {
+                continue;
+            }
+
+            boolean movingTowardSegmentEnd = currentSection.endDistanceAlong >= currentSection.startDistanceAlong;
+            BlockPos junctionPos = movingTowardSegmentEnd ? currentSection.railSegment.endPos() : currentSection.railSegment.startPos();
+            if (junctionPos == null) {
+                continue;
+            }
+
+            RailTrace railTrace = RailTrace.build(currentSection.railSegment, RailTrace.sampleCount(currentSection.railSegment));
+            double currentLength = railTrace.length();
+            Vec3 exitTangent = railTrace.sampleAtDistance(movingTowardSegmentEnd ? currentLength : 0.0).tangent();
+            if (!movingTowardSegmentEnd) {
+                exitTangent = exitTangent.scale(-1.0);
+            }
+
+            BlockPos junctionAnchor = RailGraph.junctionAnchor(level, junctionPos, exitTangent);
+            Boolean divergingSelected = RailGraph.junctionSelectionForTransition(level, junctionPos, exitTangent, currentSection.railSegment, nextSection.railSegment);
+            if (divergingSelected == null) {
+                continue;
+            }
+
+            JunctionPlan junctionPlan = new JunctionPlan(junctionAnchor, nextSection.routeStart, divergingSelected.booleanValue());
+            if (!junctions.isEmpty() && junctions.get(junctions.size() - 1).matches(junctionPlan)) {
+                continue;
+            }
+
+            junctions.add(junctionPlan);
+        }
+
+        return List.copyOf(junctions);
     }
 
     private static ProgressResolution resolveProgressInRange(ActiveRoute activeRoute, RailAnchor anchor, double minAllowedProgress, double maxAllowedProgress, int minSectionIndex, int maxSectionIndex) {
@@ -743,7 +878,7 @@ public final class ScenarioTrainAiController {
     }
 
     private static long dwellTicks(PlatformMarker platformMarker) {
-        int dwellSeconds = platformMarker != null ? platformMarker.dwellSeconds() : 10;
+        int dwellSeconds = platformMarker != null ? platformMarker.dwellSeconds() : ScenarioPlatformMarkerRegistry.defaultDwellSeconds();
         return Math.max(0, dwellSeconds) * 20L;
     }
 
@@ -867,10 +1002,13 @@ public final class ScenarioTrainAiController {
         private final boolean useRearAnchor;
         private final List<RouteSection> sections;
         private final List<StopPlan> stops;
+        private final List<JunctionPlan> junctions;
         private final double totalLength;
+        private final List<ActiveJunction> activeJunctions;
         private Vec3 searchCenter;
         private int nextStopIndex;
         private int currentSectionIndex;
+        private int nextJunctionIndex;
         private long dwellUntilTick;
         private long doorsOpenTick;
         private long doorsCloseTick;
@@ -885,10 +1023,13 @@ public final class ScenarioTrainAiController {
             useRearAnchor = plannedRoute.useRearAnchor;
             sections = plannedRoute.sections;
             stops = plannedRoute.stops;
+            junctions = plannedRoute.junctions;
             totalLength = plannedRoute.totalLength;
+            activeJunctions = new ArrayList<>();
             searchCenter = plannedRoute.searchCenter;
             nextStopIndex = 0;
             currentSectionIndex = 0;
+            nextJunctionIndex = 0;
             dwellUntilTick = 0L;
             doorsOpenTick = 0L;
             doorsCloseTick = 0L;
@@ -912,9 +1053,15 @@ public final class ScenarioTrainAiController {
         }
     }
 
-    private record PlannedRoute(TrainEntity leadTrain, boolean useRearAnchor, List<RouteSection> sections, List<StopPlan> stops, double totalLength, Vec3 searchCenter) {}
+    private record PlannedRoute(TrainEntity leadTrain, boolean useRearAnchor, List<RouteSection> sections, List<StopPlan> stops, List<JunctionPlan> junctions, double totalLength, Vec3 searchCenter) {}
     private record MarkerPathChoice(SegmentPoint endPoint, List<PathSection> sections, double approachLength, double markerLength, double totalLength, boolean traversesForward) {}
     private record StopPlan(int markerId, double progress) {}
     private record RouteSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double routeStart) {}
+    private record JunctionPlan(BlockPos nodePos, double progress, boolean divergingSelected) {
+        private boolean matches(JunctionPlan junctionPlan) {
+            return nodePos.equals(junctionPlan.nodePos) && Math.abs(progress - junctionPlan.progress) <= 1.0e-6 && divergingSelected == junctionPlan.divergingSelected;
+        }
+    }
+    private record ActiveJunction(BlockPos nodePos, double progress) {}
     private record ProgressResolution(double progress, int sectionIndex) {}
 }

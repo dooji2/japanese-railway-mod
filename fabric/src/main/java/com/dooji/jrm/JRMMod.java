@@ -23,6 +23,7 @@ import com.dooji.jrm.network.ScenarioSelectTrainPayload;
 import com.dooji.jrm.network.ScenarioStationDeletePayload;
 import com.dooji.jrm.network.SaveScenarioStationPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverLoopPayload;
+import com.dooji.jrm.network.ScenarioTrainDriverStartPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.network.SpeedLimitSignPayload;
@@ -70,6 +71,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioSelectTrainPayload.TYPE, ScenarioSelectTrainPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC);

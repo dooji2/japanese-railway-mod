@@ -42,6 +42,15 @@ public final class ScenarioTrainDriverHandlers {
         syncSelectedTrain(player, consistId);
     }
 
+    public static void handleStart(ServerPlayer player, UUID consistId) {
+        if (player == null || consistId == null) {
+            return;
+        }
+
+        ScenarioTrainDriverController.startNow(player.serverLevel(), consistId);
+        syncSelectedTrain(player, consistId);
+    }
+
     public static void syncSelectedTrain(ServerPlayer player, UUID consistId) {
         if (player == null || consistId == null) {
             return;

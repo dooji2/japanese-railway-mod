@@ -31,6 +31,8 @@ public final class ScenarioEditorPanelsRenderer {
     private static int browsePage;
     private static int selectedPage;
     private static int pickerPage;
+    private static int trainRoutePage;
+    private static int trainAvailableRoutePage;
 
     private static ScenarioEditorScreen currentScreen;
     private static EditBox browseSearchBox;
@@ -106,7 +108,9 @@ public final class ScenarioEditorPanelsRenderer {
             if (ScenarioEditorClient.selectedTrainConsistId() == null) {
                 ScenarioEditorPanelsUtil.renderTrains(guiGraphics, bottomY, localMouseX, localMouseY);
             } else {
-                ScenarioEditorPanelsUtil.renderTrainEditor(guiGraphics, bottomY, localMouseX, localMouseY);
+                trainRoutePage = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
+                trainAvailableRoutePage = Math.clamp(trainAvailableRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.trainRouteOptions().size(), 5) - 1);
+                ScenarioEditorPanelsUtil.renderTrainEditor(guiGraphics, bottomY, localMouseX, localMouseY, trainRoutePage, trainAvailableRoutePage);
             }
             
             guiGraphics.pose().popPose();
@@ -395,6 +399,8 @@ public final class ScenarioEditorPanelsRenderer {
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonThreeY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             activeSection = Section.TRAINS;
             activeMode = Mode.BROWSE;
+            trainRoutePage = 0;
+            trainAvailableRoutePage = 0;
             focus(null);
             return true;
         }
@@ -418,18 +424,80 @@ public final class ScenarioEditorPanelsRenderer {
     private static boolean clickTrainEditor(int mouseX, int mouseY, int left, int top) {
         int panelX = left + ScenarioEditorPanelsUtil.padding;
         int panelY = top + ScenarioEditorPanelsUtil.padding;
-        int panelWidth = ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2;
-        int panelHeight = ScenarioEditorPanelsUtil.mapHeight;
-        int buttonY = panelY + panelHeight - ScenarioEditorPanelsUtil.actionButtonHeight - 12;
-        int backButtonX = panelX + 12;
-        int saveButtonX = panelX + panelWidth - ScenarioEditorPanelsUtil.sidebarWidth - 12;
+        int leftX = panelX + 12;
+        int rightX = leftX + ScenarioEditorPanelsUtil.sidebarWidth + 10;
+        int controlsY = panelY + 18;
+        int listStartY = panelY + 66;
+        int pagerY = panelY + 153;
+        int buttonY = panelY + ScenarioEditorPanelsUtil.mapHeight - ScenarioEditorPanelsUtil.actionButtonHeight - 12;
+        int startButtonX = leftX;
+        int saveButtonX = rightX;
+        int backButtonX = panelX + ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2 - 12 - ScenarioEditorPanelsUtil.sidebarWidth;
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftX, controlsY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorClient.toggleSelectedTrainDriver();
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightX, controlsY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorClient.toggleSelectedTrainLoopRoute();
+            return true;
+        }
+
+        List<ScenarioEditorPanelsUtil.TrainRouteOption> selectedRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.selectedTrainRouteOptions(), trainRoutePage, 5);
+        int routeStartIndex = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1) * 5;
+        for (int routeIndex = 0; routeIndex < selectedRoutes.size(); routeIndex++) {
+            int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
+            if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                continue;
+            }
+
+            int actualIndex = routeStartIndex + routeIndex;
+            ScenarioEditorClient.setSelectedTrainRouteIndex(actualIndex);
+            if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 36 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26) {
+                ScenarioEditorClient.moveSelectedTrainRouteStopUp();
+            } else if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 16) {
+                ScenarioEditorClient.moveSelectedTrainRouteStopDown();
+            } else if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 14) {
+                ScenarioEditorClient.removeSelectedTrainRouteStop();
+            }
+
+            trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainRouteIndex() / 5, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
+            return true;
+        }
+
+        if (clickTrainPager(mouseX, mouseY, leftX, pagerY, TrainPagerTarget.ROUTE)) {
+            return true;
+        }
+
+        List<ScenarioEditorPanelsUtil.TrainRouteOption> availableRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.trainRouteOptions(), trainAvailableRoutePage, 5);
+        for (int routeIndex = 0; routeIndex < availableRoutes.size(); routeIndex++) {
+            int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
+            if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                ScenarioEditorClient.addSelectedTrainRoute(availableRoutes.get(routeIndex).routeId());
+                trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainRouteIndex() / 5, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
+                return true;
+            }
+        }
+
+        if (clickTrainPager(mouseX, mouseY, rightX, pagerY, TrainPagerTarget.AVAILABLE_ROUTE)) {
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, startButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            ScenarioEditorClient.startSelectedTrainDriver();
+            return true;
+        }
+
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, saveButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
-            ScenarioEditorClient.saveSelectedTrainRoute();
+            ScenarioEditorClient.saveSelectedTrain();
             return true;
         }
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, backButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
             ScenarioEditorClient.clearSelectedTrain();
+            trainRoutePage = 0;
+            trainAvailableRoutePage = 0;
             focus(null);
             return true;
         }
@@ -585,6 +653,32 @@ public final class ScenarioEditorPanelsRenderer {
         return false;
     }
 
+    private static boolean clickTrainPager(int mouseX, int mouseY, int x, int y, TrainPagerTarget pagerTarget) {
+        int count = switch (pagerTarget) {
+            case ROUTE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5);
+            case AVAILABLE_ROUTE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.trainRouteOptions().size(), 5);
+        };
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+            switch (pagerTarget) {
+                case ROUTE -> trainRoutePage = Math.max(0, trainRoutePage - 1);
+                case AVAILABLE_ROUTE -> trainAvailableRoutePage = Math.max(0, trainAvailableRoutePage - 1);
+            }
+
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + ScenarioEditorPanelsUtil.sidebarWidth - ScenarioEditorPanelsUtil.pagerButtonWidth, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+            switch (pagerTarget) {
+                case ROUTE -> trainRoutePage = Math.min(count - 1, trainRoutePage + 1);
+                case AVAILABLE_ROUTE -> trainAvailableRoutePage = Math.min(count - 1, trainAvailableRoutePage + 1);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
     private static void edit(UUID id) {
         editingId = id;
         editingPlatformIds.clear();
@@ -656,5 +750,10 @@ public final class ScenarioEditorPanelsRenderer {
         BROWSE,
         SELECTED,
         PICKER
+    }
+
+    private enum TrainPagerTarget {
+        ROUTE,
+        AVAILABLE_ROUTE
     }
 }

@@ -61,6 +61,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioTrainRoutePayload.TYPE, JRMNetworking::handleSaveScenarioTrainRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverTogglePayload.TYPE, JRMNetworking::handleScenarioTrainDriverToggle);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverStartPayload.TYPE, JRMNetworking::handleScenarioTrainDriverStart);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioSelectTrainPayload.TYPE, JRMNetworking::handleScenarioSelectTrain);
 
         ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
@@ -366,6 +367,10 @@ public final class JRMNetworking {
 
     private static void handleScenarioTrainDriverLoop(ScenarioTrainDriverLoopPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> ScenarioTrainDriverHandlers.handleLoop(context.player(), payload.consistId(), payload.loopRoute()));
+    }
+
+    private static void handleScenarioTrainDriverStart(ScenarioTrainDriverStartPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleStart(context.player(), payload.consistId()));
     }
 
     private static void handleScenarioSelectTrain(ScenarioSelectTrainPayload payload, ServerPlayNetworking.Context context) {

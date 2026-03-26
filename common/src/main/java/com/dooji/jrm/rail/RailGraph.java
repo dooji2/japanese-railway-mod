@@ -177,6 +177,53 @@ public final class RailGraph {
         return junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), junctionState.divergingSelected()).desired();
     }
 
+    public static BlockPos junctionAnchor(Level level, BlockPos junction, Vec3 exitDirection) {
+        return resolveJunctionAnchor(level, junction, exitDirection);
+    }
+
+    public static Boolean junctionSelectionForTransition(Level level, BlockPos junction, Vec3 exitDirection, RailSegment currentSegment, RailSegment nextSegment) {
+        BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
+        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
+        if (junctionState == null || currentSegment == null || nextSegment == null) {
+            return null;
+        }
+
+        List<RailSegment> junctionConnections = getConnections(level, junctionState.nodePos(), null);
+        JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), false);
+        RailSegment straight = junctionChoice.straight();
+        RailSegment stem = junctionChoice.stem();
+        RailSegment diverging = junctionChoice.diverging();
+        if (sameSegment(currentSegment, stem)) {
+            if (sameSegment(nextSegment, straight)) {
+                return Boolean.FALSE;
+            }
+
+            if (sameSegment(nextSegment, diverging)) {
+                return Boolean.TRUE;
+            }
+        }
+
+        if (sameSegment(nextSegment, stem)) {
+            if (sameSegment(currentSegment, straight)) {
+                return Boolean.FALSE;
+            }
+
+            if (sameSegment(currentSegment, diverging)) {
+                return Boolean.TRUE;
+            }
+        }
+
+        if (sameSegment(currentSegment, straight) && sameSegment(nextSegment, straight)) {
+            return Boolean.FALSE;
+        }
+
+        if (sameSegment(currentSegment, diverging) && sameSegment(nextSegment, diverging)) {
+            return Boolean.TRUE;
+        }
+
+        return null;
+    }
+
     private static RailSegment buildSegment(Level level, BlockPos startPos, BlockPos endPos) {
         RailSegment railSegment = RailNetworkRegistry.get(level).createSegment(startPos, endPos);
         if (railSegment != null) {

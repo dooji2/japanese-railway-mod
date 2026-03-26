@@ -3,7 +3,9 @@ package com.dooji.jrm.scenario;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.train.TrainConsistManager;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -65,6 +67,24 @@ public final class ScenarioTrainDriverController {
         }
 
         return resumed;
+    }
+
+    public static boolean startNow(Level level, UUID consistId) {
+        if (!(level instanceof ServerLevel serverLevel) || consistId == null) {
+            return false;
+        }
+
+        ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(serverLevel).state(consistId);
+        if (!driverState.enabled()) {
+            return false;
+        }
+
+        Vec3 searchCenter = findSearchCenter(serverLevel, consistId);
+        if (searchCenter == null) {
+            return false;
+        }
+
+        return ScenarioTrainAiController.start(serverLevel, searchCenter, consistId);
     }
 
     public static void stop(Level level, UUID consistId) {
@@ -130,5 +150,25 @@ public final class ScenarioTrainDriverController {
         if (!ScenarioTrainAiController.isRunning(level, consistId)) {
             driverRegistry.clearRuntime(consistId);
         }
+    }
+
+    private static Vec3 findSearchCenter(ServerLevel level, UUID consistId) {
+        TrainEntity leadTrain = TrainConsistManager.getLead(level, consistId);
+        if (leadTrain != null) {
+            return leadTrain.position();
+        }
+
+        // TODO this is a bit insane but..
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof TrainEntity train)) {
+                continue;
+            }
+
+            if (consistId.equals(TrainConsistManager.getConsistId(train))) {
+                return train.position();
+            }
+        }
+
+        return null;
     }
 }
