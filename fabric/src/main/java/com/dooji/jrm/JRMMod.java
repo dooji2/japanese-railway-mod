@@ -11,7 +11,7 @@ import com.dooji.jrm.network.ScenarioMapSubscriptionPayload;
 import com.dooji.jrm.network.ScenarioNetworkRequestPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkerDeletePayload;
-import com.dooji.jrm.network.ScenarioPlatformMarkerRenamePayload;
+import com.dooji.jrm.network.ScenarioPlatformMarkerUpdatePayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersCreatePayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersRequestPayload;
 import com.dooji.jrm.network.ScenarioPlatformMarkersSyncPayload;
@@ -56,7 +56,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersRequestPayload.TYPE, ScenarioPlatformMarkersRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
-        PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerUpdatePayload.TYPE, ScenarioPlatformMarkerUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC);
@@ -71,7 +71,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersCreatePayload.TYPE, ScenarioPlatformMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkersSyncPayload.TYPE, ScenarioPlatformMarkersSyncPayload.STREAM_CODEC);
-        PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerRenamePayload.TYPE, ScenarioPlatformMarkerRenamePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerUpdatePayload.TYPE, ScenarioPlatformMarkerUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioPlatformMarkerDeletePayload.TYPE, ScenarioPlatformMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);

@@ -9,9 +9,11 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.SegmentPoint;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.door.TrainDoorSide;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -27,7 +29,6 @@ import java.util.UUID;
 
 public final class ScenarioTrainAiController {
     private static final double trainSearchRadius = 256.0;
-    private static final long dwellTicks = 10 * 20L;
     private static final long controlStepTicks = 10L;
     private static final double platformStopMargin = 1.0;
     private static final double stopSnapDistance = 0.6;
@@ -276,8 +277,7 @@ public final class ScenarioTrainAiController {
 
         if (activeRoute.dwellUntilTick > gameTime) {
             applyTargetNotch(train, dwellHoldNotch(train), activeRoute, gameTime);
-            train.setDoorLeftTarget(true);
-            train.setDoorRightTarget(true);
+            applyPlatformDoors(level, train, currentDwellMarker(level, activeRoute));
             saveRuntime(level, consistId, activeRoute, gameTime);
 
             return;
@@ -314,10 +314,9 @@ public final class ScenarioTrainAiController {
         if (remainingDistance <= 0.0 || (remainingDistance <= stopSnapDistance && speedMs <= 0.35) || (remainingDistance <= 1.5 && speedMs <= 1.1)) {
             train.setSpeed(0.0);
             applyImmediateNotch(train, dwellHoldNotch(train));
-            train.setDoorLeftTarget(true);
-            train.setDoorRightTarget(true);
+            applyPlatformDoors(level, train, markerById(level, stopPlan.markerId()));
             activeRoute.nextStopIndex++;
-            activeRoute.dwellUntilTick = gameTime + dwellTicks;
+            activeRoute.dwellUntilTick = gameTime + dwellTicks(markerById(level, stopPlan.markerId()));
             saveRuntime(level, consistId, activeRoute, gameTime);
             return;
         }
@@ -661,6 +660,106 @@ public final class ScenarioTrainAiController {
 
     private static int dwellHoldNotch(TrainEntity train) {
         return -Math.min(2, train.getMaxBrakeNotch());
+    }
+
+    private static PlatformMarker markerById(ServerLevel level, int markerId) {
+        for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
+            if (platformMarker.markerId() == markerId) {
+                return platformMarker;
+            }
+        }
+
+        return null;
+    }
+
+    private static PlatformMarker currentDwellMarker(ServerLevel level, ActiveRoute activeRoute) {
+        if (activeRoute == null || activeRoute.dwellUntilTick <= 0L || activeRoute.nextStopIndex <= 0 || activeRoute.nextStopIndex > activeRoute.stops.size()) {
+            return null;
+        }
+
+        return markerById(level, activeRoute.stops.get(activeRoute.nextStopIndex - 1).markerId());
+    }
+
+    private static long dwellTicks(PlatformMarker platformMarker) {
+        int dwellSeconds = platformMarker != null ? platformMarker.dwellSeconds() : 10;
+        return Math.max(0, dwellSeconds) * 20L;
+    }
+
+    private static void applyPlatformDoors(ServerLevel level, TrainEntity train, PlatformMarker platformMarker) {
+        TrainDoorSide doorSide = resolvePlatformDoorSide(level, train, platformMarker);
+        train.setDoorLeftTarget(doorSide == TrainDoorSide.LEFT || doorSide == TrainDoorSide.BOTH);
+        train.setDoorRightTarget(doorSide == TrainDoorSide.RIGHT || doorSide == TrainDoorSide.BOTH);
+    }
+
+    private static TrainDoorSide resolvePlatformDoorSide(ServerLevel level, TrainEntity train, PlatformMarker platformMarker) {
+        if (level == null || train == null || platformMarker == null) {
+            return TrainDoorSide.AUTO;
+        }
+
+        boolean hasLeftStopArea = !platformMarker.leftStopAreaSections().isEmpty();
+        boolean hasRightStopArea = !platformMarker.rightStopAreaSections().isEmpty();
+        if (hasLeftStopArea && hasRightStopArea) {
+            return TrainDoorSide.BOTH;
+        }
+
+        if (!hasLeftStopArea && !hasRightStopArea) {
+            return TrainDoorSide.AUTO;
+        }
+
+        StopAreaSide stopAreaSide = hasLeftStopArea ? StopAreaSide.LEFT : StopAreaSide.RIGHT;
+        Vec3 stopAreaCenter = stopAreaCenter(platformMarker, stopAreaSide);
+        Vec3 trainDirection = train.getRailDirection();
+        if (stopAreaCenter == null || trainDirection.lengthSqr() < 1.0e-9) {
+            return TrainDoorSide.AUTO;
+        }
+
+        Vec3 horizontalDirection = new Vec3(trainDirection.x, 0.0, trainDirection.z);
+        if (horizontalDirection.lengthSqr() < 1.0e-9) {
+            return TrainDoorSide.AUTO;
+        }
+
+        Vec3 left = new Vec3(-horizontalDirection.z, 0.0, horizontalDirection.x).normalize();
+        Vec3 toPlatform = new Vec3(stopAreaCenter.x - train.getX(), 0.0, stopAreaCenter.z - train.getZ());
+        if (toPlatform.lengthSqr() < 1.0e-9) {
+            return TrainDoorSide.AUTO;
+        }
+
+        return left.dot(toPlatform.normalize()) >= 0.0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+    }
+
+    private static Vec3 stopAreaCenter(PlatformMarker platformMarker, StopAreaSide stopAreaSide) {
+        List<PathSection> stopAreaSections = stopAreaSide == StopAreaSide.LEFT ? platformMarker.leftStopAreaSections() : platformMarker.rightStopAreaSections();
+        if (platformMarker == null || stopAreaSections.isEmpty()) {
+            return null;
+        }
+
+        double totalLength = 0.0;
+        for (PathSection pathSection : stopAreaSections) {
+            totalLength += Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+        }
+
+        if (totalLength < 1.0e-6) {
+            PathSection firstSection = stopAreaSections.get(0);
+            return ScenarioPlatformMarkerRegistry.stopAreaPosition(firstSection, firstSection.startDistanceAlong(), stopAreaSide);
+        }
+
+        double targetDistance = totalLength * 0.5;
+        double currentDistance = 0.0;
+        for (PathSection pathSection : stopAreaSections) {
+            double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            if (currentDistance + sectionLength < targetDistance) {
+                currentDistance += sectionLength;
+                continue;
+            }
+
+            double remaining = targetDistance - currentDistance;
+            double direction = Math.signum(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            double sampleDistance = pathSection.startDistanceAlong() + direction * remaining;
+            return ScenarioPlatformMarkerRegistry.stopAreaPosition(pathSection, sampleDistance, stopAreaSide);
+        }
+
+        PathSection lastSection = stopAreaSections.get(stopAreaSections.size() - 1);
+        return ScenarioPlatformMarkerRegistry.stopAreaPosition(lastSection, lastSection.endDistanceAlong(), stopAreaSide);
     }
 
     private static void applyTargetNotch(TrainEntity train, int targetNotch, ActiveRoute activeRoute, long gameTime) {

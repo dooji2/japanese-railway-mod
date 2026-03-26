@@ -1,8 +1,9 @@
 package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.network.ScenarioPlatformMarkerDeletePayload;
-import com.dooji.jrm.network.ScenarioPlatformMarkerRenamePayload;
+import com.dooji.jrm.network.ScenarioPlatformMarkerUpdatePayload;
 import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,17 +11,20 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class ScenarioPlatformMarkerNameScreen extends Screen {
-    private final int markerId;
+    private final PlatformMarker marker;
     private final String initialName;
+    private final int initialDwellSeconds;
     private EditBox nameInput;
+    private EditBox dwellInput;
     private boolean saved;
     private boolean cancelled;
     private boolean deleted;
 
-    public ScenarioPlatformMarkerNameScreen(int markerId, String initialName) {
+    public ScenarioPlatformMarkerNameScreen(PlatformMarker marker) {
         super(Component.translatable("screen.jrm.scenario_platform_marker_name"));
-        this.markerId = markerId;
-        this.initialName = initialName;
+        this.marker = marker;
+        this.initialName = marker.displayName();
+        this.initialDwellSeconds = marker.dwellSeconds();
     }
 
     @Override
@@ -28,7 +32,7 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         super.init();
 
         int imageWidth = 176;
-        int imageHeight = 90;
+        int imageHeight = 128;
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
 
@@ -36,7 +40,9 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         int centerX = left + imageWidth / 2;
         int labelY = top + padding + 6;
         int inputY = labelY + 18;
-        int buttonY = inputY + 28;
+        int dwellLabelY = inputY + 28;
+        int dwellInputY = dwellLabelY + 14;
+        int buttonY = dwellInputY + 28;
         int inputWidth = 96;
         int inputHeight = 20;
         int buttonWidth = 52;
@@ -49,6 +55,11 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         nameInput.setValue(initialName);
         nameInput.setFocused(true);
         addRenderableWidget(nameInput);
+
+        dwellInput = new EditBox(font, centerX - inputWidth / 2, dwellInputY, inputWidth, inputHeight, Component.empty());
+        dwellInput.setMaxLength(5);
+        dwellInput.setValue(Integer.toString(initialDwellSeconds));
+        addRenderableWidget(dwellInput);
 
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.save"), button -> {
             save();
@@ -63,7 +74,7 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_platform_marker_name.delete"), button -> {
             cancelled = true;
             deleted = true;
-            Services.PLATFORM.sendToServer(new ScenarioPlatformMarkerDeletePayload(markerId));
+            Services.PLATFORM.sendToServer(new ScenarioPlatformMarkerDeletePayload(marker.markerId()));
             onClose();
         }).bounds(buttonStartX + (buttonWidth + gap) * 2, buttonY, buttonWidth, buttonHeight).build());
 
@@ -76,8 +87,30 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         }
 
         String displayName = nameInput.getValue().trim();
-        Services.PLATFORM.sendToServer(new ScenarioPlatformMarkerRenamePayload(markerId, displayName));
+        Services.PLATFORM.sendToServer(new ScenarioPlatformMarkerUpdatePayload(new PlatformMarker(
+                marker.markerId(),
+                displayName,
+                parseDwellSeconds(),
+                marker.pathSections(),
+                marker.leftStopAreaSections(),
+                marker.rightStopAreaSections(),
+                marker.startPoint(),
+                marker.endPoint()
+        )));
         saved = true;
+    }
+
+    private int parseDwellSeconds() {
+        String raw = dwellInput.getValue().trim();
+        if (raw.isEmpty()) {
+            return initialDwellSeconds;
+        }
+
+        try {
+            return Math.max(0, Integer.parseInt(raw));
+        } catch (NumberFormatException exception) {
+            return initialDwellSeconds;
+        }
     }
 
     @Override
@@ -100,10 +133,11 @@ public class ScenarioPlatformMarkerNameScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int imageWidth = 176;
-        int imageHeight = 90;
+        int imageHeight = 128;
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
         guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
         guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, top + 24, 0xAAAAAA);
+        guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, top + 64, 0xAAAAAA);
     }
 }

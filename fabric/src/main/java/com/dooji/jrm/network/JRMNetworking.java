@@ -36,7 +36,7 @@ public class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersRequestPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreate);
-        ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRename);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerUpdate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDelete);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioNetworkRequestPayload.TYPE, JRMNetworking::handleScenarioNetworkRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMapRequestPayload.TYPE, JRMNetworking::handleScenarioMapRequest);
@@ -54,7 +54,7 @@ public class JRMNetworking {
         ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersCreateClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioPlatformMarkersSyncClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerRenamePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerRenameClient);
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerUpdateClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioPlatformMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioPlatformMarkerDeleteClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioNetworkSyncPayload.TYPE, JRMNetworking::handleScenarioNetworkSyncClient);
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, JRMNetworking::handleScenarioMapDataClient);
@@ -213,14 +213,15 @@ public class JRMNetworking {
         });
     }
 
-    private static void handleScenarioPlatformMarkerRename(ScenarioPlatformMarkerRenamePayload payload, ServerPlayNetworking.Context context) {
+    private static void handleScenarioPlatformMarkerUpdate(ScenarioPlatformMarkerUpdatePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
             ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(player.serverLevel());
-            if (!markerRegistry.renameMarker(payload.markerId(), payload.displayName())) {
+            if (!markerRegistry.updateMarker(payload.marker())) {
                 return;
             }
 
+            ScenarioMapPushManager.markStaticDirty(player.serverLevel());
             for (ServerPlayer target : player.serverLevel().players()) {
                 ServerPlayNetworking.send(target, payload);
             }
@@ -316,8 +317,8 @@ public class JRMNetworking {
         context.client().execute(() -> ScenarioPlatformMarkerClient.applySyncedMarkers(payload.markers()));
     }
 
-    private static void handleScenarioPlatformMarkerRenameClient(ScenarioPlatformMarkerRenamePayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioPlatformMarkerClient.updateSyncedMarkerName(payload.markerId(), payload.displayName()));
+    private static void handleScenarioPlatformMarkerUpdateClient(ScenarioPlatformMarkerUpdatePayload payload, ClientPlayNetworking.Context context) {
+        context.client().execute(() -> ScenarioPlatformMarkerClient.updateSyncedMarker(payload.marker()));
     }
 
     private static void handleScenarioPlatformMarkerDeleteClient(ScenarioPlatformMarkerDeletePayload payload, ClientPlayNetworking.Context context) {

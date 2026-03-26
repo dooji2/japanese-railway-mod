@@ -92,7 +92,7 @@ public class ScenarioPlatformMarkerClient {
             }
 
             if (ScenarioEditorClient.isPlatformMarkerManageMode() && hoveredPlatformMarker != null) {
-                client.setScreen(new ScenarioPlatformMarkerNameScreen(hoveredPlatformMarker.markerId(), hoveredPlatformMarker.displayName()));
+                client.setScreen(new ScenarioPlatformMarkerNameScreen(hoveredPlatformMarker));
             }
         }
 
@@ -275,7 +275,7 @@ public class ScenarioPlatformMarkerClient {
 
         List<PathSection> pathSections = buildPathSections(level, startRailSegment, startDistanceAlong, railHit.railSegment(), railHit.bestDistanceAlong());
         if (!pathSections.isEmpty()) {
-            PlatformMarker marker = new PlatformMarker(0, "", List.copyOf(pathSections), new SegmentPoint(startRailSegment, startDistanceAlong), new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()));
+            PlatformMarker marker = new PlatformMarker(0, "", 10, List.copyOf(pathSections), List.of(), List.of(), new SegmentPoint(startRailSegment, startDistanceAlong), new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()));
             Services.PLATFORM.sendToServer(new ScenarioPlatformMarkersCreatePayload(marker));
         }
 
@@ -557,15 +557,15 @@ public class ScenarioPlatformMarkerClient {
         platformMarkers.add(marker);
     }
 
-    public static void updateSyncedMarkerName(int markerId, String displayName) {
+    public static void updateSyncedMarker(PlatformMarker updatedMarker) {
         for (int markerIndex = 0; markerIndex < platformMarkers.size(); markerIndex++) {
             PlatformMarker marker = platformMarkers.get(markerIndex);
-            if (marker.markerId() != markerId) {
+            if (marker.markerId() != updatedMarker.markerId()) {
                 continue;
             }
 
-            platformMarkers.set(markerIndex, new PlatformMarker(marker.markerId(), displayName, marker.pathSections(), marker.startPoint(), marker.endPoint()));
-            if (hoveredPlatformMarker != null && hoveredPlatformMarker.markerId() == markerId) {
+            platformMarkers.set(markerIndex, updatedMarker);
+            if (hoveredPlatformMarker != null && hoveredPlatformMarker.markerId() == updatedMarker.markerId()) {
                 hoveredPlatformMarker = platformMarkers.get(markerIndex);
             }
 
