@@ -10,6 +10,8 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
+import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
 import com.dooji.jrm.train.TrainConsist;
@@ -48,6 +50,7 @@ public final class ScenarioMapSync {
         }
 
         addPlatformMarkerLines(minX, maxX, minZ, maxZ, lines, platformMarkers);
+        addSidingMarkerLines(minX, maxX, minZ, maxZ, lines, ScenarioSidingMarkerRegistry.get(level).markers());
 
         List<ScenarioMapDataPayload.Marker> markers = new ArrayList<>();
         addDeadEndMarkers(level, minX, maxX, minY, maxY, minZ, maxZ, markers);
@@ -274,6 +277,16 @@ public final class ScenarioMapSync {
                 RailSegment railSegment = pathSection.railSegment();
                 RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
                 addSegmentRangeLines(minX, maxX, minZ, maxZ, lines, railSegment, railTrace, pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), 0xFFFF5C5C, true);
+            }
+        }
+    }
+
+    private static void addSidingMarkerLines(int minX, int maxX, int minZ, int maxZ, List<ScenarioMapDataPayload.Line> lines, List<SidingMarker> sidingMarkers) {
+        for (SidingMarker sidingMarker : sidingMarkers) {
+            for (PathSection pathSection : sidingMarker.pathSections()) {
+                RailSegment railSegment = pathSection.railSegment();
+                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+                addSegmentRangeLines(minX, maxX, minZ, maxZ, lines, railSegment, railTrace, pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), 0xFF36B37E, true);
             }
         }
     }
