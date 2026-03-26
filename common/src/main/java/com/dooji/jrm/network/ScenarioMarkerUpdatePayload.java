@@ -2,9 +2,10 @@ package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PathSection;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.SegmentPoint;
+import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioMarkerData;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -14,14 +15,15 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ScenarioPlatformMarkerUpdatePayload(PlatformMarker marker) implements CustomPacketPayload {
-    public static final Type<ScenarioPlatformMarkerUpdatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_platform_marker_update"));
-    public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioPlatformMarkerUpdatePayload> STREAM_CODEC = StreamCodec.of(
+public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements CustomPacketPayload {
+    public static final Type<ScenarioMarkerUpdatePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_marker_update"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioMarkerUpdatePayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> writeMarker(buffer, payload.marker()),
-            buffer -> new ScenarioPlatformMarkerUpdatePayload(readMarker(buffer))
+            buffer -> new ScenarioMarkerUpdatePayload(readMarker(buffer))
     );
 
-    public static void writeMarker(RegistryFriendlyByteBuf buffer, PlatformMarker marker) {
+    public static void writeMarker(RegistryFriendlyByteBuf buffer, ScenarioMarkerData marker) {
+        buffer.writeEnum(marker.markerType());
         buffer.writeVarInt(marker.markerId());
         buffer.writeUtf(marker.displayName(), 64);
         buffer.writeVarInt(marker.dwellSeconds());
@@ -32,7 +34,8 @@ public record ScenarioPlatformMarkerUpdatePayload(PlatformMarker marker) impleme
         writeSegmentPoint(buffer, marker.endPoint());
     }
 
-    public static PlatformMarker readMarker(RegistryFriendlyByteBuf buffer) {
+    public static ScenarioMarkerData readMarker(RegistryFriendlyByteBuf buffer) {
+        MarkerType markerType = buffer.readEnum(MarkerType.class);
         int markerId = buffer.readVarInt();
         String displayName = buffer.readUtf(64);
         int dwellSeconds = buffer.readVarInt();
@@ -41,7 +44,7 @@ public record ScenarioPlatformMarkerUpdatePayload(PlatformMarker marker) impleme
         List<PathSection> rightStopAreaSections = readPathSections(buffer);
         SegmentPoint startPoint = readSegmentPoint(buffer);
         SegmentPoint endPoint = readSegmentPoint(buffer);
-        return new PlatformMarker(markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

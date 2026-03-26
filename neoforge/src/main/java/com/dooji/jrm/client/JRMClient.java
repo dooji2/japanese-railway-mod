@@ -14,7 +14,7 @@ import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
-import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -55,7 +55,7 @@ public class JRMClient {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
-            ScenarioPlatformMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
+            ScenarioMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post tickEvent) -> {

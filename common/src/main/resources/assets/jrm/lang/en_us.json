@@ -53,7 +53,8 @@
   "screen.jrm.scenario_editor.stations": "Stations",
   "screen.jrm.scenario_editor.routes": "Routes",
   "screen.jrm.scenario_editor.platform": "Platform",
-  "screen.jrm.scenario_editor.manage": "Manage",
+  "screen.jrm.scenario_editor.siding": "Siding",
+  "screen.jrm.scenario_editor.manage_markers": "Manage Markers",
   "screen.jrm.scenario_editor.go_back": "Go Back",
   "screen.jrm.scenario_editor.create": "Create",
   "screen.jrm.scenario_editor.create_station": "Create Station",
@@ -70,6 +71,7 @@
   "screen.jrm.scenario_editor.find_all": "Find all",
   "screen.jrm.scenario_editor.platform_number": "Platform %s",
   "screen.jrm.scenario_platform_marker_name": "Platform Marker",
+  "screen.jrm.scenario_siding_marker_name": "Siding Marker",
   "screen.jrm.scenario_platform_marker_name.label": "Display Name",
   "screen.jrm.scenario_platform_marker_name.dwell": "Dwell Time (s)",
   "screen.jrm.scenario_platform_marker_name.delete": "Delete"

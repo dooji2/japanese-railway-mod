@@ -1,0 +1,52 @@
+package com.dooji.jrm.scenario;
+
+import com.dooji.jrm.rail.RailSegment;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public final class ScenarioMarkerPaths {
+    private ScenarioMarkerPaths() {
+    }
+
+    public static void saveRailSegment(CompoundTag tag, RailSegment railSegment) {
+        tag.putLong("StartPos", railSegment.startPos().asLong());
+        tag.putLong("EndPos", railSegment.endPos().asLong());
+        tag.putInt("StartFacing", railSegment.startFacing().ordinal());
+        tag.putInt("EndFacing", railSegment.endFacing().ordinal());
+    }
+
+    public static RailSegment loadRailSegment(CompoundTag tag) {
+        return new RailSegment(BlockPos.of(tag.getLong("StartPos")), BlockPos.of(tag.getLong("EndPos")), Direction.values()[tag.getInt("StartFacing")], Direction.values()[tag.getInt("EndFacing")]);
+    }
+
+    public static ListTag savePathSections(List<PathSection> pathSections) {
+        ListTag sectionList = new ListTag();
+        for (PathSection pathSection : pathSections) {
+            CompoundTag sectionTag = new CompoundTag();
+            saveRailSegment(sectionTag, pathSection.railSegment());
+            sectionTag.putDouble("StartDistance", pathSection.startDistanceAlong());
+            sectionTag.putDouble("EndDistance", pathSection.endDistanceAlong());
+            sectionList.add(sectionTag);
+        }
+
+        return sectionList;
+    }
+
+    public static List<PathSection> loadPathSections(ListTag sectionList) {
+        List<PathSection> pathSections = new ArrayList<>();
+        for (int sectionIndex = 0; sectionIndex < sectionList.size(); sectionIndex++) {
+            CompoundTag sectionTag = sectionList.getCompound(sectionIndex);
+            pathSections.add(new PathSection(loadRailSegment(sectionTag), sectionTag.getDouble("StartDistance"), sectionTag.getDouble("EndDistance")));
+        }
+
+        return pathSections;
+    }
+
+    public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}
+    public record PathSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong) {}
+}

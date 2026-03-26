@@ -1,10 +1,9 @@
 package com.dooji.jrm.scenario;
 
-import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -95,6 +94,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         return List.copyOf(markers);
     }
 
+    public static int defaultDwellSeconds() {
+        return defaultDwellSeconds;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag markerList = new ListTag();
@@ -103,16 +106,16 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             markerTag.putInt("MarkerId", marker.markerId());
             markerTag.putString("DisplayName", marker.displayName());
             markerTag.putInt("DwellSeconds", marker.dwellSeconds());
-            markerTag.put("Sections", savePathSections(marker.pathSections()));
-            markerTag.put("LeftStopAreaSections", savePathSections(marker.leftStopAreaSections()));
-            markerTag.put("RightStopAreaSections", savePathSections(marker.rightStopAreaSections()));
+            markerTag.put("Sections", ScenarioMarkerPaths.savePathSections(marker.pathSections()));
+            markerTag.put("LeftStopAreaSections", ScenarioMarkerPaths.savePathSections(marker.leftStopAreaSections()));
+            markerTag.put("RightStopAreaSections", ScenarioMarkerPaths.savePathSections(marker.rightStopAreaSections()));
             CompoundTag startTag = new CompoundTag();
-            saveRailSegment(startTag, marker.startPoint().railSegment());
+            ScenarioMarkerPaths.saveRailSegment(startTag, marker.startPoint().railSegment());
             startTag.putDouble("Distance", marker.startPoint().distanceAlong());
             markerTag.put("StartPoint", startTag);
 
             CompoundTag endTag = new CompoundTag();
-            saveRailSegment(endTag, marker.endPoint().railSegment());
+            ScenarioMarkerPaths.saveRailSegment(endTag, marker.endPoint().railSegment());
             endTag.putDouble("Distance", marker.endPoint().distanceAlong());
             markerTag.put("EndPoint", endTag);
 
@@ -131,15 +134,15 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             int markerId = markerTag.getInt("MarkerId");
             String displayName = markerTag.getString("DisplayName");
             int dwellSeconds = markerTag.contains("DwellSeconds", Tag.TAG_INT) ? markerTag.getInt("DwellSeconds") : defaultDwellSeconds;
-            List<PathSection> pathSections = loadPathSections(markerTag.getList("Sections", Tag.TAG_COMPOUND));
-            List<PathSection> leftStopAreaSections = loadPathSections(markerTag.getList("LeftStopAreaSections", Tag.TAG_COMPOUND));
-            List<PathSection> rightStopAreaSections = loadPathSections(markerTag.getList("RightStopAreaSections", Tag.TAG_COMPOUND));
+            List<PathSection> pathSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("Sections", Tag.TAG_COMPOUND));
+            List<PathSection> leftStopAreaSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("LeftStopAreaSections", Tag.TAG_COMPOUND));
+            List<PathSection> rightStopAreaSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("RightStopAreaSections", Tag.TAG_COMPOUND));
 
             CompoundTag startTag = markerTag.getCompound("StartPoint");
-            SegmentPoint startPoint = new SegmentPoint(loadRailSegment(startTag), startTag.getDouble("Distance"));
+            SegmentPoint startPoint = new SegmentPoint(ScenarioMarkerPaths.loadRailSegment(startTag), startTag.getDouble("Distance"));
 
             CompoundTag endTag = markerTag.getCompound("EndPoint");
-            SegmentPoint endPoint = new SegmentPoint(loadRailSegment(endTag), endTag.getDouble("Distance"));
+            SegmentPoint endPoint = new SegmentPoint(ScenarioMarkerPaths.loadRailSegment(endTag), endTag.getDouble("Distance"));
 
             PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
             PlatformMarker normalizedMarker = registry.normalizeMarker(loadedMarker);
@@ -181,40 +184,6 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         return List.copyOf(pathSections);
     }
 
-    private static void saveRailSegment(CompoundTag tag, RailSegment railSegment) {
-        tag.putLong("StartPos", railSegment.startPos().asLong());
-        tag.putLong("EndPos", railSegment.endPos().asLong());
-        tag.putInt("StartFacing", railSegment.startFacing().ordinal());
-        tag.putInt("EndFacing", railSegment.endFacing().ordinal());
-    }
-
-    private static RailSegment loadRailSegment(CompoundTag tag) {
-        return new RailSegment(BlockPos.of(tag.getLong("StartPos")), BlockPos.of(tag.getLong("EndPos")), Direction.values()[tag.getInt("StartFacing")], Direction.values()[tag.getInt("EndFacing")]);
-    }
-
-    private static ListTag savePathSections(List<PathSection> pathSections) {
-        ListTag sectionList = new ListTag();
-        for (PathSection pathSection : pathSections) {
-            CompoundTag sectionTag = new CompoundTag();
-            saveRailSegment(sectionTag, pathSection.railSegment());
-            sectionTag.putDouble("StartDistance", pathSection.startDistanceAlong());
-            sectionTag.putDouble("EndDistance", pathSection.endDistanceAlong());
-            sectionList.add(sectionTag);
-        }
-
-        return sectionList;
-    }
-
-    private static List<PathSection> loadPathSections(ListTag sectionList) {
-        List<PathSection> pathSections = new ArrayList<>();
-        for (int sectionIndex = 0; sectionIndex < sectionList.size(); sectionIndex++) {
-            CompoundTag sectionTag = sectionList.getCompound(sectionIndex);
-            pathSections.add(new PathSection(loadRailSegment(sectionTag), sectionTag.getDouble("StartDistance"), sectionTag.getDouble("EndDistance")));
-        }
-
-        return pathSections;
-    }
-
     public static Vec3 stopAreaPosition(PathSection pathSection, double distanceAlong, StopAreaSide stopAreaSide) {
         RailTrace railTrace = RailTrace.build(pathSection.railSegment(), RailTrace.sampleCount(pathSection.railSegment()));
         double clampedDistance = Math.clamp(distanceAlong, 0.0, railTrace.length());
@@ -229,12 +198,18 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         return railTrace.sampleAtDistance(clampedDistance).position().add(left.scale(offset));
     }
 
+    public static Vec3 stopAreaPosition(SegmentPoint segmentPoint, StopAreaSide stopAreaSide) {
+        if (segmentPoint == null) {
+            return null;
+        }
+
+        return stopAreaPosition(new PathSection(segmentPoint.railSegment(), segmentPoint.distanceAlong(), segmentPoint.distanceAlong()), segmentPoint.distanceAlong(), stopAreaSide);
+    }
+
     public enum StopAreaSide {
         LEFT,
         RIGHT
     }
 
     public record PlatformMarker(int markerId, String displayName, int dwellSeconds, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
-    public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}
-    public record PathSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong) {}
 }

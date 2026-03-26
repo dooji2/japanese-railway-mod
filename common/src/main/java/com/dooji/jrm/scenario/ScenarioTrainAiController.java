@@ -7,10 +7,10 @@ import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.SegmentPoint;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -121,7 +121,7 @@ public final class ScenarioTrainAiController {
         }
 
         int desiredReverser = bestRoute.useRearAnchor ? -1 : 1;
-        if (!prepareConsistForStart(level, consistId, bestRoute.leadTrain, desiredReverser)) {
+        if (!prepareConsistForStart(bestRoute.leadTrain, desiredReverser)) {
             stop(level, consistId);
             return false;
         }
@@ -170,7 +170,7 @@ public final class ScenarioTrainAiController {
         return true;
     }
 
-    private static boolean prepareConsistForStart(ServerLevel level, UUID consistId, TrainEntity leadTrain, int desiredReverser) {
+    private static boolean prepareConsistForStart(TrainEntity leadTrain, int desiredReverser) {
         TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
         if (consist == null) {
             leadTrain.setDoorLeftTarget(false);
@@ -347,7 +347,6 @@ public final class ScenarioTrainAiController {
         ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(level);
         List<PlatformMarker> markers = markerRegistry.markers();
         List<PlatformMarker> routeMarkers = new ArrayList<>();
-        List<Integer> resolvedMarkerIds = new ArrayList<>();
         for (UUID routeId : routeIds) {
             for (ScenarioNetworkRegistry.RouteDefinition routeDefinition : networkRegistry.routes()) {
                 if (!routeDefinition.routeId().equals(routeId)) {
@@ -355,7 +354,6 @@ public final class ScenarioTrainAiController {
                 }
 
                 for (Integer platformMarkerId : routeDefinition.platformMarkerIds()) {
-                    resolvedMarkerIds.add(platformMarkerId);
                     for (PlatformMarker platformMarker : markers) {
                         if (platformMarker.markerId() == platformMarkerId) {
                             routeMarkers.add(platformMarker);
@@ -365,13 +363,6 @@ public final class ScenarioTrainAiController {
                 }
 
                 break;
-            }
-        }
-
-        if (routeMarkers.isEmpty()) {
-            List<Integer> availableMarkerIds = new ArrayList<>();
-            for (PlatformMarker marker : markers) {
-                availableMarkerIds.add(marker.markerId());
             }
         }
 
@@ -804,33 +795,7 @@ public final class ScenarioTrainAiController {
             return null;
         }
 
-        double totalLength = 0.0;
-        for (PathSection pathSection : stopAreaSections) {
-            totalLength += Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
-        }
-
-        if (totalLength < 1.0e-6) {
-            PathSection firstSection = stopAreaSections.get(0);
-            return ScenarioPlatformMarkerRegistry.stopAreaPosition(firstSection, firstSection.startDistanceAlong(), stopAreaSide);
-        }
-
-        double targetDistance = totalLength * 0.5;
-        double currentDistance = 0.0;
-        for (PathSection pathSection : stopAreaSections) {
-            double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
-            if (currentDistance + sectionLength < targetDistance) {
-                currentDistance += sectionLength;
-                continue;
-            }
-
-            double remaining = targetDistance - currentDistance;
-            double direction = Math.signum(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
-            double sampleDistance = pathSection.startDistanceAlong() + direction * remaining;
-            return ScenarioPlatformMarkerRegistry.stopAreaPosition(pathSection, sampleDistance, stopAreaSide);
-        }
-
-        PathSection lastSection = stopAreaSections.get(stopAreaSections.size() - 1);
-        return ScenarioPlatformMarkerRegistry.stopAreaPosition(lastSection, lastSection.endDistanceAlong(), stopAreaSide);
+        return ScenarioPlatformMarkerRegistry.stopAreaPosition(ScenarioRailPathing.midpoint(stopAreaSections), stopAreaSide);
     }
 
     private static void applyTargetNotch(TrainEntity train, int targetNotch, ActiveRoute activeRoute, long gameTime) {

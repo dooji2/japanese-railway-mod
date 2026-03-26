@@ -3,6 +3,7 @@ package com.dooji.jrm.client.scenario.render;
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
+import com.dooji.jrm.scenario.MarkerType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -367,13 +368,19 @@ public final class ScenarioEditorPanelsRenderer {
         int x = left + ScenarioEditorPanelsUtil.padding;
         Minecraft client = Minecraft.getInstance();
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonOneY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
-            ScenarioEditorClient.startPlatformMarkerMode(client);
+            ScenarioEditorClient.startMarkerMode(client, MarkerType.PLATFORM);
             focus(null);
             return true;
         }
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonTwoY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
-            ScenarioEditorClient.startPlatformMarkerManageMode(client);
+            ScenarioEditorClient.startMarkerMode(client, MarkerType.SIDING);
+            focus(null);
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonThreeY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
+            ScenarioEditorClient.startMarkerManageMode(client);
             focus(null);
             return true;
         }

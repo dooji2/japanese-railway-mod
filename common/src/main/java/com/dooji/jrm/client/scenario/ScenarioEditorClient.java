@@ -7,6 +7,7 @@ import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
+import com.dooji.jrm.scenario.MarkerType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -16,16 +17,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public class ScenarioEditorClient {
+public final class ScenarioEditorClient {
     private static KeyMapping toggleKey;
-    private static boolean platformMarkerMode;
-    private static boolean platformMarkerManageMode;
+    private static MarkerType activeMarkerType = MarkerType.PLATFORM;
+    private static boolean markerMode;
+    private static boolean markerManageMode;
     private static boolean trainSelectionMode;
     private static UUID selectedTrainConsistId;
     private static boolean selectedTrainDriverEnabled;
     private static boolean selectedTrainLoopRoute;
     private static final List<UUID> selectedTrainRoute = new ArrayList<>();
     private static int selectedTrainRouteIndex = -1;
+
+    private ScenarioEditorClient() {
+    }
 
     public static void setToggleKey(KeyMapping keyMapping) {
         toggleKey = keyMapping;
@@ -40,13 +45,13 @@ public class ScenarioEditorClient {
             return;
         }
 
-        if (platformMarkerMode || platformMarkerManageMode || trainSelectionMode) {
+        if (markerMode || markerManageMode || trainSelectionMode) {
             if (trainSelectionMode) {
                 Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(false));
             }
 
-            platformMarkerMode = false;
-            platformMarkerManageMode = false;
+            markerMode = false;
+            markerManageMode = false;
             trainSelectionMode = false;
             if (isHoldingScenarioEditor(client.player)) {
                 client.setScreen(new ScenarioEditorScreen());
@@ -69,24 +74,25 @@ public class ScenarioEditorClient {
         client.setScreen(new ScenarioEditorScreen());
     }
 
-    public static void startPlatformMarkerMode(Minecraft client) {
+    public static void startMarkerMode(Minecraft client, MarkerType markerType) {
         if (client == null || client.player == null || !isHoldingScenarioEditor(client.player)) {
             return;
         }
 
-        platformMarkerMode = true;
-        platformMarkerManageMode = false;
+        activeMarkerType = markerType;
+        markerMode = true;
+        markerManageMode = false;
         trainSelectionMode = false;
         client.setScreen(null);
     }
 
-    public static void startPlatformMarkerManageMode(Minecraft client) {
+    public static void startMarkerManageMode(Minecraft client) {
         if (client == null || client.player == null || !isHoldingScenarioEditor(client.player)) {
             return;
         }
 
-        platformMarkerMode = false;
-        platformMarkerManageMode = true;
+        markerMode = false;
+        markerManageMode = true;
         trainSelectionMode = false;
         client.setScreen(null);
     }
@@ -96,8 +102,8 @@ public class ScenarioEditorClient {
             return;
         }
 
-        platformMarkerMode = false;
-        platformMarkerManageMode = false;
+        markerMode = false;
+        markerManageMode = false;
         trainSelectionMode = true;
         Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(true));
         client.setScreen(null);
@@ -107,12 +113,16 @@ public class ScenarioEditorClient {
         return trainSelectionMode;
     }
 
-    public static boolean isPlatformMarkerMode() {
-        return platformMarkerMode;
+    public static boolean isMarkerMode() {
+        return markerMode;
     }
 
-    public static boolean isPlatformMarkerManageMode() {
-        return platformMarkerManageMode;
+    public static boolean isMarkerManageMode() {
+        return markerManageMode;
+    }
+
+    public static MarkerType activeMarkerType() {
+        return activeMarkerType;
     }
 
     public static UUID selectedTrainConsistId() {
@@ -220,20 +230,20 @@ public class ScenarioEditorClient {
                 Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(false));
             }
 
-            platformMarkerMode = false;
-            platformMarkerManageMode = false;
+            markerMode = false;
+            markerManageMode = false;
             trainSelectionMode = false;
             if (client.screen instanceof ScenarioEditorScreen) {
                 client.setScreen(null);
             }
 
             ScenarioNetworkClient.onClientTick(client);
-            ScenarioPlatformMarkerClient.onClientTick(client);
+            ScenarioMarkerClient.onClientTick(client);
             return;
         }
 
         ScenarioNetworkClient.onClientTick(client);
-        ScenarioPlatformMarkerClient.onClientTick(client);
+        ScenarioMarkerClient.onClientTick(client);
 
         if (!(client.screen instanceof ScenarioEditorScreen)) {
             return;

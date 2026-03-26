@@ -3,7 +3,7 @@ package com.dooji.jrm.client;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
-import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
 import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
@@ -87,7 +87,7 @@ public class JRMClient implements ClientModInitializer {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
-            ScenarioPlatformMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
+            ScenarioMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();
         });
     }

@@ -4,9 +4,9 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.SegmentPoint;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
@@ -121,6 +121,36 @@ public final class ScenarioRailPathing {
         }
 
         return totalLength;
+    }
+
+    public static SegmentPoint midpoint(List<PathSection> pathSections) {
+        if (pathSections == null || pathSections.isEmpty()) {
+            return null;
+        }
+
+        double totalLength = sectionsLength(pathSections);
+        if (totalLength < 1.0e-6) {
+            PathSection firstSection = pathSections.get(0);
+            return new SegmentPoint(firstSection.railSegment(), firstSection.startDistanceAlong());
+        }
+
+        double targetDistance = totalLength * 0.5;
+        double currentDistance = 0.0;
+        for (PathSection pathSection : pathSections) {
+            double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            if (currentDistance + sectionLength < targetDistance) {
+                currentDistance += sectionLength;
+                continue;
+            }
+
+            double remainingDistance = targetDistance - currentDistance;
+            double direction = Math.signum(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            double distanceAlong = pathSection.startDistanceAlong() + direction * remainingDistance;
+            return new SegmentPoint(pathSection.railSegment(), distanceAlong);
+        }
+
+        PathSection lastSection = pathSections.get(pathSections.size() - 1);
+        return new SegmentPoint(lastSection.railSegment(), lastSection.endDistanceAlong());
     }
 
     private static List<PathSection> sectionOrEmpty(RailSegment railSegment, double startDistance, double endDistance) {
