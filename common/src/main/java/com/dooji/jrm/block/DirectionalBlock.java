@@ -10,8 +10,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-public class DirectionalBlock extends Block {
-    public static final DirectionProperty facing = BlockStateProperties.HORIZONTAL_FACING;
+public final class DirectionalBlock extends Block {
+    private static final DirectionProperty facing = BlockStateProperties.HORIZONTAL_FACING;
 
     public DirectionalBlock(Properties properties) {
         super(properties);
