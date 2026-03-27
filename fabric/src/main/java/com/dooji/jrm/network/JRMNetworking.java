@@ -1,10 +1,5 @@
 package com.dooji.jrm.network;
 
-import com.dooji.jrm.client.gui.ModelPickerScreen;
-import com.dooji.jrm.client.scenario.ScenarioEditorClient;
-import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
-import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
-import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
@@ -20,9 +15,7 @@ import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -65,49 +58,6 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverStartPayload.TYPE, JRMNetworking::handleScenarioTrainDriverStart);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioSelectTrainPayload.TYPE, JRMNetworking::handleScenarioSelectTrain);
-
-        ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerClient);
-        ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, JRMNetworking::handleHornClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioMarkersCreateClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersSyncPayload.TYPE, JRMNetworking::handleScenarioMarkersSyncClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioMarkerUpdateClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioMarkerDeleteClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioNetworkSyncPayload.TYPE, JRMNetworking::handleScenarioNetworkSyncClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, JRMNetworking::handleScenarioMapDataClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, JRMNetworking::handleScenarioMapDynamicClient);
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, JRMNetworking::handleScenarioSelectedTrainSyncClient);
-    }
-
-    public static void sendThrottleDelta(int throttleDelta) {
-        sendToServer(new TrainThrottlePayload(throttleDelta));
-    }
-
-    public static void sendHorn(int trainId) {
-        sendToServer(new TrainHornPayload(trainId));
-    }
-
-    public static void sendReverser(int reverserDirection) {
-        sendToServer(new TrainReverserPayload(reverserDirection));
-    }
-
-    public static void sendDoor(byte doorSide) {
-        sendToServer(new TrainDoorPayload(doorSide));
-    }
-
-    public static void sendAtsAck() {
-        sendToServer(new TrainAtsAckPayload());
-    }
-
-    public static void sendInteriorLightsToggle() {
-        sendToServer(new TrainInteriorLightsPayload());
-    }
-
-    public static void sendTakeLead() {
-        sendToServer(new TrainTakeLeadPayload());
-    }
-
-    private static void sendToServer(CustomPacketPayload payload) {
-        ClientPlayNetworking.send(payload);
     }
 
     private static void handleThrottle(TrainThrottlePayload payload, ServerPlayNetworking.Context context) {
@@ -170,10 +120,6 @@ public final class JRMNetworking {
                 ServerPlayNetworking.send(player, payload);
             }
         });
-    }
-
-    private static void handleOpenModelPickerClient(OpenModelPickerScreenPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> Minecraft.getInstance().setScreen(new ModelPickerScreen(payload)));
     }
 
     private static void handleApplyModel(ApplyModelOptionPayload payload, ServerPlayNetworking.Context context) {
@@ -392,50 +338,36 @@ public final class JRMNetworking {
         context.server().execute(() -> ScenarioTrainDriverHandlers.syncSelectedTrain(context.player(), payload.consistId()));
     }
 
-    private static void handleScenarioMarkersCreateClient(ScenarioMarkersCreatePayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioMarkerClient.addSyncedMarker(payload.marker()));
+    public static void sendThrottleDelta(int throttleDelta) {
+        sendToServer(new TrainThrottlePayload(throttleDelta));
     }
 
-    private static void handleScenarioMarkersSyncClient(ScenarioMarkersSyncPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioMarkerClient.applySyncedMarkers(payload.markers()));
+    public static void sendHorn(int trainId) {
+        sendToServer(new TrainHornPayload(trainId));
     }
 
-    private static void handleScenarioMarkerUpdateClient(ScenarioMarkerUpdatePayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioMarkerClient.updateSyncedMarker(payload.marker()));
+    public static void sendReverser(int reverserDirection) {
+        sendToServer(new TrainReverserPayload(reverserDirection));
     }
 
-    private static void handleScenarioMarkerDeleteClient(ScenarioMarkerDeletePayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId()));
+    public static void sendDoor(byte doorSide) {
+        sendToServer(new TrainDoorPayload(doorSide));
     }
 
-    private static void handleScenarioNetworkSyncClient(ScenarioNetworkSyncPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> {
-            if (Minecraft.getInstance().level == null) {
-                return;
-            }
-
-            ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
-        });
+    public static void sendAtsAck() {
+        sendToServer(new TrainAtsAckPayload());
     }
 
-    private static void handleScenarioMapDataClient(ScenarioMapDataPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload));
+    public static void sendInteriorLightsToggle() {
+        sendToServer(new TrainInteriorLightsPayload());
     }
 
-    private static void handleScenarioMapDynamicClient(ScenarioMapDynamicPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload));
+    public static void sendTakeLead() {
+        sendToServer(new TrainTakeLeadPayload());
     }
 
-    private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute()));
-    }
-
-    private static void handleHornClient(TrainHornClientPayload payload, ClientPlayNetworking.Context context) {
-        context.client().execute(() -> {
-            if (context.player() != null) {
-                TrainSoundManager.playHorn(context.player().level(), payload.trainId());
-            }
-        });
+    private static void sendToServer(CustomPacketPayload payload) {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(payload);
     }
 
     private static void broadcastHorn(ServerPlayer player) {

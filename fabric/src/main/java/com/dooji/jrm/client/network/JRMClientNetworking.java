@@ -1,0 +1,50 @@
+package com.dooji.jrm.client.network;
+
+import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
+import com.dooji.jrm.client.sound.TrainSoundManager;
+import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.ScenarioMapDataPayload;
+import com.dooji.jrm.network.ScenarioMapDynamicPayload;
+import com.dooji.jrm.network.ScenarioMarkerDeletePayload;
+import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
+import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
+import com.dooji.jrm.network.ScenarioMarkersSyncPayload;
+import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
+import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
+import com.dooji.jrm.network.TrainHornClientPayload;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+
+public final class JRMClientNetworking {
+    private JRMClientNetworking() {
+    }
+
+    public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, (payload, context) -> context.client().execute(() -> Minecraft.getInstance().setScreen(new ModelPickerScreen(payload))));
+        ClientPlayNetworking.registerGlobalReceiver(TrainHornClientPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (context.player() != null) {
+                        TrainSoundManager.playHorn(context.player().level(), payload.trainId());
+                    }
+                }));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.addSyncedMarker(payload.marker())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.applySyncedMarkers(payload.markers())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.updateSyncedMarker(payload.marker())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioNetworkSyncPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (Minecraft.getInstance().level == null) {
+                        return;
+                    }
+
+                    ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
+                }));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute())));
+    }
+}

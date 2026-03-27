@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
+import com.dooji.jrm.client.network.JRMClientNetworking;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
 import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
@@ -40,6 +41,7 @@ import net.minecraft.server.packs.PackType;
 public class JRMClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        JRMClientNetworking.register();
         registerRenderers();
         registerMenuScreens();
         registerInput();
