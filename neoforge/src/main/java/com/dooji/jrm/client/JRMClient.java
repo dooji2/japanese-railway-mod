@@ -11,7 +11,7 @@ import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
-import com.dooji.jrm.client.render.RailNodeBlockEntityRenderer;
+import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
@@ -55,6 +55,7 @@ public class JRMClient {
 
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
+            RailWorldRenderer.render(renderEvent.getPoseStack(), bufferSource, renderEvent.getCamera().getPosition());
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
             ScenarioMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();
@@ -71,7 +72,6 @@ public class JRMClient {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(JRMBlockEntities.railNode, RailNodeBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JRMBlockEntities.directionalSpeedLimitSign, DirectionalSpeedLimitSignBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(JRMBlockEntities.objModel, ObjModelBlockEntityRenderer::new);
         event.registerEntityRenderer(JRMEntities.train, TrainEntityRenderer::new);
