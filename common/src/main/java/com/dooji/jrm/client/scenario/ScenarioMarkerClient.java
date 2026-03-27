@@ -7,9 +7,9 @@ import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
+import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
@@ -22,9 +22,15 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -34,6 +40,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class ScenarioMarkerClient {
+    private static final int raycastRange = 48;
+    private static final int raycastSegmentPadding = 96;
     private static final List<ScenarioMarkerData> markers = new ArrayList<>();
     private static RailHit currentRailHit;
     private static Vec3 currentRailPoint;
@@ -46,6 +54,7 @@ public final class ScenarioMarkerClient {
     private static ResourceKey<Level> raycastDimension;
     private static ResourceKey<Level> markerSyncDimension;
     private static Vec3 lastRefreshPosition;
+    private static Vec3 lastRefreshDirection;
     private static long lastRefreshTick;
 
     private ScenarioMarkerClient() {
@@ -73,7 +82,7 @@ public final class ScenarioMarkerClient {
 
         Vec3 rayOrigin = client.player.getEyePosition();
         Vec3 rayDirection = client.player.getViewVector(1.0F);
-        currentRailHit = raycast(client.level, rayOrigin, rayDirection, 48.0, 0.65);
+        currentRailHit = raycast(client.level, rayOrigin, rayDirection, raycastRange, 0.65);
         currentRailPoint = currentRailHit == null ? null : RailGeometry.sampleAtProgress(currentRailHit.railSegment(), currentRailHit.bestProgress());
 
         if (ScenarioEditorClient.isMarkerMode() && startRailSegment != null && currentRailHit != null) {
@@ -333,11 +342,11 @@ public final class ScenarioMarkerClient {
                     continue;
                 }
 
-                if (distanceSquared > bestDistanceSquared + 1.0e-9) {
+                if (rayDistance > bestRayDistance + 1.0e-9) {
                     continue;
                 }
 
-                if (Math.abs(distanceSquared - bestDistanceSquared) <= 1.0e-9 && rayDistance >= bestRayDistance) {
+                if (Math.abs(rayDistance - bestRayDistance) <= 1.0e-9 && distanceSquared >= bestDistanceSquared) {
                     continue;
                 }
 
@@ -355,28 +364,59 @@ public final class ScenarioMarkerClient {
 
     private static void refreshRaycastSegments(Level level, Vec3 origin) {
         long tick = level.getGameTime();
-        if (raycastDimension != null && raycastDimension.equals(level.dimension()) && lastRefreshPosition != null && lastRefreshPosition.distanceToSqr(origin) < 64.0 && tick - lastRefreshTick < 10L) {
+        Vec3 direction = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.getViewVector(1.0F) : Vec3.ZERO;
+        Vec3 normalizedDirection = direction.lengthSqr() < 1.0e-9 ? Vec3.ZERO : direction.normalize();
+        if (raycastDimension != null
+                && raycastDimension.equals(level.dimension())
+                && lastRefreshPosition != null
+                && lastRefreshDirection != null
+                && lastRefreshPosition.distanceToSqr(origin) < 64.0
+                && lastRefreshDirection.dot(normalizedDirection) > 0.996
+                && tick - lastRefreshTick < 10L) {
             return;
         }
 
-        int radiusXZ = 48;
         raycastSegments.clear();
+        Vec3 rayEnd = origin.add(normalizedDirection.scale(raycastRange));
+        AABB searchBounds = new AABB(origin, rayEnd).inflate(raycastSegmentPadding);
+        int minChunkX = BlockPos.containing(searchBounds.minX, origin.y, origin.z).getX() >> 4;
+        int maxChunkX = BlockPos.containing(searchBounds.maxX, origin.y, origin.z).getX() >> 4;
+        int minChunkZ = BlockPos.containing(origin.x, origin.y, searchBounds.minZ).getZ() >> 4;
+        int maxChunkZ = BlockPos.containing(origin.x, origin.y, searchBounds.maxZ).getZ() >> 4;
         Set<Long> seenSegments = new HashSet<>();
-        List<RailHit> hits = RailSegmentIndex.get(level).findWithin(level, origin, radiusXZ);
-        for (RailHit railHit : hits) {
-            RailSegment railSegment = railHit.railSegment();
-            long start = railSegment.startPos().asLong();
-            long end = railSegment.endPos().asLong();
-            long segmentKey = start < end ? (start * 31L) ^ end : (end * 31L) ^ start;
-            if (!seenSegments.add(segmentKey)) {
-                continue;
-            }
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                LevelChunk levelChunk = level.getChunk(chunkX, chunkZ);
+                for (BlockEntity blockEntity : levelChunk.getBlockEntities().values()) {
+                    if (!(blockEntity instanceof RailNodeBlockEntity railNode)) {
+                        continue;
+                    }
 
-            raycastSegments.add(railSegment);
+                    BlockPos startPos = railNode.getBlockPos();
+                    for (BlockPos endPos : railNode.getLinkPositions()) {
+                        long segmentKey = segmentKey(startPos, endPos);
+                        if (!seenSegments.add(segmentKey)) {
+                            continue;
+                        }
+
+                        if (!(level.getBlockEntity(endPos) instanceof RailNodeBlockEntity otherNode) || !otherNode.hasLink(startPos)) {
+                            continue;
+                        }
+
+                        RailSegment railSegment = createSegment(level, startPos, endPos);
+                        if (railSegment == null) {
+                            continue;
+                        }
+
+                        raycastSegments.add(railSegment);
+                    }
+                }
+            }
         }
 
         raycastDimension = level.dimension();
         lastRefreshPosition = origin;
+        lastRefreshDirection = normalizedDirection;
         lastRefreshTick = tick;
     }
 
@@ -446,6 +486,28 @@ public final class ScenarioMarkerClient {
         RailTrace railTrace = RailTrace.build(segmentPoint.railSegment(), RailTrace.sampleCount(segmentPoint.railSegment()));
         double clampedDistance = Math.clamp(segmentPoint.distanceAlong(), 0.0, railTrace.length());
         return railTrace.sampleAtDistance(clampedDistance).position();
+    }
+
+    private static RailSegment createSegment(Level level, BlockPos startPos, BlockPos endPos) {
+        BlockState startState = level.getBlockState(startPos);
+        BlockState endState = level.getBlockState(endPos);
+        if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {
+            return null;
+        }
+
+        Direction startFacing = startState.getValue(RailNodeBlock.facing);
+        Direction endFacing = endState.getValue(RailNodeBlock.facing).getOpposite();
+        if (startPos.asLong() <= endPos.asLong()) {
+            return new RailSegment(startPos, endPos, startFacing, endFacing);
+        }
+
+        return new RailSegment(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite());
+    }
+
+    private static long segmentKey(BlockPos firstPos, BlockPos secondPos) {
+        long firstLong = firstPos.asLong();
+        long secondLong = secondPos.asLong();
+        return firstLong < secondLong ? (firstLong * 31L) ^ secondLong : (secondLong * 31L) ^ firstLong;
     }
 
     private static void drawTexturedQuad(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, float u0, float v0, float u1, float v1, float alpha) {

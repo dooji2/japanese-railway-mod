@@ -806,10 +806,6 @@ public class TrainEntity extends Entity {
 
             if (!Double.isNaN(frontDistance) && !Double.isNaN(rearDistance)) {
                 centerDistance = (frontDistance + rearDistance) * 0.5;
-                double distanceDelta = frontDistance - rearDistance;
-                if (Math.abs(distanceDelta) > 1.0e-6) {
-                    orientationSign = distanceDelta > 0.0 ? 1 : -1;
-                }
             }
         }
 
