@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,12 @@ public class RailLinkManager {
         BlockEntity startEntity = level.getBlockEntity(selection.blockPos());
         BlockEntity endEntity = level.getBlockEntity(blockPos);
         if (!(startEntity instanceof RailNodeBlockEntity a) || !(endEntity instanceof RailNodeBlockEntity b)) {
+            BlockState startState = level.getBlockState(selection.blockPos());
+            BlockState endState = level.getBlockState(blockPos);
+            if (startState.getBlock() instanceof RailNodeBlock && endState.getBlock() instanceof RailNodeBlock) {
+                return;
+            }
+
             selections.remove(player.getUUID());
             return;
         }
@@ -58,6 +65,7 @@ public class RailLinkManager {
             if (addedB) {
                 b.removeLink(aPos);
             }
+            
             return;
         }
 
