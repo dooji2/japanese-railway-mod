@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class ScenarioNetworkRegistry extends SavedData {
@@ -119,6 +120,40 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return false;
     }
 
+    public void removePlatformMarkerReferences(List<Integer> removedMarkerIds) {
+        if (removedMarkerIds == null || removedMarkerIds.isEmpty()) {
+            return;
+        }
+
+        boolean changed = false;
+        Set<Integer> removedMarkerIdSet = Set.copyOf(removedMarkerIds);
+        for (int stationIndex = 0; stationIndex < stations.size(); stationIndex++) {
+            StationDefinition station = stations.get(stationIndex);
+            List<Integer> filteredMarkerIds = filterPlatformMarkerIds(station.platformMarkerIds(), removedMarkerIdSet);
+            if (filteredMarkerIds.equals(station.platformMarkerIds())) {
+                continue;
+            }
+
+            stations.set(stationIndex, new StationDefinition(station.stationId(), station.displayName(), filteredMarkerIds));
+            changed = true;
+        }
+
+        for (int routeIndex = 0; routeIndex < routes.size(); routeIndex++) {
+            RouteDefinition route = routes.get(routeIndex);
+            List<Integer> filteredMarkerIds = filterPlatformMarkerIds(route.platformMarkerIds(), removedMarkerIdSet);
+            if (filteredMarkerIds.equals(route.platformMarkerIds())) {
+                continue;
+            }
+
+            routes.set(routeIndex, new RouteDefinition(route.routeId(), route.displayName(), filteredMarkerIds));
+            changed = true;
+        }
+
+        if (changed) {
+            setDirty();
+        }
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag stationList = new ListTag();
@@ -203,6 +238,21 @@ public final class ScenarioNetworkRegistry extends SavedData {
                 if (id != null && id > 0) {
                     filteredIds.add(id);
                 }
+            }
+        }
+
+        return List.copyOf(filteredIds);
+    }
+
+    private static List<Integer> filterPlatformMarkerIds(List<Integer> ids, Set<Integer> removedMarkerIds) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+
+        List<Integer> filteredIds = new ArrayList<>(ids.size());
+        for (Integer id : ids) {
+            if (id != null && id > 0 && !removedMarkerIds.contains(id)) {
+                filteredIds.add(id);
             }
         }
 

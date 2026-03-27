@@ -1,5 +1,8 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.rail.RailNetworkRegistry;
+import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
@@ -17,8 +20,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class ScenarioPlatformMarkerRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_platform_markers";
@@ -35,6 +40,29 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         }
 
         return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new ScenarioPlatformMarkerRegistry());
+    }
+
+    public static void removeInvalidMarkers(Level level) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        ScenarioPlatformMarkerRegistry platformRegistry = get(level);
+        List<Integer> removedPlatformMarkerIds = platformRegistry.removeInvalidPlatformMarkers(level);
+
+        ScenarioSidingMarkerRegistry sidingRegistry = ScenarioSidingMarkerRegistry.get(level);
+        boolean removedSidingMarkers = sidingRegistry.removeInvalidMarkers(level);
+
+        boolean removedPlatformMarkers = !removedPlatformMarkerIds.isEmpty();
+        if (!removedPlatformMarkers && !removedSidingMarkers) {
+            return;
+        }
+
+        if (removedPlatformMarkers) {
+            ScenarioNetworkRegistry.get(level).removePlatformMarkerReferences(removedPlatformMarkerIds);
+        }
+
+        ScenarioMapPushManager.markStaticDirty(level);
     }
 
     public void setMarkers(List<PlatformMarker> nextMarkers) {
@@ -92,6 +120,25 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
 
     public List<PlatformMarker> markers() {
         return List.copyOf(markers);
+    }
+
+    private List<Integer> removeInvalidPlatformMarkers(Level level) {
+        Set<Integer> removedMarkerIds = new HashSet<>();
+        for (int markerIndex = markers.size() - 1; markerIndex >= 0; markerIndex--) {
+            PlatformMarker marker = markers.get(markerIndex);
+            if (isValidMarker(level, marker)) {
+                continue;
+            }
+
+            removedMarkerIds.add(marker.markerId());
+            markers.remove(markerIndex);
+        }
+
+        if (!removedMarkerIds.isEmpty()) {
+            setDirty();
+        }
+
+        return List.copyOf(removedMarkerIds);
     }
 
     public static int defaultDwellSeconds() {
@@ -182,6 +229,57 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         }
 
         return List.copyOf(pathSections);
+    }
+
+    private static boolean isValidMarker(Level level, PlatformMarker marker) {
+        if (!areValidPathSections(level, marker.pathSections(), false)) {
+            return false;
+        }
+
+        if (!areValidPathSections(level, marker.leftStopAreaSections(), true)) {
+            return false;
+        }
+
+        if (!areValidPathSections(level, marker.rightStopAreaSections(), true)) {
+            return false;
+        }
+
+        if (!isValidSegmentPoint(level, marker.startPoint())) {
+            return false;
+        }
+
+        return isValidSegmentPoint(level, marker.endPoint());
+    }
+
+    static boolean areValidPathSections(Level level, List<PathSection> pathSections, boolean allowEmpty) {
+        if (pathSections == null || pathSections.isEmpty()) {
+            return allowEmpty;
+        }
+
+        for (PathSection pathSection : pathSections) {
+            if (!isValidPathSection(level, pathSection)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    static boolean isValidSegmentPoint(Level level, SegmentPoint segmentPoint) {
+        return segmentPoint != null && isValidRailSegment(level, segmentPoint.railSegment());
+    }
+
+    private static boolean isValidPathSection(Level level, PathSection pathSection) {
+        return pathSection != null && isValidRailSegment(level, pathSection.railSegment());
+    }
+
+    private static boolean isValidRailSegment(Level level, RailSegment railSegment) {
+        if (railSegment == null) {
+            return false;
+        }
+
+        RailSegment currentSegment = RailNetworkRegistry.get(level).createSegment(railSegment.startPos(), railSegment.endPos());
+        return currentSegment != null;
     }
 
     public static Vec3 stopAreaPosition(PathSection pathSection, double distanceAlong, StopAreaSide stopAreaSide) {

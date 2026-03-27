@@ -3,6 +3,9 @@ package com.dooji.jrm.train;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.train.door.TrainDoorConfig;
 import com.dooji.jrm.train.safety.ats.TrainAtsType;
+import com.dooji.jrm.train.seat.TrainSeatDefinition;
+import com.dooji.jrm.train.seat.TrainSeatFacing;
+import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.BrakeSystemType;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,7 +43,7 @@ public class TrainRegistry {
                 null, List.of(),
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "trains/jnr_101/sound.cfg"),
                 new TrainDoorConfig(0.0, 0.0, 0.0, 0.0, 0.0, List.of()),
-                List.of(), List.of(), List.of(), 19.5,
+                defaultSeats(), List.of(), List.of(), 19.5,
                 30600.0, 9.75, -9.75, 0.0,
                 1.0, 0.0, BrakeSystemType.EP_STRAIGHT_AIR, 0.03,
                 0.25, 5.0e-4, 5.0e-4, 1.0e-3,
@@ -67,5 +70,45 @@ public class TrainRegistry {
     public static TrainDefinition getDefault() {
         bootstrap();
         return types.get(defaultId);
+    }
+
+    private static List<TrainSeatDefinition> defaultSeats() {
+        return List.of(
+                new TrainSeatDefinition(TrainSeatType.DRIVER, TrainSeatFacing.FRONT, 0.5, 0.1, 9.0),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -5.9729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -5.3729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -4.7729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -4.1729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -3.5729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -1.2029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -0.6029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -0.0029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 0.5971),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 1.1971),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 3.5571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 4.1571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 4.7571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 5.3571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, 5.9571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -8.5271),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.RIGHT, -0.99, 0.1, -9.1271),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -5.9729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -5.3729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -4.7729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -4.1729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -3.5729),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -1.2029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -0.6029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -0.0029),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 0.5971),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 1.1971),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 3.5571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 4.1571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 4.7571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 5.3571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, 5.9571),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -8.5271),
+                new TrainSeatDefinition(TrainSeatType.PASSENGER, TrainSeatFacing.LEFT, 0.99, 0.1, -9.1271)
+        );
     }
 }

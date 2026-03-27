@@ -82,6 +82,25 @@ public final class ScenarioSidingMarkerRegistry extends SavedData {
         return List.copyOf(markers);
     }
 
+    public boolean removeInvalidMarkers(Level level) {
+        boolean removed = false;
+        for (int markerIndex = markers.size() - 1; markerIndex >= 0; markerIndex--) {
+            SidingMarker marker = markers.get(markerIndex);
+            if (isValidMarker(level, marker)) {
+                continue;
+            }
+
+            markers.remove(markerIndex);
+            removed = true;
+        }
+
+        if (removed) {
+            setDirty();
+        }
+
+        return removed;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag markerList = new ListTag();
@@ -137,6 +156,18 @@ public final class ScenarioSidingMarkerRegistry extends SavedData {
         String displayName = trimmedName.isEmpty() ? ("Siding" + markerId) : trimmedName;
         List<PathSection> pathSections = marker.pathSections() == null || marker.pathSections().isEmpty() ? List.of() : List.copyOf(marker.pathSections());
         return new SidingMarker(markerId, displayName, pathSections, marker.startPoint(), marker.endPoint());
+    }
+
+    private static boolean isValidMarker(Level level, SidingMarker marker) {
+        if (!ScenarioPlatformMarkerRegistry.areValidPathSections(level, marker.pathSections(), false)) {
+            return false;
+        }
+
+        if (!ScenarioPlatformMarkerRegistry.isValidSegmentPoint(level, marker.startPoint())) {
+            return false;
+        }
+
+        return ScenarioPlatformMarkerRegistry.isValidSegmentPoint(level, marker.endPoint());
     }
 
     public record SidingMarker(int markerId, String displayName, List<PathSection> pathSections, SegmentPoint startPoint, SegmentPoint endPoint) {}

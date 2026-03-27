@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -95,6 +96,8 @@ public class RailLinkManager {
                 RailSegmentIndex.get(level).refreshNode(level, link);
             }
         }
+
+        ScenarioPlatformMarkerRegistry.removeInvalidMarkers(level);
     }
 
     private record Selection(ResourceKey<Level> dimension, BlockPos blockPos) {}
