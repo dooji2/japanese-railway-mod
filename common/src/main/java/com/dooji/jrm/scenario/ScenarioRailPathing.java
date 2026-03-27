@@ -53,10 +53,14 @@ public final class ScenarioRailPathing {
 
                 if (RailGraph.sameSegment(railSegment, endSegment)) {
                     List<PathSection> sections = new ArrayList<>(pathCandidate.sections());
-                    double sectionStart = entersAtStart ? 0.0 : length;
+                    RailTrace endTrace = RailTrace.build(endSegment, RailTrace.sampleCount(endSegment));
+                    double endLength = endTrace.length();
+                    boolean entersEndAtStart = endSegment.startPos().distManhattan(pathCandidate.nodePos()) <= 1;
+                    double sectionStart = entersEndAtStart ? 0.0 : endLength;
                     if (Math.abs(endDistance - sectionStart) > 1.0e-6) {
-                        sections.add(new PathSection(railSegment, sectionStart, endDistance));
+                        sections.add(new PathSection(endSegment, sectionStart, endDistance));
                     }
+                    
                     return sections;
                 }
 

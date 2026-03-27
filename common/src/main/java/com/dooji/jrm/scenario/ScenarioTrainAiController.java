@@ -35,6 +35,7 @@ public final class ScenarioTrainAiController {
     private static final long platformDoorDelayTicks = 20L;
     private static final double platformStopMargin = 1.0;
     private static final double stopSnapDistance = 0.6;
+    private static final double closeStopControlDistance = 3.0;
     private static final double junctionSwitchRadius = 12.0;
     private static final double junctionPassedMargin = 2.0;
     private static final double junctionResetRadius = 6.0;
@@ -330,7 +331,7 @@ public final class ScenarioTrainAiController {
         applyFinalStopAssist(train, remainingDistance);
         speedMs = Math.abs(train.getSpeed() * 20.0);
 
-        if (remainingDistance <= 0.0 || (remainingDistance <= stopSnapDistance && speedMs <= 0.35) || (remainingDistance <= 1.5 && speedMs <= 1.1)) {
+        if (remainingDistance <= 0.0 || (remainingDistance <= stopSnapDistance && speedMs <= 0.35)) {
             train.setSpeed(0.0);
             applyImmediateNotch(train, dwellHoldNotch(train));
             activeRoute.nextStopIndex++;
@@ -487,7 +488,7 @@ public final class ScenarioTrainAiController {
             return forwardStopDistance;
         }
 
-        return Math.min(markerPathChoice.markerLength, Math.max(0.0, leadOffset + platformStopMargin));
+        return forwardStopDistance;
     }
 
     public static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
@@ -658,13 +659,14 @@ public final class ScenarioTrainAiController {
                 continue;
             }
 
+            double anchorDistanceAlong = anchorDistanceAlong(section.railSegment, anchor);
             double minDistance = Math.min(section.startDistanceAlong, section.endDistanceAlong) - 0.6;
             double maxDistance = Math.max(section.startDistanceAlong, section.endDistanceAlong) + 0.6;
-            if (anchor.distanceAlong() < minDistance || anchor.distanceAlong() > maxDistance) {
+            if (anchorDistanceAlong < minDistance || anchorDistanceAlong > maxDistance) {
                 continue;
             }
 
-            double progress = section.routeStart + Math.abs(anchor.distanceAlong() - section.startDistanceAlong);
+            double progress = section.routeStart + Math.abs(anchorDistanceAlong - section.startDistanceAlong);
             if (progress < minAllowedProgress || progress > maxAllowedProgress) {
                 continue;
             }
@@ -684,6 +686,15 @@ public final class ScenarioTrainAiController {
         return new ProgressResolution(bestProgress, bestSectionIndex);
     }
 
+    private static double anchorDistanceAlong(RailSegment routeSegment, RailAnchor anchor) {
+        if (routeSegment.startPos().equals(anchor.startPos()) && routeSegment.endPos().equals(anchor.endPos())) {
+            return anchor.distanceAlong();
+        }
+
+        RailTrace railTrace = RailTrace.build(routeSegment, RailTrace.sampleCount(routeSegment));
+        return railTrace.length() - anchor.distanceAlong();
+    }
+
     private static void applyDrivingCommand(TrainEntity train, double remainingDistance, ActiveRoute activeRoute, long gameTime) {
         double speedMs = Math.abs(train.getSpeed() * 20.0);
         double targetSpeedMs = targetSpeedMs(train, remainingDistance);
@@ -692,8 +703,8 @@ public final class ScenarioTrainAiController {
         int currentNotch = train.getThrottleNotch();
         int targetNotch;
 
-        if (remainingDistance <= 1.5) {
-            if (speedMs > 0.7) {
+        if (remainingDistance <= closeStopControlDistance) {
+            if (speedMs > 0.9) {
                 targetNotch = -Math.max(1, maxBrakeStep - 1);
             } else if (remainingDistance > stopSnapDistance + 0.15) {
                 targetNotch = 1;
