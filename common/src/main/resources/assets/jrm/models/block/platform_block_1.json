@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "jrm:block/platform_block_1",
+    "up": "jrm:block/platform_block_1",
+    "down": "jrm:block/concrete_2",
+    "north": "jrm:block/concrete_2",
+    "south": "jrm:block/concrete_2",
+    "west": "jrm:block/concrete_2",
+    "east": "jrm:block/concrete_2"
+  }
+}

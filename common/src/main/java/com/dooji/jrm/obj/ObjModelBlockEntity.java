@@ -7,15 +7,21 @@ import com.dooji.jrm.obj.behavior.NoBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,7 +32,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Collections;
 
-public class ObjModelBlockEntity extends BlockEntity {
+public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
+    private static final String stationSignId = "sign_1";
+    private static final int maxOverlayIdLength = 256;
+
     private final ResourceLocation modelId;
     private final ObjBlockBehavior behavior;
 
@@ -38,6 +47,7 @@ public class ObjModelBlockEntity extends BlockEntity {
     private boolean tintOffWhenOff = true;
     private int offTintColor = 0x111111;
     private @Nullable RailAnchor railAnchor;
+    private String stationSignOverlayId = "";
 
     public ObjModelBlockEntity(BlockPos blockPos, BlockState state) {
         super(JRMBlockEntities.objModel, blockPos, state);
@@ -224,6 +234,23 @@ public class ObjModelBlockEntity extends BlockEntity {
         sync();
     }
 
+    public boolean isStationSign() {
+        return modelId != null && stationSignId.equals(modelId.getPath());
+    }
+
+    public String getStationSignOverlayId() {
+        return stationSignOverlayId;
+    }
+
+    public void setStationSignOverlayId(String overlayId) {
+        if (!isStationSign()) {
+            return;
+        }
+
+        stationSignOverlayId = sanitizeOverlayId(overlayId);
+        sync();
+    }
+
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
@@ -253,6 +280,8 @@ public class ObjModelBlockEntity extends BlockEntity {
                 ledStates.put(ledPartName, ledStatesTag.getBoolean(ledPartName));
             }
         }
+
+        stationSignOverlayId = sanitizeOverlayId(tag.getString("StationSignOverlayId"));
 
         behavior.load(this, tag);
         behavior.onRailAnchorChanged(this, railAnchor);
@@ -287,6 +316,10 @@ public class ObjModelBlockEntity extends BlockEntity {
             tag.put("LedStates", ledStatesTag);
         }
 
+        if (isStationSign() && !stationSignOverlayId.isEmpty()) {
+            tag.putString("StationSignOverlayId", stationSignOverlayId);
+        }
+
         behavior.save(this, tag);
     }
 
@@ -298,6 +331,16 @@ public class ObjModelBlockEntity extends BlockEntity {
     @Override
     public @Nullable Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("screen.jrm.station_sign_overlay.title");
+    }
+
+    @Override
+    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return isStationSign() ? new StationSignOverlayMenu(containerId, playerInventory, worldPosition) : null;
     }
 
     private void sync() {
@@ -318,5 +361,14 @@ public class ObjModelBlockEntity extends BlockEntity {
         }
 
         return yaw;
+    }
+
+    private static String sanitizeOverlayId(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        String sanitized = value.trim();
+        return sanitized.length() > maxOverlayIdLength ? sanitized.substring(0, maxOverlayIdLength) : sanitized;
     }
 }

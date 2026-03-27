@@ -6,6 +6,7 @@ import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.MarkerType;
@@ -50,6 +51,7 @@ public final class JRMNetworking {
         registrar.playToServer(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC, JRMNetworking::handleInteriorLights);
         registrar.playToServer(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC, JRMNetworking::handleTakeLead);
         registrar.playToServer(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC, JRMNetworking::handleSpeedLimit);
+        registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
         registrar.playBidirectional(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleOpenModelPickerClient, JRMNetworking::handleOpenModelPickerRequest));
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
         registrar.playToServer(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersRequest);
@@ -156,6 +158,19 @@ public final class JRMNetworking {
     private static void handleSpeedLimit(SpeedLimitSignPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> TrainControlHandlers.applySpeedLimit(player, payload.blockPos(), payload.speedLimit()));
+    }
+
+    private static void handleStationSignOverlay(StationSignOverlayPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isStationSign()) {
+                blockEntity.setStationSignOverlayId(payload.overlayId());
+            }
+        });
     }
 
     private static void handleOpenModelPickerRequest(OpenModelPickerScreenPayload payload, IPayloadContext context) {

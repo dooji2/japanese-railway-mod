@@ -6,6 +6,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -49,6 +50,24 @@ public class JRMFabricRegistries {
         ResourceLocation signId = resourceId("sign_1");
         registerBlockWithItem(signId, JRMBlocks.sign1, JRMItems.sign1);
 
+        ResourceLocation platformBlock1Id = resourceId("platform_block_1");
+        registerBlockWithItem(platformBlock1Id, JRMBlocks.platformBlock1, JRMItems.platformBlock1);
+
+        ResourceLocation platformBlock2Id = resourceId("platform_block_2");
+        registerBlockWithItem(platformBlock2Id, JRMBlocks.platformBlock2, JRMItems.platformBlock2);
+
+        ResourceLocation platformBlock3Id = resourceId("platform_block_3");
+        registerBlockWithItem(platformBlock3Id, JRMBlocks.platformBlock3, JRMItems.platformBlock3);
+
+        ResourceLocation platformBlock4Id = resourceId("platform_block_4");
+        registerBlockWithItem(platformBlock4Id, JRMBlocks.platformBlock4, JRMItems.platformBlock4);
+
+        ResourceLocation concrete1Id = resourceId("concrete_1");
+        registerBlockWithItem(concrete1Id, JRMBlocks.concrete1, JRMItems.concrete1);
+
+        ResourceLocation concrete2Id = resourceId("concrete_2");
+        registerBlockWithItem(concrete2Id, JRMBlocks.concrete2, JRMItems.concrete2);
+
         Registry.register(BuiltInRegistries.ITEM, resourceId("train"), JRMItems.train);
         Registry.register(BuiltInRegistries.ITEM, resourceId("wrench"), JRMItems.wrench);
         Registry.register(BuiltInRegistries.ITEM, resourceId("scenario_editor"), JRMItems.scenarioEditor);
@@ -68,6 +87,10 @@ public class JRMFabricRegistries {
         MenuType<SpeedLimitSignMenu> speedLimitMenu = new MenuType<>(SpeedLimitSignMenu::new, FeatureFlags.VANILLA_SET);
         JRMMenus.setSpeedLimitSign(speedLimitMenu);
         Registry.register(BuiltInRegistries.MENU, resourceId("speed_limit_sign"), speedLimitMenu);
+
+        MenuType<StationSignOverlayMenu> stationSignOverlayMenu = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
+        JRMMenus.setStationSignOverlay(stationSignOverlayMenu);
+        Registry.register(BuiltInRegistries.MENU, resourceId("station_sign_overlay"), stationSignOverlayMenu);
 
         EntityType<TrainEntity> trainType = EntityType.Builder.of(TrainEntity::new, MobCategory.MISC)
                 .sized(1.4f, 1.1f)
@@ -103,6 +126,12 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);
+                    output.accept(JRMItems.platformBlock1);
+                    output.accept(JRMItems.platformBlock2);
+                    output.accept(JRMItems.platformBlock3);
+                    output.accept(JRMItems.platformBlock4);
+                    output.accept(JRMItems.concrete1);
+                    output.accept(JRMItems.concrete2);
                     output.accept(JRMItems.train);
                     output.accept(JRMItems.wrench);
                     output.accept(JRMItems.scenarioEditor);

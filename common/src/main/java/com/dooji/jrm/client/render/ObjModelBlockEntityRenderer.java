@@ -12,14 +12,19 @@ import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -90,7 +95,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         Map<String, ObjTransform> transforms = blockEntity.buildPartTransforms(model, partialTick);
         Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
 
-        if (transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
+        if (!blockEntity.isStationSign() && transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
             return;
         }
 
@@ -104,6 +109,8 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             Set<String> emissiveParts = emissiveTints.keySet();
             model.render(poseStack, buffer, fullBright, packedOverlay, true, null, emissiveTints, emissiveParts, null, transforms, null);
         }
+
+        renderStationSignOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
     }
 
     private static Map<String, Integer> buildLedTints(ObjModel model, ObjModelBlockEntity entity) {
@@ -166,5 +173,46 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         green = (int) Math.max(0, Math.min(255, green * 0.2));
         blue = (int) Math.max(0, Math.min(255, blue * 0.2));
         return (red << 16) | (green << 8) | blue;
+    }
+
+    private static void renderStationSignOverlay(ObjModel model, ObjModelBlockEntity blockEntity, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!blockEntity.isStationSign()) {
+            return;
+        }
+
+        String overlayId = blockEntity.getStationSignOverlayId();
+        if (overlayId.isEmpty()) {
+            return;
+        }
+
+        ResourceLocation texture = ResourceLocation.tryParse(overlayId);
+        if (texture == null || Minecraft.getInstance().getResourceManager().getResource(texture).isEmpty()) {
+            return;
+        }
+
+        ObjModel.Bounds face = model.materialBounds().get("Material.001");
+        if (face == null) {
+            return;
+        }
+
+        float insetX = (float) (face.sizeX() * 0.01);
+        float insetY = (float) (face.sizeY() * 0.01);
+        float minX = (float) face.minX() + insetX;
+        float maxX = (float) face.maxX() - insetX;
+        float minY = (float) face.minY() + insetY;
+        float maxY = (float) face.maxY() - insetY;
+
+        float frontZ = (float) face.maxZ() + 0.001f;
+        float backZ = (float) face.minZ() - 0.001f;
+        Matrix4f matrix = poseStack.last().pose();
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutout(texture));
+        consumer.addVertex(matrix, minX, minY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, minY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, minX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, minY, backZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
+        consumer.addVertex(matrix, minX, minY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
+        consumer.addVertex(matrix, minX, maxY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
+        consumer.addVertex(matrix, maxX, maxY, backZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
     }
 }

@@ -1,10 +1,12 @@
 package com.dooji.jrm.registry;
 
+import com.dooji.jrm.block.DirectionalBlock;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.obj.ObjTrackBeaconBlock;
+import com.dooji.jrm.obj.SignStandBlock;
 import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlock;
 import net.minecraft.resources.ResourceLocation;
@@ -34,10 +36,27 @@ public class JRMBlocks {
     public static final Block signalLed1 = registerSignalBlock("signal_led_1", 1.0f, "pole", true, false, new String[]{"led_1", "led_2", "led_3"}, new int[]{0x00FF00, 0xFFCC00, 0xFF0000}, false, 0x111111);
     public static final Block railroadCrossing = registerCrossingBlock("railroad_crossing", 1.0f, "pole", true, false, new String[]{"led_1", "led_2"}, new int[]{0xFF0000, 0xFF0000}, false, 0x111111);
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
-    public static final Block sign1 = registerObjBlock("sign_1", 1.0f, "", true, false);
+    public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
+    public static final Block platformBlock1 = registerDirectionalBlock();
+    public static final Block platformBlock2 = registerDirectionalBlock();
+    public static final Block platformBlock3 = registerDirectionalBlock();
+    public static final Block platformBlock4 = registerDirectionalBlock();
+    public static final Block concrete1 = registerDirectionalBlock();
+    public static final Block concrete2 = registerDirectionalBlock();
 
     private static ObjModelBlock registerObjBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
         ObjModelBlock block = new ObjModelBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                scale, anchorPrefix, anchorToFloor, autoFitToBlock);
+        objBlocks.put(id, block);
+        return block;
+    }
+
+    private static ObjModelBlock registerSignStandBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
+        ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
                 .strength(0.2f)
                 .sound(SoundType.METAL)
                 .noOcclusion()
@@ -89,6 +108,12 @@ public class JRMBlocks {
                 scale, anchorPrefix, anchorToFloor, autoFitToBlock);
         objBlocks.put(id, block);
         return block;
+    }
+
+    private static Block registerDirectionalBlock() {
+        return new DirectionalBlock(BlockBehaviour.Properties.of()
+                .strength(1.5f)
+                .sound(SoundType.STONE));
     }
 
     public static Collection<ObjModelBlock> getObjBlocks() {

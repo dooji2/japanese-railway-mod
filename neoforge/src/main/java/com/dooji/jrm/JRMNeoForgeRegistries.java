@@ -6,6 +6,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -48,6 +49,18 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> atsSBeaconItem = items.register("ats_s", () -> JRMItems.atsSBeacon);
     private static final DeferredHolder<Block, Block> sign1Block = blocks.register("sign_1", () -> JRMBlocks.sign1);
     private static final DeferredHolder<Item, Item> sign1Item = items.register("sign_1", () -> JRMItems.sign1);
+    private static final DeferredHolder<Block, Block> platformBlock1Block = blocks.register("platform_block_1", () -> JRMBlocks.platformBlock1);
+    private static final DeferredHolder<Item, Item> platformBlock1Item = items.register("platform_block_1", () -> JRMItems.platformBlock1);
+    private static final DeferredHolder<Block, Block> platformBlock2Block = blocks.register("platform_block_2", () -> JRMBlocks.platformBlock2);
+    private static final DeferredHolder<Item, Item> platformBlock2Item = items.register("platform_block_2", () -> JRMItems.platformBlock2);
+    private static final DeferredHolder<Block, Block> platformBlock3Block = blocks.register("platform_block_3", () -> JRMBlocks.platformBlock3);
+    private static final DeferredHolder<Item, Item> platformBlock3Item = items.register("platform_block_3", () -> JRMItems.platformBlock3);
+    private static final DeferredHolder<Block, Block> platformBlock4Block = blocks.register("platform_block_4", () -> JRMBlocks.platformBlock4);
+    private static final DeferredHolder<Item, Item> platformBlock4Item = items.register("platform_block_4", () -> JRMItems.platformBlock4);
+    private static final DeferredHolder<Block, Block> concrete1Block = blocks.register("concrete_1", () -> JRMBlocks.concrete1);
+    private static final DeferredHolder<Item, Item> concrete1Item = items.register("concrete_1", () -> JRMItems.concrete1);
+    private static final DeferredHolder<Block, Block> concrete2Block = blocks.register("concrete_2", () -> JRMBlocks.concrete2);
+    private static final DeferredHolder<Item, Item> concrete2Item = items.register("concrete_2", () -> JRMItems.concrete2);
     private static final DeferredHolder<Item, Item> trainItem = items.register("train", () -> JRMItems.train);
     private static final DeferredHolder<Item, Item> wrenchItem = items.register("wrench", () -> JRMItems.wrench);
     private static final DeferredHolder<Item, Item> scenarioEditorItem = items.register("scenario_editor", () -> JRMItems.scenarioEditor);
@@ -77,6 +90,12 @@ public class JRMNeoForgeRegistries {
             menus.register("speed_limit_sign", () -> {
                 MenuType<SpeedLimitSignMenu> type = new MenuType<>(SpeedLimitSignMenu::new, FeatureFlags.VANILLA_SET);
                 JRMMenus.setSpeedLimitSign(type);
+                return type;
+            });
+    private static final DeferredHolder<MenuType<?>, MenuType<StationSignOverlayMenu>> stationSignOverlayMenu =
+            menus.register("station_sign_overlay", () -> {
+                MenuType<StationSignOverlayMenu> type = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
+                JRMMenus.setStationSignOverlay(type);
                 return type;
             });
 
@@ -124,6 +143,12 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.railroadCrossing);
                         output.accept(JRMItems.atsSBeacon);
                         output.accept(JRMItems.sign1);
+                        output.accept(JRMItems.platformBlock1);
+                        output.accept(JRMItems.platformBlock2);
+                        output.accept(JRMItems.platformBlock3);
+                        output.accept(JRMItems.platformBlock4);
+                        output.accept(JRMItems.concrete1);
+                        output.accept(JRMItems.concrete2);
                         output.accept(JRMItems.train);
                         output.accept(JRMItems.wrench);
                         output.accept(JRMItems.scenarioEditor);

@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
+import com.dooji.jrm.client.gui.StationSignOverlayScreen;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
@@ -88,6 +89,7 @@ public class JRMClient {
     @SubscribeEvent
     public static void registerMenuScreens(RegisterMenuScreensEvent event) {
         event.register(JRMMenus.speedLimitSign, SpeedLimitSignScreen::new);
+        event.register(JRMMenus.stationSignOverlay, StationSignOverlayScreen::new);
     }
 
     @SubscribeEvent

@@ -1,5 +1,25 @@
-# Blender 5.0.1 MTL File: 'None'
+# Blender 5.1.0 MTL File: 'None'
 # www.blender.org
+
+newmtl Material.001
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/rusty.png
+
+newmtl Material.002
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/rusty.png
 
 newmtl label
 Ns 250.000000
@@ -11,6 +31,16 @@ d 1.000000
 illum 2
 map_Kd textures/label.png
 
+newmtl plus
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+illum 2
+map_Kd textures/plus.png
+map_d textures/plus.png
+
 newmtl white_fabric
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
@@ -19,4 +49,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd textures/white.png
+map_Kd textures/material.png
