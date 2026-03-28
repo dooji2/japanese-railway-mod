@@ -161,20 +161,12 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         poseStack.pushPose();
 
         ObjModel.Bounds bounds = model.bounds();
-        ObjModel.Bounds scaleBounds = referenceBounds != null ? referenceBounds : bounds;
-
-        double sizeX = Math.max(scaleBounds.sizeX(), 1e-6);
-        double sizeY = Math.max(scaleBounds.sizeY(), 1e-6);
-        double sizeZ = Math.max(scaleBounds.sizeZ(), 1e-6);
-
-        double scaleXFactor = width / sizeX;
-        double scaleYFactor = height / sizeY;
-        double scaleZFactor = length / sizeZ;
+        ObjModel.Bounds alignmentBounds = referenceBounds != null ? referenceBounds : bounds;
 
         Vec3 scale = transform.scale();
-        float scaleX = (float) (scaleXFactor * scale.x);
-        float scaleY = (float) (scaleYFactor * scale.y);
-        float scaleZ = (float) (scaleZFactor * scale.z);
+        float scaleX = (float) scale.x;
+        float scaleY = (float) scale.y;
+        float scaleZ = (float) scale.z;
 
         Vec3 offset = transform.offset();
         Vec3 rotation = transform.rotation();
@@ -183,7 +175,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
         poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
-        poseStack.translate(0.0, -scaleBounds.minY(), 0.0);
+        poseStack.translate(0.0, -alignmentBounds.minY(), 0.0);
         poseStack.scale(scaleX, scaleY, scaleZ);
 
         Map<String, Vec3> adjustedOffsets = offsets;

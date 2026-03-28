@@ -77,17 +77,10 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.pushPose();
         ObjModel.Bounds bounds = model.bounds();
 
-        double sizeX = Math.max(bounds.sizeX(), 1e-6);
-        double sizeY = Math.max(bounds.sizeY(), 1e-6);
-        double sizeZ = Math.max(bounds.sizeZ(), 1e-6);
-        double scaleXFactor = width / sizeX;
-        double scaleYFactor = height / sizeY;
-        double scaleZFactor = length / sizeZ;
-
         Vec3 scale = transform.scale();
-        float scaleX = (float) (scaleXFactor * scale.x);
-        float scaleY = (float) (scaleYFactor * scale.y);
-        float scaleZ = (float) (scaleZFactor * scale.z);
+        float scaleX = (float) scale.x;
+        float scaleY = (float) scale.y;
+        float scaleZ = (float) scale.z;
 
         Vec3 offset = transform.offset();
         Vec3 rotation = transform.rotation();
