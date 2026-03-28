@@ -12,6 +12,8 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
+import com.dooji.jrm.signal.RailSignalRegistry;
+import com.dooji.jrm.signal.SignalAspect;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -40,6 +42,8 @@ public final class ScenarioTrainAiController {
     private static final double junctionPassedMargin = 2.0;
     private static final double junctionResetRadius = 6.0;
     private static final double unlimitedCruiseSpeedKmh = 30.0;
+    private static final double cautionSignalSpeedKmh = 25.0;
+    private static final double signalControlMarginM = 2.0;
 
     private static final Map<ResourceKey<Level>, Map<UUID, ActiveRoute>> activeRoutesByDimension = new HashMap<>();
 
@@ -494,17 +498,22 @@ public final class ScenarioTrainAiController {
         return forwardStopDistance;
     }
 
-    public static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
+    private static TrainBogieEntity bogieEntity(Level level, int bogieEntityId) {
         if (level == null || bogieEntityId == -1) {
             return null;
         }
 
         Entity entity = level.getEntity(bogieEntityId);
         if (entity instanceof TrainBogieEntity bogie) {
-            return bogie.getAnchor();
+            return bogie;
         }
 
         return null;
+    }
+
+    public static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
+        TrainBogieEntity bogie = bogieEntity(level, bogieEntityId);
+        return bogie != null ? bogie.getAnchor() : null;
     }
 
     private static double resolveProgress(ActiveRoute activeRoute, RailAnchor anchor, double speedMs) {
@@ -733,7 +742,7 @@ public final class ScenarioTrainAiController {
         double serviceDecelMs2 = configuredServiceDecelMs2(train);
         double bufferedDistance = Math.max(0.0, remainingDistance - 1.2);
         double stoppingCurveMs = Math.sqrt(2.0 * serviceDecelMs2 * bufferedDistance);
-        return Math.min(stoppingCurveMs, safetyTargetSpeedMs(train));
+        return Math.min(stoppingCurveMs, Math.min(safetyTargetSpeedMs(train), signalTargetSpeedMs(train, serviceDecelMs2)));
     }
 
     private static double safetyTargetSpeedMs(TrainEntity train) {
@@ -764,6 +773,54 @@ public final class ScenarioTrainAiController {
         }
 
         return Math.max(0.0, targetKmh) / 3.6;
+    }
+
+    private static double signalTargetSpeedMs(TrainEntity train, double serviceDecelMs2) {
+        if (train == null || train.level() == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        TrainBogieEntity front = bogieEntity(train.level(), train.getFrontBogieEntityId());
+        if (front == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        RailAnchor frontAnchor = front.getAnchor();
+        if (frontAnchor == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        boolean increasingRawDistance = signalDirectionMatchesAts(train, frontAnchor);
+        RailSignalRegistry.SignalDistance nextSignal = RailSignalRegistry.get(train.level()).findNextSignalDistance(train.level(), frontAnchor, increasingRawDistance);
+        if (nextSignal == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        double targetAtSignalMs;
+        if (nextSignal.aspect() == SignalAspect.RED) {
+            targetAtSignalMs = 0.0;
+        } else if (nextSignal.aspect() == SignalAspect.YELLOW) {
+            targetAtSignalMs = cautionSignalSpeedKmh / 3.6;
+        } else {
+            return Double.POSITIVE_INFINITY;
+        }
+
+        double bufferedDistance = Math.max(0.0, nextSignal.distanceMeters() - signalControlMarginM);
+        return Math.sqrt(targetAtSignalMs * targetAtSignalMs + 2.0 * serviceDecelMs2 * bufferedDistance);
+    }
+
+    private static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
+        RailSegment railSegment = railAnchor.railSegment();
+        double rawDistance = railAnchor.distanceAlong();
+        boolean increasingRawDistance = train.getDriveSign() >= 0;
+        boolean sameSegmentAsPrevious = train.isAtsPrevValid()
+                && railSegment.startPos().equals(train.getAtsPrevSegment().startPos())
+                && railSegment.endPos().equals(train.getAtsPrevSegment().endPos());
+        if (sameSegmentAsPrevious && Math.abs(rawDistance - train.getAtsPrevRawDistance()) > 1.0e-4) {
+            increasingRawDistance = rawDistance >= train.getAtsPrevRawDistance();
+        }
+
+        return increasingRawDistance;
     }
 
     private static void applyFinalStopAssist(TrainEntity train, double remainingDistance) {
