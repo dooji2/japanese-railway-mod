@@ -709,7 +709,7 @@ public final class ScenarioTrainAiController {
 
     private static void applyDrivingCommand(TrainEntity train, double remainingDistance, ActiveRoute activeRoute, long gameTime) {
         double speedMs = Math.abs(train.getSpeed() * 20.0);
-        double targetSpeedMs = targetSpeedMs(train, remainingDistance);
+        double targetSpeedMs = targetSpeedMs(train, remainingDistance, activeRoute);
         double speedError = targetSpeedMs - speedMs;
         int maxBrakeStep = Math.min(3, train.getMaxBrakeNotch());
         int currentNotch = train.getThrottleNotch();
@@ -738,11 +738,11 @@ public final class ScenarioTrainAiController {
         applyTargetNotch(train, targetNotch, activeRoute, gameTime);
     }
 
-    private static double targetSpeedMs(TrainEntity train, double remainingDistance) {
+    private static double targetSpeedMs(TrainEntity train, double remainingDistance, ActiveRoute activeRoute) {
         double serviceDecelMs2 = configuredServiceDecelMs2(train);
         double bufferedDistance = Math.max(0.0, remainingDistance - 1.2);
         double stoppingCurveMs = Math.sqrt(2.0 * serviceDecelMs2 * bufferedDistance);
-        return Math.min(stoppingCurveMs, Math.min(safetyTargetSpeedMs(train), signalTargetSpeedMs(train, serviceDecelMs2)));
+        return Math.min(stoppingCurveMs, Math.min(safetyTargetSpeedMs(train), signalTargetSpeedMs(train, serviceDecelMs2, activeRoute)));
     }
 
     private static double safetyTargetSpeedMs(TrainEntity train) {
@@ -775,9 +775,13 @@ public final class ScenarioTrainAiController {
         return Math.max(0.0, targetKmh) / 3.6;
     }
 
-    private static double signalTargetSpeedMs(TrainEntity train, double serviceDecelMs2) {
+    private static double signalTargetSpeedMs(TrainEntity train, double serviceDecelMs2, ActiveRoute activeRoute) {
         if (train == null || train.level() == null) {
             return Double.POSITIVE_INFINITY;
+        }
+
+        if (train.level() instanceof ServerLevel serverLevel) {
+            reservePlannedRouteJunctions(serverLevel, activeRoute);
         }
 
         TrainBogieEntity front = bogieEntity(train.level(), train.getFrontBogieEntityId());
@@ -809,13 +813,32 @@ public final class ScenarioTrainAiController {
         return Math.sqrt(targetAtSignalMs * targetAtSignalMs + 2.0 * serviceDecelMs2 * bufferedDistance);
     }
 
+    private static void reservePlannedRouteJunctions(ServerLevel level, ActiveRoute activeRoute) {
+        if (level == null || activeRoute == null || activeRoute.junctions.isEmpty()) {
+            return;
+        }
+
+        RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
+        for (int junctionIndex = activeRoute.nextJunctionIndex; junctionIndex < activeRoute.junctions.size(); junctionIndex++) {
+            JunctionPlan junctionPlan = activeRoute.junctions.get(junctionIndex);
+            if (junctionPlan.progress < activeRoute.lastProgress - junctionResetRadius) {
+                continue;
+            }
+
+            if (hasActiveJunction(activeRoute, junctionPlan.nodePos)) {
+                continue;
+            }
+
+            railNetworkRegistry.setJunctionOverride(level, junctionPlan.nodePos, junctionPlan.divergingSelected);
+            activeRoute.activeJunctions.add(new ActiveJunction(junctionPlan.nodePos, junctionPlan.progress));
+        }
+    }
+
     private static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
         RailSegment railSegment = railAnchor.railSegment();
         double rawDistance = railAnchor.distanceAlong();
         boolean increasingRawDistance = train.getDriveSign() >= 0;
-        boolean sameSegmentAsPrevious = train.isAtsPrevValid()
-                && railSegment.startPos().equals(train.getAtsPrevSegment().startPos())
-                && railSegment.endPos().equals(train.getAtsPrevSegment().endPos());
+        boolean sameSegmentAsPrevious = train.isAtsPrevValid() && railSegment.startPos().equals(train.getAtsPrevSegment().startPos()) && railSegment.endPos().equals(train.getAtsPrevSegment().endPos());
         if (sameSegmentAsPrevious && Math.abs(rawDistance - train.getAtsPrevRawDistance()) > 1.0e-4) {
             increasingRawDistance = rawDistance >= train.getAtsPrevRawDistance();
         }
