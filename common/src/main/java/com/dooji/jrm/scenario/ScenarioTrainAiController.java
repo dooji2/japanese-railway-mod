@@ -39,6 +39,7 @@ public final class ScenarioTrainAiController {
     private static final double junctionSwitchRadius = 12.0;
     private static final double junctionPassedMargin = 2.0;
     private static final double junctionResetRadius = 6.0;
+    private static final double unlimitedCruiseSpeedKmh = 30.0;
 
     private static final Map<ResourceKey<Level>, Map<UUID, ActiveRoute>> activeRoutesByDimension = new HashMap<>();
 
@@ -729,12 +730,10 @@ public final class ScenarioTrainAiController {
     }
 
     private static double targetSpeedMs(TrainEntity train, double remainingDistance) {
-        double approachCapMs = approachTargetSpeedMs(remainingDistance);
         double serviceDecelMs2 = configuredServiceDecelMs2(train);
         double bufferedDistance = Math.max(0.0, remainingDistance - 1.2);
         double stoppingCurveMs = Math.sqrt(2.0 * serviceDecelMs2 * bufferedDistance);
-        double routeTargetMs = Math.min(approachCapMs, stoppingCurveMs);
-        return Math.min(routeTargetMs, safetyTargetSpeedMs(train));
+        return Math.min(stoppingCurveMs, safetyTargetSpeedMs(train));
     }
 
     private static double safetyTargetSpeedMs(TrainEntity train) {
@@ -746,11 +745,9 @@ public final class ScenarioTrainAiController {
             return 0.0;
         }
 
-        double targetKmh = train.getDefinition().maxSpeedKmh();
         int currentLimitKmh = train.getCurrentSpeedLimit();
-        if (currentLimitKmh > 0) {
-            targetKmh = Math.min(targetKmh, Math.max(0.0, currentLimitKmh - 1.5));
-        }
+        double targetKmh = currentLimitKmh > 0 ? Math.max(0.0, currentLimitKmh - 1.5) : unlimitedCruiseSpeedKmh;
+        targetKmh = Math.min(targetKmh, train.getDefinition().maxSpeedKmh());
 
         double servicePatternKmh = train.getAtsPServicePatternSpeedKmh();
         if (train.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh > 0.0) {
@@ -767,46 +764,6 @@ public final class ScenarioTrainAiController {
         }
 
         return Math.max(0.0, targetKmh) / 3.6;
-    }
-
-    private static double approachTargetSpeedMs(double remainingDistance) {
-        if (remainingDistance <= 1.5) {
-            return 0.0;
-        }
-
-        if (remainingDistance <= 4.0) {
-            return 0.45;
-        }
-
-        if (remainingDistance <= 8.0) {
-            return 0.9;
-        }
-
-        if (remainingDistance <= 12.0) {
-            return 1.4;
-        }
-
-        if (remainingDistance <= 20.0) {
-            return 2.2;
-        }
-
-        if (remainingDistance <= 28.0) {
-            return 3.0;
-        }
-
-        if (remainingDistance <= 40.0) {
-            return 4.2;
-        }
-
-        if (remainingDistance <= 60.0) {
-            return 5.6;
-        }
-
-        if (remainingDistance <= 90.0) {
-            return 7.2;
-        }
-
-        return 9.0;
     }
 
     private static void applyFinalStopAssist(TrainEntity train, double remainingDistance) {
