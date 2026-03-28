@@ -186,7 +186,7 @@ public final class ScenarioTrainDriverController {
             driver.discard();
             return;
         }
-        
+
         driver.startRiding(targetSeat, true);
     }
 
@@ -194,6 +194,17 @@ public final class ScenarioTrainDriverController {
         TrainEntity leadTrain = TrainConsistManager.getLead(level, consistId);
         if (leadTrain != null) {
             return leadTrain.position();
+        }
+
+        // TODO this is a bit insane but..
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof TrainEntity train)) {
+                continue;
+            }
+
+            if (consistId.equals(TrainConsistManager.getConsistId(train))) {
+                return train.position();
+            }
         }
 
         return null;
