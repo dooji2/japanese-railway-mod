@@ -131,6 +131,19 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
         return false;
     }
 
+    public boolean removeByLinkedBlockPos(BlockPos linkedBlockPos) {
+        if (linkedBlockPos == null) {
+            return false;
+        }
+
+        boolean removed = markers.removeIf(marker -> marker.linkedBlockPos().equals(linkedBlockPos));
+        if (removed) {
+            setDirty();
+        }
+
+        return removed;
+    }
+
     public LinkMarker marker(int markerId) {
         for (LinkMarker marker : markers) {
             if (marker.markerId() == markerId) {

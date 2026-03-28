@@ -3,6 +3,7 @@ package com.dooji.jrm.obj;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.resources.ResourceLocation;
@@ -79,6 +80,7 @@ public class ObjSignalBlock extends ObjModelBlock {
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
             RailSignalRegistry.get(level).removeSignal(blockPos);
+            ScenarioLinkMarkerRegistry.get(level).removeByLinkedBlockPos(blockPos);
             ScenarioMapPushManager.markDirty(level);
         }
 

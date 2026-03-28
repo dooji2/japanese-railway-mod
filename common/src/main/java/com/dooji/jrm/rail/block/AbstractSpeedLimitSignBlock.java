@@ -1,6 +1,7 @@
 package com.dooji.jrm.rail.block;
 
 import com.dooji.jrm.rail.RailSegmentRegistry;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -51,6 +52,7 @@ public abstract class AbstractSpeedLimitSignBlock extends Block implements Entit
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
             RailSegmentRegistry.get(level).removeMarkersForSign(blockPos);
+            ScenarioLinkMarkerRegistry.get(level).removeByLinkedBlockPos(blockPos);
         }
         super.onRemove(state, level, blockPos, newState, isMoving);
     }
