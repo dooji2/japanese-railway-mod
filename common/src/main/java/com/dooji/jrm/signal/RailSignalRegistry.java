@@ -106,7 +106,8 @@ public class RailSignalRegistry extends SavedData {
 
         SignalPathResult firstPath = buildPathToNextSignal(level, railSegment, entry.marker().distance(), entry.marker().forward(), signPos);
         if (firstPath.marker() == null) {
-            return firstPath.blocked() ? SignalAspect.RED : SignalAspect.GREEN;
+            // TODO temp
+            return isOccupied(level, firstPath.ranges()) ? SignalAspect.RED : SignalAspect.GREEN;
         }
 
         if (isOccupied(level, firstPath.ranges())) {
