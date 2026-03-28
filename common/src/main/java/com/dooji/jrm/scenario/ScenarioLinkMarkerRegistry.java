@@ -4,6 +4,7 @@ import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.rail.RailSegmentRegistry;
+import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.signal.RailSignalRegistry;
@@ -53,7 +54,7 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
     }
 
     public static void refreshLinkedBlock(Level level, BlockPos linkedBlockPos) {
-        if (level == null || level.isClientSide || linkedBlockPos == null) {
+        if (level == null || level.isClientSide || linkedBlockPos == null || !level.isLoaded(linkedBlockPos)) {
             return;
         }
 
@@ -239,6 +240,15 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
     private static boolean isValidMarker(Level level, LinkMarker marker) {
         if (marker == null || marker.linkedBlockPos() == null || marker.point() == null) {
             return false;
+        }
+
+        RailSegment railSegment = marker.point().railSegment();
+        if (railSegment == null) {
+            return false;
+        }
+
+        if (!level.isLoaded(marker.linkedBlockPos()) | !level.isLoaded(railSegment.startPos()) | !level.isLoaded(railSegment.endPos())) {
+            return true;
         }
 
         if (!ScenarioPlatformMarkerRegistry.isValidSegmentPoint(level, marker.point())) {
