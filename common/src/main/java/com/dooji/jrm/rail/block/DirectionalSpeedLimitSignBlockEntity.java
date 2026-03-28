@@ -1,13 +1,11 @@
 package com.dooji.jrm.rail.block;
 
 import com.dooji.jrm.registry.JRMBlockEntities;
-import com.dooji.jrm.rail.RailHit;
-import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.speed.SpeedLimitMarker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 public class DirectionalSpeedLimitSignBlockEntity extends AbstractSpeedLimitSignBlockEntity {
     public DirectionalSpeedLimitSignBlockEntity(BlockPos blockPos, BlockState state) {
@@ -22,13 +20,13 @@ public class DirectionalSpeedLimitSignBlockEntity extends AbstractSpeedLimitSign
 
         RailSegmentRegistry registry = RailSegmentRegistry.get(level);
         registry.removeMarkersForSign(worldPosition);
-        RailHit railHit = RailSegmentIndex.get(level).findNearest(level, Vec3.atCenterOf(worldPosition), signMaxDistance);
-        if (railHit == null) {
+        ScenarioLinkMarkerRegistry.LinkMarker linkMarker = ScenarioLinkMarkerRegistry.get(level).findByLinkedBlockPos(worldPosition);
+        if (linkMarker == null) {
             return;
         }
 
-        int direction = RailSegmentRegistry.computeSignDirection(railHit.railSegment(), railHit.bestDistanceAlong(), getPlacementYaw());
-        SpeedLimitMarker marker = new SpeedLimitMarker(railHit.bestDistanceAlong(), getSpeedLimit(), direction, worldPosition);
-        registry.addMarker(railHit.railSegment(), marker);
+        int direction = RailSegmentRegistry.computeSignDirection(linkMarker.point().railSegment(), linkMarker.point().distanceAlong(), getPlacementYaw());
+        SpeedLimitMarker marker = new SpeedLimitMarker(linkMarker.point().distanceAlong(), getSpeedLimit(), direction, worldPosition);
+        registry.addMarker(linkMarker.point().railSegment(), marker);
     }
 }

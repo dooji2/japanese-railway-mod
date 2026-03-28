@@ -68,6 +68,7 @@ final class ScenarioEditorPanelsUtil {
     static final int homeButtonOneY = 4;
     static final int homeButtonTwoY = homeButtonOneY + iconButtonHeight + 1;
     static final int homeButtonThreeY = homeButtonTwoY + iconButtonHeight + 1;
+    static final int homeButtonFourY = homeButtonThreeY + iconButtonHeight + 1;
 
     static final int browseSearchY = 4;
     static final int browseListY = 27;
@@ -193,7 +194,8 @@ final class ScenarioEditorPanelsUtil {
         int x = padding;
         renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform"));
         renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.siding"));
-        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"));
+        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.link_marker"));
+        renderIconButton(guiGraphics, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"));
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 

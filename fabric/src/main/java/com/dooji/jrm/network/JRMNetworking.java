@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
@@ -178,14 +179,20 @@ public final class JRMNetworking {
     private static void handleScenarioMarkersCreate(ScenarioMarkersCreatePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
+            ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null
+                    ? ScenarioLinkMarkerRegistry.get(player.serverLevel()).findByLinkedBlockPos(payload.marker().linkedBlockPos())
+                    : null;
             ScenarioMarkerData createdMarker = addMarker(player, payload.marker());
             if (createdMarker == null) {
                 return;
             }
 
-            ScenarioMarkersCreatePayload createPayload = new ScenarioMarkersCreatePayload(createdMarker);
             for (ServerPlayer target : player.serverLevel().players()) {
-                ServerPlayNetworking.send(target, createPayload);
+                if (existingLinkMarker != null) {
+                    ServerPlayNetworking.send(target, new ScenarioMarkerUpdatePayload(createdMarker));
+                } else {
+                    ServerPlayNetworking.send(target, new ScenarioMarkersCreatePayload(createdMarker));
+                }
             }
         });
     }
@@ -226,6 +233,10 @@ public final class JRMNetworking {
             markers.add(ScenarioMarkerData.siding(marker));
         }
 
+        for (ScenarioLinkMarkerRegistry.LinkMarker marker : ScenarioLinkMarkerRegistry.get(level).markers()) {
+            markers.add(ScenarioMarkerData.link(marker));
+        }
+
         return markers;
     }
 
@@ -233,6 +244,12 @@ public final class JRMNetworking {
         if (marker.markerType() == MarkerType.PLATFORM) {
             ScenarioMapPushManager.markStaticDirty(player.serverLevel());
             return ScenarioMarkerData.platform(ScenarioPlatformMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.platformMarker()));
+        }
+
+        if (marker.markerType() == MarkerType.LINK) {
+            ScenarioMarkerData linkMarker = ScenarioMarkerData.link(ScenarioLinkMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.linkMarker()));
+            ScenarioLinkMarkerRegistry.refreshLinkedBlock(player.serverLevel(), linkMarker.linkedBlockPos());
+            return linkMarker;
         }
 
         return ScenarioMarkerData.siding(ScenarioSidingMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.sidingMarker()));
@@ -248,6 +265,15 @@ public final class JRMNetworking {
             return updated;
         }
 
+        if (marker.markerType() == MarkerType.LINK) {
+            boolean updated = ScenarioLinkMarkerRegistry.get(player.serverLevel()).updateMarker(marker.linkMarker());
+            if (updated) {
+                ScenarioLinkMarkerRegistry.refreshLinkedBlock(player.serverLevel(), marker.linkedBlockPos());
+            }
+
+            return updated;
+        }
+
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).updateMarker(marker.sidingMarker());
     }
 
@@ -256,6 +282,16 @@ public final class JRMNetworking {
             boolean removed = ScenarioPlatformMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
             if (removed) {
                 ScenarioMapPushManager.markStaticDirty(player.serverLevel());
+            }
+
+            return removed;
+        }
+
+        if (markerType == MarkerType.LINK) {
+            ScenarioLinkMarkerRegistry.LinkMarker marker = ScenarioLinkMarkerRegistry.get(player.serverLevel()).marker(markerId);
+            boolean removed = ScenarioLinkMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
+            if (removed && marker != null) {
+                ScenarioLinkMarkerRegistry.refreshLinkedBlock(player.serverLevel(), marker.linkedBlockPos());
             }
 
             return removed;

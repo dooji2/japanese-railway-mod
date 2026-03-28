@@ -6,6 +6,7 @@ import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -32,6 +33,10 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         writePathSections(buffer, marker.rightStopAreaSections());
         writeSegmentPoint(buffer, marker.startPoint());
         writeSegmentPoint(buffer, marker.endPoint());
+        buffer.writeBoolean(marker.linkedBlockPos() != null);
+        if (marker.linkedBlockPos() != null) {
+            buffer.writeBlockPos(marker.linkedBlockPos());
+        }
     }
 
     public static ScenarioMarkerData readMarker(RegistryFriendlyByteBuf buffer) {
@@ -44,7 +49,8 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         List<PathSection> rightStopAreaSections = readPathSections(buffer);
         SegmentPoint startPoint = readSegmentPoint(buffer);
         SegmentPoint endPoint = readSegmentPoint(buffer);
-        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+        BlockPos linkedBlockPos = buffer.readBoolean() ? buffer.readBlockPos() : null;
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

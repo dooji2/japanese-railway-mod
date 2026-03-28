@@ -13,6 +13,7 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
@@ -30,7 +31,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -47,6 +50,7 @@ public final class ScenarioMarkerClient {
     private static Vec3 currentRailPoint;
     private static RailSegment startRailSegment;
     private static double startDistanceAlong;
+    private static BlockPos pendingLinkBlockPos;
     private static List<PathSection> previewPathSections = List.of();
     private static ScenarioMarkerData hoveredMarker;
     private static boolean useKeyDown;
@@ -98,8 +102,12 @@ public final class ScenarioMarkerClient {
         }
 
         if (mouseDownNow && !useKeyDown) {
-            if (ScenarioEditorClient.isMarkerMode() && currentRailHit != null) {
-                handleRightClick(client.level, currentRailHit);
+            if (ScenarioEditorClient.isMarkerMode()) {
+                if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
+                    handleLinkMarkerClick(client.level, currentRailHit);
+                } else if (currentRailHit != null) {
+                    handleRightClick(client.level, currentRailHit);
+                }
             }
 
             if (ScenarioEditorClient.isMarkerManageMode() && hoveredMarker != null) {
@@ -146,8 +154,10 @@ public final class ScenarioMarkerClient {
             Vec3 startPoint = segmentPointPosition(marker.startPoint());
             drawCircle(vertexConsumer, pose, cameraPosition, marker.markerType(), startPoint, markerHeight, 0.36, 1.0f);
 
-            Vec3 endPoint = segmentPointPosition(marker.endPoint());
-            drawCircle(vertexConsumer, pose, cameraPosition, marker.markerType(), endPoint, markerHeight, 0.36, 1.0f);
+            if (shouldDrawEndPoint(marker)) {
+                Vec3 endPoint = segmentPointPosition(marker.endPoint());
+                drawCircle(vertexConsumer, pose, cameraPosition, marker.markerType(), endPoint, markerHeight, 0.36, 1.0f);
+            }
         }
 
         if (ScenarioEditorClient.isMarkerManageMode() && hoveredMarker != null) {
@@ -161,8 +171,10 @@ public final class ScenarioMarkerClient {
             Vec3 startPoint = segmentPointPosition(hoveredMarker.startPoint());
             drawCircle(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), startPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
 
-            Vec3 endPoint = segmentPointPosition(hoveredMarker.endPoint());
-            drawCircle(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), endPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
+            if (shouldDrawEndPoint(hoveredMarker)) {
+                Vec3 endPoint = segmentPointPosition(hoveredMarker.endPoint());
+                drawCircle(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), endPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
+            }
         }
 
         if (ScenarioEditorClient.isMarkerMode()) {
@@ -218,6 +230,22 @@ public final class ScenarioMarkerClient {
         ScenarioMarkerData bestMarker = null;
         double bestDistanceSquared = 0.49;
         for (ScenarioMarkerData marker : markers) {
+            Vec3 startPoint = segmentPointPosition(marker.startPoint());
+            double startDistanceSquared = hoveredRailPoint.distanceToSqr(startPoint);
+            if (startDistanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = startDistanceSquared;
+                bestMarker = marker;
+            }
+
+            if (shouldDrawEndPoint(marker)) {
+                Vec3 endPoint = segmentPointPosition(marker.endPoint());
+                double endDistanceSquared = hoveredRailPoint.distanceToSqr(endPoint);
+                if (endDistanceSquared < bestDistanceSquared) {
+                    bestDistanceSquared = endDistanceSquared;
+                    bestMarker = marker;
+                }
+            }
+
             for (PathSection pathSection : marker.pathSections()) {
                 RailTrace railTrace = RailTrace.build(pathSection.railSegment(), RailTrace.sampleCount(pathSection.railSegment()));
                 RailHit pathHit = railTrace.nearest(hoveredRailPoint);
@@ -266,7 +294,8 @@ public final class ScenarioMarkerClient {
                     List.of(),
                     List.of(),
                     new SegmentPoint(startRailSegment, startDistanceAlong),
-                    new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong())
+                    new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()),
+                    null
             );
             Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
         }
@@ -274,11 +303,53 @@ public final class ScenarioMarkerClient {
         clearPreview();
     }
 
+    private static void handleLinkMarkerClick(Level level, RailHit railHit) {
+        Minecraft client = Minecraft.getInstance();
+        if (pendingLinkBlockPos == null) {
+            pendingLinkBlockPos = lookedLinkTargetPos(client);
+            return;
+        }
+
+        if (railHit == null) {
+            return;
+        }
+
+        SegmentPoint point = new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong());
+        ScenarioMarkerData marker = new ScenarioMarkerData(
+                MarkerType.LINK,
+                0,
+                "",
+                0,
+                List.of(),
+                List.of(),
+                List.of(),
+                point,
+                point,
+                pendingLinkBlockPos
+        );
+        Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
+        clearPreview();
+    }
+
+    private static BlockPos lookedLinkTargetPos(Minecraft client) {
+        if (client == null || client.level == null) {
+            return null;
+        }
+
+        if (!(client.hitResult instanceof BlockHitResult blockHitResult) || client.hitResult.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
+
+        BlockPos blockPos = blockHitResult.getBlockPos();
+        return ScenarioLinkMarkerRegistry.isLinkableBlock(client.level, blockPos) ? blockPos : null;
+    }
+
     private static void clearPreview() {
         currentRailHit = null;
         currentRailPoint = null;
         startRailSegment = null;
         startDistanceAlong = 0.0;
+        pendingLinkBlockPos = null;
         previewPathSections = List.of();
     }
 
@@ -479,6 +550,14 @@ public final class ScenarioMarkerClient {
             markerHeight = Math.max(markerHeight, railSegmentComponentHeight(level, pathSection.railSegment()));
         }
 
+        if (markerHeight <= 0.0 && marker.startPoint() != null) {
+            markerHeight = Math.max(markerHeight, railSegmentComponentHeight(level, marker.startPoint().railSegment()));
+        }
+
+        if (markerHeight <= 0.0 && marker.endPoint() != null) {
+            markerHeight = Math.max(markerHeight, railSegmentComponentHeight(level, marker.endPoint().railSegment()));
+        }
+
         return markerHeight;
     }
 
@@ -522,6 +601,7 @@ public final class ScenarioMarkerClient {
         return switch (markerType) {
             case PLATFORM -> new float[]{8.0f / 320.0f, 170.0f / 320.0f, 10.0f / 320.0f, 171.0f / 320.0f};
             case SIDING -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
+            case LINK -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
         };
     }
 
@@ -529,7 +609,24 @@ public final class ScenarioMarkerClient {
         return switch (markerType) {
             case PLATFORM -> new float[]{0.0f / 320.0f, 152.0f / 320.0f, 18.0f / 320.0f, 170.0f / 320.0f};
             case SIDING -> new float[]{36.0f / 320.0f, 152.0f / 320.0f, 54.0f / 320.0f, 170.0f / 320.0f};
+            case LINK -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 71.0f / 320.0f, 169.0f / 320.0f};
         };
+    }
+
+    private static boolean shouldDrawEndPoint(ScenarioMarkerData marker) {
+        return marker.startPoint() != null && marker.endPoint() != null && !samePoint(marker.startPoint(), marker.endPoint());
+    }
+
+    private static boolean samePoint(SegmentPoint firstPoint, SegmentPoint secondPoint) {
+        if (firstPoint == null || secondPoint == null) {
+            return false;
+        }
+
+        if (!firstPoint.railSegment().startPos().equals(secondPoint.railSegment().startPos()) || !firstPoint.railSegment().endPos().equals(secondPoint.railSegment().endPos())) {
+            return false;
+        }
+
+        return Math.abs(firstPoint.distanceAlong() - secondPoint.distanceAlong()) <= 1.0e-4;
     }
 
     public static void applySyncedMarkers(List<ScenarioMarkerData> syncedMarkers) {

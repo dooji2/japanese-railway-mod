@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 public class ScenarioMarkerNameScreen extends Screen {
     private final ScenarioMarkerData marker;
     private final String initialName;
+    private final boolean showDisplayName;
     private final boolean showDwellSeconds;
     private final int initialDwellSeconds;
     private EditBox nameInput;
@@ -26,6 +27,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super(Component.translatable(titleKey(marker.markerType())));
         this.marker = marker;
         this.initialName = marker.displayName();
+        this.showDisplayName = marker.markerType() != MarkerType.LINK;
         this.showDwellSeconds = marker.markerType() == MarkerType.PLATFORM;
         this.initialDwellSeconds = marker.dwellSeconds();
     }
@@ -35,7 +37,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.init();
 
         int imageWidth = 176;
-        int imageHeight = showDwellSeconds ? 128 : 92;
+        int imageHeight = showDwellSeconds ? 128 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
 
@@ -43,7 +45,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         int centerX = left + imageWidth / 2;
         int labelY = top + padding + 6;
         int inputY = labelY + 18;
-        int buttonY = inputY + 28;
+        int buttonY = showDisplayName ? inputY + 28 : labelY + 18;
         int inputWidth = 96;
         int inputHeight = 20;
         int buttonWidth = 52;
@@ -51,11 +53,13 @@ public class ScenarioMarkerNameScreen extends Screen {
         int gap = 8;
         int buttonStartX = centerX - (buttonWidth * 3 + gap * 2) / 2;
 
-        nameInput = new EditBox(font, centerX - inputWidth / 2, inputY, inputWidth, inputHeight, Component.empty());
-        nameInput.setMaxLength(64);
-        nameInput.setValue(initialName);
-        nameInput.setFocused(true);
-        addRenderableWidget(nameInput);
+        if (showDisplayName) {
+            nameInput = new EditBox(font, centerX - inputWidth / 2, inputY, inputWidth, inputHeight, Component.empty());
+            nameInput.setMaxLength(64);
+            nameInput.setValue(initialName);
+            nameInput.setFocused(true);
+            addRenderableWidget(nameInput);
+        }
 
         if (showDwellSeconds) {
             int dwellLabelY = inputY + 28;
@@ -84,7 +88,9 @@ public class ScenarioMarkerNameScreen extends Screen {
             onClose();
         }).bounds(buttonStartX + (buttonWidth + gap) * 2, buttonY, buttonWidth, buttonHeight).build());
 
-        setInitialFocus(nameInput);
+        if (showDisplayName) {
+            setInitialFocus(nameInput);
+        }
     }
 
     private void save() {
@@ -92,7 +98,7 @@ public class ScenarioMarkerNameScreen extends Screen {
             return;
         }
 
-        String displayName = nameInput.getValue().trim();
+        String displayName = showDisplayName && nameInput != null ? nameInput.getValue().trim() : marker.displayName();
         Services.PLATFORM.sendToServer(new ScenarioMarkerUpdatePayload(new ScenarioMarkerData(
                 marker.markerType(),
                 marker.markerId(),
@@ -102,7 +108,8 @@ public class ScenarioMarkerNameScreen extends Screen {
                 marker.leftStopAreaSections(),
                 marker.rightStopAreaSections(),
                 marker.startPoint(),
-                marker.endPoint()
+                marker.endPoint(),
+                marker.linkedBlockPos()
         )));
         saved = true;
     }
@@ -140,11 +147,13 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int imageWidth = 176;
-        int imageHeight = showDwellSeconds ? 128 : 92;
+        int imageHeight = showDwellSeconds ? 128 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
         guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
-        guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, top + 24, 0xAAAAAA);
+        if (showDisplayName) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, top + 24, 0xAAAAAA);
+        }
         if (showDwellSeconds) {
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, top + 64, 0xAAAAAA);
         }
@@ -154,6 +163,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         return switch (markerType) {
             case PLATFORM -> "screen.jrm.scenario_platform_marker_name";
             case SIDING -> "screen.jrm.scenario_siding_marker_name";
+            case LINK -> "screen.jrm.scenario_link_marker_name";
         };
     }
 }

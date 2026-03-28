@@ -4,12 +4,12 @@ import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
-import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry.SegmentKey;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.speed.SpeedLimitMarker;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import net.minecraft.core.BlockPos;
@@ -59,18 +59,18 @@ public class RailSignalRegistry extends SavedData {
         }
 
         removeSignal(signPos);
-
-        RailHit railHit = RailSegmentIndex.get(level).findNearest(level, Vec3.atCenterOf(signPos), signalMaxDistance);
-        if (railHit == null) {
+        ScenarioLinkMarkerRegistry.LinkMarker linkMarker = ScenarioLinkMarkerRegistry.get(level).findByLinkedBlockPos(signPos);
+        if (linkMarker == null) {
             ScenarioMapPushManager.markDirty(level);
             return;
         }
 
-        RailSegment railSegment = railHit.railSegment();
+        RailSegment railSegment = linkMarker.point().railSegment();
+        double distanceAlong = linkMarker.point().distanceAlong();
 
-        int signDirection = RailSegmentRegistry.computeSignDirection(railSegment, railHit.bestDistanceAlong(), yawDegrees);
+        int signDirection = RailSegmentRegistry.computeSignDirection(railSegment, distanceAlong, yawDegrees);
         boolean forwardNormalized = signDirection == SpeedLimitMarker.directionForward;
-        double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railHit.bestDistanceAlong());
+        double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, distanceAlong);
         addMarker(railSegment, new SignalMarker(normalizedDistance, forwardNormalized, signPos));
         ScenarioMapPushManager.markDirty(level);
     }
