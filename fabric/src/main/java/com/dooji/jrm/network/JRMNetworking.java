@@ -39,6 +39,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(TrainInteriorLightsPayload.TYPE, JRMNetworking::handleInteriorLights);
         ServerPlayNetworking.registerGlobalReceiver(TrainTakeLeadPayload.TYPE, JRMNetworking::handleTakeLead);
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
+        ServerPlayNetworking.registerGlobalReceiver(SpeedSignOverlayPayload.TYPE, JRMNetworking::handleSpeedSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(StationSignOverlayPayload.TYPE, JRMNetworking::handleStationSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerRequest);
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
@@ -99,6 +100,19 @@ public final class JRMNetworking {
     private static void handleSpeedLimit(SpeedLimitSignPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
         context.server().execute(() -> TrainControlHandlers.applySpeedLimit(player, payload.blockPos(), payload.speedLimit()));
+    }
+
+    private static void handleSpeedSignOverlay(SpeedSignOverlayPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity blockEntity) {
+                blockEntity.setOverlayId(payload.overlayId());
+            }
+        });
     }
 
     private static void handleStationSignOverlay(StationSignOverlayPayload payload, ServerPlayNetworking.Context context) {

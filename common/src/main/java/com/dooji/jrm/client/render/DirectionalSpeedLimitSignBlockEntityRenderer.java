@@ -46,9 +46,41 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
         model.render(poseStack, buffers, packedLight, packedOverlay, true);
+        renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
         renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
 
         poseStack.popPose();
+    }
+
+    private static void renderOverlay(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel model, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        String overlayId = blockEntity.getOverlayId();
+        if (overlayId.isEmpty()) {
+            return;
+        }
+
+        ResourceLocation texture = ResourceLocation.tryParse(overlayId);
+        if (texture == null || Minecraft.getInstance().getResourceManager().getResource(texture).isEmpty()) {
+            return;
+        }
+
+        ObjModel.Bounds face = model.partBounds().get("Cube.001");
+        if (face == null) {
+            face = model.bounds();
+        }
+
+        float insetX = (float) (face.sizeX() * 0.01);
+        float insetY = (float) (face.sizeY() * 0.01);
+        float minX = (float) face.minX() + insetX;
+        float maxX = (float) face.maxX() - insetX;
+        float minY = (float) face.minY() + insetY;
+        float maxY = (float) face.maxY() - insetY;
+        float frontZ = (float) face.maxZ() + 0.0005f;
+        Matrix4f matrix = poseStack.last().pose();
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(texture));
+        consumer.addVertex(matrix, minX, minY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, minY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, minX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
     }
 
     private static void renderSpeedText(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel model, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {

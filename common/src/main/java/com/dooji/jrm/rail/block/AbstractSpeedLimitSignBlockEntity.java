@@ -19,10 +19,12 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity implements MenuProvider {
     protected static final double signMaxDistance = 2.5;
+    private static final int maxOverlayIdLength = 256;
 
     private int speedLimit = 0;
     private float placementYaw = 0.0f;
     private boolean pendingRegister = true;
+    private String overlayId = "";
 
     protected AbstractSpeedLimitSignBlockEntity(BlockEntityType<?> type, BlockPos blockPos, BlockState state) {
         super(type, blockPos, state);
@@ -34,6 +36,10 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
 
     public float getPlacementYaw() {
         return placementYaw;
+    }
+
+    public String getOverlayId() {
+        return overlayId;
     }
 
     public void setPlacementYaw(float placementYawDegrees) {
@@ -48,6 +54,11 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         if (level != null && !level.isClientSide) {
             pendingRegister = true;
         }
+    }
+
+    public void setOverlayId(String overlayId) {
+        this.overlayId = sanitizeOverlayId(overlayId);
+        sync();
     }
 
     public abstract void updateRailNetwork();
@@ -70,6 +81,7 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         super.loadAdditional(tag, registries);
         speedLimit = tag.getInt("SpeedLimit");
         placementYaw = snapYaw(tag.getFloat("PlacementYaw"));
+        overlayId = sanitizeOverlayId(tag.getString("OverlayId"));
         pendingRegister = true;
     }
 
@@ -78,6 +90,9 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         super.saveAdditional(tag, registries);
         tag.putInt("SpeedLimit", speedLimit);
         tag.putFloat("PlacementYaw", placementYaw);
+        if (!overlayId.isEmpty()) {
+            tag.putString("OverlayId", overlayId);
+        }
     }
 
     @Override
@@ -116,5 +131,14 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         }
         
         return yaw;
+    }
+
+    private static String sanitizeOverlayId(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        String sanitized = value.trim();
+        return sanitized.length() > maxOverlayIdLength ? sanitized.substring(0, maxOverlayIdLength) : sanitized;
     }
 }

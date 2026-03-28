@@ -52,6 +52,7 @@ public final class JRMNetworking {
         registrar.playToServer(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC, JRMNetworking::handleInteriorLights);
         registrar.playToServer(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC, JRMNetworking::handleTakeLead);
         registrar.playToServer(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC, JRMNetworking::handleSpeedLimit);
+        registrar.playToServer(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleSpeedSignOverlay);
         registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
         registrar.playBidirectional(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleOpenModelPickerClient, JRMNetworking::handleOpenModelPickerRequest));
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
@@ -159,6 +160,19 @@ public final class JRMNetworking {
     private static void handleSpeedLimit(SpeedLimitSignPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> TrainControlHandlers.applySpeedLimit(player, payload.blockPos(), payload.speedLimit()));
+    }
+
+    private static void handleSpeedSignOverlay(SpeedSignOverlayPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity blockEntity) {
+                blockEntity.setOverlayId(payload.overlayId());
+            }
+        });
     }
 
     private static void handleStationSignOverlay(StationSignOverlayPayload payload, IPayloadContext context) {

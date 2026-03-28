@@ -36,7 +36,7 @@ public class SpeedLimitSignScreen extends AbstractContainerScreen<SpeedLimitSign
         int buttonY = inputY + 28;
         int inputWidth = 96;
         int inputHeight = 20;
-        int buttonWidth = 76;
+        int buttonWidth = 46;
         int buttonHeight = 20;
         int gap = 8;
 
@@ -50,13 +50,19 @@ public class SpeedLimitSignScreen extends AbstractContainerScreen<SpeedLimitSign
         saveButton = addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.save"), button -> {
             save();
             minecraft.player.closeContainer();
-        }).bounds(centerX - buttonWidth - gap / 2, buttonY, buttonWidth, buttonHeight).build());
+        }).bounds(centerX - buttonWidth * 3 / 2 - gap, buttonY, buttonWidth, buttonHeight).build());
         saveButton.active = false;
+
+        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.overlays"), button -> {
+            if (minecraft != null && minecraft.player != null) {
+                minecraft.setScreen(new SpeedSignOverlayScreen(menu, minecraft.player.getInventory(), Component.translatable("screen.jrm.speed_sign_overlay.title")));
+            }
+        }).bounds(centerX - buttonWidth / 2, buttonY, buttonWidth, buttonHeight).build());
 
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.cancel"), button -> {
             cancelled = true;
             minecraft.player.closeContainer();
-        }).bounds(centerX + gap / 2, buttonY, buttonWidth, buttonHeight).build());
+        }).bounds(centerX + buttonWidth / 2 + gap, buttonY, buttonWidth, buttonHeight).build());
 
         setInitialFocus(speedInput);
     }
