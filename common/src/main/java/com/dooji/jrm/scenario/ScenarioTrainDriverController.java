@@ -4,6 +4,7 @@ import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.registry.JRMEntities;
+import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.server.level.ServerLevel;
@@ -154,9 +155,9 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
-        TrainEntity leadTrain = TrainConsistManager.getLead(serverLevel, consistId);
-        if (leadTrain != null && leadTrain.getUUID().equals(train.getUUID())) {
-            ensureTrainDriver(leadTrain);
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null || consist.isLead(train)) {
+            ensureTrainDriver(train);
         }
     }
 

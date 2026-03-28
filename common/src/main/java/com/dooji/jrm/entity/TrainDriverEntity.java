@@ -2,6 +2,7 @@ package com.dooji.jrm.entity;
 
 import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.nbt.CompoundTag;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.server.level.ServerLevel;
 
 import java.util.UUID;
 
@@ -70,7 +70,8 @@ public class TrainDriverEntity extends PathfinderMob {
             return;
         }
 
-        if (level() instanceof ServerLevel serverLevel && TrainConsistManager.getLead(serverLevel, consistId) != train) {
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist != null && !consist.isLead(train)) {
             discard();
             return;
         }
