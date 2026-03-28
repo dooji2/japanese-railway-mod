@@ -17,6 +17,7 @@ import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
+import com.dooji.jrm.client.render.TrainDriverEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -59,6 +60,7 @@ public class JRMClient implements ClientModInitializer {
         EntityRendererRegistry.register(JRMEntities.train, TrainEntityRenderer::new);
         EntityRendererRegistry.register(JRMEntities.trainBogie, TrainBogieEntityRenderer::new);
         EntityRendererRegistry.register(JRMEntities.trainSeat, TrainSeatEntityRenderer::new);
+        EntityRendererRegistry.register(JRMEntities.trainDriver, TrainDriverEntityRenderer::new);
     }
 
     private static void registerMenuScreens() {

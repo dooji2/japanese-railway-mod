@@ -1,6 +1,7 @@
 package com.dooji.jrm;
 
 import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
@@ -14,6 +15,7 @@ import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.registry.JRMMenus;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -115,6 +117,15 @@ public class JRMFabricRegistries {
                 .build(resourceId("train_seat").toString());
         JRMEntities.setTrainSeat(seatType);
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_seat"), seatType);
+
+        EntityType<TrainDriverEntity> driverType = EntityType.Builder.of(TrainDriverEntity::new, MobCategory.MISC)
+                .sized(0.6f, 1.8f)
+                .clientTrackingRange(64)
+                .updateInterval(1)
+                .build(resourceId("train_driver").toString());
+        JRMEntities.setTrainDriver(driverType);
+        Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_driver"), driverType);
+        FabricDefaultAttributeRegistry.register(driverType, TrainDriverEntity.createAttributes());
 
         CreativeModeTab mainTab = FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.jrm"))

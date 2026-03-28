@@ -1,6 +1,7 @@
 package com.dooji.jrm;
 
 import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
@@ -129,6 +130,17 @@ public class JRMNeoForgeRegistries {
                         .updateInterval(1)
                         .build(resourceId("train_seat").toString());
                 JRMEntities.setTrainSeat(type);
+                return type;
+            });
+
+    private static final DeferredHolder<EntityType<?>, EntityType<TrainDriverEntity>> driverEntity =
+            entities.register("train_driver", () -> {
+                EntityType<TrainDriverEntity> type = EntityType.Builder.of(TrainDriverEntity::new, MobCategory.MISC)
+                        .sized(0.6f, 1.8f)
+                        .clientTrackingRange(64)
+                        .updateInterval(1)
+                        .build(resourceId("train_driver").toString());
+                JRMEntities.setTrainDriver(type);
                 return type;
             });
 

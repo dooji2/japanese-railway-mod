@@ -13,6 +13,7 @@ import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
+import com.dooji.jrm.client.render.TrainDriverEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
 import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
@@ -77,6 +78,7 @@ public class JRMClient {
         event.registerEntityRenderer(JRMEntities.train, TrainEntityRenderer::new);
         event.registerEntityRenderer(JRMEntities.trainBogie, TrainBogieEntityRenderer::new);
         event.registerEntityRenderer(JRMEntities.trainSeat, TrainSeatEntityRenderer::new);
+        event.registerEntityRenderer(JRMEntities.trainDriver, TrainDriverEntityRenderer::new);
     }
 
     @SubscribeEvent

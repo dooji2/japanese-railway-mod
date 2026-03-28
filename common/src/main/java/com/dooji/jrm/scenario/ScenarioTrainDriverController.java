@@ -1,7 +1,11 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -129,7 +133,6 @@ public final class ScenarioTrainDriverController {
             if (ScenarioTrainAiController.isRunning(level, consistId)) {
                 stop(level, consistId);
             }
-
             return;
         }
 
@@ -137,7 +140,6 @@ public final class ScenarioTrainDriverController {
             if (ScenarioTrainAiController.isRunning(level, consistId)) {
                 stop(level, consistId);
             }
-
             return;
         }
 
@@ -149,24 +151,49 @@ public final class ScenarioTrainDriverController {
         ScenarioTrainAiController.tick(train);
         if (!ScenarioTrainAiController.isRunning(level, consistId)) {
             driverRegistry.clearRuntime(consistId);
+            return;
         }
+
+        TrainEntity leadTrain = TrainConsistManager.getLead(serverLevel, consistId);
+        if (leadTrain != null && leadTrain.getUUID().equals(train.getUUID())) {
+            ensureTrainDriver(leadTrain);
+        }
+    }
+
+    private static void ensureTrainDriver(TrainEntity leadTrain) {
+        if (!(leadTrain.level() instanceof ServerLevel serverLevel) || JRMEntities.trainDriver == null) {
+            return;
+        }
+
+        TrainSeatFacing preferredFacing = leadTrain.getReverser() < 0 ? TrainSeatFacing.BACK : TrainSeatFacing.FRONT;
+        TrainSeatEntity targetSeat = leadTrain.findDriverSeat(preferredFacing);
+        if (targetSeat == null) {
+            return;
+        }
+
+        if (!targetSeat.getPassengers().isEmpty()) {
+            Entity passenger = targetSeat.getPassengers().get(0);
+            if (passenger instanceof TrainDriverEntity) {
+                return;
+            }
+
+            return;
+        }
+
+        TrainDriverEntity driver = new TrainDriverEntity(JRMEntities.trainDriver, serverLevel);
+        driver.moveTo(targetSeat.getX(), targetSeat.getY(), targetSeat.getZ(), targetSeat.getYRot(), targetSeat.getXRot());
+        if (!serverLevel.addFreshEntity(driver)) {
+            driver.discard();
+            return;
+        }
+        
+        driver.startRiding(targetSeat, true);
     }
 
     private static Vec3 findSearchCenter(ServerLevel level, UUID consistId) {
         TrainEntity leadTrain = TrainConsistManager.getLead(level, consistId);
         if (leadTrain != null) {
             return leadTrain.position();
-        }
-
-        // TODO this is a bit insane but..
-        for (Entity entity : level.getAllEntities()) {
-            if (!(entity instanceof TrainEntity train)) {
-                continue;
-            }
-
-            if (consistId.equals(TrainConsistManager.getConsistId(train))) {
-                return train.position();
-            }
         }
 
         return null;
