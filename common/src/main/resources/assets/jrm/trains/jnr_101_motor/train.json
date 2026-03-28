@@ -1,0 +1,423 @@
+{
+  "trains": [
+    {
+      "id": "jrm:jnr_101_motor_car",
+      "displayName": "JNR 101 Series (Motor)",
+      "description": "JNR 101 Motor car.",
+      "ui": {
+        "icon": "trains/jnr_101_motor/icon.png",
+        "details": "trains/jnr_101_motor/details.png",
+        "descriptionText": "trains/jnr_101_motor/default.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_motor/jr_101_motor.obj",
+        "mtl": "trains/jnr_101_motor/jr_101_motor.mtl"
+      },
+      "underTrainModel": {
+        "obj": "trains/jnr_101_motor/under.obj",
+        "mtl": "trains/jnr_101_motor/under.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101_motor/bogie.obj",
+        "mtl": "trains/jnr_101_motor/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "bogieHeight": 1.07432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "weight": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101_motor/sound.cfg",
+      "solidTex": true,
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_032",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_026.005",
+        "mat_tex_022.005",
+        "mat_tex_021.005"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "wheels.jrms",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "door_leds.jrms",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "doorWidth": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "parts": [
+          {
+            "pattern": "door_L_",
+            "count": 8,
+            "suffixMode": "number",
+            "includeBase": false,
+            "side": "left",
+            "axis": "z",
+            "pairSize": 2,
+            "direction": 1.0
+          },
+          {
+            "pattern": "door_R_",
+            "count": 8,
+            "suffixMode": "number",
+            "includeBase": false,
+            "side": "right",
+            "axis": "z",
+            "pairSize": 2,
+            "direction": -1.0
+          }
+        ]
+      },
+      "brakeCylinder": {
+        "bcVolume_m3": 0.02,
+        "serviceApplyTau_s": 1.2,
+        "serviceReleaseTau_s": 1.0,
+        "emergencyMultiplier": 3.0,
+        "applyDeadband_kPa": 5.0,
+        "releaseDeadband_kPa": 5.0,
+        "emergencyDropRate_kPaPerS": 70.0,
+        "fullServiceReduction_kPa": 50.0,
+        "bcMax_kPa": 500.0
+      },
+      "brakeSystemType": "EP_STRAIGHT_AIR",
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "emergencyDecelKmhPerSec": 3.5,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "approachSpeedKmh": 45.0,
+        "serviceOverspeedTimeS": 0.2,
+        "emergencyOverspeedTimeS": 0.5,
+        "releaseHysteresisKmh": 1.0,
+        "speedFilterTauS": 0.2,
+        "emergencyOverspeedKmh": 8.0,
+        "serviceToEmergencyDelayS": 2.0,
+        "brakeReleaseDelayS": 0.5,
+        "stopPointWindowM": 0.5,
+        "stopPointSpeedKmh": 1.0
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 9.75,
+        "rear": -9.75
+      },
+      "seats": [
+        {
+          "type": "driver",
+          "direction": "front",
+          "x": 0.5,
+          "y": 0.1,
+          "z": 9.0
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.1,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.1,
+          "z": -9.1271
+        }
+      ]
+    }
+  ]
+}
