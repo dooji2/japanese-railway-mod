@@ -11,6 +11,7 @@ import com.dooji.jrm.network.ScenarioSelectTrainPayload;
 import com.dooji.jrm.network.ScenarioMapSubscriptionPayload;
 import com.dooji.jrm.platform.Services;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
@@ -29,6 +30,7 @@ public final class ScenarioEditorMapRenderer {
     private static final long trainInterpolationNanos = 50_000_000L;
     private static final List<ScenarioMapDataPayload.Line> staticLines = new ArrayList<>();
     private static final List<ScenarioMapDataPayload.Marker> staticMarkers = new ArrayList<>();
+    private static final List<ScenarioMapDataPayload.Label> staticLabels = new ArrayList<>();
     private static final List<ScenarioMapDataPayload.Line> dynamicLines = new ArrayList<>();
     private static final List<ScenarioMapDataPayload.Marker> dynamicMarkers = new ArrayList<>();
     private static final Map<UUID, TrainVisual> trainVisuals = new HashMap<>();
@@ -152,6 +154,7 @@ public final class ScenarioEditorMapRenderer {
                 drawMarker(guiGraphics, marker, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
             }
 
+            renderLabels(guiGraphics, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
             renderTrains(guiGraphics, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
 
             if (client.player != null) {
@@ -262,6 +265,8 @@ public final class ScenarioEditorMapRenderer {
         staticLines.addAll(payload.lines());
         staticMarkers.clear();
         staticMarkers.addAll(payload.markers());
+        staticLabels.clear();
+        staticLabels.addAll(payload.labels());
         cachedMinX = payload.minX();
         cachedMaxX = payload.maxX();
         cachedMinY = payload.minY();
@@ -374,6 +379,64 @@ public final class ScenarioEditorMapRenderer {
         for (TrainVisual trainVisual : trainVisuals.values()) {
             drawTrainSprite(guiGraphics, worldToScreenX(trainVisual.displayX(), centerX, pixelsPerBlock), worldToScreenY(trainVisual.displayZ(), centerY, pixelsPerBlock), trainVisual.dirX(), trainVisual.dirZ(), trainVisual.length() * pixelsPerBlock, trainVisual.locomotive(), x, y, width, height);
         }
+    }
+
+    private static void renderLabels(GuiGraphics guiGraphics, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height) {
+        Font font = Minecraft.getInstance().font;
+        for (ScenarioMapDataPayload.Label label : staticLabels) {
+            drawLabel(guiGraphics, font, label, centerX, centerY, pixelsPerBlock, x, y, width, height);
+        }
+    }
+
+    private static void drawLabel(GuiGraphics guiGraphics, Font font, ScenarioMapDataPayload.Label label, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height) {
+        String text = label.text();
+        if (text == null || text.isBlank()) {
+            return;
+        }
+
+        double drawX = worldToScreenX(label.x(), centerX, pixelsPerBlock);
+        double drawY = worldToScreenY(label.z(), centerY, pixelsPerBlock);
+        int margin = 48;
+        if (drawX < x - margin || drawX > x + width + margin || drawY < y - margin || drawY > y + height + margin) {
+            return;
+        }
+
+        double directionLength = Math.sqrt(label.dirX() * label.dirX() + label.dirZ() * label.dirZ());
+        if (directionLength < 1.0e-6) {
+            return;
+        }
+
+        double normalizedDirX = label.dirX() / directionLength;
+        double normalizedDirZ = label.dirZ() / directionLength;
+        double angleDegrees = Math.toDegrees(Math.atan2(normalizedDirZ, normalizedDirX));
+        if (angleDegrees > 90.0 || angleDegrees < -90.0) {
+            angleDegrees += 180.0;
+        }
+
+        float scale;
+        if (pixelsPerBlock >= 6.0) {
+            scale = 0.8f;
+        } else if (pixelsPerBlock >= 2.0) {
+            scale = 0.65f;
+        } else if (pixelsPerBlock >= 1.0) {
+            scale = 0.55f;
+        } else {
+            scale = 0.45f;
+        }
+        
+        int textWidth = font.width(text);
+
+        guiGraphics.pose().pushPose();
+        double offsetDistance = 7.0 * scale;
+        double offsetX = -normalizedDirZ * offsetDistance;
+        double offsetY = normalizedDirX * offsetDistance;
+        guiGraphics.pose().translate(drawX + offsetX, drawY + offsetY, 0.0);
+        guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees((float) angleDegrees));
+        guiGraphics.pose().scale(scale, scale, 1.0f);
+        int textX = -textWidth / 2;
+        int textY = -4;
+        guiGraphics.drawString(font, text, textX, textY, label.color(), false);
+        guiGraphics.pose().popPose();
     }
 
     private static UUID findClickedTrain(int mouseX, int mouseY, int x, int y, int width, int height) {
@@ -653,6 +716,7 @@ public final class ScenarioEditorMapRenderer {
     private static void clear() {
         staticLines.clear();
         staticMarkers.clear();
+        staticLabels.clear();
         dynamicLines.clear();
         dynamicMarkers.clear();
         trainVisuals.clear();

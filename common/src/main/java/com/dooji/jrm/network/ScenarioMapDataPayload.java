@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int minZ, int maxZ, List<Line> lines, List<Marker> markers) implements CustomPacketPayload {
+public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int minZ, int maxZ, List<Line> lines, List<Marker> markers, List<Label> labels) implements CustomPacketPayload {
     public static final int markerSignalRed = 0;
     public static final int markerSignalYellow = 1;
     public static final int markerSignalGreen = 2;
@@ -41,6 +41,16 @@ public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int
                     buffer.writeVarInt(marker.kind());
                     buffer.writeDouble(marker.dirX());
                     buffer.writeDouble(marker.dirZ());
+                }
+
+                buffer.writeVarInt(payload.labels().size());
+                for (Label label : payload.labels()) {
+                    buffer.writeDouble(label.x());
+                    buffer.writeDouble(label.z());
+                    buffer.writeDouble(label.dirX());
+                    buffer.writeDouble(label.dirZ());
+                    buffer.writeUtf(label.text());
+                    buffer.writeInt(label.color());
                 }
             },
             buffer -> {
@@ -75,7 +85,20 @@ public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int
                     ));
                 }
 
-                return new ScenarioMapDataPayload(minX, maxX, minY, maxY, minZ, maxZ, lines, markers);
+                int labelCount = buffer.readVarInt();
+                List<Label> labels = new ArrayList<>(labelCount);
+                for (int labelIndex = 0; labelIndex < labelCount; labelIndex++) {
+                    labels.add(new Label(
+                            buffer.readDouble(),
+                            buffer.readDouble(),
+                            buffer.readDouble(),
+                            buffer.readDouble(),
+                            buffer.readUtf(),
+                            buffer.readInt()
+                    ));
+                }
+
+                return new ScenarioMapDataPayload(minX, maxX, minY, maxY, minZ, maxZ, lines, markers, labels);
             }
     );
 
@@ -86,5 +109,6 @@ public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int
 
     public record Line(double x1, double z1, double x2, double z2, int color) {}
     public record Marker(double x, double z, int kind, double dirX, double dirZ) {}
+    public record Label(double x, double z, double dirX, double dirZ, String text, int color) {}
     public record TrainMarker(UUID trainId, UUID consistId, int consistIndex, double x, double z, double dirX, double dirZ, double length, boolean locomotive) {}
 }

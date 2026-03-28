@@ -54,7 +54,10 @@ public final class ScenarioMapSync {
 
         List<ScenarioMapDataPayload.Marker> markers = new ArrayList<>();
         addDeadEndMarkers(level, minX, maxX, minY, maxY, minZ, maxZ, markers);
-        return new ScenarioMapDataPayload(minX, maxX, minY, maxY, minZ, maxZ, lines, markers);
+        List<ScenarioMapDataPayload.Label> labels = new ArrayList<>();
+        addPlatformMarkerLabels(minX, maxX, minZ, maxZ, labels, platformMarkers);
+        addSidingMarkerLabels(minX, maxX, minZ, maxZ, labels, ScenarioSidingMarkerRegistry.get(level).markers());
+        return new ScenarioMapDataPayload(minX, maxX, minY, maxY, minZ, maxZ, lines, markers, labels);
     }
 
     public static ScenarioMapDynamicPayload buildDynamic(Level level, ScenarioMapRequestPayload request) {
@@ -288,6 +291,66 @@ public final class ScenarioMapSync {
                 RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
                 addSegmentRangeLines(minX, maxX, minZ, maxZ, lines, railSegment, railTrace, pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), 0xFFFFC83D, true);
             }
+        }
+    }
+
+    private static void addPlatformMarkerLabels(int minX, int maxX, int minZ, int maxZ, List<ScenarioMapDataPayload.Label> labels, List<PlatformMarker> platformMarkers) {
+        for (PlatformMarker platformMarker : platformMarkers) {
+            String text = platformMarker.displayName().trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+
+            addPathLabel(minX, maxX, minZ, maxZ, labels, text, platformMarker.pathSections(), 0xFFFFFFFF);
+        }
+    }
+
+    private static void addSidingMarkerLabels(int minX, int maxX, int minZ, int maxZ, List<ScenarioMapDataPayload.Label> labels, List<SidingMarker> sidingMarkers) {
+        for (SidingMarker sidingMarker : sidingMarkers) {
+            String text = sidingMarker.displayName().trim();
+            if (text.isEmpty()) {
+                continue;
+            }
+
+            addPathLabel(minX, maxX, minZ, maxZ, labels, text, sidingMarker.pathSections(), 0xFFFFF2C4);
+        }
+    }
+
+    private static void addPathLabel(int minX, int maxX, int minZ, int maxZ, List<ScenarioMapDataPayload.Label> labels, String text, List<PathSection> pathSections, int color) {
+        if (pathSections == null || pathSections.isEmpty()) {
+            return;
+        }
+
+        double totalLength = 0.0;
+        for (PathSection pathSection : pathSections) {
+            totalLength += Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+        }
+
+        if (totalLength <= 0.5) {
+            return;
+        }
+
+        double midpoint = totalLength * 0.5;
+        double traversed = 0.0;
+        for (PathSection pathSection : pathSections) {
+            double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());
+            if (traversed + sectionLength < midpoint) {
+                traversed += sectionLength;
+                continue;
+            }
+
+            RailSegment railSegment = pathSection.railSegment();
+            RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+            double alpha = sectionLength <= 1.0e-6 ? 0.0 : (midpoint - traversed) / sectionLength;
+            double distanceAlong = pathSection.startDistanceAlong() + (pathSection.endDistanceAlong() - pathSection.startDistanceAlong()) * alpha;
+            RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
+            Vec3 position = sample.position();
+            if (position.x >= minX && position.x <= maxX && position.z >= minZ && position.z <= maxZ) {
+                Vec3 tangent = sample.tangent();
+                labels.add(new ScenarioMapDataPayload.Label(position.x, position.z, tangent.x, tangent.z, text, color));
+            }
+
+            return;
         }
     }
 
