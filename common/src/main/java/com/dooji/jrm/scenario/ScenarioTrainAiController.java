@@ -291,6 +291,8 @@ public final class ScenarioTrainAiController {
             return;
         }
 
+        handleSafetySystems(train);
+
         activeRoute.searchCenter = anchorPosition(anchor);
         double speedMs = Math.abs(train.getSpeed() * 20.0);
         activeRoute.lastProgress = resolveProgress(activeRoute, anchor, speedMs);
@@ -731,7 +733,40 @@ public final class ScenarioTrainAiController {
         double serviceDecelMs2 = configuredServiceDecelMs2(train);
         double bufferedDistance = Math.max(0.0, remainingDistance - 1.2);
         double stoppingCurveMs = Math.sqrt(2.0 * serviceDecelMs2 * bufferedDistance);
-        return Math.min(approachCapMs, stoppingCurveMs);
+        double routeTargetMs = Math.min(approachCapMs, stoppingCurveMs);
+        return Math.min(routeTargetMs, safetyTargetSpeedMs(train));
+    }
+
+    private static double safetyTargetSpeedMs(TrainEntity train) {
+        if (train == null) {
+            return 0.0;
+        }
+
+        if (train.isAtsEmergencyActiveFlag() || train.getAtsStateValue() == TrainEntity.atsStateEmergency || train.getAtsStateValue() == TrainEntity.atsStatePEmergency) {
+            return 0.0;
+        }
+
+        double targetKmh = train.getDefinition().maxSpeedKmh();
+        int currentLimitKmh = train.getCurrentSpeedLimit();
+        if (currentLimitKmh > 0) {
+            targetKmh = Math.min(targetKmh, Math.max(0.0, currentLimitKmh - 1.5));
+        }
+
+        double servicePatternKmh = train.getAtsPServicePatternSpeedKmh();
+        if (train.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh > 0.0) {
+            targetKmh = Math.min(targetKmh, Math.max(0.0, servicePatternKmh - 1.0));
+        }
+
+        double emergencyPatternKmh = train.getAtsPEmergencyPatternSpeedKmh();
+        if (train.isAtsPPatternActiveFlag() && Double.isFinite(emergencyPatternKmh) && emergencyPatternKmh > 0.0) {
+            targetKmh = Math.min(targetKmh, Math.max(0.0, emergencyPatternKmh - 3.0));
+        }
+
+        if (train.isAtsServiceBrakeActiveFlag() || train.getAtsStateValue() == TrainEntity.atsStateWarning || train.getAtsStateValue() == TrainEntity.atsStatePWarning || train.getAtsStateValue() == TrainEntity.atsStatePService) {
+            targetKmh = Math.min(targetKmh, Math.max(0.0, Math.abs(train.getSpeed() * 72.0) - 2.0));
+        }
+
+        return Math.max(0.0, targetKmh) / 3.6;
     }
 
     private static double approachTargetSpeedMs(double remainingDistance) {
@@ -864,6 +899,22 @@ public final class ScenarioTrainAiController {
         train.setDoorLeftTarget(false);
         train.setDoorRightTarget(false);
         return true;
+    }
+
+    private static void handleSafetySystems(TrainEntity train) {
+        if (train == null) {
+            return;
+        }
+
+        int atsState = train.getAtsStateValue();
+        if ((atsState == TrainEntity.atsStateWarning || atsState == TrainEntity.atsStatePWarning) && !train.isAtsAcknowledgedFlag()) {
+            train.acknowledgeAts();
+            return;
+        }
+
+        if ((atsState == TrainEntity.atsStateEmergency || atsState == TrainEntity.atsStatePEmergency) && Math.abs(train.getSpeed() * 72.0) <= 0.2 && train.getThrottleNotch() <= 0) {
+            train.acknowledgeAts();
+        }
     }
 
     private static boolean doorsFullyClosed(TrainEntity train) {
