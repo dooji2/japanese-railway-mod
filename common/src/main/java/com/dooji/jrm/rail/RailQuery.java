@@ -125,6 +125,11 @@ public final class RailQuery {
     }
 
     private static List<RailSegment> collectSegments(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        List<RailSegment> networkSegments = RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ);
+        if (!networkSegments.isEmpty()) {
+            return networkSegments;
+        }
+
         List<RailSegment> railSegments = new ArrayList<>();
         Set<Long> visitedPairs = new HashSet<>();
 
@@ -133,6 +138,9 @@ public final class RailQuery {
             for (int y = minY; y <= maxY; y++) {
                 for (int z = minZ; z <= maxZ; z++) {
                     cursor.set(x, y, z);
+                    if (!(level.getBlockState(cursor).getBlock() instanceof RailNodeBlock)) {
+                        continue;
+                    }
 
                     BlockEntity blockEntity = level.getBlockEntity(cursor);
                     if (!(blockEntity instanceof RailNodeBlockEntity railNode)) {
@@ -141,6 +149,10 @@ public final class RailQuery {
 
                     BlockPos startPos = cursor.immutable();
                     for (BlockPos endPos : railNode.getLinkPositions()) {
+                        if (!(level.getBlockState(endPos).getBlock() instanceof RailNodeBlock)) {
+                            continue;
+                        }
+
                         BlockEntity otherEntity = level.getBlockEntity(endPos);
                         if (!(otherEntity instanceof RailNodeBlockEntity otherNode)) {
                             continue;

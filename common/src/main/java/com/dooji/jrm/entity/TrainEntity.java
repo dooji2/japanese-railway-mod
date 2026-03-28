@@ -7,6 +7,7 @@ import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
+import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailQuery;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
@@ -1610,7 +1611,7 @@ public class TrainEntity extends Entity {
     }
 
     private void updateAnchorFromBogies(TrainBogieEntity front, TrainBogieEntity rear, Vec3 middlePosition) {
-        RailHit centerHit = RailQuery.findNearest(level(), middlePosition, 16, 16);
+        RailHit centerHit = RailSegmentIndex.get(level()).findNearest(level(), middlePosition, 16.0);
         if (centerHit == null) {
             return;
         }
