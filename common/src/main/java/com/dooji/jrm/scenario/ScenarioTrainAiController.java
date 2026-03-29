@@ -818,7 +818,19 @@ public final class ScenarioTrainAiController {
             double distanceDelta = Math.abs(distanceAlong - activeRoute.signalDistanceAlong);
             activeRoute.nextSignalDistanceM = Math.max(0.0, activeRoute.nextSignalDistanceM - distanceDelta);
             activeRoute.signalDistanceAlong = distanceAlong;
-            nextSignal = new RailSignalRegistry.SignalPathDistance(activeRoute.nextSignalPos, activeRoute.nextSignalDistanceM);
+            if (activeRoute.nextSignalDistanceM <= 0.0) {
+                nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPathDistance(train.level(), frontAnchor, increasingRawDistance);
+                if (nextSignal == null) {
+                    activeRoute.nextSignalPos = null;
+                    activeRoute.nextSignalDistanceM = Double.POSITIVE_INFINITY;
+                    return Double.POSITIVE_INFINITY;
+                }
+
+                activeRoute.nextSignalPos = nextSignal.signPos();
+                activeRoute.nextSignalDistanceM = nextSignal.distanceMeters();
+            } else {
+                nextSignal = new RailSignalRegistry.SignalPathDistance(activeRoute.nextSignalPos, activeRoute.nextSignalDistanceM);
+            }
         } else {
             nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPathDistance(train.level(), frontAnchor, increasingRawDistance);
             activeRoute.signalSegmentStart = segmentStart;
