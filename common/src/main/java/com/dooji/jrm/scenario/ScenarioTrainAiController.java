@@ -296,6 +296,7 @@ public final class ScenarioTrainAiController {
             return;
         }
 
+        updatePowerAndLights(train, level);
         handleSafetySystems(train);
 
         activeRoute.searchCenter = anchorPosition(anchor);
@@ -952,6 +953,54 @@ public final class ScenarioTrainAiController {
         if ((atsState == TrainEntity.atsStateEmergency || atsState == TrainEntity.atsStatePEmergency) && Math.abs(train.getSpeed() * 72.0) <= 0.2 && train.getThrottleNotch() <= 0) {
             train.acknowledgeAts();
         }
+    }
+
+    private static void updatePowerAndLights(TrainEntity train, ServerLevel level) {
+        TrainEntity pantographTrain = resolvePantographTrain(train);
+        if (pantographTrain != null && !pantographTrain.isPantographRaised()) {
+            pantographTrain.togglePantograph();
+        }
+
+        boolean lightsOn = shouldUseInteriorLights(train, level);
+        if (train.areInteriorLightsOn() != lightsOn && train.isLinePowered()) {
+            train.setInteriorLightsOn(lightsOn);
+        }
+    }
+
+    private static TrainEntity resolvePantographTrain(TrainEntity train) {
+        if (train == null) {
+            return null;
+        }
+
+        if (train.getDefinition().hasPantograph()) {
+            return train;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null) {
+            return null;
+        }
+
+        for (TrainConsist.CarState car : consist.cars()) {
+            if (car.trainDefinition.hasPantograph()) {
+                return car.train;
+            }
+        }
+
+        return null;
+    }
+
+    private static boolean shouldUseInteriorLights(TrainEntity train, ServerLevel level) {
+        if (train == null || level == null) {
+            return false;
+        }
+
+        if (level.isNight()) {
+            return true;
+        }
+
+        BlockPos roofPos = BlockPos.containing(train.getX(), train.getY() + Math.max(1.0, train.getDefinition().bodyHeight()), train.getZ());
+        return !level.canSeeSky(roofPos);
     }
 
     private static boolean doorsFullyClosed(TrainEntity train) {
