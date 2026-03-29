@@ -781,12 +781,13 @@ public final class ScenarioTrainAiController {
     }
 
     private static double signalTargetSpeedMs(TrainEntity train, double serviceDecelMs2, ActiveRoute activeRoute) {
-        if (train == null || train.level() == null) {
+        if (train == null || train.level() == null || activeRoute == null) {
             return Double.POSITIVE_INFINITY;
         }
 
+        boolean junctionsChanged = false;
         if (train.level() instanceof ServerLevel serverLevel) {
-            reservePlannedRouteJunctions(serverLevel, activeRoute);
+            junctionsChanged = reservePlannedRouteJunctions(serverLevel, activeRoute);
         }
 
         TrainBogieEntity front = bogieEntity(train.level(), train.getFrontBogieEntityId());
@@ -800,15 +801,49 @@ public final class ScenarioTrainAiController {
         }
 
         boolean increasingRawDistance = signalDirectionMatchesAts(train, frontAnchor);
-        RailSignalRegistry.SignalDistance nextSignal = RailSignalRegistry.get(train.level()).findNextSignalDistance(train.level(), frontAnchor, increasingRawDistance);
-        if (nextSignal == null) {
+        RailSegment railSegment = frontAnchor.railSegment();
+        BlockPos segmentStart = railSegment.startPos();
+        BlockPos segmentEnd = railSegment.endPos();
+        double distanceAlong = frontAnchor.distanceAlong();
+        boolean segmentMatches = activeRoute.signalSegmentStart != null && activeRoute.signalSegmentEnd != null && segmentStart.equals(activeRoute.signalSegmentStart) && segmentEnd.equals(activeRoute.signalSegmentEnd);
+        boolean directionMatches = activeRoute.signalDirection == increasingRawDistance;
+        boolean distanceMatches = Double.isFinite(activeRoute.signalDistanceAlong) && Math.abs(distanceAlong - activeRoute.signalDistanceAlong) < 1.0;
+
+        RailSignalRegistry.SignalPathDistance nextSignal;
+        if (!junctionsChanged && segmentMatches && directionMatches && distanceMatches) {
+            if (activeRoute.nextSignalPos == null) {
+                return Double.POSITIVE_INFINITY;
+            }
+
+            double distanceDelta = Math.abs(distanceAlong - activeRoute.signalDistanceAlong);
+            activeRoute.nextSignalDistanceM = Math.max(0.0, activeRoute.nextSignalDistanceM - distanceDelta);
+            activeRoute.signalDistanceAlong = distanceAlong;
+            nextSignal = new RailSignalRegistry.SignalPathDistance(activeRoute.nextSignalPos, activeRoute.nextSignalDistanceM);
+        } else {
+            nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPathDistance(train.level(), frontAnchor, increasingRawDistance);
+            activeRoute.signalSegmentStart = segmentStart;
+            activeRoute.signalSegmentEnd = segmentEnd;
+            activeRoute.signalDirection = increasingRawDistance;
+            activeRoute.signalDistanceAlong = distanceAlong;
+            if (nextSignal == null) {
+                activeRoute.nextSignalPos = null;
+                activeRoute.nextSignalDistanceM = Double.POSITIVE_INFINITY;
+                return Double.POSITIVE_INFINITY;
+            }
+
+            activeRoute.nextSignalPos = nextSignal.signPos();
+            activeRoute.nextSignalDistanceM = nextSignal.distanceMeters();
+        }
+
+        SignalAspect nextSignalAspect = RailSignalRegistry.get(train.level()).getAspect(train.level(), nextSignal.signPos());
+        if (nextSignalAspect == SignalAspect.GREEN) {
             return Double.POSITIVE_INFINITY;
         }
 
         double targetAtSignalMs;
-        if (nextSignal.aspect() == SignalAspect.RED) {
+        if (nextSignalAspect == SignalAspect.RED) {
             targetAtSignalMs = 0.0;
-        } else if (nextSignal.aspect() == SignalAspect.YELLOW) {
+        } else if (nextSignalAspect == SignalAspect.YELLOW) {
             targetAtSignalMs = cautionSignalSpeedKmh / 3.6;
         } else {
             return Double.POSITIVE_INFINITY;
@@ -818,11 +853,12 @@ public final class ScenarioTrainAiController {
         return Math.sqrt(targetAtSignalMs * targetAtSignalMs + 2.0 * serviceDecelMs2 * bufferedDistance);
     }
 
-    private static void reservePlannedRouteJunctions(ServerLevel level, ActiveRoute activeRoute) {
+    private static boolean reservePlannedRouteJunctions(ServerLevel level, ActiveRoute activeRoute) {
         if (level == null || activeRoute == null || activeRoute.junctions.isEmpty()) {
-            return;
+            return false;
         }
 
+        boolean changed = false;
         RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
         for (int junctionIndex = activeRoute.nextJunctionIndex; junctionIndex < activeRoute.junctions.size(); junctionIndex++) {
             JunctionPlan junctionPlan = activeRoute.junctions.get(junctionIndex);
@@ -836,7 +872,10 @@ public final class ScenarioTrainAiController {
 
             railNetworkRegistry.setJunctionOverride(level, junctionPlan.nodePos, junctionPlan.divergingSelected);
             activeRoute.activeJunctions.add(new ActiveJunction(junctionPlan.nodePos, junctionPlan.progress));
+            changed = true;
         }
+
+        return changed;
     }
 
     private static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
@@ -1185,6 +1224,12 @@ public final class ScenarioTrainAiController {
         private boolean completedLoop;
         private int lastTargetNotch;
         private long nextControlTick;
+        private BlockPos signalSegmentStart;
+        private BlockPos signalSegmentEnd;
+        private boolean signalDirection;
+        private double signalDistanceAlong;
+        private BlockPos nextSignalPos;
+        private double nextSignalDistanceM;
         private int tunnelCoveredTicks;
         private int tunnelClearTicks;
 
@@ -1208,6 +1253,12 @@ public final class ScenarioTrainAiController {
             completedLoop = false;
             lastTargetNotch = 0;
             nextControlTick = 0L;
+            signalSegmentStart = null;
+            signalSegmentEnd = null;
+            signalDirection = true;
+            signalDistanceAlong = Double.NaN;
+            nextSignalPos = null;
+            nextSignalDistanceM = Double.POSITIVE_INFINITY;
             tunnelCoveredTicks = 0;
             tunnelClearTicks = 0;
         }

@@ -4,6 +4,7 @@ import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
+import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
@@ -37,13 +38,13 @@ import java.util.Set;
 public class RailSignalRegistry extends SavedData {
     private static final String dataName = "jrm_signals";
     private static final Map<ResourceKey<Level>, RailSignalRegistry> clientRegistryByDimension = new HashMap<>();
-    private static final double signalMaxDistance = 2.5;
     private static final double epsilon = 1.0e-4;
     private static final int maxHops = 256;
 
     private final Map<SegmentKey, List<SignalMarker>> markersBySegment = new HashMap<>();
     private final Map<BlockPos, SegmentKey> segmentKeyBySignPos = new HashMap<>();
     private final Map<BlockPos, SignalMarker> markerBySignPos = new HashMap<>();
+    private final Map<BlockPos, SignalPathCache> pathCacheBySignPos = new HashMap<>();
 
     public static RailSignalRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -58,6 +59,7 @@ public class RailSignalRegistry extends SavedData {
             return;
         }
 
+        pathCacheBySignPos.clear();
         removeSignal(signPos);
         ScenarioLinkMarkerRegistry.LinkMarker linkMarker = ScenarioLinkMarkerRegistry.get(level).findByLinkedBlockPos(signPos);
         if (linkMarker == null) {
@@ -76,6 +78,7 @@ public class RailSignalRegistry extends SavedData {
     }
 
     public void removeSignal(BlockPos signPos) {
+        pathCacheBySignPos.clear();
         SegmentKey segmentKey = segmentKeyBySignPos.remove(signPos);
         SignalMarker marker = markerBySignPos.remove(signPos);
         if (segmentKey == null || marker == null) {
@@ -96,6 +99,10 @@ public class RailSignalRegistry extends SavedData {
     public SignalAspect getAspect(Level level, BlockPos signPos) {
         SignalEntry entry = getEntry(signPos);
         if (entry == null || level == null) {
+            if (entry == null && signPos != null) {
+                pathCacheBySignPos.remove(signPos);
+            }
+
             return SignalAspect.RED;
         }
 
@@ -104,7 +111,23 @@ public class RailSignalRegistry extends SavedData {
             return SignalAspect.RED;
         }
 
-        SignalPathResult firstPath = buildPathToNextSignal(level, railSegment, entry.marker().distance(), entry.marker().forward(), signPos);
+        SignalPathCache cachedPath = pathCacheBySignPos.get(signPos);
+        SignalPathResult firstPath;
+        SignalPathResult secondPath;
+        if (cachedPath != null && matchesJunctionState(level, cachedPath)) {
+            firstPath = cachedPath.firstPath;
+            secondPath = cachedPath.secondPath;
+        } else {
+            firstPath = buildPathToNextSignal(level, railSegment, entry.marker().distance(), entry.marker().forward(), signPos);
+            if (firstPath.marker() != null) {
+                secondPath = buildPathToNextSignal(level, firstPath.railSegment(), firstPath.marker().distance(), firstPath.marker().forward(), firstPath.marker().signPos());
+            } else {
+                secondPath = new SignalPathResult(null, null, List.of(), false, Map.of());
+            }
+
+            pathCacheBySignPos.put(signPos, new SignalPathCache(firstPath, secondPath));
+        }
+
         if (firstPath.marker() == null) {
             if (firstPath.blocked()) {
                 return SignalAspect.RED;
@@ -117,7 +140,6 @@ public class RailSignalRegistry extends SavedData {
             return SignalAspect.RED;
         }
 
-        SignalPathResult secondPath = buildPathToNextSignal(level, firstPath.railSegment(), firstPath.marker().distance(), firstPath.marker().forward(), firstPath.marker().signPos());
         if (secondPath.blocked() || secondPath.marker() != null && isOccupied(level, secondPath.ranges())) {
             return SignalAspect.YELLOW;
         }
@@ -157,6 +179,16 @@ public class RailSignalRegistry extends SavedData {
     }
 
     public @Nullable SignalDistance findNextSignalDistance(Level level, RailAnchor railAnchor, boolean increasingRawDistance) {
+        SignalPathDistance pathDistance = findNextSignalPathDistance(level, railAnchor, increasingRawDistance);
+        if (pathDistance == null) {
+            return null;
+        }
+
+        SignalAspect aspect = getAspect(level, pathDistance.signPos());
+        return new SignalDistance(pathDistance.signPos(), pathDistance.distanceMeters(), aspect);
+    }
+
+    public @Nullable SignalPathDistance findNextSignalPathDistance(Level level, RailAnchor railAnchor, boolean increasingRawDistance) {
         if (level == null || railAnchor == null) {
             return null;
         }
@@ -168,8 +200,7 @@ public class RailSignalRegistry extends SavedData {
         }
 
         double distanceMeters = distanceFromRanges(level, path.ranges());
-        SignalAspect aspect = getAspect(level, path.marker().signPos());
-        return new SignalDistance(path.marker().signPos(), distanceMeters, aspect);
+        return new SignalPathDistance(path.marker().signPos(), distanceMeters);
     }
 
     public List<SignalDistance> findUpcomingSignals(Level level, RailAnchor railAnchor, boolean increasingRawDistance, int maxCount, double maxDistanceMeters) {
@@ -247,6 +278,7 @@ public class RailSignalRegistry extends SavedData {
 
     private SignalPathResult buildPathToNextSignalRaw(Level level, RailSegment railSegment, double distanceAlong, boolean increasingRawDistance, BlockPos originSign) {
         List<SegmentRange> ranges = new ArrayList<>();
+        Map<BlockPos, Boolean> junctionSelections = new HashMap<>();
 
         RailSegment currentSegment = railSegment;
         double currentDistance = distanceAlong;
@@ -270,7 +302,7 @@ public class RailSignalRegistry extends SavedData {
             SignalMarker marker = findNextMarkerOnSegment(segmentKey, normalizedDistance, forwardNormalized, originSign);
             if (marker != null) {
                 ranges.add(new SegmentRange(segmentKey, normalizedDistance, marker.distance()));
-                return new SignalPathResult(marker, currentSegment, ranges, false);
+                return new SignalPathResult(marker, currentSegment, ranges, false, Map.copyOf(junctionSelections));
             }
 
             double endNormalized = forwardNormalized ? length : 0.0;
@@ -286,9 +318,14 @@ public class RailSignalRegistry extends SavedData {
                 exitTangent = exitTangent.scale(-1.0);
             }
 
+            BlockPos junctionAnchor = RailGraph.junctionAnchor(level, junctionPos, exitTangent);
+            RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
+            if (junctionState != null) {
+                junctionSelections.put(junctionAnchor, junctionState.divergingSelected());
+            }
+
             RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent);
             if (nextSegment == null) {
-                BlockPos junctionAnchor = RailGraph.junctionAnchor(level, junctionPos, exitTangent);
                 List<RailSegment> junctionConnections = RailSegmentIndex.get(level).getSegments(level, junctionAnchor);
                 blocked = junctionConnections.size() != 1 || currentSegment == null || !RailGraph.sameSegment(junctionConnections.get(0), currentSegment);
                 break;
@@ -302,7 +339,26 @@ public class RailSignalRegistry extends SavedData {
             currentDistance = currentDirection ? 0.0 : nextTrace.length();
         }
 
-        return new SignalPathResult(null, currentSegment, ranges, blocked);
+        return new SignalPathResult(null, currentSegment, ranges, blocked, Map.copyOf(junctionSelections));
+    }
+
+    private static boolean matchesJunctionState(Level level, SignalPathCache cachedPath) {
+        return matchesJunctionState(level, cachedPath.firstPath()) && matchesJunctionState(level, cachedPath.secondPath());
+    }
+
+    private static boolean matchesJunctionState(Level level, SignalPathResult path) {
+        if (level == null || path == null || path.junctionSelections().isEmpty()) {
+            return true;
+        }
+
+        for (Map.Entry<BlockPos, Boolean> entry : path.junctionSelections().entrySet()) {
+            RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, entry.getKey());
+            if (junctionState == null || junctionState.divergingSelected() != entry.getValue()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private SignalMarker findNextMarkerOnSegment(SegmentKey segmentKey, double normalizedDistance, boolean forwardNormalized, BlockPos originSign) {
@@ -491,6 +547,8 @@ public class RailSignalRegistry extends SavedData {
     private record SegmentRange(SegmentKey segmentKey, double min, double max) {}
     private record SegmentVisit(SegmentKey segmentKey, boolean forward) {}
     private record SignalEntry(SegmentKey segmentKey, SignalMarker marker) {}
-    private record SignalPathResult(SignalMarker marker, RailSegment railSegment, List<SegmentRange> ranges, boolean blocked) {}
+    private record SignalPathResult(SignalMarker marker, RailSegment railSegment, List<SegmentRange> ranges, boolean blocked, Map<BlockPos, Boolean> junctionSelections) {}
+    private record SignalPathCache(SignalPathResult firstPath, SignalPathResult secondPath) {}
+    public record SignalPathDistance(BlockPos signPos, double distanceMeters) {}
     public record SignalDistance(BlockPos signPos, double distanceMeters, SignalAspect aspect) {}
 }
