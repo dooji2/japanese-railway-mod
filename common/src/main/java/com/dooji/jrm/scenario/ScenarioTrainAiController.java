@@ -269,6 +269,10 @@ public final class ScenarioTrainAiController {
             applyImmediateNotch(leadTrain, 0);
             leadTrain.setDoorLeftTarget(false);
             leadTrain.setDoorRightTarget(false);
+            TrainEntity pantographTrain = resolvePantographTrain(leadTrain);
+            if (pantographTrain != null && pantographTrain.isPantographRaised()) {
+                pantographTrain.togglePantograph();
+            }
         }
 
         ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
@@ -296,7 +300,7 @@ public final class ScenarioTrainAiController {
             return;
         }
 
-        updatePowerAndLights(train, level);
+        updatePowerAndLights(train, level, activeRoute);
         handleSafetySystems(train);
 
         activeRoute.searchCenter = anchorPosition(anchor);
@@ -955,13 +959,13 @@ public final class ScenarioTrainAiController {
         }
     }
 
-    private static void updatePowerAndLights(TrainEntity train, ServerLevel level) {
+    private static void updatePowerAndLights(TrainEntity train, ServerLevel level, ActiveRoute activeRoute) {
         TrainEntity pantographTrain = resolvePantographTrain(train);
         if (pantographTrain != null && !pantographTrain.isPantographRaised()) {
             pantographTrain.togglePantograph();
         }
 
-        boolean lightsOn = shouldUseInteriorLights(train, level);
+        boolean lightsOn = shouldUseInteriorLights(train, level, activeRoute);
         if (train.areInteriorLightsOn() != lightsOn && train.isLinePowered()) {
             train.setInteriorLightsOn(lightsOn);
         }
@@ -990,17 +994,33 @@ public final class ScenarioTrainAiController {
         return null;
     }
 
-    private static boolean shouldUseInteriorLights(TrainEntity train, ServerLevel level) {
-        if (train == null || level == null) {
+    private static boolean shouldUseInteriorLights(TrainEntity train, ServerLevel level, ActiveRoute activeRoute) {
+        if (train == null || level == null || activeRoute == null) {
             return false;
         }
 
         if (level.isNight()) {
+            activeRoute.tunnelCoveredTicks = 0;
+            activeRoute.tunnelClearTicks = 0;
             return true;
         }
 
         BlockPos roofPos = BlockPos.containing(train.getX(), train.getY() + Math.max(1.0, train.getDefinition().bodyHeight()), train.getZ());
-        return !level.canSeeSky(roofPos);
+        boolean covered = !level.canSeeSky(roofPos);
+        if (covered) {
+            activeRoute.tunnelCoveredTicks = Math.min(20, activeRoute.tunnelCoveredTicks + 1);
+            activeRoute.tunnelClearTicks = 0;
+            return activeRoute.tunnelCoveredTicks >= 20 || train.areInteriorLightsOn();
+        }
+
+        activeRoute.tunnelCoveredTicks = 0;
+        if (train.areInteriorLightsOn() && activeRoute.tunnelClearTicks < 80) {
+            activeRoute.tunnelClearTicks++;
+            return true;
+        }
+
+        activeRoute.tunnelClearTicks = 0;
+        return false;
     }
 
     private static boolean doorsFullyClosed(TrainEntity train) {
@@ -1165,6 +1185,8 @@ public final class ScenarioTrainAiController {
         private boolean completedLoop;
         private int lastTargetNotch;
         private long nextControlTick;
+        private int tunnelCoveredTicks;
+        private int tunnelClearTicks;
 
         private ActiveRoute(PlannedRoute plannedRoute) {
             leadTrainId = plannedRoute.leadTrain.getUUID();
@@ -1186,6 +1208,8 @@ public final class ScenarioTrainAiController {
             completedLoop = false;
             lastTargetNotch = 0;
             nextControlTick = 0L;
+            tunnelCoveredTicks = 0;
+            tunnelClearTicks = 0;
         }
 
         private RailAnchor currentAnchor(TrainEntity train) {
