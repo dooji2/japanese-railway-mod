@@ -78,7 +78,7 @@ public class TrainEntityDataKeys {
         builder.define(dataAtsPPatternSource, (byte) TrainEntity.atsPSourceNone);
         builder.define(dataAtsPServiceActive, false);
         builder.define(dataAtsPEmergencyActive, false);
-        builder.define(dataInteriorLights, true);
+        builder.define(dataInteriorLights, false);
         builder.define(dataPantographRaised, false);
         builder.define(dataPantographProgress, 0.0f);
         builder.define(dataLinePowered, false);

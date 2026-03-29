@@ -188,7 +188,7 @@ public class TrainEntity extends Entity {
     private int atsPEmergencyReleaseTicks;
     private boolean atsPWarningActive;
 
-    private boolean interiorLightsOn = true;
+    private boolean interiorLightsOn;
     private boolean pantographRaised;
     private float pantographProgress;
     private boolean pantographInitialized;
