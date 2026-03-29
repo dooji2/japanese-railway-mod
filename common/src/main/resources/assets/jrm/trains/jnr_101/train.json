@@ -157,6 +157,10 @@
         "currentFallRate_Aps": 400.0,
         "efficiency": 0.9
       },
+      "motorized": false,
+      "hasPantograph": false,
+      "collectorCurrentLimit_A": 0.0,
+      "hasCompressor": false,
       "bogies": [
         {
           "id": "front",

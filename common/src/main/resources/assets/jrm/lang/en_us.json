@@ -23,6 +23,7 @@
   "key.jrm.train_door_right": "Train Door Right",
   "key.jrm.train_ats_ack": "Train ATS Acknowledge",
   "key.jrm.train_interior_lights": "Train Interior Lights",
+  "key.jrm.train_pantograph": "Train Pantograph",
   "key.jrm.train_take_lead": "Train Take Lead",
   "key.jrm.scenario_editor_toggle": "Toggle Scenario Editor",
   "message.jrm.coupling.coupler_must_be_end": "Coupler must be at the end of the consist",

@@ -92,11 +92,14 @@ public class TrainBrakeSystem {
 
         train.setBrakeCylinderKpa(brakeCylinderReservoir.gaugeKpa());
         train.setMainReservoirKpa(mainReservoirReservoir.gaugeKpa());
-        if (train.getMainReservoirKpa() < pressure.mainReservoirMinKpa()) {
+        boolean compressorAvailable = train.getDefinition().hasCompressor() && train.isLinePowered();
+        if (!compressorAvailable) {
+            train.setCompressorActive(false);
+        } else if (train.getMainReservoirKpa() < pressure.mainReservoirMinKpa()) {
             train.setCompressorActive(true);
         }
 
-        if (train.isCompressorActive()) {
+        if (train.isCompressorActive() && compressorAvailable) {
             mainReservoirReservoir.addGaugeKpa(TrainEntity.compressorRateKpaPerSec * tickSeconds, pressure.mainReservoirMaxKpa());
             train.setMainReservoirKpa(mainReservoirReservoir.gaugeKpa());
             if (train.getMainReservoirKpa() >= pressure.mainReservoirMaxKpa()) {
@@ -120,7 +123,7 @@ public class TrainBrakeSystem {
             train.setBrakeCylinderKpa(0.0);
         }
 
-        train.setCompressorActive(train.getMainReservoirKpa() < trainDefinition.pressure().mainReservoirMinKpa());
+        train.setCompressorActive(trainDefinition.hasCompressor() && train.getMainReservoirKpa() < trainDefinition.pressure().mainReservoirMinKpa());
         ensureBrakeCylinderState(train, trainDefinition);
         ensureBrakePipe(train, trainDefinition);
         if (train.getMainReservoirReservoir() != null) {

@@ -189,6 +189,10 @@ public class TrainEntity extends Entity {
     private boolean atsPWarningActive;
 
     private boolean interiorLightsOn = true;
+    private boolean pantographRaised;
+    private float pantographProgress;
+    private boolean pantographInitialized;
+    private boolean linePowered;
     private boolean seatsSpawned;
     private int seatSpawnDelay;
 
@@ -285,9 +289,10 @@ public class TrainEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        tickDoors();
+        tickPantograph();
 
         if (level().isClientSide) {
+            tickDoors();
             bodyRollPrev = bodyRollNow;
             bodyPitchPrev = bodyPitchNow;
             bodyHeavePrev = bodyHeaveNow;
@@ -356,6 +361,8 @@ public class TrainEntity extends Entity {
             updateSpeedLimitAndAts(front);
             updateSpeed();
         }
+
+        tickDoors();
 
         int consistSign = driveSign;
         if (consist != null && consist.lead() != null) {
@@ -490,6 +497,21 @@ public class TrainEntity extends Entity {
         }
     }
 
+    public boolean isLinePowered() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataLinePowered) : linePowered;
+    }
+
+    public void setLinePowered(boolean powered) {
+        linePowered = powered;
+        if (!linePowered && interiorLightsOn) {
+            setInteriorLightsOn(false);
+        }
+
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataLinePowered, linePowered);
+        }
+    }
+
     public void setTractionCurrentA(double currentA) {
         tractionCurrentA = Math.max(0.0, currentA);
     }
@@ -609,6 +631,10 @@ public class TrainEntity extends Entity {
     }
 
     public void toggleDoor(TrainDoorSide side) {
+        if (!isLinePowered()) {
+            return;
+        }
+
         if (side == TrainDoorSide.LEFT) {
             setDoorLeftTarget(!doorLeftTarget);
         } else if (side == TrainDoorSide.RIGHT) {
@@ -635,12 +661,62 @@ public class TrainEntity extends Entity {
     }
 
     public void toggleInteriorLights() {
+        if (!isLinePowered()) {
+            return;
+        }
+
         setInteriorLightsOn(!interiorLightsOn);
     }
 
     public void setInteriorLightsOn(boolean enabled) {
         interiorLightsOn = enabled;
         entityData.set(TrainEntityDataKeys.dataInteriorLights, interiorLightsOn);
+    }
+
+    public boolean isPantographRaised() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataPantographRaised) : pantographRaised;
+    }
+
+    public void setPantographRaised(boolean raised) {
+        boolean wasInitialized = pantographInitialized;
+        pantographRaised = raised && getDefinition().hasPantograph();
+        if (!wasInitialized) {
+            pantographProgress = pantographRaised ? 1.0f : 0.0f;
+        }
+        pantographInitialized = true;
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataPantographRaised, pantographRaised);
+            if (!wasInitialized) {
+                entityData.set(TrainEntityDataKeys.dataPantographProgress, pantographProgress);
+            }
+        }
+    }
+
+    public void togglePantograph() {
+        if (!getDefinition().hasPantograph()) {
+            return;
+        }
+
+        setPantographRaised(!pantographRaised);
+    }
+
+    public float getPantographProgress() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataPantographProgress) : pantographProgress;
+    }
+
+    public void setPantographProgress(float progress) {
+        pantographProgress = Mth.clamp(progress, 0.0f, 1.0f);
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataPantographProgress, pantographProgress);
+        }
+    }
+
+    public boolean isMotorized() {
+        return getDefinition().motorized();
+    }
+
+    public boolean hasCompressorCapability() {
+        return getDefinition().hasCompressor();
     }
 
     public int getFrontBogieEntityId() {
@@ -759,10 +835,12 @@ public class TrainEntity extends Entity {
 
     public void setRuntimeDefinition(TrainDefinition trainDefinition) {
         runtimeDefinition = trainDefinition;
+        ensurePantographInitialized();
     }
 
     public void clearRuntimeDefinition() {
         runtimeDefinition = null;
+        ensurePantographInitialized();
     }
 
     public void setPendingConsist(UUID consistLead, int consistIndex, int consistSize) {
@@ -876,6 +954,7 @@ public class TrainEntity extends Entity {
 
     public void setTrainTypeLocal(ResourceLocation trainTypeId) {
         trainType = trainTypeId != null ? trainTypeId : TrainRegistry.defaultId;
+        ensurePantographInitialized();
     }
 
     public void setRailHeight(double height) {
@@ -1425,6 +1504,39 @@ public class TrainEntity extends Entity {
 
     public int getDriveSign() {
         return driveSign;
+    }
+
+    private void tickPantograph() {
+        if (!isServerSide()) {
+            return;
+        }
+
+        ensurePantographInitialized();
+        float target = pantographRaised ? 1.0f : 0.0f;
+        float next = Mth.approach(pantographProgress, target, 0.08f);
+        if (Math.abs(next - pantographProgress) > 1.0e-4f) {
+            setPantographProgress(next);
+        } else if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataPantographProgress, pantographProgress);
+        }
+    }
+
+    private void ensurePantographInitialized() {
+        if (level() != null && level().isClientSide) {
+            return;
+        }
+
+        if (pantographInitialized) {
+            return;
+        }
+
+        pantographRaised = getDefinition().hasPantograph();
+        pantographProgress = pantographRaised ? 1.0f : 0.0f;
+        pantographInitialized = true;
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataPantographRaised, pantographRaised);
+            entityData.set(TrainEntityDataKeys.dataPantographProgress, pantographProgress);
+        }
     }
 
     public void setDriveSignLocal(int sign) {

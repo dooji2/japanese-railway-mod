@@ -138,6 +138,21 @@ public class TrainSoundController {
     }
 
     private void updateMotorLoop(Minecraft client, double speedKmh) {
+        if (!train.isMotorized() || !train.isLinePowered()) {
+            stopLoop(motorLoop);
+            stopLoop(motorLoopP1);
+            stopLoop(motorLoopP2);
+            motorLoop = null;
+            motorLoopP1 = null;
+            motorLoopP2 = null;
+            lastMotorIndex = -1;
+            lastMotorP1Index = Integer.MIN_VALUE;
+            lastMotorP2Index = Integer.MIN_VALUE;
+            lastMotorP1SoundIndex = Integer.MIN_VALUE;
+            lastMotorP2SoundIndex = Integer.MIN_VALUE;
+            return;
+        }
+
         TrainMotorTable table = train.getDefinition().motorTable();
         int notch = train.getThrottleNotch();
         if (table != null && !profile.motor().isEmpty() && (!table.p1().isEmpty() || !table.b1().isEmpty())) {
@@ -279,6 +294,13 @@ public class TrainSoundController {
     }
 
     private void updateCompressor(Minecraft client) {
+        if (!train.hasCompressorCapability()) {
+            stopLoop(compressorLoop);
+            compressorLoop = null;
+            lastCompressorActive = false;
+            return;
+        }
+
         Map<String, ResourceLocation> compressorSounds = profile.compressor();
         if (compressorSounds.isEmpty()) {
             stopLoop(compressorLoop);

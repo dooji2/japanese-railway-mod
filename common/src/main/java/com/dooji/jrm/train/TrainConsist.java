@@ -45,6 +45,7 @@ public class TrainConsist {
         private double sampleDistanceMeters;
         private double lineCurrentA;
         private double tractionCurrentA;
+        private boolean linePowered;
         private BrakeCylinderState.Mode brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
         private boolean compressorActive;
         private PneumaticReservoir brakeCylinder;
@@ -103,6 +104,22 @@ public class TrainConsist {
         public boolean compressorActive() {
             return compressorActive;
         }
+
+        public double tractionCurrentA() {
+            return tractionCurrentA;
+        }
+
+        public boolean linePowered() {
+            return linePowered;
+        }
+
+        void setTractionCurrentA(double currentA) {
+            tractionCurrentA = Math.max(0.0, currentA);
+        }
+
+        void setLinePowered(boolean powered) {
+            linePowered = powered;
+        }
     }
 
     private final List<CarState> cars;
@@ -114,6 +131,7 @@ public class TrainConsist {
     private double totalMassKg;
     private double totalBrakeForceN;
     private double totalLineCurrentA;
+    private double lastTractiveForceN;
     private PneumaticReservoir mainReservoir;
     private boolean compressorActive;
 
@@ -141,6 +159,10 @@ public class TrainConsist {
         return List.copyOf(cars);
     }
 
+    List<CarState> mutableCars() {
+        return cars;
+    }
+
     public double totalMassKg() {
         return totalMassKg;
     }
@@ -155,6 +177,10 @@ public class TrainConsist {
 
     public double totalLineCurrentA() {
         return totalLineCurrentA;
+    }
+
+    public double lastTractiveForceN() {
+        return lastTractiveForceN;
     }
 
     public double headPipeKpa() {
@@ -260,10 +286,12 @@ public class TrainConsist {
         }
 
         ensureBrakePipe(lead.getDefinition());
+        TrainPowerSystem.updateConsist(this, lead, notch, deltaTimeSeconds);
         updateBrakePressures(lead, notch, deltaTimeSeconds);
 
         double speedMs = lead.getSpeed() * 20.0;
-        double tractiveForce = computeTractiveForce(lead, notch, speedMs, deltaTimeSeconds);
+        double tractiveForce = computeTractiveForce(lead, notch, speedMs);
+        lastTractiveForceN = tractiveForce;
         double brakeForceMag = computeTotalBrakeForce(notch);
         double brakeForce;
         if (Math.abs(speedMs) > 1.0e-4) {
@@ -311,6 +339,7 @@ public class TrainConsist {
 
             car.train.setTractionCurrentA(car.tractionCurrentA);
             car.train.setLineCurrentA(lineCurrent);
+            car.train.setLinePowered(car.linePowered);
             if (lead != null) {
                 boolean invertDoors = leadDir.dot(car.train.getRailDirection()) < 0.0;
                 car.train.setDoorLeftTarget(invertDoors ? doorRight : doorLeft);
@@ -435,12 +464,21 @@ public class TrainConsist {
             car.mainReservoirKpa = mainReservoir.gaugeKpa();
         }
 
-        if (mainReservoir.gaugeKpa() < pressureConfig.mainReservoirMinKpa()) {
+        int poweredCompressors = 0;
+        for (CarState car : cars) {
+            if (car.trainDefinition.hasCompressor() && car.linePowered) {
+                poweredCompressors++;
+            }
+        }
+
+        if (poweredCompressors <= 0) {
+            compressorActive = false;
+        } else if (mainReservoir.gaugeKpa() < pressureConfig.mainReservoirMinKpa()) {
             compressorActive = true;
         }
 
-        if (compressorActive) {
-            mainReservoir.addGaugeKpa(compressorRateKpaPerSec * deltaTimeSeconds, pressureConfig.mainReservoirMaxKpa());
+        if (compressorActive && poweredCompressors > 0) {
+            mainReservoir.addGaugeKpa(compressorRateKpaPerSec * poweredCompressors * deltaTimeSeconds, pressureConfig.mainReservoirMaxKpa());
             if (mainReservoir.gaugeKpa() >= pressureConfig.mainReservoirMaxKpa()) {
                 compressorActive = false;
             }
@@ -449,23 +487,16 @@ public class TrainConsist {
         double mainReservoirKpa = mainReservoir.gaugeKpa();
         for (CarState car : cars) {
             car.mainReservoirKpa = mainReservoirKpa;
-            car.compressorActive = compressorActive;
+            car.compressorActive = compressorActive && car.trainDefinition.hasCompressor() && car.linePowered;
         }
     }
 
-    private double computeTractiveForce(TrainEntity lead, int notch, double speedMs, double deltaTimeSeconds) {
+    private double computeTractiveForce(TrainEntity lead, int notch, double speedMs) {
         Vec3 railDir = lead.getRailDirection();
         double total = 0.0;
         totalLineCurrentA = 0.0;
         
         for (CarState car : cars) {
-            TrainElectricConfig trainElectricConfig = car.trainDefinition.electric();
-            if (trainElectricConfig != null && trainElectricConfig.isValid()) {
-                car.tractionCurrentA = TrainPhysics.updateTractionCurrent(car.trainDefinition, notch, lead.getReverser(), car.massKg, car.tractionCurrentA, deltaTimeSeconds);
-            } else {
-                car.tractionCurrentA = 0.0;
-            }
-
             double force = TrainPhysics.computeTractionForce(car.trainDefinition, notch, speedMs, car.massKg, car.weightTons(), lead.getReverser(), railDir, car.tractionCurrentA);
             total += force;
             car.lineCurrentA = TrainPhysics.estimateLineCurrent(car.trainDefinition, speedMs, force);

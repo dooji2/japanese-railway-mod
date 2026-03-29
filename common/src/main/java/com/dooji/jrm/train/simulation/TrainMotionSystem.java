@@ -2,6 +2,7 @@ package com.dooji.jrm.train.simulation;
 
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.TrainPowerSystem;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
 import net.minecraft.util.Mth;
@@ -13,13 +14,12 @@ public class TrainMotionSystem {
 
     public static void updateSpeed(TrainEntity train) {
         int notch = resolveCommandNotch(train);
+        TrainPowerSystem.updateSolo(train, notch, tickSeconds);
         TrainBrakeSystem.updateBrakePressures(train, notch);
         double massKg = train.getWeight() * 1000.0;
         double speedMs = train.getSpeed() * 20.0;
 
         TrainDefinition trainDefinition = train.getDefinition();
-        double tractionCurrentA = TrainPhysics.updateTractionCurrent(trainDefinition, notch, train.getReverser(), massKg, train.getTractionCurrentA(), tickSeconds);
-        train.setTractionCurrentA(tractionCurrentA);
         double netForce = TrainPhysics.computeNetForce(trainDefinition, speedMs, train.getBrakeCylinderKpa(), notch, massKg, train.getWeight(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA(), train.getEmergencyBrakeNotch());
         double tractiveForceAtStop = TrainPhysics.computeTractionForce(trainDefinition, notch, 0.0, massKg, train.getWeight(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
         double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection());
@@ -58,17 +58,9 @@ public class TrainMotionSystem {
     public static void updateSpeedWithConsist(TrainEntity train, TrainConsist consist) {
         int notch = resolveCommandNotch(train);
         consist.updatePhysics(train, notch, tickSeconds);
-        train.setMotorAccelKmhPerSec(0.0);
-
-        if (notch > 0 && train.getReverser() != 0) {
-            TrainDefinition trainDefinition = train.getDefinition();
-            double speedMs = train.getSpeed() * 20.0;
-            double poweredMassKg = trainDefinition.carMassKg();
-            double poweredWeightTons = poweredMassKg / 1000.0;
-            double tractionForce = TrainPhysics.computeTractionForce(trainDefinition, notch, speedMs, poweredMassKg, poweredWeightTons, train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
-            double totalMassKg = Math.max(1.0, consist.totalMassKg());
-            train.setMotorAccelKmhPerSec((tractionForce / totalMassKg) * 3.6);
-        }
+        double totalMassKg = Math.max(1.0, consist.totalMassKg());
+        double motorAccelKmhPerSec = notch > 0 && train.getReverser() != 0 ? (consist.lastTractiveForceN() / totalMassKg) * 3.6 : 0.0;
+        train.setMotorAccelKmhPerSec(motorAccelKmhPerSec);
 
         train.setLineCurrentA(consist.totalLineCurrentA());
         syncMotionData(train);

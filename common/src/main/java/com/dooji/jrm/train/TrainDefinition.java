@@ -24,7 +24,9 @@ public record TrainDefinition(
         double brakeEfficiency, double maxBrakeForcePerCarN, BrakeSystemType brakeSystemType, double bcVolumeM3,
         double mrVolumeM3, double applyPortAreaM2, double releasePortAreaM2, double emergencyPortAreaM2,
         double dischargeCoeff, double emergencyBpDropRateKpaPerS, double emergencyBpAbsoluteKpa, double lapDeadbandKpa,
-        TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric, TrainSuspensionConfig suspension,
+        TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric,
+        boolean motorized, boolean hasPantograph, double collectorCurrentLimitA, boolean hasCompressor,
+        TrainSuspensionConfig suspension,
         double suspensionPivotY, double suspensionPivotZ
 ) {
     public TrainDefinition {
@@ -94,6 +96,14 @@ public record TrainDefinition(
 
         if (!Double.isFinite(maxBrakeForcePerCarN)) {
             maxBrakeForcePerCarN = 0.0;
+        }
+
+        if (!Double.isFinite(collectorCurrentLimitA) || collectorCurrentLimitA < 0.0) {
+            collectorCurrentLimitA = 0.0;
+        }
+
+        if (collectorCurrentLimitA <= 0.0 && hasPantograph && electric != null && electric.isValid()) {
+            collectorCurrentLimitA = electric.currentLimitA(carMassKg, carMassKg);
         }
 
         if (brakeSystemType == null) {

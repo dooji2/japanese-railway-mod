@@ -80,6 +80,10 @@ public class TrainRuntimeProfile {
             tag.put("Electric", saveElectric(trainDefinition.electric()));
         }
 
+        tag.putBoolean("Motorized", trainDefinition.motorized());
+        tag.putBoolean("HasPantograph", trainDefinition.hasPantograph());
+        tag.putDouble("CollectorCurrentLimitA", trainDefinition.collectorCurrentLimitA());
+        tag.putBoolean("HasCompressor", trainDefinition.hasCompressor());
         tag.putDouble("SuspensionPivotY", trainDefinition.suspensionPivotY());
         tag.putDouble("SuspensionPivotZ", trainDefinition.suspensionPivotZ());
 
@@ -192,6 +196,10 @@ public class TrainRuntimeProfile {
                 atsType,
                 atsPConfig,
                 electric,
+                readBoolean(tag, "Motorized", fallback.motorized()),
+                readBoolean(tag, "HasPantograph", fallback.hasPantograph()),
+                readDouble(tag, "CollectorCurrentLimitA", fallback.collectorCurrentLimitA()),
+                readBoolean(tag, "HasCompressor", fallback.hasCompressor()),
                 suspension,
                 readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
                 readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ())
@@ -581,5 +589,9 @@ public class TrainRuntimeProfile {
 
     private static int readInt(CompoundTag tag, String key, int fallback) {
         return tag.contains(key) ? tag.getInt(key) : fallback;
+    }
+
+    private static boolean readBoolean(CompoundTag tag, String key, boolean fallback) {
+        return tag.contains(key) ? tag.getBoolean(key) : fallback;
     }
 }

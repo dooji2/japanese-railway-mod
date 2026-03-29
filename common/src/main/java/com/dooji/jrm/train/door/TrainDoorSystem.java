@@ -21,6 +21,11 @@ public class TrainDoorSystem {
         double openDelaySeconds = config != null ? config.openDelaySeconds() : 0.0;
         double closeDelaySeconds = config != null ? config.closeDelaySeconds() : 0.0;
 
+        if (!train.isLinePowered()) {
+            train.syncDoorProgressToData();
+            return;
+        }
+
         if (train.isDoorLeftTargetOpen() != train.isDoorLeftTargetPreviousOpen()) {
             train.setDoorLeftDelayTicks((int) Math.round((train.isDoorLeftTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
             train.setDoorLeftTargetPreviousOpen(train.isDoorLeftTargetOpen());

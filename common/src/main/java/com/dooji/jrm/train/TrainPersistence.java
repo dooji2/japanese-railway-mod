@@ -124,6 +124,14 @@ public class TrainPersistence {
             train.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
         }
 
+        if (tag.contains("PantographRaised")) {
+            train.setPantographRaised(tag.getBoolean("PantographRaised"));
+        }
+
+        if (tag.contains("PantographProgress")) {
+            train.setPantographProgress(tag.getFloat("PantographProgress"));
+        }
+
         if (tag.hasUUID("FrontBogie")) {
             train.setFrontBogieUuid(tag.getUUID("FrontBogie"));
         }
@@ -324,6 +332,9 @@ public class TrainPersistence {
 
         train.data().set(TrainEntityDataKeys.dataAtsPServiceActive, train.isAtsServiceBrakeActiveFlag());
         train.data().set(TrainEntityDataKeys.dataAtsPEmergencyActive, train.isAtsEmergencyActiveFlag());
+        train.data().set(TrainEntityDataKeys.dataPantographRaised, train.isPantographRaised());
+        train.data().set(TrainEntityDataKeys.dataPantographProgress, train.getPantographProgress());
+        train.data().set(TrainEntityDataKeys.dataLinePowered, train.isLinePowered());
 
         if (train.getAnchor() != null) {
             syncEntityDataFromLoadedState(train);
@@ -371,6 +382,9 @@ public class TrainPersistence {
         train.data().set(TrainEntityDataKeys.dataBrakePipeRef, (float) train.getBrakePipeRefKpa());
         train.data().set(TrainEntityDataKeys.dataBrakePipeDropRate, (float) train.getBrakePipeDropRateKpaPerSec());
         train.data().set(TrainEntityDataKeys.dataBcMode, (byte) train.getBrakeCylinderMode().ordinal());
+        train.data().set(TrainEntityDataKeys.dataPantographRaised, train.isPantographRaised());
+        train.data().set(TrainEntityDataKeys.dataPantographProgress, train.getPantographProgress());
+        train.data().set(TrainEntityDataKeys.dataLinePowered, train.isLinePowered());
     }
 
     public static void write(TrainEntity train, CompoundTag tag) {
@@ -458,6 +472,8 @@ public class TrainPersistence {
         }
 
         tag.putBoolean("InteriorLightsOn", train.areInteriorLightsOn());
+        tag.putBoolean("PantographRaised", train.isPantographRaised());
+        tag.putFloat("PantographProgress", train.getPantographProgress());
 
         if (train.getFrontBogieUuid() != null) {
             tag.putUUID("FrontBogie", train.getFrontBogieUuid());

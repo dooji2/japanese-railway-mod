@@ -25,11 +25,12 @@ public class TrainControlHandlers {
 
     public static void applyThrottle(ServerPlayer player, int throttleDelta) {
         TrainEntity train = resolveDriverTrain(player);
-        if (train == null) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
             return;
         }
 
-        train.addThrottleNotch(throttleDelta);
+        target.addThrottleNotch(throttleDelta);
     }
 
     public static void applyReverser(ServerPlayer player, int reverserDirection) {
@@ -46,7 +47,8 @@ public class TrainControlHandlers {
         }
 
         TrainEntity train = seat.getTrain();
-        if (train == null) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (train == null || target == null) {
             return;
         }
 
@@ -55,39 +57,54 @@ public class TrainControlHandlers {
             mappedDirection = -mappedDirection;
         }
 
-        train.setReverser(mappedDirection);
+        int targetDirection = mappedDirection;
+        if (target != train) {
+            int desiredDriveSign = train.getForwardSign() * mappedDirection;
+            targetDirection = desiredDriveSign * target.getForwardSign();
+        }
+
+        target.setReverser(targetDirection);
     }
 
     public static void applyDoor(ServerPlayer player, byte doorSideRaw) {
         TrainEntity train = resolveDriverTrain(player);
-        if (train == null) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
             return;
         }
 
         TrainDoorSide doorSide = doorSideRaw == 0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
-        train.toggleDoor(doorSide);
+        target.toggleDoor(doorSide);
     }
 
     public static void acknowledgeAts(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
-        if (train == null) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
             return;
         }
 
-        TrainConsist consist = TrainConsistManager.getConsist(train);
-        TrainEntity target = consist != null ? consist.lead() : train;
-        if (target != null) {
-            target.acknowledgeAts();
-        }
+        target.acknowledgeAts();
     }
 
     public static void toggleInteriorLights(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
-        if (train == null) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
             return;
         }
 
-        train.toggleInteriorLights();
+        target.toggleInteriorLights();
+    }
+
+    public static void togglePantograph(ServerPlayer player) {
+        TrainEntity train = resolveDriverTrain(player);
+        TrainEntity target = resolvePantographTrain(train);
+        if (target == null) {
+            return;
+        }
+
+        target.togglePantograph();
     }
 
     public static void takeLead(ServerPlayer player) {
@@ -136,5 +153,43 @@ public class TrainControlHandlers {
         }
 
         return seat.getTrain();
+    }
+
+    private static TrainEntity resolveCommandTrain(TrainEntity train) {
+        if (train == null) {
+            return null;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null) {
+            return train;
+        }
+
+        TrainEntity lead = consist.lead();
+        return lead != null ? lead : train;
+    }
+
+    private static TrainEntity resolvePantographTrain(TrainEntity train) {
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
+            return null;
+        }
+
+        if (target.getDefinition().hasPantograph()) {
+            return target;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null) {
+            return target;
+        }
+
+        for (TrainConsist.CarState car : consist.cars()) {
+            if (car.trainDefinition.hasPantograph()) {
+                return car.train;
+            }
+        }
+
+        return target;
     }
 }

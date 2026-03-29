@@ -20,6 +20,7 @@ public class TrainDriverInput {
     private static KeyMapping doorRight;
     private static KeyMapping atsAck;
     private static KeyMapping interiorLights;
+    private static KeyMapping pantograph;
     private static KeyMapping takeLead;
 
     public static void register(RegisterKeyMappingsEvent event) {
@@ -33,6 +34,7 @@ public class TrainDriverInput {
         doorRight = new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_V, category);
         atsAck = new KeyMapping("key.jrm.train_ats_ack", GLFW.GLFW_KEY_C, category);
         interiorLights = new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_K, category);
+        pantograph = new KeyMapping("key.jrm.train_pantograph", GLFW.GLFW_KEY_J, category);
         takeLead = new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category);
         event.register(throttleUp);
         event.register(throttleDown);
@@ -44,6 +46,7 @@ public class TrainDriverInput {
         event.register(doorRight);
         event.register(atsAck);
         event.register(interiorLights);
+        event.register(pantograph);
         event.register(takeLead);
     }
 
@@ -103,6 +106,10 @@ public class TrainDriverInput {
 
         if (interiorLights != null && interiorLights.consumeClick()) {
             JRMNetworking.sendInteriorLightsToggle();
+        }
+
+        if (pantograph != null && pantograph.consumeClick()) {
+            JRMNetworking.sendPantographToggle();
         }
 
         if (takeLead != null && takeLead.consumeClick()) {

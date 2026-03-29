@@ -54,8 +54,8 @@
         "mat_tex_029",
         "mat_tex_034",
         "mat_tex_026.005",
-        "mat_tex_022.005",
-        "mat_tex_021.005"
+        "mat_tex_022.001",
+        "mat_tex_021.001"
       ],
       "scripts": [
         {
@@ -157,6 +157,10 @@
         "currentFallRate_Aps": 400.0,
         "efficiency": 0.9
       },
+      "motorized": true,
+      "hasPantograph": true,
+      "collectorCurrentLimit_A": 300.0,
+      "hasCompressor": true,
       "bogies": [
         {
           "id": "front",

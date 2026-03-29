@@ -368,6 +368,11 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         );
                     }
 
+                    boolean motorized = GsonHelper.getAsBoolean(trainObject, "motorized", trainElectricConfig != null && trainElectricConfig.isValid());
+                    boolean hasPantograph = GsonHelper.getAsBoolean(trainObject, "hasPantograph", motorized);
+                    double collectorCurrentLimitA = GsonHelper.getAsDouble(trainObject, "collectorCurrentLimit_A", hasPantograph && trainElectricConfig != null ? trainElectricConfig.currentLimitA(carMassKg, carMassKg) : 0.0);
+                    boolean hasCompressor = GsonHelper.getAsBoolean(trainObject, "hasCompressor", motorized);
+
                     TrainDefinition trainDefinition = new TrainDefinition(
                             trainModelId, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
@@ -381,7 +386,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             brakeEfficiency, maxBrakeForcePerCarN, brakeSystemType, bcVolumeM3,
                             mrVolumeM3, applyPortAreaM2, releasePortAreaM2, emergencyPortAreaM2,
                             dischargeCoeff, emergencyBpDropRateKpaPerS, emergencyBpAbsoluteKpa, lapDeadbandKpa,
-                            atsType, atsPConfig, trainElectricConfig, suspension,
+                            atsType, atsPConfig, trainElectricConfig,
+                            motorized, hasPantograph, collectorCurrentLimitA, hasCompressor,
+                            suspension,
                             fallback.suspensionPivotY(), fallback.suspensionPivotZ()
                     );
 

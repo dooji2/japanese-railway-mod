@@ -27,6 +27,7 @@ import com.dooji.jrm.network.ScenarioTrainDriverStartPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.network.SpeedLimitSignPayload;
+import com.dooji.jrm.network.TrainPantographPayload;
 import com.dooji.jrm.network.SpeedSignOverlayPayload;
 import com.dooji.jrm.network.StationSignOverlayPayload;
 import com.dooji.jrm.network.TrainAtsAckPayload;
@@ -50,6 +51,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(TrainHornPayload.TYPE, TrainHornPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainReverserPayload.TYPE, TrainReverserPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainDoorPayload.TYPE, TrainDoorPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainPantographPayload.TYPE, TrainPantographPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC);

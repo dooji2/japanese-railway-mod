@@ -37,6 +37,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(TrainDoorPayload.TYPE, JRMNetworking::handleDoor);
         ServerPlayNetworking.registerGlobalReceiver(TrainAtsAckPayload.TYPE, JRMNetworking::handleAtsAck);
         ServerPlayNetworking.registerGlobalReceiver(TrainInteriorLightsPayload.TYPE, JRMNetworking::handleInteriorLights);
+        ServerPlayNetworking.registerGlobalReceiver(TrainPantographPayload.TYPE, JRMNetworking::handlePantograph);
         ServerPlayNetworking.registerGlobalReceiver(TrainTakeLeadPayload.TYPE, JRMNetworking::handleTakeLead);
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
         ServerPlayNetworking.registerGlobalReceiver(SpeedSignOverlayPayload.TYPE, JRMNetworking::handleSpeedSignOverlay);
@@ -90,6 +91,11 @@ public final class JRMNetworking {
     private static void handleInteriorLights(TrainInteriorLightsPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
         context.server().execute(() -> TrainControlHandlers.toggleInteriorLights(player));
+    }
+
+    private static void handlePantograph(TrainPantographPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> TrainControlHandlers.togglePantograph(player));
     }
 
     private static void handleTakeLead(TrainTakeLeadPayload payload, ServerPlayNetworking.Context context) {
@@ -410,6 +416,10 @@ public final class JRMNetworking {
 
     public static void sendInteriorLightsToggle() {
         sendToServer(new TrainInteriorLightsPayload());
+    }
+
+    public static void sendPantographToggle() {
+        sendToServer(new TrainPantographPayload());
     }
 
     public static void sendTakeLead() {
