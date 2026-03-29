@@ -45,8 +45,11 @@ public final class ScenarioMapSync {
         List<ScenarioMapDataPayload.Line> lines = new ArrayList<>();
         List<PlatformMarker> platformMarkers = ScenarioPlatformMarkerRegistry.get(level).markers();
         Map<RailSegment, List<SegmentRange>> platformMarkerRangesBySegment = platformMarkerRangesBySegment(platformMarkers);
+        Map<RailSegment, List<SegmentRange>> sidingMarkerRangesBySegment = sidingMarkerRangesBySegment(ScenarioSidingMarkerRegistry.get(level).markers());
         for (RailSegment railSegment : RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ)) {
-            addRailSegmentLines(minX, maxX, minZ, maxZ, lines, railSegment, segmentRanges(platformMarkerRangesBySegment, railSegment), 0xFFE8E8E8);
+            List<SegmentRange> excludedRanges = new ArrayList<>(segmentRanges(platformMarkerRangesBySegment, railSegment));
+            excludedRanges.addAll(segmentRanges(sidingMarkerRangesBySegment, railSegment));
+            addRailSegmentLines(minX, maxX, minZ, maxZ, lines, railSegment, excludedRanges, 0xFFE8E8E8);
         }
 
         addPlatformMarkerLines(minX, maxX, minZ, maxZ, lines, platformMarkers);
@@ -198,6 +201,20 @@ public final class ScenarioMapSync {
         return rangesBySegment;
     }
 
+    private static Map<RailSegment, List<SegmentRange>> sidingMarkerRangesBySegment(List<SidingMarker> sidingMarkers) {
+        Map<RailSegment, List<SegmentRange>> rangesBySegment = new HashMap<>();
+        for (SidingMarker sidingMarker : sidingMarkers) {
+            for (PathSection pathSection : sidingMarker.pathSections()) {
+                rangesBySegment.computeIfAbsent(pathSection.railSegment(), ignored -> new ArrayList<>()).add(new SegmentRange(
+                        Math.min(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()),
+                        Math.max(pathSection.startDistanceAlong(), pathSection.endDistanceAlong())
+                ));
+            }
+        }
+
+        return rangesBySegment;
+    }
+
     private static List<SegmentRange> segmentRanges(Map<RailSegment, List<SegmentRange>> rangesBySegment, RailSegment railSegment) {
         List<SegmentRange> resolvedRanges = new ArrayList<>();
         List<SegmentRange> directRanges = rangesBySegment.get(railSegment);
@@ -301,7 +318,7 @@ public final class ScenarioMapSync {
                 continue;
             }
 
-            addPathLabel(minX, maxX, minZ, maxZ, labels, text, platformMarker.pathSections(), 0xFFFFFFFF);
+            addPathLabel(minX, maxX, minZ, maxZ, labels, text, platformMarker.pathSections(), 0xFFFFD6D6);
         }
     }
 
