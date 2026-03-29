@@ -327,7 +327,7 @@ public class TrainConsist {
         double speed = lead != null ? lead.getSpeed() : 0.0;
         boolean doorLeft = lead != null && lead.isDoorLeftTargetOpen();
         boolean doorRight = lead != null && lead.isDoorRightTargetOpen();
-        boolean lights = lead != null && lead.areInteriorLightsOn();
+        boolean lights = lead != null && lead.areInteriorLightsOn() && lead.isLinePowered();
         Vec3 leadDir = lead != null ? lead.getRailDirection() : new Vec3(0.0, 0.0, 1.0);
         for (CarState car : cars) {
             car.train.setSpeed(speed);
@@ -344,7 +344,7 @@ public class TrainConsist {
                 boolean invertDoors = leadDir.dot(car.train.getRailDirection()) < 0.0;
                 car.train.setDoorLeftTarget(invertDoors ? doorRight : doorLeft);
                 car.train.setDoorRightTarget(invertDoors ? doorLeft : doorRight);
-                car.train.setInteriorLightsOn(lights);
+                car.train.setInteriorLightsOn(lights && car.linePowered);
             }
         }
     }
