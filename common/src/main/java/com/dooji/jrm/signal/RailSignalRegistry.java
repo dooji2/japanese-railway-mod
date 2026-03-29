@@ -118,7 +118,7 @@ public class RailSignalRegistry extends SavedData {
         }
 
         SignalPathResult secondPath = buildPathToNextSignal(level, firstPath.railSegment(), firstPath.marker().distance(), firstPath.marker().forward(), firstPath.marker().signPos());
-        if (secondPath.marker() != null && isOccupied(level, secondPath.ranges())) {
+        if (secondPath.blocked() || secondPath.marker() != null && isOccupied(level, secondPath.ranges())) {
             return SignalAspect.YELLOW;
         }
 
@@ -288,7 +288,9 @@ public class RailSignalRegistry extends SavedData {
 
             RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent);
             if (nextSegment == null) {
-                blocked = true;
+                BlockPos junctionAnchor = RailGraph.junctionAnchor(level, junctionPos, exitTangent);
+                List<RailSegment> junctionConnections = RailSegmentIndex.get(level).getSegments(level, junctionAnchor);
+                blocked = junctionConnections.size() != 1 || currentSegment == null || !RailGraph.sameSegment(junctionConnections.get(0), currentSegment);
                 break;
             }
 
