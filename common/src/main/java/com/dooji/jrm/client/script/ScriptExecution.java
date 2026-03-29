@@ -24,9 +24,11 @@ public class ScriptExecution {
     private final Map<String, ObjTransform> transforms = new HashMap<>();
     private final Map<String, Float> emissive = new HashMap<>();
     private final Map<String, Integer> emissiveColors = new HashMap<>();
+    private final Set<String> hiddenParts = new LinkedHashSet<>();
     private final Map<String, ObjTransform> transformsView = Collections.unmodifiableMap(transforms);
     private final Map<String, Float> emissiveView = Collections.unmodifiableMap(emissive);
     private final Map<String, Integer> emissiveColorsView = Collections.unmodifiableMap(emissiveColors);
+    private final Set<String> hiddenPartsView = Collections.unmodifiableSet(hiddenParts);
     private final Map<String, List<String>> patternCache = new HashMap<>();
     private final ObjModel model;
     private String activeScriptId = "script";
@@ -46,6 +48,10 @@ public class ScriptExecution {
 
     public Map<String, Integer> emissiveColors() {
         return emissiveColorsView;
+    }
+
+    public Set<String> hiddenParts() {
+        return hiddenPartsView;
     }
 
     public void setActiveScriptId(String scriptId) {
@@ -139,6 +145,16 @@ public class ScriptExecution {
         }
     }
 
+    public void setPartVisible(String pattern, boolean visible) {
+        for (String part : resolvePattern(pattern)) {
+            if (visible) {
+                hiddenParts.remove(part);
+            } else {
+                hiddenParts.add(part);
+            }
+        }
+    }
+
     public void log(String message) {
         logInternal(message);
     }
@@ -226,6 +242,7 @@ public class ScriptExecution {
         vars.put("distance", 0.0);
         vars.put("movement_dir", 0.0);
         vars.put("movement_distance", 0.0);
+        vars.put("line_powered", 0.0);
 
         if (train == null || train.level() == null) {
             return;
@@ -238,6 +255,7 @@ public class ScriptExecution {
         vars.put("speed", speed);
         vars.put("speed_kmh", speedKmh);
         vars.put("reverser", (double) reverser);
+        vars.put("line_powered", train.isLinePowered() ? 1.0 : 0.0);
 
         int directionSign = 1;
 

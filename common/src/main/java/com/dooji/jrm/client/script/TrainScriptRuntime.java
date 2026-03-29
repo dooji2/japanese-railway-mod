@@ -6,6 +6,7 @@ import com.dooji.jrm.entity.TrainEntity;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class TrainScriptRuntime {
     public static ScriptResult evaluate(TrainEntity train, ObjModel model, List<TrainScript> scripts, float partialTicks) {
@@ -21,12 +22,12 @@ public class TrainScriptRuntime {
             }
         }
 
-        return new ScriptResult(Map.copyOf(execution.transforms()), Map.copyOf(execution.emissive()), Map.copyOf(execution.emissiveColors()));
+        return new ScriptResult(Map.copyOf(execution.transforms()), Map.copyOf(execution.emissive()), Map.copyOf(execution.emissiveColors()), Set.copyOf(execution.hiddenParts()));
     }
 
-    public record ScriptResult(Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> emissiveColors) {
+    public record ScriptResult(Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> emissiveColors, Set<String> hiddenParts) {
         private static ScriptResult empty() {
-            return new ScriptResult(Map.of(), Map.of(), Map.of());
+            return new ScriptResult(Map.of(), Map.of(), Map.of(), Set.of());
         }
     }
 }

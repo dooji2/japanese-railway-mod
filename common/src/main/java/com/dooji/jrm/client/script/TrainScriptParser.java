@@ -64,6 +64,10 @@ public class TrainScriptParser {
     private static ScriptStatement parseLine(String line) {
         Parser parser = new Parser(line);
         Token first = parser.expect(TokenType.IDENT);
+        if ("part".equals(first.text()) && parser.check(TokenType.LBRACKET)) {
+            return parsePartPropertyAssignment(parser);
+        }
+
         if (parser.match(TokenType.EQ)) {
             ScriptExpression expression = parser.parseExpression();
             parser.expect(TokenType.EOF);
@@ -79,6 +83,18 @@ public class TrainScriptParser {
             case "log", "debug" -> parseLog(parser);
             default -> throw new IllegalArgumentException("Unknown statement: " + callName);
         };
+    }
+
+    private static ScriptStatement parsePartPropertyAssignment(Parser parser) {
+        parser.expect(TokenType.LBRACKET);
+        String partName = parser.expect(TokenType.STRING).text();
+        parser.expect(TokenType.RBRACKET);
+        parser.expect(TokenType.DOT);
+        String propertyName = parser.expect(TokenType.IDENT).text();
+        parser.expect(TokenType.EQ);
+        ScriptExpression value = parser.parseExpression();
+        parser.expect(TokenType.EOF);
+        return new PartPropertyStatement(partName, propertyName, value);
     }
 
     private static ScriptStatement parseRotate(Parser parser) {
@@ -177,7 +193,10 @@ public class TrainScriptParser {
         PERCENT,
         LPAREN,
         RPAREN,
+        LBRACKET,
+        RBRACKET,
         COMMA,
+        DOT,
         EQ,
         EOF
     }
@@ -224,7 +243,10 @@ public class TrainScriptParser {
                 case '%' -> new Token(TokenType.PERCENT, "%", 0.0);
                 case '(' -> new Token(TokenType.LPAREN, "(", 0.0);
                 case ')' -> new Token(TokenType.RPAREN, ")", 0.0);
+                case '[' -> new Token(TokenType.LBRACKET, "[", 0.0);
+                case ']' -> new Token(TokenType.RBRACKET, "]", 0.0);
                 case ',' -> new Token(TokenType.COMMA, ",", 0.0);
+                case '.' -> new Token(TokenType.DOT, ".", 0.0);
                 case '=' -> new Token(TokenType.EQ, "=", 0.0);
                 default -> throw new IllegalArgumentException("Unexpected char: " + ch);
             };

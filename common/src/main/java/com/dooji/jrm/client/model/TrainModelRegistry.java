@@ -44,10 +44,12 @@ import net.minecraft.util.GsonHelper;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class TrainModelRegistry implements ResourceManagerReloadListener {
     public static final TrainModelRegistry instance = new TrainModelRegistry();
@@ -135,7 +137,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     }
 
                     boolean backfaceCulling = GsonHelper.getAsBoolean(trainObject, "backfaceCulling", false);
-                    models.put(trainModelId, new TrainModel(body, bogie, bodyTransform, bogieTransform, underTrain, underTrainTransform, backfaceCulling));
+                    Set<String> additiveMaterials = parseBlendMaterials(trainObject, "additive");
+                    models.put(trainModelId, new TrainModel(body, bogie, bodyTransform, bogieTransform, underTrain, underTrainTransform, backfaceCulling, additiveMaterials));
                     options.put(trainModelId, new TrainModelOption(trainModelId, icon, details, descriptionText));
 
                     TrainDefinition fallback = TrainRegistry.getDefault();
@@ -795,6 +798,36 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return JRMResourceUtil.parseScriptPath(value, namespace, baseFolder);
     }
 
-    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, ObjModel underTrain, ModelTransform underTrainTransform, boolean backfaceCulling) {}
+    private static Set<String> parseBlendMaterials(JsonObject trainObject, String blendMode) {
+        if (!trainObject.has("blend") || !trainObject.get("blend").isJsonObject()) {
+            return Set.of();
+        }
+
+        JsonObject blendObject = trainObject.getAsJsonObject("blend");
+        if (!blendObject.has(blendMode) || !blendObject.get(blendMode).isJsonArray()) {
+            return Set.of();
+        }
+
+        JsonArray materialsArray = blendObject.getAsJsonArray(blendMode);
+        if (materialsArray.isEmpty()) {
+            return Set.of();
+        }
+
+        Set<String> materials = new LinkedHashSet<>();
+        for (JsonElement materialElement : materialsArray) {
+            if (materialElement == null || !materialElement.isJsonPrimitive()) {
+                continue;
+            }
+
+            String materialName = materialElement.getAsString().trim();
+            if (!materialName.isEmpty()) {
+                materials.add(materialName);
+            }
+        }
+
+        return materials.isEmpty() ? Set.of() : Collections.unmodifiableSet(materials);
+    }
+
+    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, ObjModel underTrain, ModelTransform underTrainTransform, boolean backfaceCulling, Set<String> additiveMaterials) {}
     public record TrainModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
 }

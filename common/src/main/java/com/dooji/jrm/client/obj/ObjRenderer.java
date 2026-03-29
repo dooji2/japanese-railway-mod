@@ -16,13 +16,15 @@ import java.util.Set;
 public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> cutoutRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> cutoutNoCullRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         render(model, poseStack, bufferSource, packedLight, packedOverlay, false);
     }
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, boolean backfaceCulling) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, null, null, null, null, null);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, null, null, null, null, null, null, null, null);
     }
 
     public static void render(
@@ -31,7 +33,7 @@ public class ObjRenderer {
             Map<String, Integer> tints, Set<String> includeParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive
     ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, transforms, emissive);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, null, null, transforms, emissive);
     }
 
     public static void render(
@@ -41,12 +43,26 @@ public class ObjRenderer {
             Set<String> includeMaterials, Map<String, ObjTransform> transforms,
             Map<String, Float> emissive
     ) {
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, null, null, transforms, emissive);
+    }
+
+    public static void render(
+            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
+            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
+            Map<String, Integer> tints, Set<String> includeParts,
+            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
+            Map<String, Float> emissive
+    ) {
         PoseStack.Pose pose = poseStack.last();
         boolean filterParts = includeParts != null && !includeParts.isEmpty();
         boolean filterMaterials = includeMaterials != null && !includeMaterials.isEmpty();
 
         for (ObjModel.Mesh mesh : model.meshes()) {
             if (filterParts && !includeParts.contains(mesh.name())) {
+                continue;
+            }
+
+            if (hiddenParts != null && hiddenParts.contains(mesh.name())) {
                 continue;
             }
 
@@ -86,7 +102,8 @@ public class ObjRenderer {
                 pose = poseStack.last();
             }
 
-            RenderType renderType = resolveRenderType(mesh.texture(), backfaceCulling);
+            boolean additive = additiveMaterials != null && additiveMaterials.contains(mesh.material());
+            RenderType renderType = resolveRenderType(mesh.texture(), backfaceCulling, additive);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
             int tint = tints != null && tints.containsKey(mesh.name()) ? tints.get(mesh.name()) : model.materialColor(mesh.material());
@@ -113,7 +130,15 @@ public class ObjRenderer {
         }
     }
 
-    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling) {
+    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive) {
+        if (additive) {
+            if (backfaceCulling) {
+                return additiveRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityAdditive);
+            }
+
+            return additiveNoCullRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityAdditiveNoCull);
+        }
+
         if (backfaceCulling) {
             return cutoutRenderTypes.computeIfAbsent(texture, RenderType::entityCutout);
         }
