@@ -174,6 +174,7 @@ public class TrainBogieEntity extends Entity {
                 Vec3 position = sample.position();
                 setPos(position.x, position.y, position.z);
                 applyClientPoseFromSyncedRail(sample);
+                clearClientLerp(position);
                 return;
             }
 
@@ -611,6 +612,30 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
+        ClientPose targetPose = clientPoseFromSyncedRail(sample);
+        if (!targetPose.valid()) {
+            return;
+        }
+
+        setYRot(targetPose.yaw());
+        setXRot(targetPose.pitch());
+    }
+
+    private void clearClientLerp(Vec3 position) {
+        if (!level().isClientSide || position == null) {
+            return;
+        }
+
+        lerpSteps = 0;
+        lerpX = position.x;
+        lerpY = position.y;
+        lerpZ = position.z;
+        lerpYRot = getYRot();
+        lerpXRot = getXRot();
+        lastLerpGameTime = level().getGameTime();
+    }
+
+    private ClientPose clientPoseFromSyncedRail(RailGeometry.RailSample sample) {
         float packetYaw = getYRot();
         Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
         if (syncedTangent.lengthSqr() <= 1.0e-9) {
@@ -618,7 +643,7 @@ public class TrainBogieEntity extends Entity {
         }
 
         if (syncedTangent.lengthSqr() <= 1e-9) {
-            return;
+            return new ClientPose(packetYaw, getXRot(), false);
         }
 
         syncedTangent = syncedTangent.normalize();
@@ -635,8 +660,7 @@ public class TrainBogieEntity extends Entity {
         float targetYaw = (float) (-Math.atan2(tangentX, tangentZ) * Mth.RAD_TO_DEG);
         float yaw = packetYaw + Mth.wrapDegrees(targetYaw - packetYaw);
         float pitch = (float) (Math.atan2(syncedTangent.y, Math.sqrt(tangentX * tangentX + tangentZ * tangentZ)) * Mth.RAD_TO_DEG);
-        setYRot(yaw);
-        setXRot(pitch);
+        return new ClientPose(yaw, pitch, true);
     }
 
     private void updateFromVector(Vec3 pos, Vec3 direction, Vec3 railDirection) {
@@ -688,4 +712,6 @@ public class TrainBogieEntity extends Entity {
         
         return railTrace;
     }
+
+    private record ClientPose(float yaw, float pitch, boolean valid) {}
 }
