@@ -1,6 +1,7 @@
 package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
@@ -371,7 +372,8 @@ public class TrainConsistManager {
                 break;
             }
 
-            currentTrain.shiftAlongRailProjected(correction, currentCar.consistFrontEnd(), couplerAxis);
+            // TODO idk if i should clamp or just put in the exact new values lol, clamping this way seems to help a bit??
+            currentTrain.shiftAlongRailProjected(Mth.clamp(correction, -0.25, 0.25), currentCar.consistFrontEnd(), couplerAxis);
         }
     }
 
