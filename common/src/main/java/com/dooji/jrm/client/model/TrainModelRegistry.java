@@ -263,8 +263,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<TrainScriptDefinition> scripts = parseScripts(trainObject, entry.getKey());
                     double carLengthMeters = trainObject.has("carLength_m") ? GsonHelper.getAsDouble(trainObject, "carLength_m") : length;
                     double carMassKg = trainObject.has("carMass_kg") ? GsonHelper.getAsDouble(trainObject, "carMass_kg") : weight * 1000.0;
-                    double couplerFront = length * 0.5;
-                    double couplerRear = -length * 0.5;
+                    double couplerFront = 10.02;
+                    double couplerRear = -10.02;
                     if (trainObject.has("couplers") && trainObject.get("couplers").isJsonObject()) {
                         JsonObject couplers = trainObject.getAsJsonObject("couplers");
                         if (couplers.has("front")) {

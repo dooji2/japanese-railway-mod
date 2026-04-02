@@ -79,11 +79,11 @@ public record TrainDefinition(
         }
 
         if (!Double.isFinite(couplerFrontOffset) || couplerFrontOffset == 0.0) {
-            couplerFrontOffset = bodyLength * 0.5;
+            couplerFrontOffset = 10.02;
         }
 
         if (!Double.isFinite(couplerRearOffset) || couplerRearOffset == 0.0) {
-            couplerRearOffset = -bodyLength * 0.5;
+            couplerRearOffset = -10.02;
         }
 
         if (!Double.isFinite(brakeForcePerKpaN)) {
