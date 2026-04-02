@@ -70,10 +70,11 @@ public final class ScenarioTrainAiController {
             return false;
         }
 
-        PlannedRoute bestRoute = null;
-        PlannedRoute bestFrontRoute = null;
-        PlannedRoute bestRearRoute = null;
-        PlannedRoute preferredRoute = null;
+        TrainEntity currentLeadTrain = TrainConsistManager.getLead(level, consistId);
+        PlannedRoute bestCurrentLeadRoute = null;
+        PlannedRoute preferredCurrentLeadRoute = null;
+        PlannedRoute bestSwitchedLeadRoute = null;
+        PlannedRoute preferredSwitchedLeadRoute = null;
         for (TrainEntity train : level.getEntitiesOfClass(TrainEntity.class, new AABB(searchCenter.x - trainSearchRadius, searchCenter.y - trainSearchRadius, searchCenter.z - trainSearchRadius, searchCenter.x + trainSearchRadius, searchCenter.y + trainSearchRadius, searchCenter.z + trainSearchRadius))) {
             if (!consistId.equals(TrainConsistManager.getConsistId(train))) {
                 continue;
@@ -82,44 +83,57 @@ public final class ScenarioTrainAiController {
             RailAnchor frontAnchor = bogieAnchor(level, train.getFrontBogieEntityId());
             if (frontAnchor != null) {
                 PlannedRoute plannedRoute = buildRoute(train, false, frontAnchor, routeMarkers, level);
+                if (plannedRoute != null) {
+                    boolean currentLeadCandidate = currentLeadTrain == null || plannedRoute.leadTrain == currentLeadTrain;
+                    if (currentLeadCandidate) {
+                        if (bestCurrentLeadRoute == null || plannedRoute.totalLength < bestCurrentLeadRoute.totalLength) {
+                            bestCurrentLeadRoute = plannedRoute;
+                        }
 
-                if (plannedRoute != null && (bestFrontRoute == null || plannedRoute.totalLength < bestFrontRoute.totalLength)) {
-                    bestFrontRoute = plannedRoute;
-                }
+                        if (preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredCurrentLeadRoute == null || plannedRoute.totalLength < preferredCurrentLeadRoute.totalLength)) {
+                            preferredCurrentLeadRoute = plannedRoute;
+                        }
+                    } else {
+                        if (bestSwitchedLeadRoute == null || plannedRoute.totalLength < bestSwitchedLeadRoute.totalLength) {
+                            bestSwitchedLeadRoute = plannedRoute;
+                        }
 
-                if (plannedRoute != null && preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredRoute == null || plannedRoute.totalLength < preferredRoute.totalLength)) {
-                    preferredRoute = plannedRoute;
-                }
-
-                if (plannedRoute != null && (bestRoute == null || plannedRoute.totalLength < bestRoute.totalLength)) {
-                    bestRoute = plannedRoute;
+                        if (preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredSwitchedLeadRoute == null || plannedRoute.totalLength < preferredSwitchedLeadRoute.totalLength)) {
+                            preferredSwitchedLeadRoute = plannedRoute;
+                        }
+                    }
                 }
             }
 
             RailAnchor rearAnchor = bogieAnchor(level, train.getRearBogieEntityId());
             if (rearAnchor != null) {
                 PlannedRoute plannedRoute = buildRoute(train, true, rearAnchor, routeMarkers, level);
+                if (plannedRoute != null) {
+                    boolean currentLeadCandidate = currentLeadTrain == null || plannedRoute.leadTrain == currentLeadTrain;
+                    if (currentLeadCandidate) {
+                        if (bestCurrentLeadRoute == null || plannedRoute.totalLength < bestCurrentLeadRoute.totalLength) {
+                            bestCurrentLeadRoute = plannedRoute;
+                        }
 
-                if (plannedRoute != null && (bestRearRoute == null || plannedRoute.totalLength < bestRearRoute.totalLength)) {
-                    bestRearRoute = plannedRoute;
-                }
+                        if (preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredCurrentLeadRoute == null || plannedRoute.totalLength < preferredCurrentLeadRoute.totalLength)) {
+                            preferredCurrentLeadRoute = plannedRoute;
+                        }
+                    } else {
+                        if (bestSwitchedLeadRoute == null || plannedRoute.totalLength < bestSwitchedLeadRoute.totalLength) {
+                            bestSwitchedLeadRoute = plannedRoute;
+                        }
 
-                if (plannedRoute != null && preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredRoute == null || plannedRoute.totalLength < preferredRoute.totalLength)) {
-                    preferredRoute = plannedRoute;
-                }
-
-                if (plannedRoute != null && (bestRoute == null || plannedRoute.totalLength < bestRoute.totalLength)) {
-                    bestRoute = plannedRoute;
+                        if (preferredRearAnchor != null && plannedRoute.useRearAnchor == preferredRearAnchor.booleanValue() && (preferredSwitchedLeadRoute == null || plannedRoute.totalLength < preferredSwitchedLeadRoute.totalLength)) {
+                            preferredSwitchedLeadRoute = plannedRoute;
+                        }
+                    }
                 }
             }
         }
 
-        if (preferredRoute != null) {
-            bestRoute = preferredRoute;
-        } else if (bestFrontRoute != null) {
-            bestRoute = bestFrontRoute;
-        } else if (bestRearRoute != null) {
-            bestRoute = bestRearRoute;
+        PlannedRoute bestRoute = preferredCurrentLeadRoute != null ? preferredCurrentLeadRoute : bestCurrentLeadRoute;
+        if (bestRoute == null) {
+            bestRoute = preferredSwitchedLeadRoute != null ? preferredSwitchedLeadRoute : bestSwitchedLeadRoute;
         }
 
         if (bestRoute == null) {
