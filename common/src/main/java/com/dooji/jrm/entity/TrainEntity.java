@@ -5,10 +5,10 @@ import com.dooji.jrm.train.physics.TrainSuspensionSystem;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailSegmentIndex;
-import com.dooji.jrm.rail.RailQuery;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMEntities;
@@ -205,6 +205,8 @@ public class TrainEntity extends Entity {
     private UUID pendingConsistLead;
     private int pendingConsistIndex = -1;
     private int pendingConsistSize = 1;
+    private boolean pendingConsistInverted;
+    private int missingBogieRecoveryTicks;
     private double couplerFrontOffsetOverride = Double.NaN;
     private double couplerRearOffsetOverride = Double.NaN;
 
@@ -323,13 +325,15 @@ public class TrainEntity extends Entity {
             return;
         }
 
-        if (pendingConsistLead != null) {
-            boolean rebuilt = TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex, pendingConsistSize);
-            pendingConsistLead = null;
-            pendingConsistIndex = -1;
-            pendingConsistSize = 1;
-            if (!rebuilt) {
-                return;
+        TrainConsist consist = getConsist();
+        if (consist == null && pendingConsistLead != null) {
+            boolean rebuilt = TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex, pendingConsistSize, pendingConsistInverted);
+            if (rebuilt) {
+                pendingConsistLead = null;
+                pendingConsistIndex = -1;
+                pendingConsistSize = 1;
+                pendingConsistInverted = false;
+                consist = getConsist();
             }
         }
 
@@ -338,17 +342,27 @@ public class TrainEntity extends Entity {
         syncBogieEntityIds(front, rear);
 
         if (front == null || rear == null) {
-            RailTrace railTrace = ensureRailTrace();
-            if (railTrace != null && !Double.isNaN(frontDistance) && !Double.isNaN(rearDistance)) {
-                initializePlacement(railTrace, frontDistance, rearDistance);
+            missingBogieRecoveryTicks++;
+            boolean waitingForKnownBogies = frontBogieUuid != null || rearBogieUuid != null;
+            if (!waitingForKnownBogies) {
+                RailTrace railTrace = ensureRailTrace();
+                if (railTrace != null && !Double.isNaN(frontDistance) && !Double.isNaN(rearDistance)) {
+                    initializePlacement(railTrace, frontDistance, rearDistance);
+                }
+            }
+
+            if (missingBogieRecoveryTicks >= 40) {
+                recoverBogies();
             }
 
             return;
         }
 
+        missingBogieRecoveryTicks = 0;
+
         TrainCouplingManager.tick(level());
         ScenarioTrainDriverController.tick(this);
-        TrainConsist consist = getConsist();
+        consist = getConsist();
         if (consist != null) {
             if (consist.isLead(this)) {
                 updateSpeedLimitAndAts(front);
@@ -369,27 +383,39 @@ public class TrainEntity extends Entity {
             consistSign = consist.lead().getDriveSign();
         }
 
-        double previousX = getX();
-        double previousZ = getZ();
+        Vec3 previousPosition = position();
         Vec3 previousRailDirection = getRailDirection();
         double travelDelta = speed * consistSign;
-        front.advance(travelDelta);
-        rear.advance(travelDelta);
+        if (consist != null) {
+            if (consist.isLead(this)) {
+                TrainConsistManager.advanceConsist(consist, travelDelta);
+                for (TrainConsist.CarState car : consist.cars()) {
+                    if (car.train.hasBlockedBogies()) {
+                        for (TrainConsist.CarState blockedCar : consist.cars()) {
+                            blockedCar.train.resetMotionState();
+                        }
 
-        if (front.isBlocked() || rear.isBlocked()) {
-            this.resetMotionState();
-            if (consist != null) {
-                TrainEntity lead = consist.lead();
-                if (lead != null) {
-                    lead.resetMotionState();
+                        break;
+                    }
                 }
+            } else {
+                updateFromBogies(front, rear);
             }
+        } else {
+            front.advance(travelDelta);
+            rear.advance(travelDelta);
+
+            if (front.isBlocked() || rear.isBlocked()) {
+                this.resetMotionState();
+            }
+
+            updateFromBogies(front, rear);
         }
 
-        updateFromBogies(front, rear);
+        setDeltaMovement(position().subtract(previousPosition));
         Vec3 currentRailDirection = getRailDirection();
-        if (Math.abs(getX() - previousX) > 1.0e-4
-                || Math.abs(getZ() - previousZ) > 1.0e-4
+        if (Math.abs(getX() - previousPosition.x) > 1.0e-4
+                || Math.abs(getZ() - previousPosition.z) > 1.0e-4
                 || Math.abs(currentRailDirection.x - previousRailDirection.x) > 1.0e-4
                 || Math.abs(currentRailDirection.z - previousRailDirection.z) > 1.0e-4) {
             ScenarioMapPushManager.markDirty(level());
@@ -444,7 +470,7 @@ public class TrainEntity extends Entity {
         curvature *= directionSign;
         double lateralAccel = speedMetersPerSecond * speedMetersPerSecond * curvature;
         double lateralAccelRateRaw = (lateralAccel - lastLateralAccelMs2) / deltaTimeSeconds;
-        double lateralAccelRate = Mth.clamp(lateralAccelRateRaw, -6.0, 6.0);
+        double lateralAccelRate = Mth.clamp(lateralAccelRateRaw, -4.0, 4.0);
         lastLateralAccelMs2 = lateralAccel;
 
         Vec3 frontTangent = front.getTangent();
@@ -460,8 +486,8 @@ public class TrainEntity extends Entity {
         double curvatureRate = Mth.clamp(curvatureRateRaw, -0.50, 0.50);
         lastCurvaturePerMeter = curvature;
 
-        double geometryExcitation = curvatureRate * 0.70 + slopeRate * 0.90;
-        geometryExcitation = Mth.clamp(geometryExcitation, -0.35, 0.35);
+        double geometryExcitation = curvatureRate * 0.18 + slopeRate * 0.85;
+        geometryExcitation = Mth.clamp(geometryExcitation, -0.20, 0.20);
 
         if (Math.abs(speedKmh) < 0.5 && Math.abs(accelMetersPerSecondSquared) < 0.08) {
             accelMetersPerSecondSquared = 0.0;
@@ -732,6 +758,7 @@ public class TrainEntity extends Entity {
         if (level() != null && !level().isClientSide) {
             ScenarioMapPushManager.markDirty(level());
             TrainChunkLoader.clear(this);
+            TrainConsistManager.onTrainRemoved(this);
         }
 
         super.remove(reason);
@@ -843,10 +870,11 @@ public class TrainEntity extends Entity {
         ensurePantographInitialized();
     }
 
-    public void setPendingConsist(UUID consistLead, int consistIndex, int consistSize) {
+    public void setPendingConsist(UUID consistLead, int consistIndex, int consistSize, boolean consistInverted) {
         pendingConsistLead = consistLead;
         pendingConsistIndex = consistIndex;
         pendingConsistSize = Math.max(1, consistSize);
+        pendingConsistInverted = consistInverted;
     }
 
     public void setTrainType(ResourceLocation trainTypeId) {
@@ -1639,6 +1667,7 @@ public class TrainEntity extends Entity {
 
         frontBogieUuid = front.getUUID();
         rearBogieUuid = rear.getUUID();
+        missingBogieRecoveryTicks = 0;
         syncBogieEntityIds(front, rear);
         updateFromBogies();
 
@@ -1791,13 +1820,13 @@ public class TrainEntity extends Entity {
     }
 
     public Vec3 getCouplerPosition(TrainCouplerEnd couplerEnd) {
-        TrainDefinition trainDefinition = getDefinition();
-        double definitionOffset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset() : trainDefinition.couplerRearOffset();
-        double overrideOffset = couplerEnd == TrainCouplerEnd.FRONT ? couplerFrontOffsetOverride : couplerRearOffsetOverride;
-        double offset = Double.isFinite(overrideOffset) ? overrideOffset : definitionOffset;
+        CouplerPose couplerPose = couplerPose(position(), getRailDirection(), couplerEnd);
+        return couplerPose.position();
+    }
 
-        Vec3 railDirection = getRailDirection();
-        return position().add(railDirection.scale(offset));
+    public Vec3 getCouplerAxis(TrainCouplerEnd couplerEnd) {
+        CouplerPose couplerPose = couplerPose(position(), getRailDirection(), couplerEnd);
+        return couplerPose.axis();
     }
 
     public void applyConsistBrakeState(TrainConsist.CarState state) {
@@ -1918,6 +1947,150 @@ public class TrainEntity extends Entity {
         removeBogie(rearBogieUuid);
         frontBogieUuid = null;
         rearBogieUuid = null;
+        missingBogieRecoveryTicks = 0;
+    }
+
+    public void shiftAlongRail(double distanceDelta) {
+        TrainBogieEntity front = findBogie(frontBogieUuid);
+        TrainBogieEntity rear = findBogie(rearBogieUuid);
+        if (front == null || rear == null) {
+            return;
+        }
+
+        front.advance(distanceDelta);
+        rear.advance(distanceDelta);
+        updateFromBogies(front, rear);
+    }
+
+    public void shiftAlongRailProjected(double projectedDistance, TrainCouplerEnd couplerEnd, Vec3 worldDirection) {
+        if (Math.abs(projectedDistance) <= 1.0e-6 || worldDirection == null || worldDirection.lengthSqr() <= 1.0e-9) {
+            return;
+        }
+
+        Vec3 axis = worldDirection.normalize();
+        double magnitude = Math.abs(projectedDistance);
+        double sampleStep = Math.min(0.25, magnitude);
+        double plusProjection = projectedShiftAfter(sampleStep, couplerEnd, axis);
+        double minusProjection = projectedShiftAfter(-sampleStep, couplerEnd, axis);
+        double targetSign = Math.signum(projectedDistance);
+
+        double chosenDelta;
+        if (Math.signum(plusProjection) == targetSign && Math.signum(minusProjection) != targetSign) {
+            chosenDelta = magnitude;
+        } else if (Math.signum(minusProjection) == targetSign && Math.signum(plusProjection) != targetSign) {
+            chosenDelta = -magnitude;
+        } else if (Math.abs(plusProjection) >= Math.abs(minusProjection)) {
+            chosenDelta = Math.copySign(magnitude, plusProjection);
+        } else {
+            chosenDelta = Math.copySign(magnitude, minusProjection);
+        }
+
+        if (Math.abs(chosenDelta) <= 1.0e-6) {
+            return;
+        }
+
+        shiftAlongRail(chosenDelta);
+    }
+
+    private double projectedShiftAfter(double distanceDelta, TrainCouplerEnd couplerEnd, Vec3 axis) {
+        CouplerPose shiftedCoupler = sampleCouplerAfterShift(distanceDelta, couplerEnd);
+        if (shiftedCoupler == null) {
+            return 0.0;
+        }
+
+        return shiftedCoupler.position().subtract(getCouplerPosition(couplerEnd)).dot(axis);
+    }
+
+    private CouplerPose sampleCouplerAfterShift(double distanceDelta, TrainCouplerEnd couplerEnd) {
+        if (level() == null) {
+            return null;
+        }
+
+        TrainBogieEntity front = findBogie(frontBogieUuid);
+        TrainBogieEntity rear = findBogie(rearBogieUuid);
+        if (front == null || rear == null) {
+            return null;
+        }
+
+        RailAnchor frontAnchor = front.getAnchor();
+        RailAnchor rearAnchor = rear.getAnchor();
+        if (frontAnchor == null || rearAnchor == null) {
+            return null;
+        }
+
+        RailCursor frontCursor = new RailCursor(level(), frontAnchor.railSegment(), frontAnchor.distanceAlong(), front.getRailMotionDirection());
+        RailCursor rearCursor = new RailCursor(level(), rearAnchor.railSegment(), rearAnchor.distanceAlong(), rear.getRailMotionDirection());
+        frontCursor.move(distanceDelta);
+        rearCursor.move(distanceDelta);
+
+        Vec3 frontPosition = sampleAnchorPosition(frontCursor.toAnchor());
+        Vec3 rearPosition = sampleAnchorPosition(rearCursor.toAnchor());
+        if (frontPosition == null || rearPosition == null) {
+            return null;
+        }
+
+        Vec3 centerPosition = frontPosition.add(rearPosition).scale(0.5);
+        Vec3 bodyAxis = frontPosition.subtract(rearPosition);
+        if (bodyAxis.lengthSqr() <= 1.0e-9) {
+            bodyAxis = getRailDirection();
+        }
+
+        return couplerPose(centerPosition, bodyAxis, couplerEnd);
+    }
+
+    private Vec3 sampleAnchorPosition(RailAnchor anchor) {
+        if (anchor == null) {
+            return null;
+        }
+
+        RailSegment segment = anchor.railSegment();
+        RailTrace trace = RailTrace.build(segment, RailTrace.sampleCount(segment));
+        return trace.sampleAtDistance(anchor.distanceAlong()).position();
+    }
+
+    private boolean hasBlockedBogies() {
+        TrainBogieEntity front = findBogie(frontBogieUuid);
+        TrainBogieEntity rear = findBogie(rearBogieUuid);
+        return (front != null && front.isBlocked()) || (rear != null && rear.isBlocked());
+    }
+
+    private void recoverBogies() {
+        if (level() == null || level().isClientSide || railAnchor == null) {
+            return;
+        }
+
+        TrainBogieEntity front = findBogie(frontBogieUuid);
+        TrainBogieEntity rear = findBogie(rearBogieUuid);
+        if (front != null && rear != null) {
+            missingBogieRecoveryTicks = 0;
+            return;
+        }
+
+        discardBogies();
+        spawnBogies();
+    }
+
+    private CouplerPose couplerPose(Vec3 centerPosition, Vec3 bodyAxis, TrainCouplerEnd couplerEnd) {
+        if (centerPosition == null) {
+            return new CouplerPose(Vec3.ZERO, new Vec3(0.0, 0.0, 1.0));
+        }
+
+        Vec3 axis = bodyAxis;
+        if (axis == null || axis.lengthSqr() <= 1.0e-9) {
+            axis = new Vec3(0.0, 0.0, 1.0);
+        }
+
+        axis = axis.normalize();
+        double offset = couplerOffset(couplerEnd);
+        Vec3 endAxis = offset >= 0.0 ? axis : axis.scale(-1.0);
+        return new CouplerPose(centerPosition.add(axis.scale(offset)), endAxis);
+    }
+
+    private double couplerOffset(TrainCouplerEnd couplerEnd) {
+        TrainDefinition trainDefinition = getDefinition();
+        double definitionOffset = couplerEnd == TrainCouplerEnd.FRONT ? trainDefinition.couplerFrontOffset() : trainDefinition.couplerRearOffset();
+        double overrideOffset = couplerEnd == TrainCouplerEnd.FRONT ? couplerFrontOffsetOverride : couplerRearOffsetOverride;
+        return Double.isFinite(overrideOffset) ? overrideOffset : definitionOffset;
     }
 
     public void scheduleSeatSpawn() {
@@ -2073,7 +2246,7 @@ public class TrainEntity extends Entity {
         lerpZ = z;
         lerpYRot = yRot;
         lerpXRot = xRot;
-        lerpSteps = Math.max(steps, 2);
+        lerpSteps = 1;
     }
 
     private void runLerp() {
@@ -2111,4 +2284,6 @@ public class TrainEntity extends Entity {
     public double getAccelMs2() {
         return lastAccelMs2;
     }
+
+    private record CouplerPose(Vec3 position, Vec3 axis) {}
 }

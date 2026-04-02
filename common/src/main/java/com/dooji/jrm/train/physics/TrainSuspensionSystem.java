@@ -10,42 +10,43 @@ public class TrainSuspensionSystem {
     private final TrainSuspensionState sway = new TrainSuspensionState();
     private final TrainSuspensionState huntYaw = new TrainSuspensionState();
 
-    private static final double omegaRoll = 2.0 * Math.PI * 0.80;
-    private static final double zetaRoll = 0.78;
+    private static final double omegaRoll = 2.0 * Math.PI * 0.82;
+    private static final double zetaRoll = 0.95;
 
-    private static final double omegaPitch = 2.0 * Math.PI * 1.00;
-    private static final double zetaPitch = 0.82;
+    private static final double omegaPitch = 2.0 * Math.PI * 1.05;
+    private static final double zetaPitch = 0.92;
 
-    private static final double omegaHeave = 2.0 * Math.PI * 1.15;
-    private static final double zetaHeave = 0.85;
+    private static final double omegaHeave = 2.0 * Math.PI * 1.00;
+    private static final double zetaHeave = 0.95;
 
-    private static final double omegaSway = 2.0 * Math.PI * 0.90;
-    private static final double zetaSway = 0.80;
+    private static final double omegaSway = 2.0 * Math.PI * 0.72;
+    private static final double zetaSway = 1.08;
 
-    private static final double omegaHuntLow = 2.0 * Math.PI * 1.60;
-    private static final double omegaHuntHigh = 2.0 * Math.PI * 2.20;
-    private static final double zetaHuntLow = 0.90;
-    private static final double zetaHuntHigh = 0.45;
+    private static final double omegaHuntLow = 2.0 * Math.PI * 1.25;
+    private static final double omegaHuntHigh = 2.0 * Math.PI * 1.75;
+    private static final double zetaHuntLow = 1.10;
+    private static final double zetaHuntHigh = 0.80;
 
-    private static final double rollGain = 0.0075;
-    private static final double pitchGain = 0.0048;
-    private static final double swayGain = 0.0030;
-    private static final double heaveRoughnessGain = 0.018;
-    private static final double heaveLoadGain = 0.0035;
-    private static final double huntGeometryGain = 0.010;
-    private static final double huntLateralRateGain = 0.004;
+    private static final double rollGain = 0.0105;
+    private static final double pitchGain = 0.0036;
+    private static final double swayJerkGain = 0.0009;
+    private static final double swayGeometryGain = 0.0018;
+    private static final double heaveGeometryGain = 0.0055;
+    private static final double huntGeometryGain = 0.0016;
+    private static final double huntLateralRateGain = 0.00045;
 
-    private static final double rollComfortLimit = 2.0 * Mth.DEG_TO_RAD;
-    private static final double rollHardLimit = 3.5 * Mth.DEG_TO_RAD;
-    private static final double pitchHardLimit = 1.8 * Mth.DEG_TO_RAD;
-    private static final double huntHardLimit = 1.2 * Mth.DEG_TO_RAD;
-    private static final double swayHardLimitMeters = 0.05;
-    private static final double heaveHardLimitMeters = 0.04;
+    private static final double rollComfortLimit = 1.4 * Mth.DEG_TO_RAD;
+    private static final double rollHardLimit = 2.3 * Mth.DEG_TO_RAD;
+    private static final double pitchHardLimit = 1.25 * Mth.DEG_TO_RAD;
+    private static final double huntHardLimit = 0.35 * Mth.DEG_TO_RAD;
+    private static final double swayHardLimitMeters = 0.022;
+    private static final double heaveHardLimitMeters = 0.024;
 
-    private static final double maxRollRate = 2.2 * Mth.DEG_TO_RAD;
-    private static final double maxPitchRate = 2.0 * Mth.DEG_TO_RAD;
-    private static final double maxSwayRate = 0.60;
-    private static final double maxHeaveRate = 0.45;
+    private static final double maxRollRate = 3.0 * Mth.DEG_TO_RAD;
+    private static final double maxPitchRate = 2.4 * Mth.DEG_TO_RAD;
+    private static final double maxSwayRate = 0.18;
+    private static final double maxHeaveRate = 0.16;
+    private static final double maxHuntRate = 0.60 * Mth.DEG_TO_RAD;
 
     private double filteredLongAccel = 0.0;
     private double filteredLatAccel = 0.0;
@@ -55,6 +56,7 @@ public class TrainSuspensionSystem {
     private double lastTargetPitch = 0.0;
     private double lastTargetSway = 0.0;
     private double lastTargetHeave = 0.0;
+    private double lastTargetHunt = 0.0;
 
     public void tick(double speedKmh, double longAccel, double lateralAccel, double geometryExcitation, double lateralAccelRate, double deltaTimeSeconds) {
         tick(speedKmh, longAccel, lateralAccel, geometryExcitation, lateralAccelRate, deltaTimeSeconds, TrainSuspensionConfig.defaults());
@@ -74,8 +76,8 @@ public class TrainSuspensionSystem {
         double comfortSoftLimitScale = resolvedConfig.comfortSoftLimitScale();
         double responsiveness = resolvedConfig.responsiveness();
 
-        double inputFilterScale = 0.55 + 0.45 * responsiveness;
-        double rateScale = 0.55 + 0.45 * responsiveness;
+        double inputFilterScale = 0.40 + 0.40 * responsiveness;
+        double rateScale = 0.45 + 0.55 * responsiveness;
 
         double rollZeta = Mth.clamp(zetaRoll * dampingScale, 0.10, 4.0);
         double pitchZeta = Mth.clamp(zetaPitch * dampingScale, 0.10, 4.0);
@@ -93,18 +95,19 @@ public class TrainSuspensionSystem {
         double pitchRate = maxPitchRate * rateScale;
         double swayRate = maxSwayRate * rateScale;
         double heaveRate = maxHeaveRate * rateScale;
+        double huntRate = maxHuntRate * rateScale;
 
         double absSpeedKmh = Math.abs(speedKmh);
         filteredLongAccel = Mth.lerp(0.10 * inputFilterScale, filteredLongAccel, longAccel);
         filteredLatAccel = Mth.lerp(0.10 * inputFilterScale, filteredLatAccel, lateralAccel);
-        double excitationFilterAlpha = Mth.lerp((float) speedBlend(absSpeedKmh, 40.0, 120.0), 0.14f, 0.06f) * inputFilterScale;
+        double excitationFilterAlpha = Mth.lerp((float) speedBlend(absSpeedKmh, 30.0, 110.0), 0.10f, 0.04f) * inputFilterScale;
         filteredGeometryExcitation = Mth.lerp(excitationFilterAlpha, filteredGeometryExcitation, geometryExcitation);
         filteredLateralAccelRate = Mth.lerp(excitationFilterAlpha, filteredLateralAccelRate, lateralAccelRate);
-        double boundedGeometryExcitation = softLimit(filteredGeometryExcitation, 0.22);
-        double boundedLateralAccelRate = softLimit(filteredLateralAccelRate, 3.0);
+        double boundedGeometryExcitation = softLimit(filteredGeometryExcitation, 0.12);
+        double boundedLateralAccelRate = softLimit(filteredLateralAccelRate, 1.8);
 
-        double movingBlend = speedBlend(absSpeedKmh, 2.0, 12.0);
-        double rollSpeedFactor = Mth.clamp((absSpeedKmh - 15.0) / 25.0, 0.0, 1.0);
+        double movingBlend = speedBlend(absSpeedKmh, 3.0, 15.0);
+        double rollSpeedFactor = speedBlend(absSpeedKmh, 10.0, 35.0);
         double targetRollRaw = rollGain * motionScale * rollResponse * filteredLatAccel * rollSpeedFactor;
         double targetRollSoft = softLimit(targetRollRaw, rollComfort);
 
@@ -120,24 +123,28 @@ public class TrainSuspensionSystem {
         pitch.tick(targetPitch, omegaPitch, pitchZeta, deltaTimeSeconds);
         clampState(pitch, pitchHardLimit);
 
-        double targetSway = (filteredLatAccel * swayGain * motionScale * swayResponse + boundedGeometryExcitation * 0.010 * motionScale * swayResponse) * movingBlend;
+        double transitionBlend = speedBlend(absSpeedKmh, 8.0, 50.0);
+        double targetSway = (boundedLateralAccelRate * swayJerkGain + boundedGeometryExcitation * swayGeometryGain) * motionScale * swayResponse * transitionBlend;
         targetSway = softLimit(targetSway, swaySoftLimit);
         targetSway = approach(lastTargetSway, targetSway, swayRate * deltaTimeSeconds);
         lastTargetSway = targetSway;
         sway.tick(targetSway, omegaSway, swayZeta, deltaTimeSeconds);
         clampState(sway, swayHardLimitMeters);
 
-        double roughnessBlend = speedBlend(absSpeedKmh, 5.0, 80.0);
-        double targetHeave = -Math.abs(filteredLongAccel) * heaveLoadGain * motionScale * heaveResponse + boundedGeometryExcitation * heaveRoughnessGain * roughnessBlend * motionScale * heaveResponse;
+        double roughnessBlend = speedBlend(absSpeedKmh, 6.0, 90.0);
+        double targetHeave = -boundedGeometryExcitation * heaveGeometryGain * roughnessBlend * motionScale * heaveResponse;
         targetHeave = softLimit(targetHeave, heaveSoftLimit);
         targetHeave = approach(lastTargetHeave, targetHeave, heaveRate * deltaTimeSeconds);
         lastTargetHeave = targetHeave;
         heave.tick(targetHeave, omegaHeave, heaveZeta, deltaTimeSeconds);
         clampState(heave, heaveHardLimitMeters);
 
-        double huntBlend = speedBlend(absSpeedKmh, huntingStartKmh, huntingFullKmh);
+        double straightTrackBlend = 1.0 - speedBlend(Math.abs(filteredLatAccel), 0.20, 0.85);
+        double huntBlend = speedBlend(absSpeedKmh, huntingStartKmh, huntingFullKmh) * straightTrackBlend;
         double huntInput = (boundedGeometryExcitation * huntGeometryGain + boundedLateralAccelRate * huntLateralRateGain) * motionScale * huntingStrength;
-        double huntTarget = huntInput * huntBlend;
+        double huntTarget = softLimit(huntInput * huntBlend, huntHardLimit * 0.70);
+        huntTarget = approach(lastTargetHunt, huntTarget, huntRate * deltaTimeSeconds);
+        lastTargetHunt = huntTarget;
         double huntOmega = Mth.lerp((float) huntBlend, (float) omegaHuntLow, (float) omegaHuntHigh);
         double huntZeta = Mth.lerp((float) huntBlend, (float) huntZetaMin, (float) huntZetaMax);
         huntYaw.tick(huntTarget, huntOmega, huntZeta, deltaTimeSeconds);
@@ -165,6 +172,7 @@ public class TrainSuspensionSystem {
         lastTargetPitch = 0.0;
         lastTargetSway = 0.0;
         lastTargetHeave = 0.0;
+        lastTargetHunt = 0.0;
     }
 
     private static double speedBlend(double speedKmh, double speedStart, double speedEnd) {

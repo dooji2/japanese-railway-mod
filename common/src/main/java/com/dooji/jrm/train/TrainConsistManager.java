@@ -2,11 +2,14 @@ package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public class TrainConsistManager {
@@ -74,45 +77,31 @@ public class TrainConsistManager {
         }
     }
 
-    public static boolean couple(TrainEntity leading, TrainEntity trailing) {
-        if (leading == null || trailing == null || leading == trailing) {
+    public static boolean couple(TrainEntity firstTrain, TrainCouplerEnd firstEnd, TrainEntity secondTrain, TrainCouplerEnd secondEnd) {
+        if (firstTrain == null || secondTrain == null || firstTrain == secondTrain || firstEnd == null || secondEnd == null) {
             return false;
         }
 
-        TrainConsist leadConsist = getConsist(leading);
-        TrainConsist trailConsist = getConsist(trailing);
-        if (leadConsist != null && !leadConsist.isTail(leading)) {
+        TrainConsist firstConsist = getConsist(firstTrain);
+        TrainConsist secondConsist = getConsist(secondTrain);
+        if (firstConsist != null && secondConsist != null && firstConsist == secondConsist) {
             return false;
         }
 
-        if (trailConsist != null && !trailConsist.isLead(trailing)) {
+        JoinPart leftPart = orientForJoin(firstTrain, firstEnd, true);
+        JoinPart rightPart = orientForJoin(secondTrain, secondEnd, false);
+        if (leftPart == null || rightPart == null) {
             return false;
         }
 
-        if (leadConsist == null && trailConsist == null) {
-            TrainConsist consist = new TrainConsist(List.of(leading, trailing));
-            register(consist);
-            return true;
-        }
-
-        if (leadConsist != null && trailConsist == null) {
-            leadConsist.mergeTrailing(new TrainConsist(List.of(trailing)));
-            register(leadConsist);
-            return true;
-        }
-
-        if (leadConsist == null) {
-            trailConsist.mergeLeading(new TrainConsist(List.of(leading)));
-            register(trailConsist);
-            return true;
-        }
-
-        if (leadConsist == trailConsist) {
-            return false;
-        }
-
-        leadConsist.mergeTrailing(trailConsist);
+        List<TrainConsist.Entry> mergedEntries = new ArrayList<>(leftPart.entries.size() + rightPart.entries.size());
+        mergedEntries.addAll(leftPart.entries);
+        mergedEntries.addAll(rightPart.entries);
+        UUID consistId = leftPart.consistId != null ? leftPart.consistId : (rightPart.consistId != null ? rightPart.consistId : firstTrain.getConsistId());
+        TrainConsist leadConsist = TrainConsist.createConsist(consistId, mergedEntries);
+        leadConsist.restoreLead(firstConsist != null ? firstConsist.lead() : firstTrain);
         register(leadConsist);
+        snapConsist(leadConsist);
         return true;
     }
 
@@ -130,7 +119,7 @@ public class TrainConsistManager {
         return true;
     }
 
-    public static boolean registerPending(TrainEntity train, UUID leadId, int index, int totalCount) {
+    public static boolean registerPending(TrainEntity train, UUID leadId, int index, int totalCount, boolean inverted) {
         if (train == null || leadId == null) {
             return false;
         }
@@ -140,23 +129,129 @@ public class TrainConsistManager {
         for (int i = 0; i < pendingCars.size(); i++) {
             PendingCar pendingCar = pendingCars.get(i);
             if (pendingCar.train == train) {
-                pendingCars.set(i, new PendingCar(train, index, totalCount));
+                pendingCars.set(i, new PendingCar(train, index, totalCount, inverted));
                 updated = true;
                 break;
             }
         }
 
         if (!updated) {
-            pendingCars.add(new PendingCar(train, index, totalCount));
+            pendingCars.add(new PendingCar(train, index, totalCount, inverted));
         }
 
-        return rebuildPending(leadId);
+        boolean rebuilt = rebuildPending(leadId);
+        if (rebuilt) {
+            pending.remove(leadId);
+        }
+
+        return rebuilt;
+    }
+
+    public static void onTrainRemoved(TrainEntity train) {
+        if (train == null || train.level() == null) {
+            return;
+        }
+
+        TrainConsist consist = consists.remove(train.getUUID());
+        if (consist == null) {
+            return;
+        }
+
+        List<TrainConsist.Entry> entries = consist.entries();
+        int removedIndex = consist.indexOf(train);
+        for (TrainConsist.CarState car : consist.cars()) {
+            consists.remove(car.train.getUUID());
+        }
+
+        consistsById.remove(consist.consistId());
+        if (removedIndex < 0) {
+            return;
+        }
+
+        List<TrainConsist.Entry> leadingSegment = new ArrayList<>();
+        for (int i = 0; i < removedIndex; i++) {
+            TrainConsist.Entry entry = entries.get(i);
+            if (entry.train() != null && !entry.train().isRemoved()) {
+                leadingSegment.add(entry);
+            }
+        }
+
+        List<TrainConsist.Entry> trailingSegment = new ArrayList<>();
+        for (int i = removedIndex + 1; i < entries.size(); i++) {
+            TrainConsist.Entry entry = entries.get(i);
+            if (entry.train() != null && !entry.train().isRemoved()) {
+                trailingSegment.add(entry);
+            }
+        }
+
+        TrainEntity previousLead = consist.lead();
+        boolean leadInLeadingSegment = containsTrain(leadingSegment, previousLead);
+        boolean leadInTrailingSegment = containsTrain(trailingSegment, previousLead);
+
+        if (leadingSegment.size() >= 2) {
+            UUID nextId = leadInTrailingSegment && !leadInLeadingSegment ? UUID.randomUUID() : consist.consistId();
+            TrainConsist nextConsist = TrainConsist.createConsist(nextId, leadingSegment);
+            nextConsist.restoreLead(leadInLeadingSegment ? previousLead : leadingSegment.get(0).train());
+            register(nextConsist);
+            snapConsist(nextConsist);
+        } else if (leadingSegment.size() == 1) {
+            leadingSegment.get(0).train().setConsistId(null);
+        }
+
+        if (trailingSegment.size() >= 2) {
+            UUID nextId = leadInTrailingSegment ? consist.consistId() : UUID.randomUUID();
+            TrainConsist nextConsist = TrainConsist.createConsist(nextId, trailingSegment);
+            nextConsist.restoreLead(leadInTrailingSegment ? previousLead : trailingSegment.get(0).train());
+            register(nextConsist);
+            snapConsist(nextConsist);
+        } else if (trailingSegment.size() == 1) {
+            trailingSegment.get(0).train().setConsistId(null);
+        }
+    }
+
+    public static void advanceConsist(TrainConsist consist, double travelDelta) {
+        if (consist == null) {
+            return;
+        }
+
+        List<TrainConsist.CarState> cars = consist.mutableCars();
+        if (cars.isEmpty()) {
+            return;
+        }
+
+        TrainEntity lead = cars.get(0).train;
+        if (lead == null || lead.isRemoved()) {
+            return;
+        }
+
+        lead.shiftAlongRail(travelDelta);
+        for (int i = 1; i < cars.size(); i++) {
+            TrainConsist.CarState previousCar = cars.get(i - 1);
+            TrainConsist.CarState currentCar = cars.get(i);
+            if (previousCar.train == null || currentCar.train == null || previousCar.train.isRemoved() || currentCar.train.isRemoved()) {
+                return;
+            }
+
+            snapTrailingTrain(previousCar, currentCar);
+        }
     }
 
     private static void register(TrainConsist consist) {
         List<TrainEntity> trains = new ArrayList<>();
         for (TrainConsist.CarState car : consist.cars()) {
             trains.add(car.train);
+        }
+
+        Set<UUID> replacedConsistIds = new HashSet<>();
+        for (TrainEntity train : trains) {
+            TrainConsist oldConsist = consists.get(train.getUUID());
+            if (oldConsist != null && oldConsist != consist) {
+                replacedConsistIds.add(oldConsist.consistId());
+            }
+        }
+
+        for (UUID replacedConsistId : replacedConsistIds) {
+            consistsById.remove(replacedConsistId);
         }
 
         consistsById.put(consist.consistId(), consist);
@@ -210,15 +305,129 @@ public class TrainConsistManager {
             return firstPendingCar.train.getUUID().compareTo(secondPendingCar.train.getUUID());
         });
 
-        List<TrainEntity> orderedTrains = new ArrayList<>(pendingCars.size());
+        List<TrainConsist.Entry> orderedEntries = new ArrayList<>(pendingCars.size());
         for (PendingCar pendingCar : pendingCars) {
-            orderedTrains.add(pendingCar.train);
+            orderedEntries.add(new TrainConsist.Entry(pendingCar.train, pendingCar.inverted));
         }
 
-        TrainConsist consist = new TrainConsist(orderedTrains);
+        TrainEntity leadTrain = null;
+        for (PendingCar pendingCar : pendingCars) {
+            if (leadId.equals(pendingCar.train.getUUID())) {
+                leadTrain = pendingCar.train;
+                break;
+            }
+        }
+
+        TrainConsist consist = TrainConsist.createConsist(orderedEntries.isEmpty() ? null : orderedEntries.get(0).train().getConsistId(), orderedEntries);
+        consist.restoreLead(leadTrain);
         register(consist);
+        snapConsist(consist);
         return true;
     }
 
-    private record PendingCar(TrainEntity train, int index, int totalCount) {}
+    private static boolean containsTrain(List<TrainConsist.Entry> entries, TrainEntity train) {
+        if (train == null) {
+            return false;
+        }
+
+        for (TrainConsist.Entry entry : entries) {
+            if (entry.train() == train) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void snapConsist(TrainConsist consist) {
+        if (consist == null) {
+            return;
+        }
+
+        List<TrainConsist.CarState> cars = consist.mutableCars();
+        for (int i = 1; i < cars.size(); i++) {
+            snapTrailingTrain(cars.get(i - 1), cars.get(i));
+        }
+    }
+
+    private static void snapTrailingTrain(TrainConsist.CarState previousCar, TrainConsist.CarState currentCar) {
+        TrainEntity previousTrain = previousCar != null ? previousCar.train : null;
+        TrainEntity currentTrain = currentCar != null ? currentCar.train : null;
+        if (previousTrain == null || currentTrain == null || previousTrain.level() != currentTrain.level()) {
+            return;
+        }
+
+        for (int iteration = 0; iteration < 8; iteration++) {
+            Vec3 desiredCouplerPosition = previousTrain.getCouplerPosition(previousCar.consistRearEnd());
+            Vec3 currentCouplerPosition = currentTrain.getCouplerPosition(currentCar.consistFrontEnd());
+            Vec3 couplerAxis = currentTrain.getCouplerAxis(currentCar.consistFrontEnd());
+            if (couplerAxis.lengthSqr() <= 1.0e-9) {
+                break;
+            }
+
+            couplerAxis = couplerAxis.normalize();
+            double correction = desiredCouplerPosition.subtract(currentCouplerPosition).dot(couplerAxis);
+            if (Math.abs(correction) <= 1.0e-4) {
+                break;
+            }
+
+            currentTrain.shiftAlongRailProjected(correction, currentCar.consistFrontEnd(), couplerAxis);
+        }
+    }
+
+    private static JoinPart orientForJoin(TrainEntity train, TrainCouplerEnd selectedEnd, boolean selectedEndAtRear) {
+        TrainConsist consist = getConsist(train);
+        if (consist == null) {
+            boolean inverted = selectedEndAtRear ? selectedEnd == TrainCouplerEnd.FRONT : selectedEnd == TrainCouplerEnd.REAR;
+            return new JoinPart(List.of(new TrainConsist.Entry(train, inverted)), train.getConsistId());
+        }
+
+        List<TrainConsist.Entry> entries = consist.entries();
+        int index = consist.indexOf(train);
+        if (index < 0) {
+            return null;
+        }
+
+        boolean keepOrientation;
+        if (selectedEndAtRear) {
+            if (index == entries.size() - 1 && rearEnd(entries.get(entries.size() - 1)) == selectedEnd) {
+                keepOrientation = true;
+            } else if (index == 0 && frontEnd(entries.get(0)) == selectedEnd) {
+                keepOrientation = false;
+            } else {
+                return null;
+            }
+        } else {
+            if (index == 0 && frontEnd(entries.get(0)) == selectedEnd) {
+                keepOrientation = true;
+            } else if (index == entries.size() - 1 && rearEnd(entries.get(entries.size() - 1)) == selectedEnd) {
+                keepOrientation = false;
+            } else {
+                return null;
+            }
+        }
+
+        return new JoinPart(keepOrientation ? entries : reverseEntries(entries), consist.consistId());
+    }
+
+    private static List<TrainConsist.Entry> reverseEntries(List<TrainConsist.Entry> entries) {
+        List<TrainConsist.Entry> reversed = new ArrayList<>(entries.size());
+        for (int index = entries.size() - 1; index >= 0; index--) {
+            TrainConsist.Entry entry = entries.get(index);
+            reversed.add(new TrainConsist.Entry(entry.train(), !entry.inverted()));
+        }
+
+        return reversed;
+    }
+
+    private static TrainCouplerEnd frontEnd(TrainConsist.Entry entry) {
+        return entry.inverted() ? TrainCouplerEnd.REAR : TrainCouplerEnd.FRONT;
+    }
+
+    private static TrainCouplerEnd rearEnd(TrainConsist.Entry entry) {
+        return entry.inverted() ? TrainCouplerEnd.FRONT : TrainCouplerEnd.REAR;
+    }
+
+    private record PendingCar(TrainEntity train, int index, int totalCount, boolean inverted) {}
+    private record JoinPart(List<TrainConsist.Entry> entries, UUID consistId) {}
 }

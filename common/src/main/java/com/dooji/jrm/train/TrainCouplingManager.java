@@ -22,7 +22,7 @@ public class TrainCouplingManager {
             return;
         }
 
-        if (!isCouplerAvailable(train)) {
+        if (!isCouplerAvailable(train, end)) {
             player.displayClientMessage(Component.translatable("message.jrm.coupling.coupler_must_be_end"), true);
             return;
         }
@@ -52,7 +52,7 @@ public class TrainCouplingManager {
             return;
         }
 
-        if (!isCouplerAvailable(existingSelection.train)) {
+        if (!isCouplerAvailable(existingSelection.train, existingSelection.end)) {
             selectionsByPlayer.remove(playerId);
             player.displayClientMessage(Component.translatable("message.jrm.coupling.coupler_must_be_end"), true);
             return;
@@ -99,8 +99,7 @@ public class TrainCouplingManager {
             }
 
             Player player = level.getPlayerByUUID(pendingCouple.playerId);
-            OrderedCouple orderedCouple = resolveOrderByConsistRole(firstTrain, secondTrain);
-            boolean coupled = orderedCouple != null && TrainConsistManager.couple(orderedCouple.leading, orderedCouple.trailing);
+            boolean coupled = TrainConsistManager.couple(firstTrain, pendingCouple.leadingEnd, secondTrain, pendingCouple.trailingEnd);
             if (player != null) {
                 player.displayClientMessage(coupled ? Component.translatable("message.jrm.coupling.success") : Component.translatable("message.jrm.coupling.failed"), true);
             }
@@ -109,46 +108,11 @@ public class TrainCouplingManager {
         }
     }
 
-    private static boolean isCouplerAvailable(TrainEntity train) {
+    private static boolean isCouplerAvailable(TrainEntity train, TrainCouplerEnd end) {
         TrainConsist consist = TrainConsistManager.getConsist(train);
-        return consist == null || consist.isLead(train) || consist.isTail(train);
-    }
-
-    private static OrderedCouple resolveOrderByConsistRole(TrainEntity firstTrain, TrainEntity secondTrain) {
-        if (firstTrain == null || secondTrain == null || firstTrain == secondTrain) {
-            return null;
-        }
-
-        boolean firstIsTail = isTailOrSingle(firstTrain);
-        boolean firstIsLead = isLeadOrSingle(firstTrain);
-        boolean secondIsTail = isTailOrSingle(secondTrain);
-        boolean secondIsLead = isLeadOrSingle(secondTrain);
-        if (firstIsTail && secondIsLead) {
-            return new OrderedCouple(firstTrain, secondTrain);
-        }
-
-        if (secondIsTail && firstIsLead) {
-            return new OrderedCouple(secondTrain, firstTrain);
-        }
-
-        if (firstIsTail && firstIsLead && secondIsTail && secondIsLead) {
-            return new OrderedCouple(firstTrain, secondTrain);
-        }
-
-        return null;
-    }
-
-    private static boolean isTailOrSingle(TrainEntity train) {
-        TrainConsist consist = TrainConsistManager.getConsist(train);
-        return consist == null || consist.isTail(train);
-    }
-
-    private static boolean isLeadOrSingle(TrainEntity train) {
-        TrainConsist consist = TrainConsistManager.getConsist(train);
-        return consist == null || consist.isLead(train);
+        return consist == null || consist.isCouplerAvailable(train, end);
     }
 
     private record PendingSelection(TrainEntity train, TrainCouplerEnd end) {}
     private record PendingCouple(UUID playerId, TrainEntity leading, TrainCouplerEnd leadingEnd, TrainEntity trailing, TrainCouplerEnd trailingEnd) {}
-    private record OrderedCouple(TrainEntity leading, TrainEntity trailing) {}
 }

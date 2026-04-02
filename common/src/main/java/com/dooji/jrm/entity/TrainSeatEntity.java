@@ -346,7 +346,7 @@ public class TrainSeatEntity extends Entity {
         lerpZ = z;
         lerpYRot = yRot;
         lerpXRot = xRot;
-        lerpSteps = Math.max(steps, 2);
+        lerpSteps = 1;
     }
 
     private void runLerp() {

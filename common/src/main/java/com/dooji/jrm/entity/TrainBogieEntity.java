@@ -75,6 +75,12 @@ public class TrainBogieEntity extends Entity {
     private long clientRailStartPacked = Long.MIN_VALUE;
     private long clientRailEndPacked = Long.MIN_VALUE;
     private RailTrace clientRailTrace;
+    private boolean clientRailPoseInitialized;
+    private boolean clientRailPoseDirty = true;
+    private long lastClientRailSyncGameTime = Long.MIN_VALUE;
+    private long lastQueuedSyncRailStart = Long.MIN_VALUE;
+    private long lastQueuedSyncRailEnd = Long.MIN_VALUE;
+    private Vec3 lastQueuedSyncPosition;
 
     public TrainBogieEntity(EntityType<? extends TrainBogieEntity> type, Level level) {
         super(type, level);
@@ -169,13 +175,10 @@ public class TrainBogieEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            RailGeometry.RailSample sample = sampleClientSyncedRail();
-            if (sample != null) {
-                Vec3 position = sample.position();
-                setPos(position.x, position.y, position.z);
-                applyClientPoseFromSyncedRail(sample);
-                clearClientLerp(position);
-                return;
+            if (!clientRailPoseInitialized || clientRailPoseDirty) {
+                if (queueClientRailPose()) {
+                    clientRailPoseDirty = false;
+                }
             }
 
             runLerpOncePerGameTime();
@@ -261,6 +264,10 @@ public class TrainBogieEntity extends Entity {
     }
 
     public void setAnchor(RailAnchor railAnchor) {
+        setAnchor(railAnchor, 1.0);
+    }
+
+    public void setAnchor(RailAnchor railAnchor, double travelDirection) {
         this.railAnchor = railAnchor;
         if (railAnchor != null) {
             railSegment = railAnchor.railSegment();
@@ -270,7 +277,7 @@ public class TrainBogieEntity extends Entity {
 
         railTrace = null;
         railDirection = 1.0;
-        railTravelDirection = 1.0;
+        railTravelDirection = travelDirection < 0.0 ? -1.0 : 1.0;
         cursor = railAnchor == null ? null : new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
         updateFromAnchor();
     }
@@ -283,7 +290,15 @@ public class TrainBogieEntity extends Entity {
         return lastTangent;
     }
 
+    public double getRailMotionDirection() {
+        return railDirection;
+    }
+
     public void setRail(RailSegment railSegment, double distance) {
+        setRail(railSegment, distance, 1.0);
+    }
+
+    public void setRail(RailSegment railSegment, double distance, double travelDirection) {
         if (railSegment == null) {
             return;
         }
@@ -291,7 +306,7 @@ public class TrainBogieEntity extends Entity {
         this.railSegment = railSegment;
         railTrace = null;
         railDirection = 1.0;
-        railTravelDirection = 1.0;
+        railTravelDirection = travelDirection < 0.0 ? -1.0 : 1.0;
         railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distance);
         cursor = new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
         updateFromAnchor();
@@ -351,7 +366,7 @@ public class TrainBogieEntity extends Entity {
             return null;
         }
 
-        List<TrainEntity> candidates = this.level().getEntitiesOfClass(TrainEntity.class, getBoundingBox().inflate(8.0));
+        List<TrainEntity> candidates = this.level().getEntitiesOfClass(TrainEntity.class, getBoundingBox().inflate(96.0));
         if (trainId != null) {
             for (TrainEntity train : candidates) {
                 if (trainId.equals(train.getUUID())) {
@@ -466,7 +481,25 @@ public class TrainBogieEntity extends Entity {
         lerpZ = z;
         lerpYRot = yRot;
         lerpXRot = xRot;
-        lerpSteps = Math.max(steps, 2);
+        lerpSteps = 1;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (level() == null || !level().isClientSide) {
+            return;
+        }
+
+        if (key == syncRailStart
+                || key == syncRailEnd
+                || key == syncRailDistance
+                || key == syncRailDirection
+                || key == syncTanX
+                || key == syncTanY
+                || key == syncTanZ) {
+            clientRailPoseDirty = true;
+        }
     }
 
     public void runLerpOncePerGameTime() {
@@ -484,6 +517,28 @@ public class TrainBogieEntity extends Entity {
     }
 
     private void runLerp() {
+        if (level().isClientSide) {
+            RailGeometry.RailSample sample = sampleClientSyncedRail();
+            if (sample != null) {
+                Vec3 targetPosition = sample.position();
+                float nextYaw = getYRot();
+                float nextPitch = getXRot();
+                ClientPose targetPose = clientPoseFromSyncedRail(sample);
+                if (targetPose.valid()) {
+                    nextYaw = targetPose.yaw();
+                    nextPitch = targetPose.pitch();
+                }
+
+                setPos(targetPosition.x, targetPosition.y, targetPosition.z);
+                setYRot(nextYaw);
+                setXRot(nextPitch);
+                lerpX = targetPosition.x;
+                lerpY = targetPosition.y;
+                lerpZ = targetPosition.z;
+                return;
+            }
+        }
+
         if (lerpSteps > 0) {
             double factor = 1.0 / lerpSteps;
             double nextXPosition = getX() + (lerpX - getX()) * factor;
@@ -607,18 +662,56 @@ public class TrainBogieEntity extends Entity {
         return new RailGeometry.RailSample(sample.position(), tangent);
     }
 
-    private void applyClientPoseFromSyncedRail(RailGeometry.RailSample sample) {
-        if (!level().isClientSide) {
-            return;
+    private boolean queueClientRailPose() {
+        RailGeometry.RailSample sample = sampleClientSyncedRail();
+        if (sample == null) {
+            return false;
         }
 
         ClientPose targetPose = clientPoseFromSyncedRail(sample);
         if (!targetPose.valid()) {
-            return;
+            return false;
         }
 
-        setYRot(targetPose.yaw());
-        setXRot(targetPose.pitch());
+        Vec3 targetPosition = sample.position();
+        long gameTime = level().getGameTime();
+        long currentSyncRailStart = entityData.get(syncRailStart);
+        long currentSyncRailEnd = entityData.get(syncRailEnd);
+        boolean syncSegmentChanged = currentSyncRailStart != lastQueuedSyncRailStart || currentSyncRailEnd != lastQueuedSyncRailEnd;
+        boolean largeTargetJump = lastQueuedSyncPosition != null && lastQueuedSyncPosition.distanceTo(targetPosition) > 1.5;
+
+        if (!clientRailPoseInitialized || syncSegmentChanged || largeTargetJump) {
+            setPos(targetPosition.x, targetPosition.y, targetPosition.z);
+            setYRot(targetPose.yaw());
+            setXRot(targetPose.pitch());
+            clearClientLerp(targetPosition);
+            clientRailPoseInitialized = true;
+            lastClientRailSyncGameTime = gameTime;
+            lastQueuedSyncRailStart = currentSyncRailStart;
+            lastQueuedSyncRailEnd = currentSyncRailEnd;
+            lastQueuedSyncPosition = targetPosition;
+            return true;
+        }
+
+        int syncGap = lastClientRailSyncGameTime == Long.MIN_VALUE ? 1 : Mth.clamp((int) (gameTime - lastClientRailSyncGameTime), 1, 20);
+        int rotationSteps = Mth.clamp(syncGap, 1, 2);
+        if (lerpSteps <= 0) {
+            lerpX = getX();
+            lerpY = getY();
+            lerpZ = getZ();
+        }
+
+        lerpX = targetPosition.x;
+        lerpY = targetPosition.y;
+        lerpZ = targetPosition.z;
+        lerpYRot = targetPose.yaw();
+        lerpXRot = targetPose.pitch();
+        lerpSteps = Math.max(lerpSteps, rotationSteps);
+        lastClientRailSyncGameTime = gameTime;
+        lastQueuedSyncRailStart = currentSyncRailStart;
+        lastQueuedSyncRailEnd = currentSyncRailEnd;
+        lastQueuedSyncPosition = targetPosition;
+        return true;
     }
 
     private void clearClientLerp(Vec3 position) {

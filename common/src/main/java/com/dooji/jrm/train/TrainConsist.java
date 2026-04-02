@@ -49,8 +49,9 @@ public class TrainConsist {
         private BrakeCylinderState.Mode brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
         private boolean compressorActive;
         private PneumaticReservoir brakeCylinder;
+        private boolean inverted;
 
-        public CarState(TrainEntity train, TrainDefinition trainDefinition) {
+        public CarState(TrainEntity train, TrainDefinition trainDefinition, boolean inverted) {
             this.train = train;
             this.trainDefinition = trainDefinition;
             this.lengthMeters = trainDefinition.carLengthMeters();
@@ -71,6 +72,7 @@ public class TrainConsist {
             this.brakeCylinderKpa = Math.max(0.0, train.getBrakeCylinderKpa());
             this.brakeCylinder = new PneumaticReservoir(this.bcVolumeM3, this.brakeCylinderKpa);
             this.compressorActive = train.isCompressorActive();
+            this.inverted = inverted;
         }
 
         public double weightTons() {
@@ -113,6 +115,18 @@ public class TrainConsist {
             return linePowered;
         }
 
+        public boolean inverted() {
+            return inverted;
+        }
+
+        public TrainCouplerEnd consistFrontEnd() {
+            return inverted ? TrainCouplerEnd.REAR : TrainCouplerEnd.FRONT;
+        }
+
+        public TrainCouplerEnd consistRearEnd() {
+            return inverted ? TrainCouplerEnd.FRONT : TrainCouplerEnd.REAR;
+        }
+
         void setTractionCurrentA(double currentA) {
             tractionCurrentA = Math.max(0.0, currentA);
         }
@@ -134,21 +148,42 @@ public class TrainConsist {
     private double lastTractiveForceN;
     private PneumaticReservoir mainReservoir;
     private boolean compressorActive;
+    private TrainEntity controlLead;
+
+    private TrainConsist(UUID consistId) {
+        this.consistId = consistId != null ? consistId : UUID.randomUUID();
+        this.cars = new ArrayList<>();
+    }
 
     public TrainConsist(List<TrainEntity> orderedCars) {
-        this(orderedCars.isEmpty() ? UUID.randomUUID() : orderedCars.get(0).getConsistId(), orderedCars);
+        this(orderedCars.isEmpty() ? null : orderedCars.get(0).getConsistId(), orderedCars);
     }
 
     public TrainConsist(UUID consistId, List<TrainEntity> orderedCars) {
-        this.consistId = consistId;
-        this.cars = new ArrayList<>();
+        this(consistId);
         for (TrainEntity train : orderedCars) {
             TrainDefinition trainDefinition = train.getDefinition();
-            cars.add(new CarState(train, trainDefinition));
+            cars.add(new CarState(train, trainDefinition, false));
         }
+
+        controlLead = cars.isEmpty() ? null : cars.get(0).train;
 
         rebuildGeometry();
         initReservoirs();
+    }
+
+    public static TrainConsist createConsist(UUID consistId, List<Entry> orderedEntries) {
+        TrainConsist consist = new TrainConsist(consistId);
+        for (Entry entry : orderedEntries) {
+            TrainEntity train = entry.train();
+            TrainDefinition trainDefinition = train.getDefinition();
+            consist.cars.add(new CarState(train, trainDefinition, entry.inverted()));
+        }
+
+        consist.controlLead = consist.cars.isEmpty() ? null : consist.cars.get(0).train;
+        consist.rebuildGeometry();
+        consist.initReservoirs();
+        return consist;
     }
 
     public UUID consistId() {
@@ -157,6 +192,15 @@ public class TrainConsist {
 
     public List<CarState> cars() {
         return List.copyOf(cars);
+    }
+
+    public List<Entry> entries() {
+        List<Entry> entries = new ArrayList<>(cars.size());
+        for (CarState car : cars) {
+            entries.add(new Entry(car.train, car.inverted()));
+        }
+
+        return List.copyOf(entries);
     }
 
     List<CarState> mutableCars() {
@@ -212,7 +256,7 @@ public class TrainConsist {
     }
 
     public boolean isLead(TrainEntity train) {
-        return !cars.isEmpty() && cars.get(0).train == train;
+        return train != null && train == controlLead;
     }
 
     public boolean isTail(TrainEntity train) {
@@ -220,23 +264,19 @@ public class TrainConsist {
     }
 
     public TrainEntity lead() {
-        return cars.isEmpty() ? null : cars.get(0).train;
+        return controlLead;
     }
 
-    public void mergeTrailing(TrainConsist trailing) {
-        for (CarState car : trailing.cars) {
-            cars.add(car);
+    public boolean isCouplerAvailable(TrainEntity train, TrainCouplerEnd end) {
+        if (train == null || end == null || cars.isEmpty()) {
+            return false;
         }
 
-        rebuildGeometry();
-    }
+        if (cars.get(0).train == train && cars.get(0).consistFrontEnd() == end) {
+            return true;
+        }
 
-    public void mergeLeading(TrainConsist leading) {
-        List<CarState> merged = new ArrayList<>(leading.cars);
-        merged.addAll(cars);
-        cars.clear();
-        cars.addAll(merged);
-        rebuildGeometry();
+        return cars.get(cars.size() - 1).train == train && cars.get(cars.size() - 1).consistRearEnd() == end;
     }
 
     public int indexOf(TrainEntity train) {
@@ -266,18 +306,26 @@ public class TrainConsist {
             }
         }
 
-        if (index <= 0) {
-            return index == 0;
+        if (index < 0) {
+            return false;
         }
 
-        List<CarState> reordered = new ArrayList<>(cars.size());
-        reordered.addAll(cars.subList(index, cars.size()));
-        reordered.addAll(cars.subList(0, index));
-        cars.clear();
-        cars.addAll(reordered);
-        rebuildGeometry();
-        brakePipe = null;
+        if (index == 0) {
+            controlLead = train;
+            return true;
+        }
+        if (index != cars.size() - 1) {
+            return false;
+        }
+
+        controlLead = train;
         return true;
+    }
+
+    void restoreLead(TrainEntity train) {
+        if (train != null && indexOf(train) >= 0) {
+            controlLead = train;
+        }
     }
 
     public void updatePhysics(TrainEntity lead, int notch, double deltaTimeSeconds) {
@@ -553,4 +601,6 @@ public class TrainConsist {
         double unbalancedAtStop = tractiveForceN - gradeForceN;
         return Math.abs(unbalancedAtStop) <= maxHoldForce;
     }
+
+    public record Entry(TrainEntity train, boolean inverted) {}
 }
