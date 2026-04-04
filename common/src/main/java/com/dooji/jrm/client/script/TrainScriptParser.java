@@ -394,7 +394,17 @@ public class TrainScriptParser {
                     return new CallExpr(name, args);
                 }
 
-                return new VariableExpr(name);
+                List<String> path = new ArrayList<>();
+                path.add(name);
+                while (match(TokenType.DOT)) {
+                    path.add(expect(TokenType.IDENT).text());
+                }
+
+                if (path.size() == 1) {
+                    return new VariableExpr(name);
+                }
+
+                return new PropertyExpr(List.copyOf(path));
             }
 
             if (match(TokenType.LPAREN)) {
@@ -459,6 +469,19 @@ public class TrainScriptParser {
         @Override
         public double evaluate(ScriptExecution exec) {
             return exec.getVar(name);
+        }
+    }
+
+    private static class PropertyExpr implements ScriptExpression {
+        private final List<String> path;
+
+        private PropertyExpr(List<String> path) {
+            this.path = path;
+        }
+
+        @Override
+        public double evaluate(ScriptExecution exec) {
+            return exec.getProperty(path);
         }
     }
 

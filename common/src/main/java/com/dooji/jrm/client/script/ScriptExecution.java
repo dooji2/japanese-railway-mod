@@ -31,9 +31,11 @@ public class ScriptExecution {
     private final Set<String> hiddenPartsView = Collections.unmodifiableSet(hiddenParts);
     private final Map<String, List<String>> patternCache = new HashMap<>();
     private final ObjModel model;
+    private final TrainEntity train;
     private String activeScriptId = "script";
 
     ScriptExecution(TrainEntity train, ObjModel model, float partialTicks) {
+        this.train = train;
         this.model = model;
         initVars(train, partialTicks);
     }
@@ -62,6 +64,22 @@ public class ScriptExecution {
 
     public double getVar(String name) {
         return vars.getOrDefault(name, 0.0);
+    }
+
+    public double getProperty(List<String> path) {
+        if (path == null || path.isEmpty()) {
+            return 0.0;
+        }
+
+        if (path.size() == 1) {
+            return getVar(path.get(0));
+        }
+
+        if (!"train".equals(path.get(0)) || path.size() != 2) {
+            return 0.0;
+        }
+
+        return getTrainProperty(path.get(1));
     }
 
     public void setVar(String name, double value) {
@@ -307,6 +325,51 @@ public class ScriptExecution {
         vars.put("movement_distance", renderMovementDistance);
     }
 
+    private double getTrainProperty(String name) {
+        if (train == null || train.level() == null) {
+            return 0.0;
+        }
+
+        return switch (name) {
+            case "speed_kmh" -> train.getSpeed() * 72.0;
+            case "time_sec" -> getVar("time_sec");
+            case "distance" -> getVar("distance");
+            case "position_x" -> train.getX();
+            case "position_y" -> train.getY();
+            case "position_z" -> train.getZ();
+            case "yaw_deg" -> train.getYRot();
+            case "reverser" -> train.getReverser();
+            case "throttle_notch", "notch" -> train.getThrottleNotch();
+            case "max_notch" -> train.getMaxNotchForSounds();
+            case "max_brake_notch" -> train.getMaxBrakeNotch();
+            case "emergency_brake_notch" -> train.getEmergencyBrakeNotch();
+            case "current_speed_limit", "speed_limit" -> train.getCurrentSpeedLimit();
+            case "ats_state" -> train.getAtsState();
+            case "ats_p_pattern_target_speed_kmh" -> train.getAtsPPatternTargetSpeedKmh();
+            case "ats_p_pattern_distance_m" -> train.getAtsPPatternDistanceM();
+            case "ats_p_service_pattern_speed_kmh" -> train.getAtsPServicePatternSpeedKmh();
+            case "ats_p_emergency_pattern_speed_kmh" -> train.getAtsPEmergencyPatternSpeedKmh();
+            case "ats_p_pattern_source" -> train.getAtsPPatternSource();
+            case "ats_p_service_active" -> scriptBool(train.isAtsPServiceBrakeActive());
+            case "ats_p_emergency_active" -> scriptBool(train.isAtsPEmergencyActive());
+            case "ats_acknowledge_remaining_sec" -> train.getAtsAcknowledgeRemainingSec();
+            case "brake_cylinder_kpa" -> train.getBrakeCylinderKpa();
+            case "main_reservoir_kpa" -> train.getMainReservoirKpa();
+            case "brake_pipe_kpa" -> train.getBrakePipeKpa();
+            case "brake_pipe_ref_kpa" -> train.getBrakePipeRefKpa();
+            case "line_current_a" -> train.getLineCurrentA();
+            case "brake_cylinder_mode" -> train.getBrakeCylinderMode().ordinal();
+            case "compressor_active" -> scriptBool(train.isCompressorActive());
+            case "line_powered" -> scriptBool(train.isLinePowered());
+            case "door_left" -> getVar("door_left");
+            case "door_right" -> getVar("door_right");
+            case "door_left_target" -> scriptBool(train.isDoorLeftTargetOpen());
+            case "door_right_target" -> scriptBool(train.isDoorRightTargetOpen());
+            case "pantograph_raised" -> scriptBool(train.isPantographRaised());
+            default -> 0.0;
+        };
+    }
+
     private void logInternal(String message) {
         if (message == null) {
             return;
@@ -318,6 +381,10 @@ public class ScriptExecution {
     private static float smoothstep(float value) {
         float clamped = Mth.clamp(value, 0.0f, 1.0f);
         return clamped * clamped * (3.0f - 2.0f * clamped);
+    }
+
+    private static double scriptBool(boolean value) {
+        return value ? 1.0 : 0.0;
     }
 
     private static class ScriptState {
