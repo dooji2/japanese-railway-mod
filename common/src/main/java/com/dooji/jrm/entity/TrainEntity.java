@@ -373,7 +373,7 @@ public class TrainEntity extends Entity {
             }
         } else {
             updateSpeedLimitAndAts(front);
-            updateSpeed();
+            TrainMotionSystem.updateSpeed(this);
         }
 
         tickDoors();
@@ -390,9 +390,9 @@ public class TrainEntity extends Entity {
             if (consist.isLead(this)) {
                 TrainConsistManager.advanceConsist(consist, travelDelta);
                 for (TrainConsist.CarState car : consist.cars()) {
-                    if (car.train.hasBlockedBogies()) {
+                    if (car.train().hasBlockedBogies()) {
                         for (TrainConsist.CarState blockedCar : consist.cars()) {
-                            blockedCar.train.resetMotionState();
+                            blockedCar.train().resetMotionState();
                         }
 
                         break;
@@ -1992,6 +1992,28 @@ public class TrainEntity extends Entity {
         shiftAlongRail(chosenDelta);
     }
 
+    public int driveSignTowardPoint(TrainCouplerEnd couplerEnd, Vec3 targetPoint) {
+        if (couplerEnd == null || targetPoint == null) {
+            return 0;
+        }
+
+        Vec3 couplerPosition = getCouplerPosition(couplerEnd);
+        Vec3 toTarget = targetPoint.subtract(couplerPosition);
+        if (toTarget.lengthSqr() <= 1.0e-9) {
+            return 0;
+        }
+
+        Vec3 axis = toTarget.normalize();
+        double sampleStep = 0.25;
+        double plusProjection = projectedShiftAfter(sampleStep, couplerEnd, axis);
+        double minusProjection = projectedShiftAfter(-sampleStep, couplerEnd, axis);
+        if (Math.abs(plusProjection) <= 1.0e-9 && Math.abs(minusProjection) <= 1.0e-9) {
+            return 0;
+        }
+
+        return plusProjection >= minusProjection ? 1 : -1;
+    }
+
     private double projectedShiftAfter(double distanceDelta, TrainCouplerEnd couplerEnd, Vec3 axis) {
         CouplerPose shiftedCoupler = sampleCouplerAfterShift(distanceDelta, couplerEnd);
         if (shiftedCoupler == null) {
@@ -2207,10 +2229,6 @@ public class TrainEntity extends Entity {
 
         RailSegment railSegment = railAnchor.railSegment();
         return RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-    }
-
-    private void updateSpeed() {
-        TrainMotionSystem.updateSpeed(this);
     }
 
     public void updateSpeedSettings() {

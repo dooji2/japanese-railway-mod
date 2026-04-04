@@ -1025,7 +1025,7 @@ public class TrainRegistry {
                 new TrainMotorTable(motorP1, motorP2, motorB1, motorB2), parseAccelCurves(DEFAULT_ACCEL_CURVES_DATA),
                 null, defaultDoors(),
                 defaultSeats(), List.of(), List.of(), 19.5,
-                carMassKg, 9.75, -9.75, brakeForcePerKpaN,
+                carMassKg, 10.02, -10.02, brakeForcePerKpaN,
                 1.0, maxBrakeForcePerCarN, BrakeSystemType.EP_STRAIGHT_AIR, 0.032,
                 0.3, 7.0e-5, 1.0e-4, 2.0e-4,
                 0.72, 120.0, 300.0, 4.0,

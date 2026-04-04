@@ -11,6 +11,7 @@ import com.dooji.jrm.train.simulation.TrainPhysics;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,24 +19,24 @@ public class TrainConsist {
     private static final double compressorRateKpaPerSec = 5.0;
     private static final double stopHoldSpeedMs = 0.15;
 
-    public static class CarState {
-        public final TrainEntity train;
-        public final TrainDefinition trainDefinition;
-        public final double lengthMeters;
-        public final double massKg;
-        public final double brakeForcePerKpaN;
-        public final double brakeEfficiency;
-        public final double maxBrakeForceN;
-        public final TrainBrakeCylinderConfig brakeCylinderConfig;
-        public final TrainPressureConfig pressureConfig;
-        public final double bcVolumeM3;
-        public final double applyPortAreaM2;
-        public final double releasePortAreaM2;
-        public final double emergencyPortAreaM2;
-        public final double dischargeCoeff;
-        public final double emergencyBpDropRateKpaPerS;
-        public final double emergencyBpAbsoluteKpa;
-        public final double lapDeadbandKpa;
+    public static final class CarState {
+        private final TrainEntity train;
+        private final TrainDefinition trainDefinition;
+        private final double lengthMeters;
+        private final double massKg;
+        private final double brakeForcePerKpaN;
+        private final double brakeEfficiency;
+        private final double maxBrakeForceN;
+        private final TrainBrakeCylinderConfig brakeCylinderConfig;
+        private final TrainPressureConfig pressureConfig;
+        private final double bcVolumeM3;
+        private final double applyPortAreaM2;
+        private final double releasePortAreaM2;
+        private final double emergencyPortAreaM2;
+        private final double dischargeCoeff;
+        private final double emergencyBpDropRateKpaPerS;
+        private final double emergencyBpAbsoluteKpa;
+        private final double lapDeadbandKpa;
         private double brakeCylinderKpa;
         private double brakePipeKpa;
         private double brakePipeRefKpa;
@@ -73,6 +74,18 @@ public class TrainConsist {
             this.brakeCylinder = new PneumaticReservoir(this.bcVolumeM3, this.brakeCylinderKpa);
             this.compressorActive = train.isCompressorActive();
             this.inverted = inverted;
+        }
+
+        public TrainEntity train() {
+            return train;
+        }
+
+        public TrainDefinition trainDefinition() {
+            return trainDefinition;
+        }
+
+        public double massKg() {
+            return massKg;
         }
 
         public double weightTons() {
@@ -318,14 +331,26 @@ public class TrainConsist {
             return false;
         }
 
+        reverseOrder();
         controlLead = train;
         return true;
     }
 
     void restoreLead(TrainEntity train) {
-        if (train != null && indexOf(train) >= 0) {
-            controlLead = train;
+        if (train == null) {
+            return;
         }
+
+        int index = indexOf(train);
+        if (index < 0) {
+            return;
+        }
+
+        if (index == cars.size() - 1) {
+            reverseOrder();
+        }
+
+        controlLead = train;
     }
 
     public void updatePhysics(TrainEntity lead, int notch, double deltaTimeSeconds) {
@@ -411,6 +436,15 @@ public class TrainConsist {
             car.sampleDistanceMeters = offset + half;
             offset += car.lengthMeters;
         }
+    }
+
+    private void reverseOrder() {
+        Collections.reverse(cars);
+        for (CarState car : cars) {
+            car.inverted = !car.inverted;
+        }
+
+        rebuildGeometry();
     }
 
     private void initReservoirs() {

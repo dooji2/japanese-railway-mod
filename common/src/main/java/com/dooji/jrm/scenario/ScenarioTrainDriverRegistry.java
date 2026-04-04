@@ -89,9 +89,8 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putDouble("SearchX", driverState.runtime().searchCenter().x);
                 runtimeTag.putDouble("SearchY", driverState.runtime().searchCenter().y);
                 runtimeTag.putDouble("SearchZ", driverState.runtime().searchCenter().z);
-                runtimeTag.putInt("NextStopIndex", driverState.runtime().nextStopIndex());
+                runtimeTag.putInt("GlobalTargetIndex", driverState.runtime().globalTargetIndex());
                 runtimeTag.putLong("DwellTicksRemaining", driverState.runtime().dwellTicksRemaining());
-                runtimeTag.putBoolean("CompletedLoop", driverState.runtime().completedLoop());
                 stateTag.put("Runtime", runtimeTag);
             }
 
@@ -136,9 +135,8 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.getUUID("LeadTrainId"),
                 runtimeTag.getBoolean("UseRearAnchor"),
                 new Vec3(runtimeTag.getDouble("SearchX"), runtimeTag.getDouble("SearchY"), runtimeTag.getDouble("SearchZ")),
-                Math.max(0, runtimeTag.getInt("NextStopIndex")),
-                Math.max(0L, runtimeTag.getLong("DwellTicksRemaining")),
-                runtimeTag.getBoolean("CompletedLoop")
+                Math.max(0, runtimeTag.getInt("GlobalTargetIndex")),
+                Math.max(0L, runtimeTag.getLong("DwellTicksRemaining"))
         );
     }
 
@@ -156,5 +154,5 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
     }
 
-    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int nextStopIndex, long dwellTicksRemaining, boolean completedLoop) {}
+    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining) {}
 }

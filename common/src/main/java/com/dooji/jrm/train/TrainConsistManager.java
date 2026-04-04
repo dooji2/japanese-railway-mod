@@ -71,7 +71,7 @@ public class TrainConsistManager {
         Iterator<Map.Entry<UUID, List<PendingCar>>> pendingEntryIterator = pending.entrySet().iterator();
         while (pendingEntryIterator.hasNext()) {
             Map.Entry<UUID, List<PendingCar>> entry = pendingEntryIterator.next();
-            entry.getValue().removeIf(car -> car.train == null || car.train.level() != level || car.train.isRemoved());
+            entry.getValue().removeIf(car -> car.train() == null || car.train().level() != level || car.train().isRemoved());
             if (entry.getValue().isEmpty()) {
                 pendingEntryIterator.remove();
             }
@@ -161,7 +161,7 @@ public class TrainConsistManager {
         List<TrainConsist.Entry> entries = consist.entries();
         int removedIndex = consist.indexOf(train);
         for (TrainConsist.CarState car : consist.cars()) {
-            consists.remove(car.train.getUUID());
+            consists.remove(car.train().getUUID());
         }
 
         consistsById.remove(consist.consistId());
@@ -220,7 +220,7 @@ public class TrainConsistManager {
             return;
         }
 
-        TrainEntity lead = cars.get(0).train;
+        TrainEntity lead = consist.lead();
         if (lead == null || lead.isRemoved()) {
             return;
         }
@@ -229,7 +229,7 @@ public class TrainConsistManager {
         for (int i = 1; i < cars.size(); i++) {
             TrainConsist.CarState previousCar = cars.get(i - 1);
             TrainConsist.CarState currentCar = cars.get(i);
-            if (previousCar.train == null || currentCar.train == null || previousCar.train.isRemoved() || currentCar.train.isRemoved()) {
+            if (previousCar.train() == null || currentCar.train() == null || previousCar.train().isRemoved() || currentCar.train().isRemoved()) {
                 return;
             }
 
@@ -240,7 +240,7 @@ public class TrainConsistManager {
     private static void register(TrainConsist consist) {
         List<TrainEntity> trains = new ArrayList<>();
         for (TrainConsist.CarState car : consist.cars()) {
-            trains.add(car.train);
+            trains.add(car.train());
         }
 
         Set<UUID> replacedConsistIds = new HashSet<>();
@@ -352,8 +352,8 @@ public class TrainConsistManager {
     }
 
     private static void snapTrailingTrain(TrainConsist.CarState previousCar, TrainConsist.CarState currentCar) {
-        TrainEntity previousTrain = previousCar != null ? previousCar.train : null;
-        TrainEntity currentTrain = currentCar != null ? currentCar.train : null;
+        TrainEntity previousTrain = previousCar != null ? previousCar.train() : null;
+        TrainEntity currentTrain = currentCar != null ? currentCar.train() : null;
         if (previousTrain == null || currentTrain == null || previousTrain.level() != currentTrain.level()) {
             return;
         }

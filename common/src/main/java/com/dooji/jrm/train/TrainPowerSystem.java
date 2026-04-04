@@ -23,9 +23,9 @@ public final class TrainPowerSystem {
 
         double availableSourceCurrentA = 0.0;
         for (TrainConsist.CarState car : consist.mutableCars()) {
-            boolean collecting = hasPantographContact(car.train, car.trainDefinition);
+            boolean collecting = hasPantographContact(car.train(), car.trainDefinition());
             if (collecting) {
-                availableSourceCurrentA += Math.max(0.0, car.trainDefinition.collectorCurrentLimitA());
+                availableSourceCurrentA += Math.max(0.0, car.trainDefinition().collectorCurrentLimitA());
             }
         }
 
@@ -36,7 +36,7 @@ public final class TrainPowerSystem {
         for (int carIndex = 0; carIndex < consist.mutableCars().size(); carIndex++) {
             TrainConsist.CarState car = consist.mutableCars().get(carIndex);
             car.setLinePowered(linePowered);
-            double targetCurrentA = linePowered ? commandedCurrentTargetA(car.trainDefinition, notch, lead.getReverser(), car.massKg, car.massKg) : 0.0;
+            double targetCurrentA = linePowered ? commandedCurrentTargetA(car.trainDefinition(), notch, lead.getReverser(), car.massKg(), car.massKg()) : 0.0;
             commandedTargetsA[carIndex] = targetCurrentA;
             totalCommandedCurrentA += targetCurrentA;
         }
@@ -45,7 +45,7 @@ public final class TrainPowerSystem {
         for (int carIndex = 0; carIndex < consist.mutableCars().size(); carIndex++) {
             TrainConsist.CarState car = consist.mutableCars().get(carIndex);
             double suppliedTargetA = commandedTargetsA[carIndex] * scale;
-            car.setTractionCurrentA(rampCurrentA(car.trainDefinition, car.tractionCurrentA(), suppliedTargetA, deltaTimeSeconds));
+            car.setTractionCurrentA(rampCurrentA(car.trainDefinition(), car.tractionCurrentA(), suppliedTargetA, deltaTimeSeconds));
         }
     }
 

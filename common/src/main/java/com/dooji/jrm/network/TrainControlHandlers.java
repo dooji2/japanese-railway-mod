@@ -185,8 +185,8 @@ public class TrainControlHandlers {
         }
 
         for (TrainConsist.CarState car : consist.cars()) {
-            if (car.trainDefinition.hasPantograph()) {
-                return car.train;
+            if (car.trainDefinition().hasPantograph()) {
+                return car.train();
             }
         }
 
