@@ -47,20 +47,28 @@ public final class RailQuery {
         }
 
         Vec3 rayDirection = direction.normalize();
+        double searchPadding = Math.max(96.0, hitRadius + maxSegmentSpan);
         Vec3 rayEnd = origin.add(rayDirection.scale(maxDistance));
-
-        AABB aabb = new AABB(origin, rayEnd).inflate(hitRadius + maxSegmentSpan);
+        AABB aabb = new AABB(origin, rayEnd).inflate(searchPadding);
         int minX = Mth.floor(aabb.minX);
         int maxX = Mth.ceil(aabb.maxX);
         int minY = Mth.floor(aabb.minY);
         int maxY = Mth.ceil(aabb.maxY);
         int minZ = Mth.floor(aabb.minZ);
         int maxZ = Mth.ceil(aabb.maxZ);
-
         List<RailSegment> railSegments = collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ);
+        return raycast(railSegments, origin, rayDirection, maxDistance, hitRadius);
+    }
+
+    public static RailHit raycast(Iterable<RailSegment> railSegments, Vec3 origin, Vec3 direction, double maxDistance, double hitRadius) {
+        if (direction.lengthSqr() < 1.0e-9) {
+            return null;
+        }
 
         RailHit bestHit = null;
+        Vec3 rayDirection = direction.normalize();
         double bestRayDistance = maxDistance + 1.0;
+        double bestDistanceSquared = Double.MAX_VALUE;
         double hitRadiusSquared = hitRadius * hitRadius;
 
         for (RailSegment railSegment : railSegments) {
@@ -100,7 +108,7 @@ public final class RailQuery {
                     segmentAlpha = Mth.clamp(origin.subtract(segmentStart).dot(segmentVector) / segmentLengthSquared, 0.0, 1.0);
                 }
 
-                if (rayDistance > maxDistance || rayDistance >= bestRayDistance) {
+                if (rayDistance > maxDistance) {
                     continue;
                 }
 
@@ -112,11 +120,20 @@ public final class RailQuery {
                     continue;
                 }
 
+                if (rayDistance > bestRayDistance + 1.0e-9) {
+                    continue;
+                }
+
+                if (Math.abs(rayDistance - bestRayDistance) <= 1.0e-9 && distanceSquared >= bestDistanceSquared) {
+                    continue;
+                }
+
                 double segmentLength = Math.sqrt(segmentLengthSquared);
                 double distanceAlong = distances[i] + segmentLength * segmentAlpha;
                 double progress = railTrace.progressAtDistance(distanceAlong);
 
                 bestRayDistance = rayDistance;
+                bestDistanceSquared = distanceSquared;
                 bestHit = new RailHit(railSegment, progress, distanceAlong, distanceSquared, railTrace.length());
             }
         }

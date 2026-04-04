@@ -9,6 +9,7 @@ import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
+import com.dooji.jrm.rail.RailQuery;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.MarkerType;
@@ -363,74 +364,7 @@ public final class ScenarioMarkerClient {
             return null;
         }
 
-        Vec3 rayDirection = direction.normalize();
-        double hitRadiusSquared = hitRadius * hitRadius;
-        RailHit bestHit = null;
-        double bestDistanceSquared = Double.MAX_VALUE;
-        double bestRayDistance = maxDistance + 1.0;
-
-        for (RailSegment railSegment : raycastSegments) {
-            RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-            Vec3[] points = railTrace.points();
-            double[] distances = railTrace.distances();
-            for (int i = 0; i < points.length - 1; i++) {
-                Vec3 segmentStart = points[i];
-                Vec3 segmentEnd = points[i + 1];
-                Vec3 segmentVector = segmentEnd.subtract(segmentStart);
-                double segmentLengthSquared = segmentVector.lengthSqr();
-                if (segmentLengthSquared < 1.0e-9) {
-                    continue;
-                }
-
-                Vec3 startToOrigin = origin.subtract(segmentStart);
-                double rayDotSegment = rayDirection.dot(segmentVector);
-                double rayDotOrigin = rayDirection.dot(startToOrigin);
-                double segmentDotOrigin = segmentVector.dot(startToOrigin);
-                double divisor = segmentLengthSquared - rayDotSegment * rayDotSegment;
-
-                double segmentAlpha;
-                if (Math.abs(divisor) > 1.0e-9) {
-                    segmentAlpha = (segmentDotOrigin - rayDotOrigin * rayDotSegment) / divisor;
-                } else {
-                    segmentAlpha = segmentDotOrigin / segmentLengthSquared;
-                }
-
-                segmentAlpha = Math.clamp(segmentAlpha, 0.0, 1.0);
-                double rayDistance = -rayDotOrigin + segmentAlpha * rayDotSegment;
-                if (rayDistance < 0.0) {
-                    rayDistance = 0.0;
-                    segmentAlpha = Math.clamp(origin.subtract(segmentStart).dot(segmentVector) / segmentLengthSquared, 0.0, 1.0);
-                }
-
-                if (rayDistance > maxDistance) {
-                    continue;
-                }
-
-                Vec3 closestOnRay = origin.add(rayDirection.scale(rayDistance));
-                Vec3 closestOnSegment = segmentStart.add(segmentVector.scale(segmentAlpha));
-                double distanceSquared = closestOnRay.distanceToSqr(closestOnSegment);
-                if (distanceSquared > hitRadiusSquared) {
-                    continue;
-                }
-
-                if (rayDistance > bestRayDistance + 1.0e-9) {
-                    continue;
-                }
-
-                if (Math.abs(rayDistance - bestRayDistance) <= 1.0e-9 && distanceSquared >= bestDistanceSquared) {
-                    continue;
-                }
-
-                double segmentLength = Math.sqrt(segmentLengthSquared);
-                double distanceAlong = distances[i] + segmentLength * segmentAlpha;
-                double progress = railTrace.progressAtDistance(distanceAlong);
-                bestDistanceSquared = distanceSquared;
-                bestRayDistance = rayDistance;
-                bestHit = new RailHit(railSegment, progress, distanceAlong, distanceSquared, railTrace.length());
-            }
-        }
-
-        return bestHit;
+        return RailQuery.raycast(raycastSegments, origin, direction, maxDistance, hitRadius);
     }
 
     private static void refreshRaycastSegments(Level level, Vec3 origin) {
