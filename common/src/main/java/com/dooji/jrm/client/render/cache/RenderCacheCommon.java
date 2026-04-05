@@ -65,6 +65,7 @@ public class RenderCacheCommon {
                     if (meshData == null) {
                         continue;
                     }
+                    
                     VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     vertexBuffer.bind();
                     vertexBuffer.upload(meshData);

@@ -1,6 +1,7 @@
 package com.dooji.jrm.rail;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.RailSegmentsPushManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -75,6 +76,7 @@ public final class RailNetworkRegistry extends SavedData {
         refreshJunction(level, nodePos);
         setDirty();
         ScenarioMapPushManager.markStaticDirty(level);
+        RailSegmentsPushManager.markDirty(level);
     }
 
     public void refreshSegment(Level level, BlockPos startPos, BlockPos endPos) {
@@ -87,6 +89,7 @@ public final class RailNetworkRegistry extends SavedData {
 
         setDirty();
         ScenarioMapPushManager.markStaticDirty(level);
+        RailSegmentsPushManager.markDirty(level);
     }
 
     public void removeSegment(BlockPos startPos, BlockPos endPos) {

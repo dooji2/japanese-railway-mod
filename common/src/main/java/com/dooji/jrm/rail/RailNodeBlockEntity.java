@@ -265,6 +265,11 @@ public class RailNodeBlockEntity extends BlockEntity {
     }
 
     public static ResourceLocation getSegmentModelId(Level level, RailSegment railSegment) {
+        ResourceLocation clientModelId = RailClientSegmentCache.getModelId(level, railSegment);
+        if (clientModelId != null && !clientModelId.equals(defaultId)) {
+            return clientModelId;
+        }
+
         RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
         ResourceLocation modelId = railNetworkRegistry.getModelId(railSegment);
         if (modelId != null && !modelId.equals(defaultId)) {
@@ -280,6 +285,11 @@ public class RailNodeBlockEntity extends BlockEntity {
     }
 
     public static double getSegmentRailHeight(Level level, RailSegment railSegment) {
+        Double clientRailHeight = RailClientSegmentCache.getRailHeight(level, railSegment);
+        if (clientRailHeight != null && Math.abs(clientRailHeight - RailConfig.defaultRailHeight()) > 1.0e-9) {
+            return clientRailHeight;
+        }
+
         RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
         double railHeight = railNetworkRegistry.getRailHeight(railSegment);
         if (Math.abs(railHeight - RailConfig.defaultRailHeight()) > 1.0e-9) {

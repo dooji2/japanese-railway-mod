@@ -44,6 +44,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(StationSignOverlayPayload.TYPE, JRMNetworking::handleStationSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerRequest);
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
+        ServerPlayNetworking.registerGlobalReceiver(RailSegmentsSubscriptionPayload.TYPE, JRMNetworking::handleRailSegmentsSubscription);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkersRequestPayload.TYPE, JRMNetworking::handleScenarioMarkersRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioMarkersCreate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioMarkerUpdate);
@@ -187,6 +188,10 @@ public final class JRMNetworking {
                 }
             }
         });
+    }
+
+    private static void handleRailSegmentsSubscription(RailSegmentsSubscriptionPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> RailSegmentsPushManager.updateSubscription(context.player(), payload));
     }
 
     private static void handleScenarioMarkersRequest(ScenarioMarkersRequestPayload payload, ServerPlayNetworking.Context context) {

@@ -5,6 +5,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
+import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
@@ -57,6 +58,7 @@ public final class JRMNetworking {
         registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
         registrar.playBidirectional(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleOpenModelPickerClient, JRMNetworking::handleOpenModelPickerRequest));
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
+        registrar.playToServer(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSubscription);
         registrar.playToServer(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersRequest);
         registrar.playToServer(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersCreate);
         registrar.playToServer(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdate);
@@ -81,6 +83,7 @@ public final class JRMNetworking {
         registrar.playToClient(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdateClient);
         registrar.playToClient(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDeleteClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
+        registrar.playToClient(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSyncClient);
         registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
         registrar.playToClient(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDynamicClient);
         registrar.playToClient(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectedTrainSyncClient);
@@ -255,6 +258,11 @@ public final class JRMNetworking {
                 }
             }
         });
+    }
+
+    private static void handleRailSegmentsSubscription(RailSegmentsSubscriptionPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> RailSegmentsPushManager.updateSubscription(player, payload));
     }
 
     private static void handleHornClient(TrainHornClientPayload payload, IPayloadContext context) {
@@ -503,6 +511,10 @@ public final class JRMNetworking {
 
             ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
         });
+    }
+
+    private static void handleRailSegmentsSyncClient(RailSegmentsSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> RailWorldRenderer.applySnapshot(payload));
     }
 
     private static void handleScenarioMapDataClient(ScenarioMapDataPayload payload, IPayloadContext context) {

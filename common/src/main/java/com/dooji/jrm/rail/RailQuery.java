@@ -142,6 +142,11 @@ public final class RailQuery {
     }
 
     private static List<RailSegment> collectSegments(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+        List<RailSegment> syncedSegments = RailClientSegmentCache.collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ);
+        if (!syncedSegments.isEmpty()) {
+            return List.copyOf(syncedSegments);
+        }
+
         List<RailSegment> networkSegments = RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ);
         if (!networkSegments.isEmpty()) {
             return networkSegments;

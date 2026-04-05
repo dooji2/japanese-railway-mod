@@ -3,6 +3,9 @@ package com.dooji.jrm;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.RailSegmentsPushManager;
+import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
+import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioMapDynamicPayload;
 import com.dooji.jrm.network.ScenarioMapPushManager;
@@ -62,6 +65,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
@@ -87,6 +91,8 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(RailSegmentsPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
         JRMNetworking.register();
     }

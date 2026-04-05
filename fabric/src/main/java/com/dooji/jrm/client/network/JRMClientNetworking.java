@@ -5,7 +5,9 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
+import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioMapDynamicPayload;
 import com.dooji.jrm.network.ScenarioMarkerDeletePayload;
@@ -43,6 +45,7 @@ public final class JRMClientNetworking {
 
                     ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(RailSegmentsSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> RailWorldRenderer.applySnapshot(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute())));

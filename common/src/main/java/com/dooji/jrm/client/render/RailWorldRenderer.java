@@ -4,9 +4,11 @@ import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
+import com.dooji.jrm.network.RailSegmentsSyncPayload;
+import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
+import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
-import com.dooji.jrm.rail.RailNodeBlock;
-import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.util.JRMMathUtil;
@@ -17,18 +19,23 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.HashSet;
-import java.util.Set;
-
 public final class RailWorldRenderer {
+    private static final int minRenderDistanceChunks = 2;
+    private static final int subscriptionPaddingBlocks = 64;
+    private static final int subscriptionRefreshMarginBlocks = 32;
+    private static ResourceKey<Level> subscriptionDimension;
+    private static int subscriptionMinX;
+    private static int subscriptionMaxX;
+    private static int subscriptionMinY;
+    private static int subscriptionMaxY;
+    private static int subscriptionMinZ;
+    private static int subscriptionMaxZ;
+
     private RailWorldRenderer() {
     }
 
@@ -36,106 +43,103 @@ public final class RailWorldRenderer {
         Minecraft client = Minecraft.getInstance();
         Level level = client.level;
         if (level == null) {
+            clearSubscription();
             return;
         }
 
         int renderDistanceChunks = client.options.renderDistance().get();
-        double renderDistanceBlocks = Math.max(16, renderDistanceChunks) * 16.0;
-        int chunkRadius = Math.max(1, renderDistanceChunks);
-        int centerChunkX = BlockPos.containing(cameraPosition).getX() >> 4;
-        int centerChunkZ = BlockPos.containing(cameraPosition).getZ() >> 4;
-        Set<Long> renderedSegmentKeys = new HashSet<>();
-        for (int chunkX = centerChunkX - chunkRadius; chunkX <= centerChunkX + chunkRadius; chunkX++) {
-            for (int chunkZ = centerChunkZ - chunkRadius; chunkZ <= centerChunkZ + chunkRadius; chunkZ++) {
-                LevelChunk levelChunk = level.getChunk(chunkX, chunkZ);
-                for (BlockEntity blockEntity : levelChunk.getBlockEntities().values()) {
-                    if (!(blockEntity instanceof RailNodeBlockEntity railNode)) {
-                        continue;
-                    }
+        double renderDistanceBlocks = Math.max(minRenderDistanceChunks, renderDistanceChunks) * 16.0;
+        BlockPos cameraBlockPos = BlockPos.containing(cameraPosition);
+        int viewRadius = (int) Math.ceil(renderDistanceBlocks);
+        int viewMinX = cameraBlockPos.getX() - viewRadius;
+        int viewMaxX = cameraBlockPos.getX() + viewRadius;
+        int viewMinY = cameraBlockPos.getY() - viewRadius;
+        int viewMaxY = cameraBlockPos.getY() + viewRadius;
+        int viewMinZ = cameraBlockPos.getZ() - viewRadius;
+        int viewMaxZ = cameraBlockPos.getZ() + viewRadius;
+        if (subscriptionDimension != null && !subscriptionDimension.equals(level.dimension())) {
+            clearSubscription();
+        }
 
-                    renderConnectedSegments(level, poseStack, buffers, cameraPosition, renderDistanceBlocks, renderedSegmentKeys, railNode);
+        if (!level.dimension().equals(subscriptionDimension)
+                || viewMinX < subscriptionMinX + subscriptionRefreshMarginBlocks
+                || viewMaxX > subscriptionMaxX - subscriptionRefreshMarginBlocks
+                || viewMinY < subscriptionMinY + subscriptionRefreshMarginBlocks
+                || viewMaxY > subscriptionMaxY - subscriptionRefreshMarginBlocks
+                || viewMinZ < subscriptionMinZ + subscriptionRefreshMarginBlocks
+                || viewMaxZ > subscriptionMaxZ - subscriptionRefreshMarginBlocks) {
+            int minX = viewMinX - subscriptionPaddingBlocks;
+            int maxX = viewMaxX + subscriptionPaddingBlocks;
+            int minY = viewMinY - subscriptionPaddingBlocks;
+            int maxY = viewMaxY + subscriptionPaddingBlocks;
+            int minZ = viewMinZ - subscriptionPaddingBlocks;
+            int maxZ = viewMaxZ + subscriptionPaddingBlocks;
+
+            Services.PLATFORM.sendToServer(new RailSegmentsSubscriptionPayload(minX, maxX, minY, maxY, minZ, maxZ, true));
+            subscriptionMinX = minX;
+            subscriptionMaxX = maxX;
+            subscriptionMinY = minY;
+            subscriptionMaxY = maxY;
+            subscriptionMinZ = minZ;
+            subscriptionMaxZ = maxZ;
+            subscriptionDimension = level.dimension();
+        }
+
+        for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
+            RailSegment railSegment = cachedRailSegment.railSegment();
+            ResourceLocation modelId = cachedRailSegment.modelId();
+            RailModelRegistry.RailModel railModel = RailModelRegistry.get(modelId);
+            if (railModel == null || railModel.model() == null) {
+                continue;
+            }
+
+            int packedOverlay = OverlayTexture.NO_OVERLAY;
+            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, poseStack, cameraPosition, renderDistanceBlocks)) {
+                continue;
+            }
+
+            RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+            double totalLength = railTrace.length();
+            double pieceLength = Math.max(0.05, railModel.pieceLength());
+            int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
+            double maxDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
+            for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
+                double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
+                double distanceAlong = progress * totalLength;
+                RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
+                Vec3 position = sample.position();
+                if (position.distanceToSqr(cameraPosition) > maxDistanceSquared) {
+                    continue;
                 }
+
+                BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
+                Vec3 tangent = sample.tangent();
+                float yaw = JRMMathUtil.getYawFromVector(tangent);
+                float pitch = JRMMathUtil.getPitchFromVector(tangent);
+                int packedLight = LevelRenderer.getLightColor(level, lightPos);
+
+                poseStack.pushPose();
+                poseStack.translate(position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z);
+                poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+                poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+                renderModel(railModel.model(), railModel.transform(), poseStack, buffers, packedLight, packedOverlay, pieceLength);
+                poseStack.popPose();
             }
         }
     }
 
-    private static void renderConnectedSegments(Level level, PoseStack poseStack, MultiBufferSource buffers, Vec3 cameraPosition, double renderDistanceBlocks, Set<Long> renderedSegmentKeys, RailNodeBlockEntity railNode) {
-        BlockPos startPos = railNode.getBlockPos();
-        if (!Vec3.atCenterOf(startPos).closerThan(cameraPosition, renderDistanceBlocks)) {
-            boolean hasNearbyLink = false;
-            for (BlockPos linkPos : railNode.getLinkPositions()) {
-                if (Vec3.atCenterOf(linkPos).closerThan(cameraPosition, renderDistanceBlocks)) {
-                    hasNearbyLink = true;
-                    break;
-                }
-            }
-
-            if (!hasNearbyLink) {
-                return;
-            }
-        }
-
-        for (BlockPos endPos : railNode.getLinkPositions()) {
-            long segmentKey = segmentKey(startPos, endPos);
-            if (!renderedSegmentKeys.add(segmentKey)) {
-                continue;
-            }
-
-            BlockEntity otherBlockEntity = level.getBlockEntity(endPos);
-            if (!(otherBlockEntity instanceof RailNodeBlockEntity otherNode) || !otherNode.hasLink(startPos)) {
-                continue;
-            }
-
-            RailSegment railSegment = createSegment(level, startPos, endPos);
-            if (railSegment == null) {
-                continue;
-            }
-
-            renderSegment(level, poseStack, buffers, cameraPosition, railSegment);
-        }
-    }
-
-    private static void renderSegment(Level level, PoseStack poseStack, MultiBufferSource buffers, Vec3 cameraPosition, RailSegment railSegment) {
-        ResourceLocation modelId = RailNodeBlockEntity.getSegmentModelId(level, railSegment);
-        RailModelRegistry.RailModel railModel = RailModelRegistry.get(modelId);
-        if (railModel == null || railModel.model() == null) {
+    public static void applySnapshot(RailSegmentsSyncPayload payload) {
+        Minecraft client = Minecraft.getInstance();
+        Level level = client.level;
+        if (level == null || !level.dimension().equals(subscriptionDimension)) {
             return;
         }
 
-        BlockPos origin = railSegment.startPos();
-        int packedOverlay = OverlayTexture.NO_OVERLAY;
-        poseStack.pushPose();
-        poseStack.translate(origin.getX() - cameraPosition.x, origin.getY() - cameraPosition.y, origin.getZ() - cameraPosition.z);
-        if (!RailSegmentRenderCache.renderSegment(level, origin, railSegment, railModel, packedOverlay, poseStack)) {
-            renderUncachedSegment(level, poseStack, buffers, origin, railSegment, railModel, packedOverlay);
+        if (payload.minX() != subscriptionMinX || payload.maxX() != subscriptionMaxX || payload.minY() != subscriptionMinY || payload.maxY() != subscriptionMaxY || payload.minZ() != subscriptionMinZ || payload.maxZ() != subscriptionMaxZ) {
+            return;
         }
-        
-        poseStack.popPose();
-    }
 
-    private static void renderUncachedSegment(Level level, PoseStack poseStack, MultiBufferSource buffers, BlockPos origin, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay) {
-        RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-        double totalLength = railTrace.length();
-        double pieceLength = Math.max(0.05, railModel.pieceLength());
-        int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
-        for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
-            double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
-            double distanceAlong = progress * totalLength;
-            RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
-            Vec3 position = sample.position();
-            Vec3 tangent = sample.tangent();
-            float yaw = JRMMathUtil.getYawFromVector(tangent);
-            float pitch = JRMMathUtil.getPitchFromVector(tangent);
-            BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
-            int packedLight = LevelRenderer.getLightColor(level, lightPos);
-
-            poseStack.pushPose();
-            poseStack.translate(position.x - origin.getX(), position.y - origin.getY(), position.z - origin.getZ());
-            poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-            poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
-            renderModel(railModel.model(), railModel.transform(), poseStack, buffers, packedLight, packedOverlay, pieceLength);
-            poseStack.popPose();
-        }
+        RailClientSegmentCache.applySnapshot(level, payload);
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay, double pieceLength) {
@@ -156,29 +160,14 @@ public final class RailWorldRenderer {
         model.render(poseStack, buffers, packedLight, packedOverlay);
     }
 
-    private static RailSegment createSegment(Level level, BlockPos startPos, BlockPos endPos) {
-        BlockState startState = level.getBlockState(startPos);
-        BlockState endState = level.getBlockState(endPos);
-        if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {
-            return null;
-        }
-
-        Direction startFacing = startState.getValue(RailNodeBlock.facing);
-        Direction endFacing = endState.getValue(RailNodeBlock.facing).getOpposite();
-        if (startPos.asLong() <= endPos.asLong()) {
-            return new RailSegment(startPos, endPos, startFacing, endFacing);
-        }
-
-        return new RailSegment(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite());
-    }
-
-    private static long segmentKey(BlockPos firstPos, BlockPos secondPos) {
-        long firstLong = firstPos.asLong();
-        long secondLong = secondPos.asLong();
-        if (firstLong < secondLong) {
-            return (firstLong * 31L) ^ secondLong;
-        }
-
-        return (secondLong * 31L) ^ firstLong;
+    private static void clearSubscription() {
+        RailClientSegmentCache.clear();
+        subscriptionDimension = null;
+        subscriptionMinX = 0;
+        subscriptionMaxX = 0;
+        subscriptionMinY = 0;
+        subscriptionMaxY = 0;
+        subscriptionMinZ = 0;
+        subscriptionMaxZ = 0;
     }
 }

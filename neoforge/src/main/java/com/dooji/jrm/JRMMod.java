@@ -3,6 +3,7 @@ package com.dooji.jrm;
 import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.JRMNetworking;
+import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.registry.JRMEntities;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -17,6 +18,7 @@ public class JRMMod {
         JRMNeoForgeRegistries.init(eventBus);
         eventBus.addListener(JRMNetworking::register);
         eventBus.addListener(JRMMod::registerEntityAttributes);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailSegmentsPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioMapPushManager.flush(event.getServer()));
     }
 

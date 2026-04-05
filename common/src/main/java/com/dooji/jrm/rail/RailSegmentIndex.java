@@ -43,22 +43,14 @@ public final class RailSegmentIndex extends SavedData {
     public RailHit findNearest(Level level, Vec3 target, double maxDistance) {
         resolvePending(level);
 
+        List<RailSegment> syncedSegments = RailClientSegmentCache.allSegments(level);
+        if (!syncedSegments.isEmpty()) {
+            return findNearest(syncedSegments, target, maxDistance);
+        }
+
         List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
         if (!allSegments.isEmpty()) {
-            double bestDistanceSquared = maxDistance * maxDistance;
-            RailHit bestHit = null;
-
-            for (RailSegment railSegment : allSegments) {
-                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-                RailHit railHit = railTrace.nearest(target);
-
-                if (railHit.bestDistanceSquared() < bestDistanceSquared) {
-                    bestDistanceSquared = railHit.bestDistanceSquared();
-                    bestHit = railHit;
-                }
-            }
-
-            return bestHit;
+            return findNearest(allSegments, target, maxDistance);
         }
 
         if (railSegmentByKey.isEmpty()) {
@@ -75,13 +67,37 @@ public final class RailSegmentIndex extends SavedData {
             return fallbackHit;
         }
 
+        return findNearest(railSegmentByKey.values(), target, maxDistance);
+    }
+
+    public List<RailHit> findWithin(Level level, Vec3 target, double maxDistance) {
+        resolvePending(level);
+
+        List<RailSegment> syncedSegments = RailClientSegmentCache.allSegments(level);
+        if (!syncedSegments.isEmpty()) {
+            return findWithin(syncedSegments, target, maxDistance);
+        }
+
+        List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
+        if (!allSegments.isEmpty()) {
+            return findWithin(allSegments, target, maxDistance);
+        }
+
+        if (railSegmentByKey.isEmpty()) {
+            int radius = Math.max(1, (int) Math.ceil(maxDistance) + 2);
+            return findWithinFallback(level, target, maxDistance, radius, radius);
+        }
+
+        return findWithin(railSegmentByKey.values(), target, maxDistance);
+    }
+
+    private static RailHit findNearest(Iterable<RailSegment> railSegments, Vec3 target, double maxDistance) {
         double bestDistanceSquared = maxDistance * maxDistance;
         RailHit bestHit = null;
 
-        for (RailSegment railSegment : railSegmentByKey.values()) {
+        for (RailSegment railSegment : railSegments) {
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
             RailHit railHit = railTrace.nearest(target);
-
             if (railHit.bestDistanceSquared() < bestDistanceSquared) {
                 bestDistanceSquared = railHit.bestDistanceSquared();
                 bestHit = railHit;
@@ -91,39 +107,13 @@ public final class RailSegmentIndex extends SavedData {
         return bestHit;
     }
 
-    public List<RailHit> findWithin(Level level, Vec3 target, double maxDistance) {
-        resolvePending(level);
-
-        List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
-        if (!allSegments.isEmpty()) {
-            double maxDistanceSquared = maxDistance * maxDistance;
-            List<RailHit> hits = new ArrayList<>();
-
-            for (RailSegment railSegment : allSegments) {
-                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-                RailHit railHit = railTrace.nearest(target);
-
-                if (railHit.bestDistanceSquared() <= maxDistanceSquared) {
-                    hits.add(railHit);
-                }
-            }
-
-            hits.sort(Comparator.comparingDouble(RailHit::bestDistanceSquared));
-            return hits;
-        }
-
-        if (railSegmentByKey.isEmpty()) {
-            int radius = Math.max(1, (int) Math.ceil(maxDistance) + 2);
-            return findWithinFallback(level, target, maxDistance, radius, radius);
-        }
-
+    private static List<RailHit> findWithin(Iterable<RailSegment> railSegments, Vec3 target, double maxDistance) {
         double maxDistanceSquared = maxDistance * maxDistance;
         List<RailHit> hits = new ArrayList<>();
 
-        for (RailSegment railSegment : railSegmentByKey.values()) {
+        for (RailSegment railSegment : railSegments) {
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
             RailHit railHit = railTrace.nearest(target);
-
             if (railHit.bestDistanceSquared() <= maxDistanceSquared) {
                 hits.add(railHit);
             }
@@ -227,6 +217,11 @@ public final class RailSegmentIndex extends SavedData {
 
     public List<RailSegment> getSegments(Level level, BlockPos nodePos) {
         resolvePending(level);
+        List<RailSegment> syncedSegments = RailClientSegmentCache.getSegments(level, nodePos);
+        if (!syncedSegments.isEmpty()) {
+            return List.copyOf(syncedSegments);
+        }
+
         List<RailSegment> networkSegments = RailNetworkRegistry.get(level).getSegments(nodePos);
         if (!networkSegments.isEmpty()) {
             return networkSegments;
@@ -345,13 +340,18 @@ public final class RailSegmentIndex extends SavedData {
         }
     }
 
-    static long pairKey(BlockPos a, BlockPos b) {
+    public static long pairKey(BlockPos a, BlockPos b) {
         long aKey = a.asLong();
         long bKey = b.asLong();
         return aKey < bKey ? (aKey * 31L) ^ bKey : (bKey * 31L) ^ aKey;
     }
 
     public static RailSegment createSegment(Level level, BlockPos startPos, BlockPos endPos) {
+        RailSegment syncedSegment = RailClientSegmentCache.createSegment(level, startPos, endPos);
+        if (syncedSegment != null) {
+            return syncedSegment;
+        }
+
         RailSegment railSegment = RailNetworkRegistry.get(level).createSegment(startPos, endPos);
         if (railSegment != null) {
             return railSegment;
