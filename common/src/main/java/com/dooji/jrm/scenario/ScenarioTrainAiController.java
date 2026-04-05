@@ -501,6 +501,11 @@ public final class ScenarioTrainAiController {
     }
 
     private static List<MarkerPathChoice> buildMarkerPathChoices(Level level, RailSegment startSegment, double startDistance, PlatformMarker platformMarker) {
+        List<MarkerPathChoice> inMarkerChoices = buildInMarkerPathChoices(startSegment, startDistance, platformMarker);
+        if (!inMarkerChoices.isEmpty()) {
+            return inMarkerChoices;
+        }
+
         List<PathSection> sectionsToStart = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, platformMarker.startPoint().railSegment(), platformMarker.startPoint().distanceAlong());
         if (sectionsToStart.isEmpty() && !RailGraph.sameSegment(startSegment, platformMarker.startPoint().railSegment())) {
             sectionsToStart = null;
@@ -527,6 +532,66 @@ public final class ScenarioTrainAiController {
             }
 
             pathChoices.add(new MarkerPathChoice(platformMarker.startPoint(), List.copyOf(sections), ScenarioRailPathing.sectionsLength(sectionsToEnd), markerLength, ScenarioRailPathing.sectionsLength(sections), false));
+        }
+
+        return pathChoices;
+    }
+
+    private static List<MarkerPathChoice> buildInMarkerPathChoices(RailSegment startSegment, double startDistance, PlatformMarker platformMarker) {
+        List<PathSection> markerSections = platformMarker.pathSections();
+        if (markerSections.isEmpty()) {
+            return List.of();
+        }
+
+        int containingSectionIndex = -1;
+        for (int sectionIndex = 0; sectionIndex < markerSections.size(); sectionIndex++) {
+            PathSection section = markerSections.get(sectionIndex);
+            if (!RailGraph.sameSegment(startSegment, section.railSegment())) {
+                continue;
+            }
+
+            double minDistance = Math.min(section.startDistanceAlong(), section.endDistanceAlong()) - 1.0e-6;
+            double maxDistance = Math.max(section.startDistanceAlong(), section.endDistanceAlong()) + 1.0e-6;
+            if (startDistance >= minDistance && startDistance <= maxDistance) {
+                containingSectionIndex = sectionIndex;
+                break;
+            }
+        }
+
+        if (containingSectionIndex < 0) {
+            return List.of();
+        }
+
+        List<MarkerPathChoice> pathChoices = new ArrayList<>(2);
+
+        List<PathSection> forwardSections = new ArrayList<>();
+        PathSection containingSection = markerSections.get(containingSectionIndex);
+        if (Math.abs(startDistance - containingSection.endDistanceAlong()) > 1.0e-6) {
+            forwardSections.add(new PathSection(containingSection.railSegment(), startDistance, containingSection.endDistanceAlong()));
+        }
+        
+        for (int sectionIndex = containingSectionIndex + 1; sectionIndex < markerSections.size(); sectionIndex++) {
+            forwardSections.add(markerSections.get(sectionIndex));
+        }
+
+        double forwardLength = ScenarioRailPathing.sectionsLength(forwardSections);
+        if (forwardLength > 1.0e-6) {
+            pathChoices.add(new MarkerPathChoice(platformMarker.endPoint(), List.copyOf(forwardSections), 0.0, forwardLength, forwardLength, true));
+        }
+
+        List<PathSection> backwardSections = new ArrayList<>();
+        if (Math.abs(startDistance - containingSection.startDistanceAlong()) > 1.0e-6) {
+            backwardSections.add(new PathSection(containingSection.railSegment(), startDistance, containingSection.startDistanceAlong()));
+        }
+
+        for (int sectionIndex = containingSectionIndex - 1; sectionIndex >= 0; sectionIndex--) {
+            PathSection pathSection = markerSections.get(sectionIndex);
+            backwardSections.add(new PathSection(pathSection.railSegment(), pathSection.endDistanceAlong(), pathSection.startDistanceAlong()));
+        }
+
+        double backwardLength = ScenarioRailPathing.sectionsLength(backwardSections);
+        if (backwardLength > 1.0e-6) {
+            pathChoices.add(new MarkerPathChoice(platformMarker.startPoint(), List.copyOf(backwardSections), 0.0, backwardLength, backwardLength, false));
         }
 
         return pathChoices;
