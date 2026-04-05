@@ -37,8 +37,8 @@ public final class ScenarioTrainAiController {
     private static final long controlStepTicks = 10L;
     private static final long platformDoorDelayTicks = 20L;
     private static final double platformStopMargin = 1.0;
-    private static final double stopSnapDistance = 0.6;
-    private static final double closeStopControlDistance = 3.0;
+    private static final double stopSnapDistance = 0.35;
+    private static final double stationArrivalSpeedMs = 0.18;
     private static final double junctionSwitchRadius = 12.0;
     private static final double junctionPassedMargin = 2.0;
     private static final double junctionResetRadius = 6.0;
@@ -363,12 +363,12 @@ public final class ScenarioTrainAiController {
 
         StopPlan stopPlan = activeRoute.stops.get(activeRoute.nextStopIndex);
         double remainingDistance = stopPlan.progress - activeRoute.lastProgress;
-        applyFinalStopAssist(train, remainingDistance);
         speedMs = Math.abs(train.getSpeed() * 20.0);
 
-        if (remainingDistance <= 0.0 || (remainingDistance <= stopSnapDistance && speedMs <= 0.35)) {
+        if (hasReachedStop(remainingDistance, speedMs)) {
             train.setSpeed(0.0);
             applyImmediateNotch(train, dwellHoldNotch(train));
+            activeRoute.finalStopRecoveryActive = false;
             activeRoute.nextStopIndex++;
             train.setDoorLeftTarget(false);
             train.setDoorRightTarget(false);
@@ -569,7 +569,7 @@ public final class ScenarioTrainAiController {
         if (Math.abs(startDistance - containingSection.endDistanceAlong()) > 1.0e-6) {
             forwardSections.add(new PathSection(containingSection.railSegment(), startDistance, containingSection.endDistanceAlong()));
         }
-        
+
         for (int sectionIndex = containingSectionIndex + 1; sectionIndex < markerSections.size(); sectionIndex++) {
             forwardSections.add(markerSections.get(sectionIndex));
         }
@@ -599,12 +599,7 @@ public final class ScenarioTrainAiController {
 
     private static double stopDistanceAlongMarker(MarkerPathChoice markerPathChoice, TrainEntity leadTrain, boolean useRearAnchor) {
         double leadOffset = leadEndOffset(leadTrain, useRearAnchor);
-        double forwardStopDistance = Math.max(0.0, markerPathChoice.markerLength - leadOffset - platformStopMargin);
-        if (markerPathChoice.traversesForward()) {
-            return forwardStopDistance;
-        }
-
-        return forwardStopDistance;
+        return Math.max(0.0, markerPathChoice.markerLength - leadOffset - platformStopMargin);
     }
 
     private static TrainBogieEntity bogieEntity(Level level, int bogieEntityId) {
@@ -819,28 +814,39 @@ public final class ScenarioTrainAiController {
 
     private static void applyDrivingCommand(TrainEntity train, double remainingDistance, ActiveRoute activeRoute, long gameTime) {
         double speedMs = Math.abs(train.getSpeed() * 20.0);
-        double targetSpeedMs = targetSpeedMs(train, remainingDistance, activeRoute);
+        StopApproachPlan stopApproachPlan = buildStopApproachPlan(train, remainingDistance, activeRoute, speedMs);
+        double targetSpeedMs = stopApproachPlan.targetSpeedMs();
         double speedError = targetSpeedMs - speedMs;
-        int maxBrakeStep = Math.min(3, train.getMaxBrakeNotch());
         int currentNotch = train.getThrottleNotch();
         int targetNotch;
+        boolean approachPhase = remainingDistance <= Math.max(12.0, stopApproachPlan.serviceBrakeDistanceM() + 4.0);
+        boolean lostCause = remainingDistance < -1.5 || (remainingDistance < 8.0 && speedMs > 3.0) || (speedMs > 8.0 && stopApproachPlan.requiredDecelMs2() > stopApproachPlan.emergencyDecelMs2() * 1.35);
+        boolean shouldStartFinalStopRecovery = remainingDistance > stopSnapDistance && remainingDistance <= 1.6 && speedMs <= 0.35;
 
-        if (remainingDistance <= closeStopControlDistance) {
-            if (speedMs > 0.9) {
-                targetNotch = -Math.max(1, maxBrakeStep - 1);
-            } else if (remainingDistance > stopSnapDistance + 0.15) {
+        if (!approachPhase || remainingDistance <= stopSnapDistance || remainingDistance > 2.0 || remainingDistance <= 0.0) {
+            activeRoute.finalStopRecoveryActive = false;
+        } else if (shouldStartFinalStopRecovery) {
+            activeRoute.finalStopRecoveryActive = true;
+        }
+
+        if (lostCause) {
+            activeRoute.finalStopRecoveryActive = false;
+            targetNotch = train.getEmergencyBrakeNotch();
+        } else if (speedMs > targetSpeedMs + 0.2 || stopApproachPlan.requiredDecelMs2() > stopApproachPlan.serviceDecelMs2() * 0.60 || (currentNotch < 0 && speedMs > targetSpeedMs - 0.15)) {
+            activeRoute.finalStopRecoveryActive = false;
+            targetNotch = -serviceBrakeTargetNotch(train, currentNotch, stopApproachPlan.requiredDecelMs2(), stopApproachPlan.serviceDecelMs2(), speedMs, targetSpeedMs);
+        } else if (approachPhase) {
+            if (activeRoute.finalStopRecoveryActive) {
+                targetNotch = 1;
+            } else if (remainingDistance > 2.0 && speedError > 0.35) {
                 targetNotch = 1;
             } else {
                 targetNotch = 0;
             }
-        } else if (speedError > 1.0 || (currentNotch > 0 && speedError > 0.2)) {
+        } else if (speedError > 1.0 || (currentNotch > 0 && speedError > 0.1)) {
             targetNotch = Math.min(2, train.getMaxNotchForSounds());
-        } else if (speedError > 0.55 || (currentNotch > 0 && speedError > -0.05)) {
+        } else if (speedError > 0.35) {
             targetNotch = 1;
-        } else if (speedError < -1.4 || (currentNotch < 0 && speedError < -0.25)) {
-            targetNotch = -maxBrakeStep;
-        } else if (speedError < -0.65 || (currentNotch < 0 && speedError < 0.05)) {
-            targetNotch = -Math.max(1, maxBrakeStep - 1);
         } else {
             targetNotch = 0;
         }
@@ -848,11 +854,94 @@ public final class ScenarioTrainAiController {
         applyTargetNotch(train, targetNotch, activeRoute, gameTime);
     }
 
-    private static double targetSpeedMs(TrainEntity train, double remainingDistance, ActiveRoute activeRoute) {
-        double serviceDecelMs2 = configuredServiceDecelMs2(train);
-        double bufferedDistance = Math.max(0.0, remainingDistance - 1.2);
-        double stoppingCurveMs = Math.sqrt(2.0 * serviceDecelMs2 * bufferedDistance);
-        return Math.min(stoppingCurveMs, Math.min(safetyTargetSpeedMs(train), signalTargetSpeedMs(train, serviceDecelMs2, activeRoute)));
+    private static StopApproachPlan buildStopApproachPlan(TrainEntity train, double remainingDistance, ActiveRoute activeRoute, double speedMs) {
+        double serviceDecelMs2 = Math.max(0.0, train.getDefinition().serviceBrakeDecelKmhPerSec() / 3.6);
+        double emergencyDecelMs2 = Math.max(serviceDecelMs2, Math.max(0.0, train.getDefinition().emergencyBrakeDecelKmhPerSec() / 3.6));
+        double planningServiceDecelMs2 = Math.max(0.25, serviceDecelMs2 * 0.75);
+        double stationServiceTargetMs = stationTargetSpeedMs(remainingDistance, planningServiceDecelMs2);
+        double safetyTargetMs = safetyTargetSpeedMs(train);
+        double signalServiceTargetMs = signalTargetSpeedMs(train, serviceDecelMs2, activeRoute);
+        double targetSpeedMs = Math.min(stationServiceTargetMs, Math.min(safetyTargetMs, signalServiceTargetMs));
+        double requiredDistance = Math.max(0.05, remainingDistance - stopSnapDistance);
+        double requiredDecelMs2 = speedMs <= 1.0e-4 ? 0.0 : (speedMs * speedMs) / (2.0 * requiredDistance);
+        return new StopApproachPlan(Math.max(0.0, targetSpeedMs), serviceDecelMs2, emergencyDecelMs2, requiredDecelMs2, brakingDistance(speedMs, serviceDecelMs2));
+    }
+
+    private static double stationTargetSpeedMs(double remainingDistance, double decelMs2) {
+        double targetSpeedMs = brakingCurveSpeedMs(remainingDistance, 0.0, 0.0, decelMs2);
+        targetSpeedMs = Math.min(targetSpeedMs, finalApproachTargetSpeedMs(remainingDistance));
+        return targetSpeedMs;
+    }
+
+    private static double brakingCurveSpeedMs(double remainingDistance, double checkpointDistance, double checkpointSpeedMs, double decelMs2) {
+        if (remainingDistance <= checkpointDistance) {
+            return checkpointSpeedMs;
+        }
+
+        double distanceToCheckpoint = Math.max(0.0, remainingDistance - checkpointDistance);
+        return Math.sqrt(Math.max(0.0, checkpointSpeedMs * checkpointSpeedMs + 2.0 * decelMs2 * distanceToCheckpoint));
+    }
+
+    private static int serviceBrakeTargetNotch(TrainEntity train, int currentNotch, double requiredDecelMs2, double serviceDecelMs2, double speedMs, double targetSpeedMs) {
+        int maxBrakeNotch = Math.max(1, train.getMaxBrakeNotch());
+        if (serviceDecelMs2 <= 1.0e-6) {
+            return maxBrakeNotch;
+        }
+
+        double demandRatio = requiredDecelMs2 / serviceDecelMs2;
+        if (speedMs > targetSpeedMs + 3.0) {
+            demandRatio = Math.max(demandRatio, 0.7);
+        } else if (speedMs > targetSpeedMs + 1.5) {
+            demandRatio = Math.max(demandRatio, 0.45);
+        } else if (speedMs > targetSpeedMs + 0.5) {
+            demandRatio = Math.max(demandRatio, 0.2);
+        }
+
+        demandRatio = Math.max(0.15, Math.min(1.0, demandRatio));
+        int desiredNotch = Math.max(1, (int) Math.ceil(demandRatio * maxBrakeNotch));
+        if (requiredDecelMs2 < serviceDecelMs2 * 0.90 && speedMs <= targetSpeedMs + 2.5) {
+            int comfortBrakeNotch = Math.max(1, (int) Math.ceil(maxBrakeNotch * 0.6));
+            desiredNotch = Math.min(desiredNotch, comfortBrakeNotch);
+        }
+
+        int currentServiceNotch = currentNotch < 0 ? Math.min(maxBrakeNotch, Math.abs(currentNotch)) : 0;
+        if (currentServiceNotch > 0 && Math.abs(desiredNotch - currentServiceNotch) <= 1 && speedMs <= targetSpeedMs + 1.5) {
+            desiredNotch = currentServiceNotch;
+        }
+
+        return desiredNotch;
+    }
+
+    private static double finalApproachTargetSpeedMs(double remainingDistance) {
+        if (remainingDistance <= 0.0) {
+            return 0.0;
+        }
+
+        if (remainingDistance <= 1.0) {
+            return 0.45;
+        }
+
+        if (remainingDistance <= 2.5) {
+            return 0.9;
+        }
+
+        if (remainingDistance <= 5.0) {
+            return 1.5;
+        }
+
+        if (remainingDistance <= 10.0) {
+            return 2.6;
+        }
+
+        if (remainingDistance <= 18.0) {
+            return 4.0;
+        }
+
+        if (remainingDistance <= 35.0) {
+            return 8.33;
+        }
+
+        return Double.POSITIVE_INFINITY;
     }
 
     private static double safetyTargetSpeedMs(TrainEntity train) {
@@ -1007,39 +1096,16 @@ public final class ScenarioTrainAiController {
         return increasingRawDistance;
     }
 
-    private static void applyFinalStopAssist(TrainEntity train, double remainingDistance) {
-        double currentSpeed = train.getSpeed();
-        double speedMs = Math.abs(currentSpeed * 20.0);
-        if (remainingDistance > 6.0 || speedMs > 2.0) {
-            return;
+    private static double brakingDistance(double speedMs, double decelMs2) {
+        if (decelMs2 <= 1.0e-6) {
+            return Double.POSITIVE_INFINITY;
         }
 
-        double assistedSpeedMs;
-        if (remainingDistance <= 0.0) {
-            assistedSpeedMs = 0.0;
-        } else {
-            assistedSpeedMs = Math.sqrt(Math.max(0.0, remainingDistance) * 0.22);
-            if (remainingDistance <= 1.0) {
-                assistedSpeedMs = Math.min(assistedSpeedMs, 0.45);
-            }
-
-            if (remainingDistance <= stopSnapDistance) {
-                assistedSpeedMs = 0.0;
-            }
-        }
-
-        double clampedSpeedMs = Math.min(speedMs, assistedSpeedMs);
-        if (Math.abs(clampedSpeedMs - speedMs) < 0.05) {
-            return;
-        }
-
-        double speedPerTick = clampedSpeedMs / 20.0;
-        double signedSpeed = currentSpeed == 0.0 ? speedPerTick : Math.copySign(speedPerTick, currentSpeed);
-        train.setSpeed(signedSpeed);
+        return (speedMs * speedMs) / (2.0 * decelMs2);
     }
 
-    private static double configuredServiceDecelMs2(TrainEntity train) {
-        return Math.max(0.3, train.getDefinition().serviceBrakeDecelKmhPerSec() / 3.6);
+    private static boolean hasReachedStop(double remainingDistance, double speedMs) {
+        return remainingDistance <= stopSnapDistance && speedMs <= stationArrivalSpeedMs;
     }
 
     private static int dwellHoldNotch(TrainEntity train) {
@@ -1348,6 +1414,7 @@ public final class ScenarioTrainAiController {
         private double nextSignalDistanceM;
         private int tunnelCoveredTicks;
         private int tunnelClearTicks;
+        private boolean finalStopRecoveryActive;
 
         private ActiveRoute(PlannedRoute plannedRoute) {
             leadTrainId = plannedRoute.leadTrain.getUUID();
@@ -1376,6 +1443,7 @@ public final class ScenarioTrainAiController {
             nextSignalDistanceM = Double.POSITIVE_INFINITY;
             tunnelCoveredTicks = 0;
             tunnelClearTicks = 0;
+            finalStopRecoveryActive = false;
         }
 
         private RailAnchor currentAnchor(TrainEntity train) {
@@ -1386,6 +1454,7 @@ public final class ScenarioTrainAiController {
     private record PlannedRoute(TrainEntity leadTrain, boolean useRearAnchor, List<RouteSection> sections, List<StopPlan> stops, List<JunctionPlan> junctions, double totalLength, Vec3 searchCenter) {}
     private record MarkerPathChoice(SegmentPoint endPoint, List<PathSection> sections, double approachLength, double markerLength, double totalLength, boolean traversesForward) {}
     private record StopPlan(int markerId, double progress) {}
+    private record StopApproachPlan(double targetSpeedMs, double serviceDecelMs2, double emergencyDecelMs2, double requiredDecelMs2, double serviceBrakeDistanceM) {}
     private record RouteSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double routeStart) {}
     private record JunctionPlan(BlockPos nodePos, double progress, boolean divergingSelected) {
         private boolean matches(JunctionPlan junctionPlan) {
