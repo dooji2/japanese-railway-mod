@@ -386,29 +386,11 @@ public final class ScenarioTrainAiController {
         saveRuntime(level, consistId, activeRoute, gameTime);
     }
 
-    private static List<PlatformMarker> enabledRouteMarkers(ServerLevel level, UUID consistId) {
-        ScenarioPlatformMarkerRegistry markerRegistry = ScenarioPlatformMarkerRegistry.get(level);
-        List<UUID> routeIds = ScenarioTrainRouteRegistry.get(level).route(consistId);
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(level);
-        List<PlatformMarker> markers = markerRegistry.markers();
+    static List<PlatformMarker> enabledRouteMarkers(ServerLevel level, UUID consistId) {
+        List<ScenarioAssignedRouteStops.AssignedStop> assignedStops = ScenarioAssignedRouteStops.resolve(level, consistId);
         List<PlatformMarker> routeMarkers = new ArrayList<>();
-        for (UUID routeId : routeIds) {
-            for (ScenarioNetworkRegistry.RouteDefinition routeDefinition : networkRegistry.routes()) {
-                if (!routeDefinition.routeId().equals(routeId)) {
-                    continue;
-                }
-
-                for (Integer platformMarkerId : routeDefinition.platformMarkerIds()) {
-                    for (PlatformMarker platformMarker : markers) {
-                        if (platformMarker.markerId() == platformMarkerId) {
-                            routeMarkers.add(platformMarker);
-                            break;
-                        }
-                    }
-                }
-
-                break;
-            }
+        for (ScenarioAssignedRouteStops.AssignedStop assignedStop : assignedStops) {
+            routeMarkers.add(assignedStop.platformMarker());
         }
 
         return routeMarkers;
@@ -1249,7 +1231,7 @@ public final class ScenarioTrainAiController {
         return !train.isDoorLeftTargetOpen() && !train.isDoorRightTargetOpen() && train.getDoorLeftProgress() <= 1.0e-3f && train.getDoorRightProgress() <= 1.0e-3f;
     }
 
-    private static PlatformMarker markerById(ServerLevel level, int markerId) {
+    static PlatformMarker markerById(ServerLevel level, int markerId) {
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
             if (platformMarker.markerId() == markerId) {
                 return platformMarker;
@@ -1353,19 +1335,38 @@ public final class ScenarioTrainAiController {
         return RailGeometry.sampleAtProgress(anchor.railSegment(), railTrace.progressAtDistance(anchor.distanceAlong()));
     }
 
+    static RouteProgressSnapshot routeProgress(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return null;
+        }
+
+        ActiveRoute activeRoute = routes(level).get(consistId);
+        if (activeRoute == null) {
+            return null;
+        }
+
+        long gameTime = level.getGameTime();
+        if (activeRoute.dwellUntilTick > 0L) {
+            PlatformMarker platformMarker = currentDwellMarker(level, activeRoute);
+            int platformMarkerId = platformMarker != null ? platformMarker.markerId() : -1;
+            return new RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, platformMarkerId, 0.0, true, dwellTicksRemaining(activeRoute, gameTime));
+        }
+
+        if (activeRoute.nextStopIndex < 0 || activeRoute.nextStopIndex >= activeRoute.stops.size()) {
+            return new RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, -1, Double.POSITIVE_INFINITY, false, 0L);
+        }
+
+        StopPlan stopPlan = activeRoute.stops.get(activeRoute.nextStopIndex);
+        double remainingDistance = stopPlan.progress - activeRoute.lastProgress;
+        return new RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, stopPlan.markerId(), remainingDistance, false, 0L);
+    }
+
     private static void saveRuntime(ServerLevel level, UUID consistId, ActiveRoute activeRoute, long gameTime) {
         if (level == null || consistId == null || activeRoute == null) {
             return;
         }
 
-        long dwellTicksRemaining = 0L;
-        if (activeRoute.departAfterCloseTick > gameTime) {
-            dwellTicksRemaining = activeRoute.departAfterCloseTick - gameTime;
-        } else if (activeRoute.doorsCloseTick > gameTime) {
-            dwellTicksRemaining = activeRoute.doorsCloseTick - gameTime;
-        } else if (activeRoute.doorsOpenTick > gameTime) {
-            dwellTicksRemaining = activeRoute.doorsOpenTick - gameTime;
-        }
+        long dwellTicksRemaining = dwellTicksRemaining(activeRoute, gameTime);
 
         ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, new ScenarioTrainDriverRegistry.DriverRuntime(
                 activeRoute.leadTrainId,
@@ -1374,6 +1375,26 @@ public final class ScenarioTrainAiController {
                 activeRoute.globalTargetIndex,
                 dwellTicksRemaining
         ));
+    }
+
+    private static long dwellTicksRemaining(ActiveRoute activeRoute, long gameTime) {
+        if (activeRoute == null) {
+            return 0L;
+        }
+
+        if (activeRoute.departAfterCloseTick > gameTime) {
+            return activeRoute.departAfterCloseTick - gameTime;
+        }
+
+        if (activeRoute.doorsCloseTick > gameTime) {
+            return activeRoute.doorsCloseTick - gameTime;
+        }
+
+        if (activeRoute.doorsOpenTick > gameTime) {
+            return activeRoute.doorsOpenTick - gameTime;
+        }
+
+        return 0L;
     }
 
     private static double leadEndOffset(TrainEntity leadTrain, boolean useRearAnchor) {
@@ -1454,6 +1475,7 @@ public final class ScenarioTrainAiController {
     private record PlannedRoute(TrainEntity leadTrain, boolean useRearAnchor, List<RouteSection> sections, List<StopPlan> stops, List<JunctionPlan> junctions, double totalLength, Vec3 searchCenter) {}
     private record MarkerPathChoice(SegmentPoint endPoint, List<PathSection> sections, double approachLength, double markerLength, double totalLength, boolean traversesForward) {}
     private record StopPlan(int markerId, double progress) {}
+    static record RouteProgressSnapshot(UUID leadTrainId, int globalTargetIndex, int platformMarkerId, double remainingDistance, boolean dwelling, long dwellTicksRemaining) {}
     private record StopApproachPlan(double targetSpeedMs, double serviceDecelMs2, double emergencyDecelMs2, double requiredDecelMs2, double serviceBrakeDistanceM) {}
     private record RouteSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double routeStart) {}
     private record JunctionPlan(BlockPos nodePos, double progress, boolean divergingSelected) {
