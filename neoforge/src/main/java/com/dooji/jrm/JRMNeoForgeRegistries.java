@@ -50,6 +50,8 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> atsSBeaconItem = items.register("ats_s", () -> JRMItems.atsSBeacon);
     private static final DeferredHolder<Block, Block> sign1Block = blocks.register("sign_1", () -> JRMBlocks.sign1);
     private static final DeferredHolder<Item, Item> sign1Item = items.register("sign_1", () -> JRMItems.sign1);
+    private static final DeferredHolder<Block, Block> railwayPids1980Block = blocks.register("railway_pids_1980", () -> JRMBlocks.railwayPids1980);
+    private static final DeferredHolder<Item, Item> railwayPids1980Item = items.register("railway_pids_1980", () -> JRMItems.railwayPids1980);
     private static final DeferredHolder<Block, Block> platformBlock1Block = blocks.register("platform_block_1", () -> JRMBlocks.platformBlock1);
     private static final DeferredHolder<Item, Item> platformBlock1Item = items.register("platform_block_1", () -> JRMItems.platformBlock1);
     private static final DeferredHolder<Block, Block> platformBlock2Block = blocks.register("platform_block_2", () -> JRMBlocks.platformBlock2);
@@ -155,6 +157,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.railroadCrossing);
                         output.accept(JRMItems.atsSBeacon);
                         output.accept(JRMItems.sign1);
+                        output.accept(JRMItems.railwayPids1980);
                         output.accept(JRMItems.platformBlock1);
                         output.accept(JRMItems.platformBlock2);
                         output.accept(JRMItems.platformBlock3);

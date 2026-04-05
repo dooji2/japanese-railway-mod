@@ -37,6 +37,7 @@ public class JRMBlocks {
     public static final Block railroadCrossing = registerCrossingBlock("railroad_crossing", 1.0f, "pole", true, false, new String[]{"led_1", "led_2"}, new int[]{0xFF0000, 0xFF0000}, false, 0x111111);
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
+    public static final Block railwayPids1980 = registerObjBlock("railway_pids_1980", 1.0f, "", true, false);
     public static final Block platformBlock1 = registerDirectionalBlock();
     public static final Block platformBlock2 = registerDirectionalBlock();
     public static final Block platformBlock3 = registerDirectionalBlock();

@@ -52,6 +52,9 @@ public class JRMFabricRegistries {
         ResourceLocation signId = resourceId("sign_1");
         registerBlockWithItem(signId, JRMBlocks.sign1, JRMItems.sign1);
 
+        ResourceLocation railwayPids1980Id = resourceId("railway_pids_1980");
+        registerBlockWithItem(railwayPids1980Id, JRMBlocks.railwayPids1980, JRMItems.railwayPids1980);
+
         ResourceLocation platformBlock1Id = resourceId("platform_block_1");
         registerBlockWithItem(platformBlock1Id, JRMBlocks.platformBlock1, JRMItems.platformBlock1);
 
@@ -137,6 +140,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);
+                    output.accept(JRMItems.railwayPids1980);
                     output.accept(JRMItems.platformBlock1);
                     output.accept(JRMItems.platformBlock2);
                     output.accept(JRMItems.platformBlock3);
