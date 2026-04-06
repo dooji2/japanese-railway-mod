@@ -22,6 +22,7 @@ public final class ScenarioPidsManager {
     public static final long snapshotIntervalTicks = 20L;
     private static final int scheduleDelayMinutes = 0;
     private static final Map<ResourceKey<Level>, ArrivalsSnapshot> arrivalsSnapshotByDimension = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Map<PlatformPairKey, Double>> distanceByPlatformPairByDimension = new HashMap<>();
 
     private ScenarioPidsManager() {
     }
@@ -72,6 +73,7 @@ public final class ScenarioPidsManager {
         Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(level);
         Map<Integer, PlatformMarker> markersById = markersById(level);
         Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId = new HashMap<>();
+        Map<UUID, List<ScenarioAssignedRouteStops.AssignedStop>> assignedStopsByConsistId = new HashMap<>();
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
         long scheduleBaseTimeMillis = System.currentTimeMillis() + scheduleDelayMinutes * 60_000L;
@@ -82,7 +84,7 @@ public final class ScenarioPidsManager {
                 continue;
             }
 
-            List<ScenarioAssignedRouteStops.AssignedStop> assignedStops = ScenarioAssignedRouteStops.resolve(level, consistId);
+            List<ScenarioAssignedRouteStops.AssignedStop> assignedStops = assignedStopsByConsistId.computeIfAbsent(consistId, key -> ScenarioAssignedRouteStops.resolve(level, key));
             if (assignedStops.isEmpty()) {
                 continue;
             }
@@ -357,12 +359,22 @@ public final class ScenarioPidsManager {
             return Double.POSITIVE_INFINITY;
         }
 
+        ResourceKey<Level> dimension = level.dimension();
+        PlatformPairKey pairKey = new PlatformPairKey(firstStop.markerId(), secondStop.markerId());
+        Map<PlatformPairKey, Double> distanceByPlatformPair = distanceByPlatformPairByDimension.computeIfAbsent(dimension, key -> new HashMap<>());
+        Double cachedDistance = distanceByPlatformPair.get(pairKey);
+        if (cachedDistance != null) {
+            return cachedDistance;
+        }
+
         double directMarkerDistance = markerLength(firstStop) + markerLength(secondStop);
         double bestDistance = Double.POSITIVE_INFINITY;
         bestDistance = Math.min(bestDistance, pathDistance(level, firstStop.startPoint(), secondStop.startPoint(), directMarkerDistance));
         bestDistance = Math.min(bestDistance, pathDistance(level, firstStop.startPoint(), secondStop.endPoint(), directMarkerDistance));
         bestDistance = Math.min(bestDistance, pathDistance(level, firstStop.endPoint(), secondStop.startPoint(), directMarkerDistance));
         bestDistance = Math.min(bestDistance, pathDistance(level, firstStop.endPoint(), secondStop.endPoint(), directMarkerDistance));
+        distanceByPlatformPair.put(pairKey, bestDistance);
+        distanceByPlatformPair.put(new PlatformPairKey(secondStop.markerId(), firstStop.markerId()), bestDistance);
         return bestDistance;
     }
 
@@ -412,6 +424,9 @@ public final class ScenarioPidsManager {
             List<PlatformArrival> arrivals = arrivalsByPlatformMarkerId.get(platformMarkerId);
             return arrivals != null ? arrivals : List.of();
         }
+    }
+
+    private record PlatformPairKey(int firstPlatformMarkerId, int secondPlatformMarkerId) {
     }
 
     public static final class PlatformArrival {
