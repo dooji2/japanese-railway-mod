@@ -18,6 +18,10 @@ import java.util.UUID;
 public final class ScenarioTrainDriverRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_train_driver";
     private static final Map<ResourceKey<Level>, ScenarioTrainDriverRegistry> clientRegistryByDimension = new HashMap<>();
+    private static final String defaultServiceType = "普通";
+    private static final String defaultServiceName = "";
+    private static final int defaultServiceBackgroundColor = 0x732436;
+    private static final int defaultServiceTextColor = 0xF3D6DF;
 
     private final Map<UUID, DriverState> statesByConsist = new HashMap<>();
 
@@ -27,6 +31,22 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new ScenarioTrainDriverRegistry());
+    }
+
+    public static String defaultServiceType() {
+        return defaultServiceType;
+    }
+
+    public static String defaultServiceName() {
+        return defaultServiceName;
+    }
+
+    public static int defaultServiceBackgroundColor() {
+        return defaultServiceBackgroundColor;
+    }
+
+    public static int defaultServiceTextColor() {
+        return defaultServiceTextColor;
     }
 
     public DriverState state(UUID consistId) {
@@ -39,22 +59,27 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
 
     public void setEnabled(UUID consistId, boolean enabled) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(enabled, driverState.loopRoute(), enabled ? driverState.runtime() : null));
+        setState(consistId, new DriverState(enabled, driverState.loopRoute(), enabled ? driverState.runtime() : null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void setLoopRoute(UUID consistId, boolean loopRoute) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), loopRoute, driverState.runtime()));
+        setState(consistId, new DriverState(driverState.enabled(), loopRoute, driverState.runtime(), driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void setRuntime(UUID consistId, DriverRuntime driverRuntime) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), driverRuntime));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), driverRuntime, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void clearRuntime(UUID consistId) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), null));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+    }
+
+    public void setService(UUID consistId, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+        DriverState driverState = state(consistId);
+        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), driverState.runtime(), serviceType, serviceName, serviceBackgroundColor, serviceTextColor));
     }
 
     public void setState(UUID consistId, DriverState driverState) {
@@ -63,7 +88,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         DriverState normalizedState = driverState.normalized();
-        if (!normalizedState.enabled() && !normalizedState.loopRoute() && normalizedState.runtime() == null) {
+        if (!normalizedState.enabled() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService()) {
             statesByConsist.remove(consistId);
         } else {
             statesByConsist.put(consistId, normalizedState);
@@ -81,6 +106,10 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             stateTag.putUUID("ConsistId", entry.getKey());
             stateTag.putBoolean("Enabled", driverState.enabled());
             stateTag.putBoolean("LoopRoute", driverState.loopRoute());
+            stateTag.putString("ServiceType", driverState.serviceType());
+            stateTag.putString("ServiceName", driverState.serviceName());
+            stateTag.putInt("ServiceBackgroundColor", driverState.serviceBackgroundColor());
+            stateTag.putInt("ServiceTextColor", driverState.serviceTextColor());
 
             if (driverState.runtime() != null) {
                 CompoundTag runtimeTag = new CompoundTag();
@@ -110,8 +139,16 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 continue;
             }
 
-            DriverState driverState = new DriverState(stateTag.getBoolean("Enabled"), stateTag.getBoolean("LoopRoute"), loadRuntime(stateTag)).normalized();
-            if (!driverState.enabled() && !driverState.loopRoute() && driverState.runtime() == null) {
+            DriverState driverState = new DriverState(
+                    stateTag.getBoolean("Enabled"),
+                    stateTag.getBoolean("LoopRoute"),
+                    loadRuntime(stateTag),
+                    stateTag.getString("ServiceType"),
+                    stateTag.getString("ServiceName"),
+                    stateTag.contains("ServiceBackgroundColor", Tag.TAG_INT) ? stateTag.getInt("ServiceBackgroundColor") : defaultServiceBackgroundColor,
+                    stateTag.contains("ServiceTextColor", Tag.TAG_INT) ? stateTag.getInt("ServiceTextColor") : defaultServiceTextColor
+            ).normalized();
+            if (!driverState.enabled() && !driverState.loopRoute() && driverState.runtime() == null && !driverState.hasCustomService()) {
                 continue;
             }
 
@@ -140,17 +177,23 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         );
     }
 
-    public record DriverState(boolean enabled, boolean loopRoute, DriverRuntime runtime) {
+    public record DriverState(boolean enabled, boolean loopRoute, DriverRuntime runtime, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
         public static DriverState disabled() {
-            return new DriverState(false, false, null);
+            return new DriverState(false, false, null, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
         }
 
         public boolean running() {
             return enabled && runtime != null;
         }
 
+        public boolean hasCustomService() {
+            return !defaultServiceType.equals(serviceType) || !defaultServiceName.equals(serviceName) || serviceBackgroundColor != defaultServiceBackgroundColor || serviceTextColor != defaultServiceTextColor;
+        }
+
         public DriverState normalized() {
-            return new DriverState(enabled, loopRoute, enabled ? runtime : null);
+            String normalizedServiceType = serviceType == null || serviceType.trim().isEmpty() ? defaultServiceType : serviceType.trim();
+            String normalizedServiceName = serviceName == null ? "" : serviceName.trim();
+            return new DriverState(enabled, loopRoute, enabled ? runtime : null, normalizedServiceType, normalizedServiceName, serviceBackgroundColor & 0xFFFFFF, serviceTextColor & 0xFFFFFF);
         }
     }
 

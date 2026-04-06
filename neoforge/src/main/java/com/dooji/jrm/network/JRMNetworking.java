@@ -76,6 +76,8 @@ public final class JRMNetworking {
         registrar.playToServer(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverLoop);
         registrar.playToServer(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverStart);
         registrar.playToServer(ScenarioSelectTrainPayload.TYPE, ScenarioSelectTrainPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectTrain);
+        registrar.playToServer(RailwayPidsConfigPayload.TYPE, RailwayPidsConfigPayload.STREAM_CODEC, JRMNetworking::handleRailwayPidsConfig);
+        registrar.playToServer(RailwayPidsOverlayPayload.TYPE, RailwayPidsOverlayPayload.STREAM_CODEC, JRMNetworking::handleRailwayPidsOverlay);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
         registrar.playToClient(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersCreateClient);
@@ -197,6 +199,19 @@ public final class JRMNetworking {
 
             if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isStationSign()) {
                 blockEntity.setStationSignOverlayId(payload.overlayId());
+            }
+        });
+    }
+
+    private static void handleRailwayPidsOverlay(RailwayPidsOverlayPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+                blockEntity.setRailwayPidsOverlayId(payload.overlayId());
             }
         });
     }
@@ -464,7 +479,15 @@ public final class JRMNetworking {
 
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleRouteSave(player, payload.consistId(), payload.routeIds()));
+        context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleRouteSave(
+                player,
+                payload.consistId(),
+                payload.routeIds(),
+                payload.serviceType(),
+                payload.serviceName(),
+                payload.serviceBackgroundColor(),
+                payload.serviceTextColor()
+        ));
     }
 
     private static void handleScenarioTrainDriverToggle(ScenarioTrainDriverTogglePayload payload, IPayloadContext context) {
@@ -485,6 +508,19 @@ public final class JRMNetworking {
     private static void handleScenarioSelectTrain(ScenarioSelectTrainPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> ScenarioTrainDriverHandlers.syncSelectedTrain(player, payload.consistId()));
+    }
+
+    private static void handleRailwayPidsConfig(RailwayPidsConfigPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+                blockEntity.setRailwayPidsWatchedPlatformIds(payload.watchedPlatformIds());
+            }
+        });
     }
 
     private static void handleScenarioMarkersCreateClient(ScenarioMarkersCreatePayload payload, IPayloadContext context) {
@@ -526,7 +562,7 @@ public final class JRMNetworking {
     }
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute()));
+        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
     }
 
     private static void broadcastHorn(ServerPlayer player) {

@@ -48,6 +48,6 @@ public final class JRMClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(RailSegmentsSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> RailWorldRenderer.applySnapshot(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor())));
     }
 }

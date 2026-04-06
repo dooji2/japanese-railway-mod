@@ -228,7 +228,16 @@ public class TrainBogieEntity extends Entity {
             ScenarioTrainRouteRegistry trainRouteRegistry = ScenarioTrainRouteRegistry.get(level());
             UUID consistId = TrainConsistManager.getConsistId(train);
             ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverController.state(level(), consistId);
-            Services.PLATFORM.sendToPlayer(serverPlayer, new ScenarioSelectedTrainSyncPayload(consistId, trainRouteRegistry.route(consistId), driverState.enabled(), driverState.loopRoute()));
+            Services.PLATFORM.sendToPlayer(serverPlayer, new ScenarioSelectedTrainSyncPayload(
+                    consistId,
+                    trainRouteRegistry.route(consistId),
+                    driverState.enabled(),
+                    driverState.loopRoute(),
+                    driverState.serviceType(),
+                    driverState.serviceName(),
+                    driverState.serviceBackgroundColor(),
+                    driverState.serviceTextColor()
+            ));
             return InteractionResult.CONSUME;
         }
 

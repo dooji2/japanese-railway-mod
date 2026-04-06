@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<UUID> routeIds, boolean driverEnabled, boolean loopRoute) implements CustomPacketPayload {
+public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<UUID> routeIds, boolean driverEnabled, boolean loopRoute, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) implements CustomPacketPayload {
     public static final Type<ScenarioSelectedTrainSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_selected_train_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioSelectedTrainSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -22,6 +22,10 @@ public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<UUID> routeI
 
                 buffer.writeBoolean(payload.driverEnabled());
                 buffer.writeBoolean(payload.loopRoute());
+                buffer.writeUtf(payload.serviceType(), 64);
+                buffer.writeUtf(payload.serviceName(), 64);
+                buffer.writeInt(payload.serviceBackgroundColor());
+                buffer.writeInt(payload.serviceTextColor());
             },
             buffer -> {
                 UUID consistId = buffer.readUUID();
@@ -31,7 +35,7 @@ public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<UUID> routeI
                     routeIds.add(buffer.readUUID());
                 }
 
-                return new ScenarioSelectedTrainSyncPayload(consistId, routeIds, buffer.readBoolean(), buffer.readBoolean());
+                return new ScenarioSelectedTrainSyncPayload(consistId, List.copyOf(routeIds), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(64), buffer.readUtf(64), buffer.readInt(), buffer.readInt());
             }
     );
 

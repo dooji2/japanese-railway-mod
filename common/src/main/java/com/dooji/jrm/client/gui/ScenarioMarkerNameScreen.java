@@ -16,9 +16,12 @@ public class ScenarioMarkerNameScreen extends Screen {
     private final String initialName;
     private final boolean showDisplayName;
     private final boolean showDwellSeconds;
+    private final boolean showPlatformNumber;
     private final int initialDwellSeconds;
+    private final String initialPlatformNumber;
     private EditBox nameInput;
     private EditBox dwellInput;
+    private EditBox platformNumberInput;
     private boolean saved;
     private boolean cancelled;
     private boolean deleted;
@@ -29,7 +32,9 @@ public class ScenarioMarkerNameScreen extends Screen {
         this.initialName = marker.displayName();
         this.showDisplayName = marker.markerType() != MarkerType.LINK;
         this.showDwellSeconds = marker.markerType() == MarkerType.PLATFORM;
+        this.showPlatformNumber = marker.markerType() == MarkerType.PLATFORM;
         this.initialDwellSeconds = marker.dwellSeconds();
+        this.initialPlatformNumber = marker.platformNumber();
     }
 
     @Override
@@ -37,7 +42,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.init();
 
         int imageWidth = 176;
-        int imageHeight = showDwellSeconds ? 128 : (showDisplayName ? 92 : 72);
+        int imageHeight = showPlatformNumber ? 160 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
 
@@ -69,6 +74,14 @@ public class ScenarioMarkerNameScreen extends Screen {
             dwellInput.setMaxLength(5);
             dwellInput.setValue(Integer.toString(initialDwellSeconds));
             addRenderableWidget(dwellInput);
+
+            int platformLabelY = dwellInputY + 28;
+            int platformInputY = platformLabelY + 14;
+            buttonY = platformInputY + 28;
+            platformNumberInput = new EditBox(font, centerX - inputWidth / 2, platformInputY, inputWidth, inputHeight, Component.empty());
+            platformNumberInput.setMaxLength(32);
+            platformNumberInput.setValue(initialPlatformNumber);
+            addRenderableWidget(platformNumberInput);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.save"), button -> {
@@ -104,6 +117,7 @@ public class ScenarioMarkerNameScreen extends Screen {
                 marker.markerId(),
                 displayName,
                 showDwellSeconds ? parseDwellSeconds() : marker.dwellSeconds(),
+                showPlatformNumber ? parsePlatformNumber() : marker.platformNumber(),
                 marker.pathSections(),
                 marker.leftStopAreaSections(),
                 marker.rightStopAreaSections(),
@@ -127,6 +141,10 @@ public class ScenarioMarkerNameScreen extends Screen {
         }
     }
 
+    private String parsePlatformNumber() {
+        return platformNumberInput == null ? initialPlatformNumber : platformNumberInput.getValue().trim();
+    }
+
     @Override
     public void onClose() {
         if (!cancelled && !deleted) {
@@ -147,7 +165,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int imageWidth = 176;
-        int imageHeight = showDwellSeconds ? 128 : (showDisplayName ? 92 : 72);
+        int imageHeight = showPlatformNumber ? 160 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
         guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
@@ -156,6 +174,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         }
         if (showDwellSeconds) {
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, top + 64, 0xAAAAAA);
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, top + 106, 0xAAAAAA);
         }
     }
 

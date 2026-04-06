@@ -7,8 +7,10 @@ import com.dooji.jrm.obj.behavior.NoBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.menu.RailwayPidsMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
+import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -31,8 +33,16 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Collections;
+import java.util.List;
+import java.util.ArrayList;
 
 public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
+    public enum AttachFace {
+        FLOOR,
+        CEILING,
+        WALL
+    }
+
     private static final String stationSignId = "sign_1";
     private static final int maxOverlayIdLength = 256;
 
@@ -40,6 +50,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private final ObjBlockBehavior behavior;
 
     private float placementYaw;
+    private AttachFace attachFace = AttachFace.FLOOR;
     private final Map<String, Integer> ledColors = new LinkedHashMap<>();
     private final Map<String, Boolean> ledStates = new LinkedHashMap<>();
     private final Map<String, Integer> ledColorsView = Collections.unmodifiableMap(ledColors);
@@ -48,6 +59,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private int offTintColor = 0x111111;
     private @Nullable RailAnchor railAnchor;
     private String stationSignOverlayId = "";
+    private String railwayPidsOverlayId = "";
+    private RailwayPidsRowDisplay railwayPidsFirstRow = RailwayPidsRowDisplay.empty();
+    private RailwayPidsRowDisplay railwayPidsSecondRow = RailwayPidsRowDisplay.empty();
+    private final List<Integer> railwayPidsWatchedPlatformIds = new ArrayList<>();
 
     public ObjModelBlockEntity(BlockPos blockPos, BlockState state) {
         super(JRMBlockEntities.objModel, blockPos, state);
@@ -71,8 +86,20 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return placementYaw;
     }
 
+    public AttachFace getAttachFace() {
+        return attachFace;
+    }
+
     public void setPlacementYaw(float yaw) {
         placementYaw = snapYaw(yaw);
+        attachFace = AttachFace.FLOOR;
+        behavior.onPlacementYawChanged(this);
+        syncToClient();
+    }
+
+    public void setPlacement(AttachFace attachFace, float yaw) {
+        placementYaw = snapYaw(yaw);
+        this.attachFace = attachFace != null ? attachFace : AttachFace.FLOOR;
         behavior.onPlacementYawChanged(this);
         syncToClient();
     }
@@ -238,6 +265,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return modelId != null && stationSignId.equals(modelId.getPath());
     }
 
+    public boolean isRailwayPids() {
+        return modelId != null && "railway_pids_1980".equals(modelId.getPath());
+    }
+
     public String getStationSignOverlayId() {
         return stationSignOverlayId;
     }
@@ -248,6 +279,62 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         stationSignOverlayId = sanitizeOverlayId(overlayId);
+        sync();
+    }
+
+    public String getRailwayPidsOverlayId() {
+        return railwayPidsOverlayId;
+    }
+
+    public void setRailwayPidsOverlayId(String overlayId) {
+        if (!isRailwayPids()) {
+            return;
+        }
+
+        railwayPidsOverlayId = sanitizeOverlayId(overlayId);
+        sync();
+    }
+
+    public RailwayPidsRowDisplay railwayPidsFirstRow() {
+        return railwayPidsFirstRow;
+    }
+
+    public RailwayPidsRowDisplay railwayPidsSecondRow() {
+        return railwayPidsSecondRow;
+    }
+
+    public void setRailwayPidsRows(RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow) {
+        if (!isRailwayPids()) {
+            return;
+        }
+
+        RailwayPidsRowDisplay normalizedFirstRow = firstRow != null ? firstRow : RailwayPidsRowDisplay.empty();
+        RailwayPidsRowDisplay normalizedSecondRow = secondRow != null ? secondRow : RailwayPidsRowDisplay.empty();
+        if (railwayPidsFirstRow.equals(normalizedFirstRow) && railwayPidsSecondRow.equals(normalizedSecondRow)) {
+            return;
+        }
+
+        railwayPidsFirstRow = normalizedFirstRow;
+        railwayPidsSecondRow = normalizedSecondRow;
+        sync();
+    }
+
+    public List<Integer> railwayPidsWatchedPlatformIds() {
+        return List.copyOf(railwayPidsWatchedPlatformIds);
+    }
+
+    public void setRailwayPidsWatchedPlatformIds(List<Integer> watchedPlatformIds) {
+        if (!isRailwayPids()) {
+            return;
+        }
+
+        List<Integer> normalizedWatchedPlatformIds = normalizeRailwayPidsWatchedPlatformIds(watchedPlatformIds);
+        if (railwayPidsWatchedPlatformIds.equals(normalizedWatchedPlatformIds)) {
+            return;
+        }
+
+        railwayPidsWatchedPlatformIds.clear();
+        railwayPidsWatchedPlatformIds.addAll(normalizedWatchedPlatformIds);
         sync();
     }
 
@@ -265,6 +352,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         super.loadAdditional(tag, registries);
 
         placementYaw = snapYaw(tag.getFloat("PlacementYaw"));
+        attachFace = loadAttachFace(tag.getString("AttachFace"));
         railAnchor = tag.contains("RailAnchor") ? RailAnchor.load(tag.getCompound("RailAnchor")) : null;
 
         if (tag.contains("LedColors")) {
@@ -282,6 +370,11 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         stationSignOverlayId = sanitizeOverlayId(tag.getString("StationSignOverlayId"));
+        railwayPidsOverlayId = sanitizeOverlayId(tag.getString("RailwayPidsOverlayId"));
+        railwayPidsFirstRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsFirstRow"));
+        railwayPidsSecondRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsSecondRow"));
+        railwayPidsWatchedPlatformIds.clear();
+        railwayPidsWatchedPlatformIds.addAll(loadRailwayPidsWatchedPlatformIds(tag));
 
         behavior.load(this, tag);
         behavior.onRailAnchorChanged(this, railAnchor);
@@ -291,6 +384,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putFloat("PlacementYaw", placementYaw);
+        tag.putString("AttachFace", attachFace.name());
 
         if (railAnchor != null) {
             CompoundTag railAnchorTag = new CompoundTag();
@@ -320,6 +414,16 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             tag.putString("StationSignOverlayId", stationSignOverlayId);
         }
 
+        if (isRailwayPids()) {
+            if (!railwayPidsOverlayId.isEmpty()) {
+                tag.putString("RailwayPidsOverlayId", railwayPidsOverlayId);
+            }
+
+            tag.put("RailwayPidsFirstRow", saveRailwayPidsRow(railwayPidsFirstRow));
+            tag.put("RailwayPidsSecondRow", saveRailwayPidsRow(railwayPidsSecondRow));
+            saveRailwayPidsWatchedPlatformIds(tag, railwayPidsWatchedPlatformIds);
+        }
+
         behavior.save(this, tag);
     }
 
@@ -335,12 +439,16 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("screen.jrm.station_sign_overlay.title");
+        return isRailwayPids() ? Component.translatable("screen.jrm.railway_pids.title") : Component.translatable("screen.jrm.station_sign_overlay.title");
     }
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return isStationSign() ? new StationSignOverlayMenu(containerId, playerInventory, worldPosition) : null;
+        if (isStationSign()) {
+            return new StationSignOverlayMenu(containerId, playerInventory, worldPosition);
+        }
+
+        return isRailwayPids() ? new RailwayPidsMenu(containerId, playerInventory, worldPosition) : null;
     }
 
     private void sync() {
@@ -363,6 +471,18 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return yaw;
     }
 
+    private static AttachFace loadAttachFace(String value) {
+        if (value == null || value.isBlank()) {
+            return AttachFace.FLOOR;
+        }
+
+        try {
+            return AttachFace.valueOf(value);
+        } catch (IllegalArgumentException ignored) {
+            return AttachFace.FLOOR;
+        }
+    }
+
     private static String sanitizeOverlayId(String value) {
         if (value == null) {
             return "";
@@ -370,5 +490,108 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
 
         String sanitized = value.trim();
         return sanitized.length() > maxOverlayIdLength ? sanitized.substring(0, maxOverlayIdLength) : sanitized;
+    }
+
+    private static CompoundTag saveRailwayPidsRow(RailwayPidsRowDisplay rowDisplay) {
+        CompoundTag rowTag = new CompoundTag();
+        RailwayPidsRowDisplay normalizedRow = rowDisplay != null ? rowDisplay : RailwayPidsRowDisplay.empty();
+        rowTag.putString("DestinationName", normalizedRow.destinationName());
+        rowTag.putString("HourText", normalizedRow.hourText());
+        rowTag.putString("MinuteTensText", normalizedRow.minuteTensText());
+        rowTag.putString("MinuteOnesText", normalizedRow.minuteOnesText());
+        rowTag.putString("NumberText", normalizedRow.numberText());
+        rowTag.putString("PlatformText", normalizedRow.platformText());
+        rowTag.putString("ServiceType", normalizedRow.serviceType());
+        rowTag.putString("ServiceName", normalizedRow.serviceName());
+        rowTag.putInt("ServiceBackgroundColor", normalizedRow.serviceBackgroundColor());
+        rowTag.putInt("ServiceTextColor", normalizedRow.serviceTextColor());
+        rowTag.putLong("EstimatedArrivalTicks", normalizedRow.estimatedArrivalTicks());
+        rowTag.putLong("ScheduledArrivalTimeMillis", normalizedRow.scheduledArrivalTimeMillis());
+        return rowTag;
+    }
+
+    private static RailwayPidsRowDisplay loadRailwayPidsRow(CompoundTag rowTag) {
+        if (rowTag == null || rowTag.isEmpty()) {
+            return RailwayPidsRowDisplay.empty();
+        }
+
+        return new RailwayPidsRowDisplay(
+                rowTag.getString("DestinationName"),
+                rowTag.getString("HourText"),
+                rowTag.getString("MinuteTensText"),
+                rowTag.getString("MinuteOnesText"),
+                rowTag.getString("NumberText"),
+                rowTag.getString("PlatformText"),
+                rowTag.getString("ServiceType"),
+                rowTag.getString("ServiceName"),
+                rowTag.contains("ServiceBackgroundColor") ? rowTag.getInt("ServiceBackgroundColor") : ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(),
+                rowTag.contains("ServiceTextColor") ? rowTag.getInt("ServiceTextColor") : ScenarioTrainDriverRegistry.defaultServiceTextColor(),
+                rowTag.getLong("EstimatedArrivalTicks"),
+                rowTag.getLong("ScheduledArrivalTimeMillis")
+        );
+    }
+
+    private static void saveRailwayPidsWatchedPlatformIds(CompoundTag tag, List<Integer> watchedPlatformIds) {
+        int[] watchedIds = watchedPlatformIds == null ? new int[0] : watchedPlatformIds.stream().mapToInt(Integer::intValue).toArray();
+        tag.putIntArray("RailwayPidsWatchedPlatformIds", watchedIds);
+    }
+
+    private static List<Integer> loadRailwayPidsWatchedPlatformIds(CompoundTag tag) {
+        return normalizeRailwayPidsWatchedPlatformIds(tag.getIntArray("RailwayPidsWatchedPlatformIds"));
+    }
+
+    private static List<Integer> normalizeRailwayPidsWatchedPlatformIds(List<Integer> watchedPlatformIds) {
+        if (watchedPlatformIds == null || watchedPlatformIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<Integer> normalizedWatchedPlatformIds = new ArrayList<>();
+        for (Integer watchedPlatformId : watchedPlatformIds) {
+            if (watchedPlatformId == null || watchedPlatformId <= 0 || normalizedWatchedPlatformIds.contains(watchedPlatformId)) {
+                continue;
+            }
+
+            normalizedWatchedPlatformIds.add(watchedPlatformId);
+        }
+
+        return List.copyOf(normalizedWatchedPlatformIds);
+    }
+
+    private static List<Integer> normalizeRailwayPidsWatchedPlatformIds(int[] watchedPlatformIds) {
+        if (watchedPlatformIds == null || watchedPlatformIds.length == 0) {
+            return List.of();
+        }
+
+        List<Integer> ids = new ArrayList<>(watchedPlatformIds.length);
+        for (int watchedPlatformId : watchedPlatformIds) {
+            ids.add(watchedPlatformId);
+        }
+
+        return normalizeRailwayPidsWatchedPlatformIds(ids);
+    }
+
+    public record RailwayPidsRowDisplay(String destinationName, String hourText, String minuteTensText, String minuteOnesText, String numberText, String platformText, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor, long estimatedArrivalTicks, long scheduledArrivalTimeMillis) {
+        public RailwayPidsRowDisplay {
+            destinationName = sanitizeRailwayPidsValue(destinationName);
+            hourText = sanitizeRailwayPidsValue(hourText);
+            minuteTensText = sanitizeRailwayPidsValue(minuteTensText);
+            minuteOnesText = sanitizeRailwayPidsValue(minuteOnesText);
+            numberText = sanitizeRailwayPidsValue(numberText);
+            platformText = sanitizeRailwayPidsValue(platformText);
+            serviceType = sanitizeRailwayPidsValue(serviceType);
+            serviceName = sanitizeRailwayPidsValue(serviceName);
+            serviceBackgroundColor &= 0xFFFFFF;
+            serviceTextColor &= 0xFFFFFF;
+            estimatedArrivalTicks = Math.max(-1L, estimatedArrivalTicks);
+            scheduledArrivalTimeMillis = Math.max(-1L, scheduledArrivalTimeMillis);
+        }
+
+        public static RailwayPidsRowDisplay empty() {
+            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(), ScenarioTrainDriverRegistry.defaultServiceTextColor(), -1L, -1L);
+        }
+
+        private static String sanitizeRailwayPidsValue(String value) {
+            return value == null ? "" : value.trim();
+        }
     }
 }

@@ -62,6 +62,8 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverStartPayload.TYPE, JRMNetworking::handleScenarioTrainDriverStart);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioSelectTrainPayload.TYPE, JRMNetworking::handleScenarioSelectTrain);
+        ServerPlayNetworking.registerGlobalReceiver(RailwayPidsConfigPayload.TYPE, JRMNetworking::handleRailwayPidsConfig);
+        ServerPlayNetworking.registerGlobalReceiver(RailwayPidsOverlayPayload.TYPE, JRMNetworking::handleRailwayPidsOverlay);
     }
 
     private static void handleThrottle(TrainThrottlePayload payload, ServerPlayNetworking.Context context) {
@@ -131,6 +133,19 @@ public final class JRMNetworking {
 
             if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isStationSign()) {
                 blockEntity.setStationSignOverlayId(payload.overlayId());
+            }
+        });
+    }
+
+    private static void handleRailwayPidsOverlay(RailwayPidsOverlayPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+                blockEntity.setRailwayPidsOverlayId(payload.overlayId());
             }
         });
     }
@@ -380,7 +395,15 @@ public final class JRMNetworking {
     }
 
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, ServerPlayNetworking.Context context) {
-        context.server().execute(() -> ScenarioTrainDriverHandlers.handleRouteSave(context.player(), payload.consistId(), payload.routeIds()));
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleRouteSave(
+                context.player(),
+                payload.consistId(),
+                payload.routeIds(),
+                payload.serviceType(),
+                payload.serviceName(),
+                payload.serviceBackgroundColor(),
+                payload.serviceTextColor()
+        ));
     }
 
     private static void handleScenarioTrainDriverToggle(ScenarioTrainDriverTogglePayload payload, ServerPlayNetworking.Context context) {
@@ -397,6 +420,19 @@ public final class JRMNetworking {
 
     private static void handleScenarioSelectTrain(ScenarioSelectTrainPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> ScenarioTrainDriverHandlers.syncSelectedTrain(context.player(), payload.consistId()));
+    }
+
+    private static void handleRailwayPidsConfig(RailwayPidsConfigPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+                blockEntity.setRailwayPidsWatchedPlatformIds(payload.watchedPlatformIds());
+            }
+        });
     }
 
     public static void sendThrottleDelta(int throttleDelta) {

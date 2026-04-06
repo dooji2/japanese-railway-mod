@@ -6,6 +6,7 @@ import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.obj.ObjTrackBeaconBlock;
+import com.dooji.jrm.obj.RailwayPidsBlock;
 import com.dooji.jrm.obj.SignStandBlock;
 import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlock;
@@ -37,7 +38,7 @@ public class JRMBlocks {
     public static final Block railroadCrossing = registerCrossingBlock("railroad_crossing", 1.0f, "pole", true, false, new String[]{"led_1", "led_2"}, new int[]{0xFF0000, 0xFF0000}, false, 0x111111);
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
-    public static final Block railwayPids1980 = registerObjBlock("railway_pids_1980", 1.0f, "", true, false);
+    public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
     public static final Block platformBlock1 = registerDirectionalBlock();
     public static final Block platformBlock2 = registerDirectionalBlock();
     public static final Block platformBlock3 = registerDirectionalBlock();
@@ -58,6 +59,17 @@ public class JRMBlocks {
 
     private static ObjModelBlock registerSignStandBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
         ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                scale, anchorPrefix, anchorToFloor, autoFitToBlock);
+        objBlocks.put(id, block);
+        return block;
+    }
+
+    private static ObjModelBlock registerRailwayPidsBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
+        ObjModelBlock block = new RailwayPidsBlock(BlockBehaviour.Properties.of()
                 .strength(0.2f)
                 .sound(SoundType.METAL)
                 .noOcclusion()

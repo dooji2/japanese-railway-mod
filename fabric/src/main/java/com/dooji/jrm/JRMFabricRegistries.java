@@ -7,6 +7,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.dooji.jrm.rail.menu.RailwayPidsMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
@@ -96,6 +97,10 @@ public class JRMFabricRegistries {
         MenuType<StationSignOverlayMenu> stationSignOverlayMenu = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
         JRMMenus.setStationSignOverlay(stationSignOverlayMenu);
         Registry.register(BuiltInRegistries.MENU, resourceId("station_sign_overlay"), stationSignOverlayMenu);
+
+        MenuType<RailwayPidsMenu> railwayPidsMenu = new MenuType<>(RailwayPidsMenu::new, FeatureFlags.VANILLA_SET);
+        JRMMenus.setRailwayPids(railwayPidsMenu);
+        Registry.register(BuiltInRegistries.MENU, resourceId("railway_pids"), railwayPidsMenu);
 
         EntityType<TrainEntity> trainType = EntityType.Builder.of(TrainEntity::new, MobCategory.MISC)
                 .sized(1.4f, 1.1f)

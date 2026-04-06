@@ -155,6 +155,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             markerTag.putInt("MarkerId", marker.markerId());
             markerTag.putString("DisplayName", marker.displayName());
             markerTag.putInt("DwellSeconds", marker.dwellSeconds());
+            markerTag.putString("PlatformNumber", marker.platformNumber());
             markerTag.put("Sections", ScenarioMarkerPaths.savePathSections(marker.pathSections()));
             markerTag.put("LeftStopAreaSections", ScenarioMarkerPaths.savePathSections(marker.leftStopAreaSections()));
             markerTag.put("RightStopAreaSections", ScenarioMarkerPaths.savePathSections(marker.rightStopAreaSections()));
@@ -183,6 +184,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             int markerId = markerTag.getInt("MarkerId");
             String displayName = markerTag.getString("DisplayName");
             int dwellSeconds = markerTag.contains("DwellSeconds", Tag.TAG_INT) ? markerTag.getInt("DwellSeconds") : defaultDwellSeconds;
+            String platformNumber = markerTag.getString("PlatformNumber");
             List<PathSection> pathSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("Sections", Tag.TAG_COMPOUND));
             List<PathSection> leftStopAreaSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("LeftStopAreaSections", Tag.TAG_COMPOUND));
             List<PathSection> rightStopAreaSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("RightStopAreaSections", Tag.TAG_COMPOUND));
@@ -193,7 +195,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             CompoundTag endTag = markerTag.getCompound("EndPoint");
             SegmentPoint endPoint = new SegmentPoint(ScenarioMarkerPaths.loadRailSegment(endTag), endTag.getDouble("Distance"));
 
-            PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+            PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, dwellSeconds, platformNumber, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
             PlatformMarker normalizedMarker = registry.normalizeMarker(loadedMarker);
             registry.markers.add(normalizedMarker);
             registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
@@ -208,6 +210,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
                 markerId,
                 normalizeDisplayName(markerId, marker.displayName()),
                 normalizeDwellSeconds(marker.dwellSeconds()),
+                normalizePlatformNumber(marker.platformNumber()),
                 normalizePathSections(marker.pathSections()),
                 normalizePathSections(marker.leftStopAreaSections()),
                 normalizePathSections(marker.rightStopAreaSections()),
@@ -223,6 +226,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
 
     private static int normalizeDwellSeconds(int dwellSeconds) {
         return Math.max(0, dwellSeconds);
+    }
+
+    private static String normalizePlatformNumber(String platformNumber) {
+        return platformNumber == null ? "" : platformNumber.trim();
     }
 
     private static List<PathSection> normalizePathSections(List<PathSection> pathSections) {
@@ -311,5 +318,5 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         RIGHT
     }
 
-    public record PlatformMarker(int markerId, String displayName, int dwellSeconds, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
+    public record PlatformMarker(int markerId, String displayName, int dwellSeconds, String platformNumber, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
 }

@@ -87,15 +87,34 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         double sizeY = Math.max(modelBounds.sizeY(), 1e-6);
         double sizeZ = Math.max(modelBounds.sizeZ(), 1e-6);
         double scale = modelBlock.isAutoFitToBlock() ? (1.0 / Math.max(sizeX, Math.max(sizeY, sizeZ))) * modelBlock.getModelScale() : modelBlock.getModelScale();
-        double offsetY = modelBlock.isAnchorToFloor() ? -anchorBounds.minY() : -(anchorBounds.minY() + anchorBounds.maxY()) * 0.5;
         double offsetX = -(anchorBounds.minX() + anchorBounds.maxX()) * 0.5;
+        double offsetY = modelBlock.isAnchorToFloor() ? -anchorBounds.minY() : -(anchorBounds.minY() + anchorBounds.maxY()) * 0.5;
         double offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
 
+        if (modelBlock.placementMode() == ObjModelBlock.PlacementMode.SNAP_ATTACHMENT) {
+            switch (blockEntity.getAttachFace()) {
+                case FLOOR -> {
+                    offsetY = -anchorBounds.minY();
+                    offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
+                }
+                
+                case CEILING -> {
+                    offsetY = (1.0 / scale) - anchorBounds.maxY();
+                    offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
+                }
+
+                case WALL -> {
+                    offsetY = (0.5 / scale) - (anchorBounds.minY() + anchorBounds.maxY()) * 0.5;
+                    offsetZ = (-0.5 / scale) - anchorBounds.minZ() + (0.001 / scale);
+                }
+            }
+        }
+
         Map<String, Integer> ledTints = buildLedTints(model, blockEntity);
-        Map<String, ObjTransform> transforms = blockEntity.buildPartTransforms(model, partialTick);
+        Map<String, ObjTransform> transforms = new HashMap<>(blockEntity.buildPartTransforms(model, partialTick));
         Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
 
-        if (!blockEntity.isStationSign() && transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
+        if (!blockEntity.isStationSign() && !RailwayPidsRenderHelper.appliesTo(blockEntity) && transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
             return;
         }
 
@@ -111,6 +130,8 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         }
 
         renderStationSignOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
+        renderRailwayPidsOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
+        RailwayPidsRenderHelper.render(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
     }
 
     private static Map<String, Integer> buildLedTints(ObjModel model, ObjModelBlockEntity entity) {
@@ -214,5 +235,41 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         consumer.addVertex(matrix, minX, minY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
         consumer.addVertex(matrix, minX, maxY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
         consumer.addVertex(matrix, maxX, maxY, backZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
+    }
+
+    private static void renderRailwayPidsOverlay(ObjModel model, ObjModelBlockEntity blockEntity, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!blockEntity.isRailwayPids()) {
+            return;
+        }
+
+        String overlayId = blockEntity.getRailwayPidsOverlayId();
+        if (overlayId.isEmpty()) {
+            return;
+        }
+
+        ResourceLocation texture = ResourceLocation.tryParse(overlayId);
+        if (texture == null || Minecraft.getInstance().getResourceManager().getResource(texture).isEmpty()) {
+            return;
+        }
+
+        ObjModel.Bounds face = model.partBounds().get("Cube.001");
+        if (face == null) {
+            return;
+        }
+
+        float insetX = (float) (face.sizeX() * 0.01);
+        float insetY = (float) (face.sizeY() * 0.01);
+        float minX = (float) face.minX() + insetX;
+        float maxX = (float) face.maxX() - insetX;
+        float minY = (float) face.minY() + insetY;
+        float maxY = (float) face.maxY() - insetY;
+        float overlayZ = (float) face.maxZ() + 0.0006f;
+        Matrix4f matrix = poseStack.last().pose();
+
+        VertexConsumer overlayConsumer = buffer.getBuffer(RenderType.entityCutout(texture));
+        overlayConsumer.addVertex(matrix, minX, minY, overlayZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        overlayConsumer.addVertex(matrix, maxX, minY, overlayZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        overlayConsumer.addVertex(matrix, maxX, maxY, overlayZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        overlayConsumer.addVertex(matrix, minX, maxY, overlayZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
     }
 }

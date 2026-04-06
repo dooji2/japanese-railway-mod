@@ -4,6 +4,7 @@ import com.dooji.jrm.client.gui.ScenarioMarkerNameScreen;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
+import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
@@ -52,13 +53,13 @@ public final class ScenarioMarkerClient {
     }
 
     public static void onClientTick(Minecraft client) {
-        if (client.level != null && client.player != null && ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+        if (client.level != null && canKeepSyncedMarkers(client)) {
             if (markerSyncDimension == null || !markerSyncDimension.equals(client.level.dimension())) {
                 markerSyncDimension = client.level.dimension();
                 markers.clear();
                 Services.PLATFORM.sendToServer(new ScenarioMarkersRequestPayload());
             }
-        } else if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+        } else {
             markerSyncDimension = null;
             markers.clear();
         }
@@ -73,7 +74,7 @@ public final class ScenarioMarkerClient {
 
         Vec3 rayOrigin = client.player.getEyePosition();
         Vec3 rayDirection = client.player.getViewVector(1.0F);
-        currentRailHit = raycast(client.level, rayOrigin, rayDirection, raycastRange, 0.65);
+        currentRailHit = RailQuery.raycast(client.level, rayOrigin, rayDirection, raycastRange, 0.65);
         currentRailPoint = currentRailHit == null ? null : RailGeometry.sampleAtProgress(currentRailHit.railSegment(), currentRailHit.bestProgress());
 
         if (ScenarioEditorClient.isMarkerMode() && startRailSegment != null && currentRailHit != null) {
@@ -277,6 +278,7 @@ public final class ScenarioMarkerClient {
                     0,
                     "",
                     ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM ? ScenarioPlatformMarkerRegistry.defaultDwellSeconds() : 0,
+                    "",
                     List.copyOf(pathSections),
                     List.of(),
                     List.of(),
@@ -307,6 +309,7 @@ public final class ScenarioMarkerClient {
                 0,
                 "",
                 0,
+                "",
                 List.of(),
                 List.of(),
                 List.of(),
@@ -339,12 +342,6 @@ public final class ScenarioMarkerClient {
         pendingLinkBlockPos = null;
         previewPathSections = List.of();
     }
-
-    // TODO just call railquery raycast remove wrapper later
-    private static RailHit raycast(Level level, Vec3 origin, Vec3 direction, double maxDistance, double hitRadius) {
-        return RailQuery.raycast(level, origin, direction, maxDistance, hitRadius);
-    }
-
 
     private static void drawPath(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, MarkerType markerType, RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double componentHeight, double lineHalfWidth, float alpha) {
         double delta = endDistanceAlong - startDistanceAlong;
@@ -520,11 +517,15 @@ public final class ScenarioMarkerClient {
                 continue;
             }
 
-            options.add(new MarkerOption(marker.markerId(), marker.displayName()));
+            options.add(new MarkerOption(marker.markerId(), marker.displayName(), marker.platformNumber()));
         }
 
         return options;
     }
 
-    public record MarkerOption(int markerId, String displayName) {}
+    private static boolean canKeepSyncedMarkers(Minecraft client) {
+        return client.player != null && (ScenarioEditorClient.isHoldingScenarioEditor(client.player) || client.screen instanceof RailwayPidsScreen);
+    }
+
+    public record MarkerOption(int markerId, String displayName, String platformNumber) {}
 }

@@ -1,0 +1,328 @@
+package com.dooji.jrm.client.scenario.render;
+
+import com.dooji.jrm.client.gui.RailwayPidsOverlayScreen;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
+import com.dooji.jrm.network.RailwayPidsConfigPayload;
+import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.rail.menu.RailwayPidsMenu;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> {
+    private static final int screenWidth = 255;
+    private static final int screenHeight = ScenarioEditorPanelsUtil.bottomHeight;
+    private static final int listWidth = ScenarioEditorPanelsUtil.sidebarWidth;
+    private static final int leftRows = 6;
+    private static final int rightRows = 8;
+    private static final int titleY = 7;
+    private static final int searchY = 17;
+    private static final int listY = 40;
+    private static final int leftPagerY = 141;
+    private static final int overlaysY = 158;
+    private static final int saveY = 175;
+    private static final int closeY = 192;
+    private static final int rightPagerY = closeY;
+
+    private final List<Integer> watchedPlatformIds = new ArrayList<>();
+    private EditBox watchedSearchBox;
+    private EditBox availableSearchBox;
+    private String watchedSearch = "";
+    private String availableSearch = "";
+    private int watchedPage;
+    private int availablePage;
+    private boolean stateLoaded;
+
+    public RailwayPidsScreen(RailwayPidsMenu menu, Inventory playerInventory, Component title) {
+        super(menu, playerInventory, title);
+        imageWidth = screenWidth;
+        imageHeight = screenHeight;
+        inventoryLabelY = imageHeight + 1000;
+        titleLabelY = imageHeight + 1000;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+
+        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
+
+        watchedSearchBox = addRenderableWidget(new EditBox(font, leftListX, topPos + searchY, listWidth, ScenarioEditorPanelsUtil.searchHeight, Component.empty()));
+        watchedSearchBox.setMaxLength(64);
+        watchedSearchBox.setValue(watchedSearch);
+        watchedSearchBox.setResponder(value -> {
+            watchedSearch = value;
+            watchedPage = 0;
+        });
+        watchedSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
+
+        availableSearchBox = addRenderableWidget(new EditBox(font, rightListX, topPos + searchY, listWidth, ScenarioEditorPanelsUtil.searchHeight, Component.empty()));
+        availableSearchBox.setMaxLength(64);
+        availableSearchBox.setValue(availableSearch);
+        availableSearchBox.setResponder(value -> {
+            availableSearch = value;
+            availablePage = 0;
+        });
+        availableSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
+
+        setInitialFocus(watchedSearchBox);
+        Services.PLATFORM.sendToServer(new ScenarioMarkersRequestPayload());
+        loadStateFromBlockEntity();
+    }
+
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        String currentWatchedSearch = watchedSearchBox != null ? watchedSearchBox.getValue() : watchedSearch;
+        String currentAvailableSearch = availableSearchBox != null ? availableSearchBox.getValue() : availableSearch;
+        super.resize(minecraft, width, height);
+        watchedSearch = currentWatchedSearch;
+        availableSearch = currentAvailableSearch;
+        if (watchedSearchBox != null) {
+            watchedSearchBox.setValue(currentWatchedSearch);
+        }
+
+        if (availableSearchBox != null) {
+            availableSearchBox.setValue(currentAvailableSearch);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (watchedSearchBox != null && watchedSearchBox.isFocused() && watchedSearchBox.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
+        if (availableSearchBox != null && availableSearchBox.isFocused() && availableSearchBox.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (watchedSearchBox != null && watchedSearchBox.isFocused() && watchedSearchBox.charTyped(codePoint, modifiers)) {
+            return true;
+        }
+
+        if (availableSearchBox != null && availableSearchBox.isFocused() && availableSearchBox.charTyped(codePoint, modifiers)) {
+            return true;
+        }
+
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        loadStateFromBlockEntity();
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        renderTooltip(guiGraphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
+        ScenarioEditorPanelsUtil.drawNine(guiGraphics, leftPos, topPos, screenWidth, screenHeight, 0, 0, 291, 141, 5);
+
+        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
+        List<PlatformOption> watchedOptions = filteredWatchedOptions();
+        List<PlatformOption> availableOptions = filteredAvailableOptions();
+        List<PlatformOption> visibleWatchedOptions = ScenarioEditorPanelsUtil.page(watchedOptions, watchedPage, leftRows);
+        List<PlatformOption> visibleAvailableOptions = ScenarioEditorPanelsUtil.page(availableOptions, availablePage, rightRows);
+
+        ScenarioEditorPanelsUtil.drawCenteredBold(guiGraphics, font, ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.watched_platforms"), leftListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
+        ScenarioEditorPanelsUtil.drawCenteredBold(guiGraphics, font, ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.available_platforms"), rightListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
+
+        for (int rowIndex = 0; rowIndex < visibleWatchedOptions.size(); rowIndex++) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
+            boolean hovered = ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight);
+            ScenarioEditorPanelsUtil.drawListRow(guiGraphics, leftListX, rowY, hovered);
+            guiGraphics.drawString(font, ScenarioEditorPanelsUtil.fit(ScenarioPlatformMarkerClient.platformLabel(visibleWatchedOptions.get(rowIndex)), listWidth - 20), leftListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            if (hovered) {
+                guiGraphics.drawString(font, "x", leftListX + listWidth - 11, rowY + 5, 0xFFFFFFFF, true);
+            }
+        }
+
+        for (int rowIndex = 0; rowIndex < visibleAvailableOptions.size(); rowIndex++) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
+            boolean hovered = ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight);
+            ScenarioEditorPanelsUtil.drawListRow(guiGraphics, rightListX, rowY, hovered);
+            guiGraphics.drawString(font, ScenarioEditorPanelsUtil.fit(ScenarioPlatformMarkerClient.platformLabel(visibleAvailableOptions.get(rowIndex)), listWidth - 20), rightListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            if (hovered) {
+                guiGraphics.drawString(font, "+", rightListX + listWidth - 12, rowY + 5, 0xFFFFFFFF, true);
+            }
+        }
+
+        ScenarioEditorPanelsUtil.renderPager(guiGraphics, leftListX, topPos + leftPagerY, watchedPage, ScenarioEditorPanelsUtil.pages(watchedOptions.size(), leftRows), mouseX, mouseY);
+        ScenarioEditorPanelsUtil.renderPager(guiGraphics, rightListX, topPos + rightPagerY, availablePage, ScenarioEditorPanelsUtil.pages(availableOptions.size(), rightRows), mouseX, mouseY);
+        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.overlays"));
+        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.save"));
+        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.close"));
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (watchedSearchBox != null && watchedSearchBox.mouseClicked(mouseX, mouseY, button)) {
+            setFocused(watchedSearchBox);
+            return true;
+        }
+
+        if (availableSearchBox != null && availableSearchBox.mouseClicked(mouseX, mouseY, button)) {
+            setFocused(availableSearchBox);
+            return true;
+        }
+
+        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
+        List<PlatformOption> watchedOptions = ScenarioEditorPanelsUtil.page(filteredWatchedOptions(), watchedPage, leftRows);
+        List<PlatformOption> availableOptions = ScenarioEditorPanelsUtil.page(filteredAvailableOptions(), availablePage, rightRows);
+
+        for (int rowIndex = 0; rowIndex < watchedOptions.size(); rowIndex++) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
+            if (!ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                continue;
+            }
+
+            int watchedPlatformId = watchedOptions.get(rowIndex).markerId();
+            watchedPlatformIds.removeIf(markerId -> markerId == watchedPlatformId);
+            clampPages();
+            return true;
+        }
+
+        for (int rowIndex = 0; rowIndex < availableOptions.size(); rowIndex++) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
+            if (!ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, rightListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                continue;
+            }
+
+            int watchedPlatformId = availableOptions.get(rowIndex).markerId();
+            if (!watchedPlatformIds.contains(watchedPlatformId)) {
+                watchedPlatformIds.add(watchedPlatformId);
+                clampPages();
+            }
+
+            return true;
+        }
+
+        if (clickPager((int) mouseX, (int) mouseY, leftListX, topPos + leftPagerY, true)) {
+            return true;
+        }
+
+        if (clickPager((int) mouseX, (int) mouseY, rightListX, topPos + rightPagerY, false)) {
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            if (minecraft != null && minecraft.player != null) {
+                minecraft.setScreen(new RailwayPidsOverlayScreen(menu, minecraft.player.getInventory(), Component.translatable("screen.jrm.railway_pids_overlay.title")));
+            }
+
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            Services.PLATFORM.sendToServer(new RailwayPidsConfigPayload(menu.getBlockPos(), List.copyOf(watchedPlatformIds)));
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            onClose();
+            return true;
+        }
+
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean clickPager(int mouseX, int mouseY, int x, int y, boolean watched) {
+        int pageCount = watched ? ScenarioEditorPanelsUtil.pages(filteredWatchedOptions().size(), leftRows) : ScenarioEditorPanelsUtil.pages(filteredAvailableOptions().size(), rightRows);
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+            if (watched) {
+                watchedPage = Math.max(0, watchedPage - 1);
+            } else {
+                availablePage = Math.max(0, availablePage - 1);
+            }
+
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + listWidth - ScenarioEditorPanelsUtil.pagerButtonWidth, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+            if (watched) {
+                watchedPage = Math.min(pageCount - 1, watchedPage + 1);
+            } else {
+                availablePage = Math.min(pageCount - 1, availablePage + 1);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private void loadStateFromBlockEntity() {
+        if (stateLoaded || minecraft == null || minecraft.level == null) {
+            return;
+        }
+
+        if (minecraft.level.getBlockEntity(menu.getBlockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+            watchedPlatformIds.clear();
+            watchedPlatformIds.addAll(blockEntity.railwayPidsWatchedPlatformIds());
+            stateLoaded = true;
+            clampPages();
+        }
+    }
+
+    private List<PlatformOption> filteredWatchedOptions() {
+        String loweredSearch = watchedSearch.trim().toLowerCase();
+        List<PlatformOption> options = new ArrayList<>();
+        for (Integer watchedPlatformId : watchedPlatformIds) {
+            PlatformOption option = ScenarioPlatformMarkerClient.platformOption(watchedPlatformId);
+            if (option == null) {
+                continue;
+            }
+
+            String label = ScenarioPlatformMarkerClient.platformLabel(option).toLowerCase();
+            if (!loweredSearch.isEmpty() && !label.contains(loweredSearch)) {
+                continue;
+            }
+
+            options.add(option);
+        }
+
+        return options;
+    }
+
+    private List<PlatformOption> filteredAvailableOptions() {
+        String loweredSearch = availableSearch.trim().toLowerCase();
+        List<PlatformOption> options = new ArrayList<>();
+        for (PlatformOption option : ScenarioPlatformMarkerClient.platformOptions()) {
+            if (watchedPlatformIds.contains(option.markerId())) {
+                continue;
+            }
+
+            String label = ScenarioPlatformMarkerClient.platformLabel(option).toLowerCase();
+            if (!loweredSearch.isEmpty() && !label.contains(loweredSearch)) {
+                continue;
+            }
+
+            options.add(option);
+        }
+
+        return options;
+    }
+
+    private void clampPages() {
+        watchedPage = Math.clamp(watchedPage, 0, ScenarioEditorPanelsUtil.pages(filteredWatchedOptions().size(), leftRows) - 1);
+        availablePage = Math.clamp(availablePage, 0, ScenarioEditorPanelsUtil.pages(filteredAvailableOptions().size(), rightRows) - 1);
+    }
+}

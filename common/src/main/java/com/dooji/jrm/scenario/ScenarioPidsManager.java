@@ -8,6 +8,8 @@ import com.dooji.jrm.rail.RailGraph;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,8 +18,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public final class ScenarioPIDManager {
-    private ScenarioPIDManager() {
+public final class ScenarioPidsManager {
+    private static final Map<ResourceKey<Level>, Map<UUID, TimetableState>> timetablesByDimension = new HashMap<>();
+    private static final int scheduleDelayMinutes = 0;
+
+    private ScenarioPidsManager() {
     }
 
     public static List<PlatformArrival> getPlatformArrivals(ServerLevel level, int platformMarkerId) {
@@ -41,15 +46,12 @@ public final class ScenarioPIDManager {
             }
 
             ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
-            if (!driverState.enabled()) {
+            if (!driverState.running() || !ScenarioTrainAiController.isRunning(level, consistId)) {
                 continue;
             }
 
             ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
-            int currentGlobalTargetIndex = 0;
-            if (driverRuntime != null) {
-                currentGlobalTargetIndex = Math.max(0, driverRuntime.globalTargetIndex());
-            }
+            int currentGlobalTargetIndex = Math.max(0, driverRuntime.globalTargetIndex());
 
             if (currentGlobalTargetIndex >= assignedStops.size()) {
                 continue;
@@ -61,18 +63,20 @@ public final class ScenarioPIDManager {
             }
 
             ScenarioAssignedRouteStops.AssignedStop arrivalStop = assignedStops.get(arrivalStopIndex);
-            ScenarioAssignedRouteStops.AssignedStop destinationStop = assignedStops.get(assignedStops.size() - 1);
+            ScenarioAssignedRouteStops.AssignedStop destinationStop = routeDestinationStop(assignedStops, arrivalStopIndex);
             String destinationStationName = stationName(stationsByPlatformMarkerId, destinationStop.platformMarkerId(), destinationStop.platformMarker().displayName());
             ScenarioTrainAiController.RouteProgressSnapshot routeProgress = ScenarioTrainAiController.routeProgress(level, consistId);
             UUID leadTrainId = routeProgress != null ? routeProgress.leadTrainId() : (driverRuntime != null ? driverRuntime.leadTrainId() : null);
             TrainEntity leadTrain = leadTrain(level, leadTrainId);
             double currentSpeed = currentSpeed(leadTrain);
-            double assumedCruiseSpeed = assumedCruiseSpeed(leadTrain);
+            double cruiseSpeed = cruiseSpeed(leadTrain);
             long estimatedArrivalTicks = estimatedArrivalTicks(level, assignedStops, currentGlobalTargetIndex, arrivalStopIndex, routeProgress, leadTrain);
-            boolean realTime = routeProgress != null && routeProgress.platformMarkerId() == platformMarkerId;
-            boolean boarding = realTime && routeProgress.dwelling();
-            double remainingDistance = realTime ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
-            long dwellTicksRemaining = realTime ? routeProgress.dwellTicksRemaining() : 0L;
+            TimetableState timetable = timetableState(level, consistId, assignedStops, currentGlobalTargetIndex, routeProgress, leadTrain);
+            long scheduledArrivalTimeMillis = timetable.arrivalTimeMillis(arrivalStopIndex);
+            boolean live = routeProgress != null && routeProgress.platformMarkerId() == platformMarkerId;
+            boolean boarding = live && routeProgress.dwelling();
+            double remainingDistance = live ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
+            long dwellTicksRemaining = live ? routeProgress.dwellTicksRemaining() : 0L;
 
             arrivals.add(new PlatformArrival(
                     consistId,
@@ -81,22 +85,28 @@ public final class ScenarioPIDManager {
                     arrivalStop.routeDisplayName(),
                     platformMarkerId,
                     platformMarker.displayName(),
+                    platformMarker.platformNumber(),
                     platformStationName,
                     destinationStationName,
                     estimatedArrivalTicks,
-                    realTime,
+                    live,
                     boarding,
                     Math.max(0, arrivalStopIndex - currentGlobalTargetIndex),
                     currentSpeed,
-                    assumedCruiseSpeed,
+                    cruiseSpeed,
                     remainingDistance,
-                    dwellTicksRemaining
+                    dwellTicksRemaining,
+                    scheduledArrivalTimeMillis,
+                    driverState.serviceType(),
+                    driverState.serviceName(),
+                    driverState.serviceBackgroundColor(),
+                    driverState.serviceTextColor()
             ));
         }
 
         arrivals.sort(Comparator
                 .comparing((PlatformArrival arrival) -> !arrival.isBoarding())
-                .thenComparingLong(PlatformArrival::sortArrivalTicks)
+                .thenComparingLong(PlatformArrival::arrivalOrderTicks)
                 .thenComparingInt(PlatformArrival::getStopsAway)
                 .thenComparing(PlatformArrival::getDestinationStationName)
                 .thenComparing(PlatformArrival::getRouteName));
@@ -120,7 +130,7 @@ public final class ScenarioPIDManager {
 
             arrivals.sort(Comparator
                     .comparing((PlatformArrival arrival) -> !arrival.isBoarding())
-                    .thenComparingLong(PlatformArrival::sortArrivalTicks)
+                    .thenComparingLong(PlatformArrival::arrivalOrderTicks)
                     .thenComparingInt(PlatformArrival::getPlatformMarkerId)
                     .thenComparing(PlatformArrival::getDestinationStationName));
             return List.copyOf(arrivals);
@@ -139,6 +149,73 @@ public final class ScenarioPIDManager {
         return -1;
     }
 
+    private static TimetableState timetableState(ServerLevel level, UUID consistId, List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int currentGlobalTargetIndex, ScenarioTrainAiController.RouteProgressSnapshot routeProgress, TrainEntity leadTrain) {
+        Map<UUID, TimetableState> timetables = timetablesByDimension.computeIfAbsent(level.dimension(), key -> new HashMap<>());
+        String routeKey = routeKey(assignedStops);
+        TimetableState timetable = timetables.get(consistId);
+        if (timetable == null || !timetable.routeKey().equals(routeKey) || currentGlobalTargetIndex < timetable.startStopIndex()) {
+            timetable = generateTimetableState(level, routeKey, assignedStops, currentGlobalTargetIndex, routeProgress, leadTrain);
+            timetables.put(consistId, timetable);
+            return timetable;
+        }
+
+        return timetable;
+    }
+
+    private static TimetableState generateTimetableState(ServerLevel level, String routeKey, List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int currentGlobalTargetIndex, ScenarioTrainAiController.RouteProgressSnapshot routeProgress, TrainEntity leadTrain) {
+        List<Long> arrivalTimesByStopIndex = new ArrayList<>(assignedStops.size());
+        for (int stopIndex = 0; stopIndex < assignedStops.size(); stopIndex++) {
+            arrivalTimesByStopIndex.add(-1L);
+        }
+
+        long startTimeMillis = System.currentTimeMillis() + scheduleDelayMinutes * 60_000L;
+        for (int stopIndex = currentGlobalTargetIndex; stopIndex < assignedStops.size(); stopIndex++) {
+            long estimatedArrivalTicks = estimatedArrivalTicks(level, assignedStops, currentGlobalTargetIndex, stopIndex, routeProgress, leadTrain);
+            if (estimatedArrivalTicks < 0L) {
+                continue;
+            }
+
+            arrivalTimesByStopIndex.set(stopIndex, roundedArrivalTimeMillis(startTimeMillis, estimatedArrivalTicks));
+        }
+
+        return new TimetableState(routeKey, currentGlobalTargetIndex, List.copyOf(arrivalTimesByStopIndex));
+    }
+
+    private static long roundedArrivalTimeMillis(long startTimeMillis, long estimatedArrivalTicks) {
+        long arrivalTimeMillis = startTimeMillis + Math.max(0L, estimatedArrivalTicks) * 50L;
+        long minuteMillis = 60_000L;
+        return ((arrivalTimeMillis + minuteMillis - 1L) / minuteMillis) * minuteMillis;
+    }
+
+    private static String routeKey(List<ScenarioAssignedRouteStops.AssignedStop> assignedStops) {
+        StringBuilder builder = new StringBuilder();
+        for (ScenarioAssignedRouteStops.AssignedStop assignedStop : assignedStops) {
+            builder.append(assignedStop.routeId()).append(':').append(assignedStop.platformMarkerId()).append(';');
+        }
+
+        return builder.toString();
+    }
+
+    private static ScenarioAssignedRouteStops.AssignedStop routeDestinationStop(List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int stopIndex) {
+        if (assignedStops == null || assignedStops.isEmpty()) {
+            return null;
+        }
+
+        int resolvedStopIndex = Math.max(0, Math.min(stopIndex, assignedStops.size() - 1));
+        ScenarioAssignedRouteStops.AssignedStop destinationStop = assignedStops.get(resolvedStopIndex);
+        UUID routeId = destinationStop.routeId();
+        for (int routeStopIndex = resolvedStopIndex + 1; routeStopIndex < assignedStops.size(); routeStopIndex++) {
+            ScenarioAssignedRouteStops.AssignedStop routeStop = assignedStops.get(routeStopIndex);
+            if (!routeStop.routeId().equals(routeId)) {
+                break;
+            }
+
+            destinationStop = routeStop;
+        }
+
+        return destinationStop;
+    }
+
     private static long estimatedArrivalTicks(ServerLevel level, List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int currentGlobalTargetIndex, int arrivalStopIndex, ScenarioTrainAiController.RouteProgressSnapshot routeProgress, TrainEntity leadTrain) {
         if (level == null || assignedStops == null || assignedStops.isEmpty()) {
             return -1L;
@@ -148,7 +225,7 @@ public final class ScenarioPIDManager {
             return -1L;
         }
 
-        double cruiseSpeed = assumedCruiseSpeed(leadTrain);
+        double cruiseSpeed = cruiseSpeed(leadTrain);
         long totalTicks = 0L;
         int activePlatformMarkerId = routeProgress != null ? routeProgress.platformMarkerId() : -1;
 
@@ -213,7 +290,7 @@ public final class ScenarioPIDManager {
         return Math.abs(train.getSpeed());
     }
 
-    private static double assumedCruiseSpeed(TrainEntity train) {
+    private static double cruiseSpeed(TrainEntity train) {
         if (train == null) {
             return 30.0;
         }
@@ -279,6 +356,16 @@ public final class ScenarioPIDManager {
         return station != null ? station.displayName() : (fallbackName == null ? "" : fallbackName);
     }
 
+    private record TimetableState(String routeKey, int startStopIndex, List<Long> arrivalTimesByStopIndex) {
+        private long arrivalTimeMillis(int stopIndex) {
+            if (stopIndex < 0 || stopIndex >= arrivalTimesByStopIndex.size()) {
+                return -1L;
+            }
+
+            return arrivalTimesByStopIndex.get(stopIndex);
+        }
+    }
+
     public static final class PlatformArrival {
         private final UUID consistId;
         private final UUID leadTrainId;
@@ -286,34 +373,46 @@ public final class ScenarioPIDManager {
         private final String routeName;
         private final int platformMarkerId;
         private final String platformName;
+        private final String platformNumber;
         private final String platformStationName;
         private final String destinationStationName;
         private final long estimatedArrivalTicks;
-        private final boolean realTime;
+        private final boolean live;
         private final boolean boarding;
         private final int stopsAway;
         private final double currentSpeed;
-        private final double assumedCruiseSpeed;
+        private final double cruiseSpeed;
         private final double remainingDistance;
         private final long dwellTicksRemaining;
+        private final long scheduledArrivalTimeMillis;
+        private final String serviceType;
+        private final String serviceName;
+        private final int serviceBackgroundColor;
+        private final int serviceTextColor;
 
-        private PlatformArrival(UUID consistId, UUID leadTrainId, UUID routeId, String routeName, int platformMarkerId, String platformName, String platformStationName, String destinationStationName, long estimatedArrivalTicks, boolean realTime, boolean boarding, int stopsAway, double currentSpeed, double assumedCruiseSpeed, double remainingDistance, long dwellTicksRemaining) {
+        private PlatformArrival(UUID consistId, UUID leadTrainId, UUID routeId, String routeName, int platformMarkerId, String platformName, String platformNumber, String platformStationName, String destinationStationName, long estimatedArrivalTicks, boolean live, boolean boarding, int stopsAway, double currentSpeed, double cruiseSpeed, double remainingDistance, long dwellTicksRemaining, long scheduledArrivalTimeMillis, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
             this.consistId = consistId;
             this.leadTrainId = leadTrainId;
             this.routeId = routeId;
             this.routeName = routeName == null ? "" : routeName;
             this.platformMarkerId = platformMarkerId;
             this.platformName = platformName == null ? "" : platformName;
+            this.platformNumber = platformNumber == null ? "" : platformNumber;
             this.platformStationName = platformStationName == null ? "" : platformStationName;
             this.destinationStationName = destinationStationName == null ? "" : destinationStationName;
             this.estimatedArrivalTicks = estimatedArrivalTicks;
-            this.realTime = realTime;
+            this.live = live;
             this.boarding = boarding;
             this.stopsAway = stopsAway;
             this.currentSpeed = currentSpeed;
-            this.assumedCruiseSpeed = assumedCruiseSpeed;
+            this.cruiseSpeed = cruiseSpeed;
             this.remainingDistance = remainingDistance;
             this.dwellTicksRemaining = dwellTicksRemaining;
+            this.scheduledArrivalTimeMillis = scheduledArrivalTimeMillis;
+            this.serviceType = serviceType == null ? "" : serviceType;
+            this.serviceName = serviceName == null ? "" : serviceName;
+            this.serviceBackgroundColor = serviceBackgroundColor & 0xFFFFFF;
+            this.serviceTextColor = serviceTextColor & 0xFFFFFF;
         }
 
         public UUID getConsistId() {
@@ -340,6 +439,10 @@ public final class ScenarioPIDManager {
             return platformName;
         }
 
+        public String getPlatformNumber() {
+            return platformNumber;
+        }
+
         public String getPlatformStationName() {
             return platformStationName;
         }
@@ -352,8 +455,8 @@ public final class ScenarioPIDManager {
             return estimatedArrivalTicks;
         }
 
-        public boolean isRealTime() {
-            return realTime;
+        public boolean isLive() {
+            return live;
         }
 
         public boolean isBoarding() {
@@ -368,8 +471,8 @@ public final class ScenarioPIDManager {
             return currentSpeed;
         }
 
-        public double getAssumedCruiseSpeed() {
-            return assumedCruiseSpeed;
+        public double getCruiseSpeed() {
+            return cruiseSpeed;
         }
 
         public double getRemainingDistance() {
@@ -380,11 +483,31 @@ public final class ScenarioPIDManager {
             return dwellTicksRemaining;
         }
 
-        public boolean isScheduled() {
-            return !realTime;
+        public long getScheduledArrivalTimeMillis() {
+            return scheduledArrivalTimeMillis;
         }
 
-        long sortArrivalTicks() {
+        public String getServiceType() {
+            return serviceType;
+        }
+
+        public String getServiceName() {
+            return serviceName;
+        }
+
+        public int getServiceBackgroundColor() {
+            return serviceBackgroundColor;
+        }
+
+        public int getServiceTextColor() {
+            return serviceTextColor;
+        }
+
+        public boolean isScheduled() {
+            return !live;
+        }
+
+        long arrivalOrderTicks() {
             return estimatedArrivalTicks >= 0L ? estimatedArrivalTicks : Long.MAX_VALUE;
         }
     }

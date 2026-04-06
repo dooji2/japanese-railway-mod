@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -17,25 +18,45 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 public class ObjModelBlock extends Block implements EntityBlock {
+    private static final DirectionProperty facing = BlockStateProperties.HORIZONTAL_FACING;
+    private static final EnumProperty<AttachFace> attachFace = BlockStateProperties.ATTACH_FACE;
+
+    public enum PlacementMode {
+        PLAYER_YAW,
+        SNAP_ATTACHMENT
+    }
+
     private final ResourceLocation modelId;
     private final float modelScale;
     private final String anchorPartPrefix;
     private final boolean anchorToFloor;
     private final boolean autoFitToBlock;
+    private final PlacementMode placementMode;
 
     public ObjModelBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
+        this(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock, PlacementMode.PLAYER_YAW);
+    }
+
+    public ObjModelBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock, PlacementMode placementMode) {
         super(properties);
         this.modelId = modelId;
         this.modelScale = modelScale;
         this.anchorPartPrefix = anchorPartPrefix;
         this.anchorToFloor = anchorToFloor;
         this.autoFitToBlock = autoFitToBlock;
+        this.placementMode = placementMode;
+        registerDefaultState(defaultBlockState().setValue(facing, Direction.NORTH).setValue(attachFace, AttachFace.FLOOR));
     }
 
     public ResourceLocation getModelId() {
@@ -56,6 +77,10 @@ public class ObjModelBlock extends Block implements EntityBlock {
 
     public boolean isAutoFitToBlock() {
         return autoFitToBlock;
+    }
+
+    public PlacementMode placementMode() {
+        return placementMode;
     }
 
     public ObjBlockBehavior createBehavior() {
@@ -98,6 +123,24 @@ public class ObjModelBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState placementState = defaultBlockState();
+        if (placementMode != PlacementMode.SNAP_ATTACHMENT) {
+            return placementState;
+        }
+
+        Direction clickedFace = context.getClickedFace();
+        AttachFace resolvedAttachFace = switch (clickedFace) {
+            case DOWN -> AttachFace.CEILING;
+            case UP -> AttachFace.FLOOR;
+            default -> AttachFace.WALL;
+        };
+        
+        Direction resolvedFacing = clickedFace.getAxis().isHorizontal() ? clickedFace.getOpposite() : context.getHorizontalDirection();
+        return placementState.setValue(facing, resolvedFacing).setValue(attachFace, resolvedAttachFace);
+    }
+
+    @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
         if (blockEntityType != JRMBlockEntities.objModel) {
             return null;
@@ -111,7 +154,19 @@ public class ObjModelBlock extends Block implements EntityBlock {
         super.setPlacedBy(level, blockPos, state, placer, stack);
 
         if (level.getBlockEntity(blockPos) instanceof ObjModelBlockEntity blockEntity) {
-            blockEntity.setPlacementYaw(placer.getYRot());
+            if (placementMode != PlacementMode.SNAP_ATTACHMENT) {
+                blockEntity.setPlacementYaw(placer.getYRot());
+            } else {
+                BlockState placedState = level.getBlockState(blockPos);
+                AttachFace resolvedAttachFace = placedState.getValue(attachFace);
+                Direction resolvedFacing = placedState.getValue(facing);
+                blockEntity.setPlacement(switch (resolvedAttachFace) {
+                    case FLOOR -> ObjModelBlockEntity.AttachFace.FLOOR;
+                    case CEILING -> ObjModelBlockEntity.AttachFace.CEILING;
+                    case WALL -> ObjModelBlockEntity.AttachFace.WALL;
+                }, resolvedFacing.toYRot());
+            }
+
             blockEntity.onPlaced(placer, stack);
         }
     }
@@ -128,5 +183,10 @@ public class ObjModelBlock extends Block implements EntityBlock {
     @Override
     public boolean skipRendering(BlockState state, BlockState adjacentBlockState, Direction side) {
         return false;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(facing, attachFace);
     }
 }

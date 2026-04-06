@@ -4,6 +4,8 @@ import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.network.RailSegmentsPushManager;
+import com.dooji.jrm.network.RailwayPidsConfigPayload;
+import com.dooji.jrm.network.RailwayPidsOverlayPayload;
 import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
@@ -83,6 +85,8 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioSelectTrainPayload.TYPE, ScenarioSelectTrainPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailwayPidsConfigPayload.TYPE, RailwayPidsConfigPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailwayPidsOverlayPayload.TYPE, RailwayPidsOverlayPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);

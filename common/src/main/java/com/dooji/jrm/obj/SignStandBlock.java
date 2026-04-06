@@ -11,7 +11,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public class SignStandBlock extends ObjModelBlock {
     public SignStandBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
-        super(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock);
+        super(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock, PlacementMode.SNAP_ATTACHMENT);
     }
 
     @Override

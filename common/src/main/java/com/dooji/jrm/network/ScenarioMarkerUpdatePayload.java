@@ -28,6 +28,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         buffer.writeVarInt(marker.markerId());
         buffer.writeUtf(marker.displayName(), 64);
         buffer.writeVarInt(marker.dwellSeconds());
+        buffer.writeUtf(marker.platformNumber(), 32);
         writePathSections(buffer, marker.pathSections());
         writePathSections(buffer, marker.leftStopAreaSections());
         writePathSections(buffer, marker.rightStopAreaSections());
@@ -44,13 +45,14 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         int markerId = buffer.readVarInt();
         String displayName = buffer.readUtf(64);
         int dwellSeconds = buffer.readVarInt();
+        String platformNumber = buffer.readUtf(32);
         List<PathSection> pathSections = readPathSections(buffer);
         List<PathSection> leftStopAreaSections = readPathSections(buffer);
         List<PathSection> rightStopAreaSections = readPathSections(buffer);
         SegmentPoint startPoint = readSegmentPoint(buffer);
         SegmentPoint endPoint = readSegmentPoint(buffer);
         BlockPos linkedBlockPos = buffer.readBoolean() ? buffer.readBlockPos() : null;
-        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos);
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, platformNumber, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

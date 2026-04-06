@@ -13,13 +13,14 @@ public final class ScenarioTrainDriverHandlers {
     private ScenarioTrainDriverHandlers() {
     }
 
-    public static void handleRouteSave(ServerPlayer player, UUID consistId, List<UUID> routeIds) {
+    public static void handleRouteSave(ServerPlayer player, UUID consistId, List<UUID> routeIds, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
         if (player == null || consistId == null) {
             return;
         }
 
-        List<UUID> savedRouteIds = routeIds == null ? List.of() : routeIds;
-        ScenarioTrainRouteRegistry.get(player.serverLevel()).setRoute(consistId, savedRouteIds);
+        List<UUID> routeIdsToSave = routeIds == null ? List.of() : routeIds;
+        ScenarioTrainRouteRegistry.get(player.serverLevel()).setRoute(consistId, routeIdsToSave);
+        ScenarioTrainDriverRegistry.get(player.serverLevel()).setService(consistId, serviceType, serviceName, serviceBackgroundColor, serviceTextColor);
         ScenarioTrainDriverController.onRouteChanged(player.serverLevel(), consistId);
         syncSelectedTrain(player, consistId);
     }
@@ -58,6 +59,15 @@ public final class ScenarioTrainDriverHandlers {
 
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(player.serverLevel());
         ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId);
-        Services.PLATFORM.sendToPlayer(player, new ScenarioSelectedTrainSyncPayload(consistId, routeRegistry.route(consistId), driverState.enabled(), driverState.loopRoute()));
+        Services.PLATFORM.sendToPlayer(player, new ScenarioSelectedTrainSyncPayload(
+                consistId,
+                routeRegistry.route(consistId),
+                driverState.enabled(),
+                driverState.loopRoute(),
+                driverState.serviceType(),
+                driverState.serviceName(),
+                driverState.serviceBackgroundColor(),
+                driverState.serviceTextColor()
+        ));
     }
 }

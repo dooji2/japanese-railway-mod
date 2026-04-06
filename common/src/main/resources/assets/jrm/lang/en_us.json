@@ -83,6 +83,10 @@
   "screen.jrm.scenario_editor.stops": "Stops",
   "screen.jrm.scenario_editor.available_platforms": "Available platforms",
   "screen.jrm.scenario_editor.all_platforms": "All platforms",
+  "screen.jrm.scenario_editor.train_service_type": "Service Type",
+  "screen.jrm.scenario_editor.train_service_name": "Service Name",
+  "screen.jrm.scenario_editor.train_service_background": "Service Background",
+  "screen.jrm.scenario_editor.train_service_text_color": "Service Text Color",
   "screen.jrm.scenario_editor.station_name": "Station name",
   "screen.jrm.scenario_editor.route_name": "Route name",
   "screen.jrm.scenario_editor.route_unknown": "Unknown Route",
@@ -94,5 +98,16 @@
   "screen.jrm.scenario_link_marker_name": "Link Marker",
   "screen.jrm.scenario_platform_marker_name.label": "Display Name",
   "screen.jrm.scenario_platform_marker_name.dwell": "Dwell Time (s)",
-  "screen.jrm.scenario_platform_marker_name.delete": "Delete"
+  "screen.jrm.scenario_platform_marker_name.platform_number": "Platform Number",
+  "screen.jrm.scenario_platform_marker_name.delete": "Delete",
+  "screen.jrm.railway_pids.title": "Railway PIDS",
+  "screen.jrm.railway_pids.overlays": "Overlays",
+  "screen.jrm.railway_pids.available_platforms": "Available Platforms",
+  "screen.jrm.railway_pids.watched_platforms": "Watched Platforms",
+  "screen.jrm.railway_pids.search": "Find platforms",
+  "screen.jrm.railway_pids.save": "Save",
+  "screen.jrm.railway_pids.close": "Close",
+  "screen.jrm.railway_pids_overlay.title": "PIDS Overlays",
+  "screen.jrm.railway_pids_overlay.save": "Save",
+  "screen.jrm.railway_pids_overlay.cancel": "Cancel"
 }

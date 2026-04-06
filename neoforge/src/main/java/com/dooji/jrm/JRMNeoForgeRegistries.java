@@ -7,6 +7,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.dooji.jrm.rail.menu.RailwayPidsMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
@@ -99,6 +100,12 @@ public class JRMNeoForgeRegistries {
             menus.register("station_sign_overlay", () -> {
                 MenuType<StationSignOverlayMenu> type = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
                 JRMMenus.setStationSignOverlay(type);
+                return type;
+            });
+    private static final DeferredHolder<MenuType<?>, MenuType<RailwayPidsMenu>> railwayPidsMenu =
+            menus.register("railway_pids", () -> {
+                MenuType<RailwayPidsMenu> type = new MenuType<>(RailwayPidsMenu::new, FeatureFlags.VANILLA_SET);
+                JRMMenus.setRailwayPids(type);
                 return type;
             });
 

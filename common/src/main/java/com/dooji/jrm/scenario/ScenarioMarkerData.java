@@ -9,13 +9,14 @@ import net.minecraft.core.BlockPos;
 
 import java.util.List;
 
-public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos) {
+public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, String platformNumber, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos) {
     public static ScenarioMarkerData platform(PlatformMarker marker) {
         return new ScenarioMarkerData(
                 MarkerType.PLATFORM,
                 marker.markerId(),
                 marker.displayName(),
                 marker.dwellSeconds(),
+                marker.platformNumber(),
                 marker.pathSections(),
                 marker.leftStopAreaSections(),
                 marker.rightStopAreaSections(),
@@ -31,6 +32,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.markerId(),
                 marker.displayName(),
                 0,
+                "",
                 marker.pathSections(),
                 List.of(),
                 List.of(),
@@ -46,6 +48,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.markerId(),
                 marker.displayName(),
                 0,
+                "",
                 List.of(),
                 List.of(),
                 List.of(),
@@ -56,7 +59,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
     }
 
     public PlatformMarker platformMarker() {
-        return new PlatformMarker(markerId, displayName, dwellSeconds, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+        return new PlatformMarker(markerId, displayName, dwellSeconds, platformNumber, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
     }
 
     public SidingMarker sidingMarker() {

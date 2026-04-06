@@ -2,8 +2,10 @@ package com.dooji.jrm.client.scenario.render;
 
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -38,6 +40,15 @@ public final class ScenarioEditorPanelsRenderer {
     private static EditBox browseSearchBox;
     private static EditBox nameBox;
     private static EditBox pickerSearchBox;
+    private static EditBox trainServiceTypeBox;
+    private static EditBox trainServiceNameBox;
+    private static EditBox trainServiceBackgroundColorBox;
+    private static EditBox trainServiceTextColorBox;
+    private static UUID trainEditorConsistId;
+    private static String trainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
+    private static String trainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
+    private static String trainServiceBackgroundColor = formatHexColor(ScenarioTrainDriverRegistry.defaultServiceBackgroundColor());
+    private static String trainServiceTextColor = formatHexColor(ScenarioTrainDriverRegistry.defaultServiceTextColor());
 
     private ScenarioEditorPanelsRenderer() {
     }
@@ -61,10 +72,30 @@ public final class ScenarioEditorPanelsRenderer {
             pickerSearch = value;
             pickerPage = 0;
         });
+        trainServiceTypeBox = createBox(screen, font, 32, value -> {
+            trainServiceType = value;
+            ScenarioEditorClient.setSelectedTrainServiceType(value);
+        });
+        trainServiceNameBox = createBox(screen, font, 64, value -> {
+            trainServiceName = value;
+            ScenarioEditorClient.setSelectedTrainServiceName(value);
+        });
+        trainServiceBackgroundColorBox = createBox(screen, font, 16, value -> {
+            trainServiceBackgroundColor = value;
+            applyTrainColor(value, true);
+        });
+        trainServiceTextColorBox = createBox(screen, font, 16, value -> {
+            trainServiceTextColor = value;
+            applyTrainColor(value, false);
+        });
 
         browseSearchBox.setValue(browseSearch);
         nameBox.setValue(editName);
         pickerSearchBox.setValue(pickerSearch);
+        trainServiceTypeBox.setValue(trainServiceType);
+        trainServiceNameBox.setValue(trainServiceName);
+        trainServiceBackgroundColorBox.setValue(trainServiceBackgroundColor);
+        trainServiceTextColorBox.setValue(trainServiceTextColor);
         applyWidgetLayout();
     }
 
@@ -75,6 +106,7 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         applyWidgetLayout();
+        syncTrainEditorState();
 
         float scale = ScenarioEditorPanelsUtil.layoutScale(guiGraphics.guiWidth(), guiGraphics.guiHeight());
         int left = ScenarioEditorPanelsUtil.layoutLeft(guiGraphics.guiWidth(), scale);
@@ -136,10 +168,10 @@ public final class ScenarioEditorPanelsRenderer {
                 localMouseY,
                 activeSection == Section.STATIONS,
                 editingId == null,
-                ScenarioEditorPanelsUtil.page(selected, selectedPage, ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)).stream().map(PlatformOption::displayName).toList(),
+                ScenarioEditorPanelsUtil.page(selected, selectedPage, ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)).stream().map(ScenarioPlatformMarkerClient::platformLabel).toList(),
                 selectedPage,
                 ScenarioEditorPanelsUtil.pages(selected.size(), ScenarioEditorPanelsUtil.currentSelectedRows(activeSection == Section.STATIONS)),
-                ScenarioEditorPanelsUtil.page(picker, pickerPage, ScenarioEditorPanelsUtil.pickerRows).stream().map(PlatformOption::displayName).toList(),
+                ScenarioEditorPanelsUtil.page(picker, pickerPage, ScenarioEditorPanelsUtil.pickerRows).stream().map(ScenarioPlatformMarkerClient::platformLabel).toList(),
                 pickerPage,
                 ScenarioEditorPanelsUtil.pages(picker.size(), ScenarioEditorPanelsUtil.pickerRows)
         );
@@ -158,6 +190,22 @@ public final class ScenarioEditorPanelsRenderer {
         if (pickerSearchBox != null && pickerSearchBox.visible) {
             pickerSearchBox.render(guiGraphics, mouseX, mouseY, partialTick);
         }
+
+        if (trainServiceTypeBox != null && trainServiceTypeBox.visible) {
+            trainServiceTypeBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (trainServiceNameBox != null && trainServiceNameBox.visible) {
+            trainServiceNameBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (trainServiceBackgroundColorBox != null && trainServiceBackgroundColorBox.visible) {
+            trainServiceBackgroundColorBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (trainServiceTextColorBox != null && trainServiceTextColorBox.visible) {
+            trainServiceTextColorBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
     }
 
     public static boolean mouseClicked(int mouseX, int mouseY, int button) {
@@ -173,7 +221,9 @@ public final class ScenarioEditorPanelsRenderer {
         int localMouseY = Math.round((mouseY - top) / scale);
         int bottomY = ScenarioEditorPanelsUtil.topHeight + ScenarioEditorPanelsUtil.contentGapY;
 
-        if (hitVisibleBox(mouseX, mouseY, browseSearchBox) || hitVisibleBox(mouseX, mouseY, nameBox) || hitVisibleBox(mouseX, mouseY, pickerSearchBox)) {
+        if (hitVisibleBox(mouseX, mouseY, browseSearchBox) || hitVisibleBox(mouseX, mouseY, nameBox) || hitVisibleBox(mouseX, mouseY, pickerSearchBox)
+                || hitVisibleBox(mouseX, mouseY, trainServiceTypeBox) || hitVisibleBox(mouseX, mouseY, trainServiceNameBox)
+                || hitVisibleBox(mouseX, mouseY, trainServiceBackgroundColorBox) || hitVisibleBox(mouseX, mouseY, trainServiceTextColorBox)) {
             return false;
         }
 
@@ -286,6 +336,7 @@ public final class ScenarioEditorPanelsRenderer {
         boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.BROWSE;
         boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
         boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
+        boolean showTrainFields = activeTab == Tab.NETWORK && activeSection == Section.TRAINS && ScenarioEditorClient.selectedTrainConsistId() != null;
 
         if (showBrowse) {
             show(browseSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.browseSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), null);
@@ -303,6 +354,30 @@ public final class ScenarioEditorPanelsRenderer {
             show(pickerSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding + ScenarioEditorPanelsUtil.sidebarWidth + ScenarioEditorPanelsUtil.columnGap, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.pickerSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.find_platforms" : "screen.jrm.scenario_editor.find_all").withStyle(ChatFormatting.GRAY));
         } else {
             hide(pickerSearchBox);
+        }
+
+        if (showTrainFields) {
+            int panelX = left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale);
+            int panelY = bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale);
+            int panelWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2, scale);
+            int columnsWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth * 3 + 20, scale);
+            int columnsX = panelX + (panelWidth - columnsWidth) / 2;
+            int detailX = columnsX + ScenarioEditorPanelsUtil.scaled((ScenarioEditorPanelsUtil.sidebarWidth + 10) * 2, scale);
+            int firstFieldY = panelY + ScenarioEditorPanelsUtil.scaled(48, scale);
+            int secondFieldY = panelY + ScenarioEditorPanelsUtil.scaled(82, scale);
+            int thirdFieldY = panelY + ScenarioEditorPanelsUtil.scaled(116, scale);
+            int fourthFieldY = panelY + ScenarioEditorPanelsUtil.scaled(150, scale);
+            int fieldWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale);
+            int fieldHeight = ScenarioEditorPanelsUtil.scaled(20, scale);
+            show(trainServiceTypeBox, detailX, firstFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_type").withStyle(ChatFormatting.GRAY));
+            show(trainServiceNameBox, detailX, secondFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_name").withStyle(ChatFormatting.GRAY));
+            show(trainServiceBackgroundColorBox, detailX, thirdFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_background").withStyle(ChatFormatting.GRAY));
+            show(trainServiceTextColorBox, detailX, fourthFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_text_color").withStyle(ChatFormatting.GRAY));
+        } else {
+            hide(trainServiceTypeBox);
+            hide(trainServiceNameBox);
+            hide(trainServiceBackgroundColorBox);
+            hide(trainServiceTextColorBox);
         }
     }
 
@@ -430,9 +505,11 @@ public final class ScenarioEditorPanelsRenderer {
         int listStartY = panelY + 66;
         int pagerY = panelY + 153;
         int buttonY = panelY + ScenarioEditorPanelsUtil.mapHeight - ScenarioEditorPanelsUtil.actionButtonHeight - 12;
-        int startButtonX = leftX;
-        int saveButtonX = rightX;
-        int backButtonX = panelX + ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2 - 12 - ScenarioEditorPanelsUtil.sidebarWidth;
+        int panelWidth = ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2;
+        int buttonGap = (panelWidth - ScenarioEditorPanelsUtil.sidebarWidth * 3) / 4;
+        int startButtonX = panelX + buttonGap;
+        int saveButtonX = startButtonX + ScenarioEditorPanelsUtil.sidebarWidth + buttonGap;
+        int backButtonX = saveButtonX + ScenarioEditorPanelsUtil.sidebarWidth + buttonGap;
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftX, controlsY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
             ScenarioEditorClient.toggleSelectedTrainDriver();
@@ -717,6 +794,71 @@ public final class ScenarioEditorPanelsRenderer {
         if (pickerSearchBox != null) {
             pickerSearchBox.setValue(pickerSearch);
         }
+    }
+
+    private static void syncTrainEditorState() {
+        UUID selectedTrainConsistId = ScenarioEditorClient.selectedTrainConsistId();
+        if (selectedTrainConsistId == null) {
+            trainEditorConsistId = null;
+            return;
+        }
+
+        if (selectedTrainConsistId.equals(trainEditorConsistId)) {
+            return;
+        }
+
+        trainEditorConsistId = selectedTrainConsistId;
+        trainServiceType = ScenarioEditorClient.selectedTrainServiceType();
+        trainServiceName = ScenarioEditorClient.selectedTrainServiceName();
+        trainServiceBackgroundColor = formatHexColor(ScenarioEditorClient.selectedTrainServiceBackgroundColor());
+        trainServiceTextColor = formatHexColor(ScenarioEditorClient.selectedTrainServiceTextColor());
+        if (trainServiceTypeBox != null) {
+            trainServiceTypeBox.setValue(trainServiceType);
+        }
+
+        if (trainServiceNameBox != null) {
+            trainServiceNameBox.setValue(trainServiceName);
+        }
+
+        if (trainServiceBackgroundColorBox != null) {
+            trainServiceBackgroundColorBox.setValue(trainServiceBackgroundColor);
+        }
+
+        if (trainServiceTextColorBox != null) {
+            trainServiceTextColorBox.setValue(trainServiceTextColor);
+        }
+    }
+
+    private static void applyTrainColor(String value, boolean background) {
+        Integer parsedColor = parseHexColor(value);
+        if (parsedColor == null) {
+            return;
+        }
+
+        if (background) {
+            ScenarioEditorClient.setSelectedTrainServiceBackgroundColor(parsedColor);
+            return;
+        }
+
+        ScenarioEditorClient.setSelectedTrainServiceTextColor(parsedColor);
+    }
+
+    private static Integer parseHexColor(String value) {
+        String trimmedValue = value == null ? "" : value.trim();
+        String normalizedValue = trimmedValue.startsWith("#") ? trimmedValue.substring(1) : trimmedValue;
+        if (normalizedValue.length() != 6) {
+            return null;
+        }
+
+        try {
+            return Integer.parseInt(normalizedValue, 16);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static String formatHexColor(int color) {
+        return String.format("#%06X", color & 0xFFFFFF);
     }
 
     private static int currentMapX() {

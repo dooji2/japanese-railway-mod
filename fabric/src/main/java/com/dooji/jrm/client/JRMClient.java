@@ -11,6 +11,7 @@ import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.input.TrainDriverInput;
+import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
 import com.dooji.jrm.client.gui.StationSignOverlayScreen;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
@@ -66,6 +67,7 @@ public class JRMClient implements ClientModInitializer {
     private static void registerMenuScreens() {
         MenuScreens.register(JRMMenus.speedLimitSign, SpeedLimitSignScreen::new);
         MenuScreens.register(JRMMenus.stationSignOverlay, StationSignOverlayScreen::new);
+        MenuScreens.register(JRMMenus.railwayPids, RailwayPidsScreen::new);
     }
 
     private static void registerInput() {
