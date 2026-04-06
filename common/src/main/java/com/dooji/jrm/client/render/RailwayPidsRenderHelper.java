@@ -138,22 +138,22 @@ public final class RailwayPidsRenderHelper {
         if ("hour".equals(groupName) || "minute_1".equals(groupName) || "minute_2".equals(groupName)) {
             String[] localTime = localTimeText(rowDisplay);
             if ("hour".equals(groupName)) {
-                return textTexture(localTime[0], 0x00000000, textForegroundColor, false);
+                return textTexture(localTime[0] + ":", 0x00000000, textForegroundColor, false, 0.98, 0.98);
             }
 
             if ("minute_1".equals(groupName)) {
-                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false);
+                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false, 0.98, 0.98);
             }
 
-            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false);
+            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false, 0.98, 0.98);
         }
 
         if ("number".equals(groupName)) {
-            return textTexture(rowDisplay.numberText(), 0x00000000, textForegroundColor, false);
+            return textTexture(rowDisplay.numberText(), 0x00000000, textForegroundColor, false, 0.98, 0.98);
         }
 
         if ("platform".equals(groupName)) {
-            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false);
+            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false, 0.98, 0.98);
         }
 
         if ("service_type".equals(groupName)) {
@@ -168,9 +168,13 @@ public final class RailwayPidsRenderHelper {
     }
 
     private static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase) {
+        return textTexture(text, backgroundColor, foregroundColor, uppercase, 0.9, 0.68);
+    }
+
+    private static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase, double widthFill, double heightFill) {
         String normalizedText = text == null ? "" : text.trim();
         String renderedText = uppercase ? normalizedText.toUpperCase() : normalizedText;
-        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase;
+        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase + "|" + widthFill + "|" + heightFill;
         ResourceLocation existing = textTexturesByKey.get(cacheKey);
         if (existing != null) {
             return existing;
@@ -184,7 +188,7 @@ public final class RailwayPidsRenderHelper {
         graphics.setBackground(new Color(backgroundColor, true));
         graphics.clearRect(0, 0, image.getWidth(), image.getHeight());
         if (!renderedText.isEmpty()) {
-            Font font = fittedFont(graphics, renderedText, image.getWidth(), image.getHeight());
+            Font font = fittedFont(graphics, renderedText, image.getWidth(), image.getHeight(), widthFill, heightFill);
             graphics.setFont(font);
             graphics.setColor(new Color(foregroundColor, true));
             FontRenderContext fontRenderContext = graphics.getFontRenderContext();
@@ -218,7 +222,7 @@ public final class RailwayPidsRenderHelper {
         graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
         graphics.setColor(new Color(foregroundColor, true));
         if (serviceName.isEmpty()) {
-            Font font = fittedFont(graphics, serviceType, image.getWidth(), image.getHeight());
+            Font font = fittedFont(graphics, serviceType, image.getWidth(), image.getHeight(), 0.9, 0.68);
             graphics.setFont(font);
             FontRenderContext fontRenderContext = graphics.getFontRenderContext();
             Rectangle2D bounds = font.getStringBounds(serviceType, fontRenderContext);
@@ -226,11 +230,11 @@ public final class RailwayPidsRenderHelper {
             int drawY = (int) Math.round((image.getHeight() - bounds.getHeight()) * 0.5 - bounds.getY());
             graphics.drawString(serviceType, drawX, drawY);
         } else {
-            Font serviceTypeFont = fittedFont(graphics, serviceType, image.getWidth() / 2, image.getHeight() / 4).deriveFont(Font.BOLD, 54.0f);
+            Font serviceTypeFont = fittedFont(graphics, serviceType, image.getWidth() / 2, image.getHeight() / 4, 0.9, 0.68).deriveFont(Font.BOLD, 54.0f);
             graphics.setFont(serviceTypeFont);
             graphics.drawString(serviceType, 28, 58);
 
-            Font serviceNameFont = fittedFont(graphics, serviceName, image.getWidth() - 56, image.getHeight() - 84);
+            Font serviceNameFont = fittedFont(graphics, serviceName, image.getWidth() - 56, image.getHeight() - 84, 0.9, 0.68);
             graphics.setFont(serviceNameFont);
             FontRenderContext fontRenderContext = graphics.getFontRenderContext();
             Rectangle2D bounds = serviceNameFont.getStringBounds(serviceName, fontRenderContext);
@@ -277,9 +281,9 @@ public final class RailwayPidsRenderHelper {
         return new ObjTransform(Vec3.ZERO, new Vec3(lowerPanelRotationDeg, 0.0, 0.0), pivot);
     }
 
-    private static Font fittedFont(Graphics2D graphics, String text, int width, int height) {
+    private static Font fittedFont(Graphics2D graphics, String text, int width, int height, double widthFill, double heightFill) {
         Font baseFont = railwayPidsFont();
-        float fontSize = Math.max(12.0f, height * 0.68f);
+        float fontSize = Math.max(12.0f, (float) (height * heightFill));
         Font fittedFont = baseFont.deriveFont(Font.BOLD, fontSize);
         FontRenderContext fontRenderContext = graphics.getFontRenderContext();
         Rectangle2D bounds = fittedFont.getStringBounds(text, fontRenderContext);
@@ -287,7 +291,7 @@ public final class RailwayPidsRenderHelper {
             return fittedFont;
         }
 
-        double targetWidth = width * 0.9;
+        double targetWidth = width * widthFill;
         double widthScale = targetWidth / bounds.getWidth();
         if (widthScale >= 1.0) {
             return fittedFont;

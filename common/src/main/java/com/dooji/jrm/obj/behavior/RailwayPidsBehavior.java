@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class RailwayPidsBehavior implements ObjBlockBehavior {
-    private static final long refreshIntervalTicks = 20L;
-
     @Override
     public void tickServer(ObjModelBlockEntity blockEntity) {
         if (blockEntity == null || !blockEntity.isRailwayPids() || !(blockEntity.getLevel() instanceof ServerLevel level)) {
@@ -18,7 +16,7 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
         }
 
         long gameTime = level.getGameTime();
-        if (Math.floorMod(gameTime + blockEntity.getBlockPos().asLong(), refreshIntervalTicks) != 0L) {
+        if (Math.floorMod(gameTime + blockEntity.getBlockPos().asLong(), ScenarioPidsManager.snapshotIntervalTicks) != 0L) {
             return;
         }
 
