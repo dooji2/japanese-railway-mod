@@ -138,7 +138,8 @@ public final class RailwayPidsRenderHelper {
         if ("hour".equals(groupName) || "minute_1".equals(groupName) || "minute_2".equals(groupName)) {
             String[] localTime = localTimeText(rowDisplay);
             if ("hour".equals(groupName)) {
-                return textTexture(localTime[0] + ":", 0x00000000, textForegroundColor, false, 0.98, 0.98);
+                String hourText = localTime[0].isEmpty() ? "" : localTime[0] + ":";
+                return textTexture(hourText, 0x00000000, textForegroundColor, false, 0.98, 0.98);
             }
 
             if ("minute_1".equals(groupName)) {
