@@ -499,15 +499,18 @@ public final class ScenarioEditorPanelsRenderer {
     private static boolean clickTrainEditor(int mouseX, int mouseY, int left, int top) {
         int panelX = left + ScenarioEditorPanelsUtil.padding;
         int panelY = top + ScenarioEditorPanelsUtil.padding;
-        int leftX = panelX + 12;
+        int panelWidth = ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2;
+        int columnsWidth = ScenarioEditorPanelsUtil.sidebarWidth * 3 + 20;
+        int columnsX = panelX + (panelWidth - columnsWidth) / 2;
+        int leftX = columnsX;
         int rightX = leftX + ScenarioEditorPanelsUtil.sidebarWidth + 10;
         int controlsY = panelY + 18;
         int listStartY = panelY + 66;
         int pagerY = panelY + 153;
         int buttonY = panelY + ScenarioEditorPanelsUtil.mapHeight - ScenarioEditorPanelsUtil.actionButtonHeight - 12;
-        int panelWidth = ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2;
-        int buttonGap = (panelWidth - ScenarioEditorPanelsUtil.sidebarWidth * 3) / 4;
-        int startButtonX = panelX + buttonGap;
+        int buttonGap = 10;
+        int buttonsWidth = ScenarioEditorPanelsUtil.sidebarWidth * 3 + buttonGap * 2;
+        int startButtonX = panelX + (panelWidth - buttonsWidth) / 2;
         int saveButtonX = startButtonX + ScenarioEditorPanelsUtil.sidebarWidth + buttonGap;
         int backButtonX = saveButtonX + ScenarioEditorPanelsUtil.sidebarWidth + buttonGap;
 
