@@ -9,11 +9,12 @@ import com.dooji.jrm.rail.RailTrace;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -37,12 +38,21 @@ public final class RailSegmentRenderCache {
         private final double x;
         private final double y;
         private final double z;
+        private final AABB cullingBounds;
 
-        private CachedRailPiece(List<RenderCacheCommon.CachedDraw> draws, double x, double y, double z) {
+        private CachedRailPiece(List<RenderCacheCommon.CachedDraw> draws, double x, double y, double z, double cullPadding) {
             this.draws = draws;
             this.x = x;
             this.y = y;
             this.z = z;
+            this.cullingBounds = new AABB(
+                    x - cullPadding,
+                    y - cullPadding,
+                    z - cullPadding,
+                    x + cullPadding,
+                    y + cullPadding,
+                    z + cullPadding
+            );
         }
 
         private boolean isWithinDistance(Vec3 cameraPosition, double maxDistanceSquared) {
@@ -50,6 +60,10 @@ public final class RailSegmentRenderCache {
             double dy = y - cameraPosition.y;
             double dz = z - cameraPosition.z;
             return dx * dx + dy * dy + dz * dz <= maxDistanceSquared;
+        }
+
+        private boolean isVisible(Frustum frustum) {
+            return frustum.isVisible(cullingBounds);
         }
 
         @Override
@@ -100,7 +114,7 @@ public final class RailSegmentRenderCache {
         }
     }
 
-    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, PoseStack poseStack, Vec3 cameraPosition, double renderDistanceBlocks) {
+    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheCommon.DrawCollector drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks) {
         if (level == null || railSegment == null || railModel == null || railModel.model() == null) {
             return false;
         }
@@ -123,6 +137,16 @@ public final class RailSegmentRenderCache {
             int[] lightValues = new int[pieceCount + 1];
             List<CachedRailPiece> railPieces = new ArrayList<>(pieceCount + 1);
             PoseStack cachedPoseStack = new PoseStack();
+            ObjModel.Bounds bounds = railModel.model().bounds();
+            double sizeZ = Math.max(bounds.sizeZ(), 1e-6);
+            double scaleZ = pieceLength / sizeZ;
+            Vec3 scale = railModel.transform().scale();
+            float scaleX = (float) scale.x;
+            float scaleY = (float) scale.y;
+            float scaleAlongSegment = (float) (scaleZ * scale.z);
+            Vec3 offset = railModel.transform().offset();
+            Vec3 rotation = railModel.transform().rotation();
+            double cullPadding = computePieceCullPadding(bounds, scaleX, scaleY, scaleAlongSegment);
             for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
                 double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
                 double distanceAlong = progress * totalLength;
@@ -141,15 +165,6 @@ public final class RailSegmentRenderCache {
                 cachedPoseStack.pushPose();
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees(yaw));
                 cachedPoseStack.mulPose(Axis.XP.rotationDegrees(pitch));
-                ObjModel.Bounds bounds = railModel.model().bounds();
-                double sizeZ = Math.max(bounds.sizeZ(), 1e-6);
-                double scaleZ = pieceLength / sizeZ;
-                Vec3 scale = railModel.transform().scale();
-                float scaleX = (float) scale.x;
-                float scaleY = (float) scale.y;
-                float scaleAlongSegment = (float) (scaleZ * scale.z);
-                Vec3 offset = railModel.transform().offset();
-                Vec3 rotation = railModel.transform().rotation();
                 cachedPoseStack.translate(offset.x, offset.y, offset.z);
                 cachedPoseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
@@ -160,7 +175,7 @@ public final class RailSegmentRenderCache {
 
                 List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
                 if (!draws.isEmpty()) {
-                    railPieces.add(new CachedRailPiece(draws, position.x, position.y, position.z));
+                    railPieces.add(new CachedRailPiece(draws, position.x, position.y, position.z, cullPadding));
                 }
             }
 
@@ -179,14 +194,17 @@ public final class RailSegmentRenderCache {
         cachedRailSegment.touch(nowNanos);
         double maxDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
         for (CachedRailPiece railPiece : cachedRailSegment.railPieces) {
+            if (!railPiece.isVisible(frustum)) {
+                continue;
+            }
+
             if (!railPiece.isWithinDistance(cameraPosition, maxDistanceSquared)) {
                 continue;
             }
 
-            poseStack.pushPose();
-            poseStack.translate(railPiece.x - cameraPosition.x, railPiece.y - cameraPosition.y, railPiece.z - cameraPosition.z);
-            RenderCacheCommon.drawCached(railPiece.draws, poseStack);
-            poseStack.popPose();
+            for (RenderCacheCommon.CachedDraw draw : railPiece.draws) {
+                drawCollector.add(draw, railPiece.x - cameraPosition.x, railPiece.y - cameraPosition.y, railPiece.z - cameraPosition.z);
+            }
         }
 
         if (nowNanos - lastCachePruneNanos >= cachePruneIntervalNanos) {
@@ -202,6 +220,13 @@ public final class RailSegmentRenderCache {
         }
 
         return true;
+    }
+
+    private static double computePieceCullPadding(ObjModel.Bounds bounds, double scaleX, double scaleY, double scaleZ) {
+        double halfX = Math.abs(bounds.sizeX() * scaleX) * 0.5;
+        double halfY = Math.abs(bounds.sizeY() * scaleY) * 0.5;
+        double halfZ = Math.abs(bounds.sizeZ() * scaleZ) * 0.5;
+        return Math.sqrt(halfX * halfX + halfY * halfY + halfZ * halfZ);
     }
 
     private record SegmentKey(

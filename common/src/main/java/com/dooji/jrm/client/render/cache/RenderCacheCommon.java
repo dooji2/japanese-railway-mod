@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
 import java.util.ArrayList;
@@ -92,6 +94,52 @@ public class RenderCacheCommon {
             builders.clear();
         }
     }
+
+    public static class DrawCollector {
+        private final List<QueuedDraw> queuedDraws = new ArrayList<>();
+
+        public void add(CachedDraw draw, double x, double y, double z) {
+            queuedDraws.add(new QueuedDraw(draw, (float) x, (float) y, (float) z));
+        }
+
+        public void draw(PoseStack poseStack) {
+            if (queuedDraws.isEmpty()) {
+                return;
+            }
+
+            Map<RenderType, List<QueuedDraw>> drawsByRenderType = new LinkedHashMap<>();
+            for (QueuedDraw queuedDraw : queuedDraws) {
+                drawsByRenderType.computeIfAbsent(queuedDraw.draw.renderType(), ignored -> new ArrayList<>()).add(queuedDraw);
+            }
+
+            Matrix4f basePose = new Matrix4f(poseStack.last().pose());
+            Matrix4f projectionMatrix = RenderSystem.getProjectionMatrix();
+            Matrix4fStack modelView = RenderSystem.getModelViewStack();
+            for (Map.Entry<RenderType, List<QueuedDraw>> entry : drawsByRenderType.entrySet()) {
+                RenderType renderType = entry.getKey();
+                renderType.setupRenderState();
+                ShaderInstance shader = RenderSystem.getShader();
+                for (QueuedDraw queuedDraw : entry.getValue()) {
+                    modelView.pushMatrix();
+                    modelView.mul(basePose);
+                    modelView.translate(queuedDraw.x, queuedDraw.y, queuedDraw.z);
+                    RenderSystem.applyModelViewMatrix();
+                    VertexBuffer vertexBuffer = queuedDraw.draw.vertexBuffer();
+                    vertexBuffer.bind();
+                    vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), projectionMatrix, shader);
+                    modelView.popMatrix();
+                }
+                
+                renderType.clearRenderState();
+            }
+
+            queuedDraws.clear();
+            VertexBuffer.unbind();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    private record QueuedDraw(CachedDraw draw, float x, float y, float z) {}
 
     public static void drawCached(List<CachedDraw> draws, PoseStack poseStack) {
         if (draws.isEmpty()) {

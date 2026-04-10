@@ -3,6 +3,7 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.render.cache.RenderCacheCommon;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
@@ -12,20 +13,24 @@ import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.util.JRMMathUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 public final class RailWorldRenderer {
     private static final int minRenderDistanceChunks = 2;
+    private static final int maxRailRenderDistanceChunks = 10;
     private static final int subscriptionPaddingBlocks = 64;
     private static final int subscriptionRefreshMarginBlocks = 32;
     private static ResourceKey<Level> subscriptionDimension;
@@ -48,6 +53,7 @@ public final class RailWorldRenderer {
         }
 
         int renderDistanceChunks = client.options.renderDistance().get();
+        renderDistanceChunks = Math.min(renderDistanceChunks, maxRailRenderDistanceChunks);
         double renderDistanceBlocks = Math.max(minRenderDistanceChunks, renderDistanceChunks) * 16.0;
         BlockPos cameraBlockPos = BlockPos.containing(cameraPosition);
         int viewRadius = (int) Math.ceil(renderDistanceBlocks);
@@ -85,7 +91,14 @@ public final class RailWorldRenderer {
             subscriptionDimension = level.dimension();
         }
 
+        RenderCacheCommon.DrawCollector drawCollector = new RenderCacheCommon.DrawCollector();
+        Frustum frustum = new Frustum(new Matrix4f(RenderSystem.getModelViewMatrix()), new Matrix4f(RenderSystem.getProjectionMatrix()));
+        frustum.prepare(cameraPosition.x, cameraPosition.y, cameraPosition.z);
         for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
+            if (!frustum.isVisible(cachedRailSegment.cullingBounds())) {
+                continue;
+            }
+
             RailSegment railSegment = cachedRailSegment.railSegment();
             ResourceLocation modelId = cachedRailSegment.modelId();
             RailModelRegistry.RailModel railModel = RailModelRegistry.get(modelId);
@@ -94,7 +107,7 @@ public final class RailWorldRenderer {
             }
 
             int packedOverlay = OverlayTexture.NO_OVERLAY;
-            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, poseStack, cameraPosition, renderDistanceBlocks)) {
+            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, drawCollector, frustum, cameraPosition, renderDistanceBlocks)) {
                 continue;
             }
 
@@ -126,6 +139,8 @@ public final class RailWorldRenderer {
                 poseStack.popPose();
             }
         }
+
+        drawCollector.draw(poseStack);
     }
 
     public static void applySnapshot(RailSegmentsSyncPayload payload) {

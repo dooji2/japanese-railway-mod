@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class RailClientSegmentCache {
+    private static final double segmentCullPadding = 4.0;
     private static final int bucketSizeShift = 4;
     private static final Map<Long, CachedRailSegment> railSegmentsByKey = new HashMap<>();
     private static final Map<Long, List<Integer>> railSegmentIndexesByBucket = new HashMap<>();
@@ -53,7 +55,15 @@ public final class RailClientSegmentCache {
                 maxZ = Math.max(maxZ, point.z);
             }
 
-            CachedRailSegment cachedRailSegment = new CachedRailSegment(railSegment, segmentData.modelId(), segmentData.railHeight(), minX, minY, minZ, maxX, maxY, maxZ);
+            AABB cullingBounds = new AABB(
+                    minX - segmentCullPadding,
+                    minY - segmentCullPadding,
+                    minZ - segmentCullPadding,
+                    maxX + segmentCullPadding,
+                    maxY + segmentCullPadding,
+                    maxZ + segmentCullPadding
+            );
+            CachedRailSegment cachedRailSegment = new CachedRailSegment(railSegment, segmentData.modelId(), segmentData.railHeight(), minX, minY, minZ, maxX, maxY, maxZ, cullingBounds);
             int railSegmentIndex = cachedRailSegments.size();
             cachedRailSegments.add(cachedRailSegment);
             railSegmentsByKey.put(RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()), cachedRailSegment);
@@ -266,7 +276,7 @@ public final class RailClientSegmentCache {
         return BlockPos.asLong(bucketX, bucketY, bucketZ);
     }
 
-    public record CachedRailSegment(RailSegment railSegment, ResourceLocation modelId, double railHeight, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+    public record CachedRailSegment(RailSegment railSegment, ResourceLocation modelId, double railHeight, double minX, double minY, double minZ, double maxX, double maxY, double maxZ, AABB cullingBounds) {
         private boolean intersects(int queryMinX, int queryMaxX, int queryMinY, int queryMaxY, int queryMinZ, int queryMaxZ) {
             return maxX >= queryMinX && minX <= queryMaxX && maxY >= queryMinY && minY <= queryMaxY && maxZ >= queryMinZ && minZ <= queryMaxZ;
         }
