@@ -5,10 +5,14 @@ import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
+import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -308,6 +312,9 @@ public class ScriptExecution {
         vars.put("dwell_ticks_remaining", 0.0);
         vars.put("dwelling", 0.0);
         vars.put("remaining_distance", Double.POSITIVE_INFINITY);
+        vars.put("next_signal_distance_m", Double.POSITIVE_INFINITY);
+        vars.put("next_speed_limit_distance_m", Double.POSITIVE_INFINITY);
+        vars.put("next_speed_limit_kmh", 0.0);
         vars.put("has_next_stop", 0.0);
         vars.put("stops_remaining", 0.0);
         vars.put("next_platform_marker_id", 0.0);
@@ -317,6 +324,7 @@ public class ScriptExecution {
         stringVars.put("service_type", "");
         stringVars.put("service_name", "");
         stringVars.put("current_route_name", "");
+        stringVars.put("next_signal_aspect", "none");
         stringVars.put("target_platform_side", "auto");
         stringVars.put("target_station_name", "");
         stringVars.put("target_platform", "");
@@ -341,10 +349,12 @@ public class ScriptExecution {
         vars.put("line_powered", train.isLinePowered() ? 1.0 : 0.0);
 
         int directionSign = 1;
+        RailAnchor frontAnchor = null;
 
         Entity frontEntity = train.level().getEntity(train.getFrontBogieEntityId());
         Entity rearEntity = train.level().getEntity(train.getRearBogieEntityId());
         if (frontEntity instanceof TrainBogieEntity front && rearEntity instanceof TrainBogieEntity rear) {
+            frontAnchor = front.getAnchor();
             Vec3 bodyForward = front.position().subtract(rear.position());
             Vec3 travelTangent = front.getTangent().add(rear.getTangent());
             if (travelTangent.lengthSqr() <= 1.0e-9) {
@@ -353,6 +363,24 @@ public class ScriptExecution {
 
             if (bodyForward.lengthSqr() > 1.0e-9 && travelTangent.lengthSqr() > 1.0e-9) {
                 directionSign = bodyForward.normalize().dot(travelTangent.normalize()) >= 0.0 ? 1 : -1;
+            }
+        }
+
+        if (frontAnchor != null) {
+            boolean increasingRawDistance = signalDirectionMatchesAts(train, frontAnchor);
+
+            List<RailSignalRegistry.SignalDistance> upcomingSignals = RailSignalRegistry.get(train.level()).findUpcomingSignals(train.level(), frontAnchor, increasingRawDistance, 1, 100000.0);
+            if (!upcomingSignals.isEmpty()) {
+                RailSignalRegistry.SignalDistance nextSignal = upcomingSignals.get(0);
+                vars.put("next_signal_distance_m", nextSignal.distanceMeters());
+                stringVars.put("next_signal_aspect", nextSignal.aspect().name().toLowerCase());
+            }
+
+            List<RailSegmentRegistry.SpeedLimitDistance> upcomingSpeedLimits = RailSegmentRegistry.get(train.level()).findUpcomingSpeedLimits(train.level(), frontAnchor, increasingRawDistance, 1, 100000.0);
+            if (!upcomingSpeedLimits.isEmpty()) {
+                RailSegmentRegistry.SpeedLimitDistance nextSpeedLimit = upcomingSpeedLimits.get(0);
+                vars.put("next_speed_limit_distance_m", nextSpeedLimit.distanceMeters());
+                vars.put("next_speed_limit_kmh", (double) nextSpeedLimit.speedLimit());
             }
         }
 
@@ -595,6 +623,9 @@ public class ScriptExecution {
             case "dwell_ticks_remaining" -> ScriptValue.number(getVar("dwell_ticks_remaining"));
             case "dwelling" -> ScriptValue.number(getVar("dwelling"));
             case "remaining_distance" -> ScriptValue.number(getVar("remaining_distance"));
+            case "next_signal_distance_m" -> ScriptValue.number(getVar("next_signal_distance_m"));
+            case "next_speed_limit_distance_m" -> ScriptValue.number(getVar("next_speed_limit_distance_m"));
+            case "next_speed_limit_kmh" -> ScriptValue.number(getVar("next_speed_limit_kmh"));
             case "has_next_stop" -> ScriptValue.number(getVar("has_next_stop"));
             case "stops_remaining" -> ScriptValue.number(getVar("stops_remaining"));
             case "next_platform_marker_id" -> ScriptValue.number(getVar("next_platform_marker_id"));
@@ -604,6 +635,7 @@ public class ScriptExecution {
             case "service_type" -> ScriptValue.text(stringVars.getOrDefault("service_type", ""));
             case "service_name" -> ScriptValue.text(stringVars.getOrDefault("service_name", ""));
             case "current_route_name" -> ScriptValue.text(stringVars.getOrDefault("current_route_name", ""));
+            case "next_signal_aspect" -> ScriptValue.text(stringVars.getOrDefault("next_signal_aspect", "none"));
             case "target_platform_side" -> ScriptValue.text(stringVars.getOrDefault("target_platform_side", "auto"));
             case "target_station_name" -> ScriptValue.text(stringVars.getOrDefault("target_station_name", ""));
             case "target_platform" -> ScriptValue.text(stringVars.getOrDefault("target_platform", ""));
@@ -648,6 +680,18 @@ public class ScriptExecution {
 
     private static double scriptBool(boolean value) {
         return value ? 1.0 : 0.0;
+    }
+
+    private static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
+        RailSegment railSegment = railAnchor.railSegment();
+        double rawDistance = railAnchor.distanceAlong();
+        boolean increasingRawDistance = train.getDriveSign() >= 0;
+        boolean sameSegmentAsPrevious = train.isAtsPrevValid() && railSegment.startPos().equals(train.getAtsPrevSegment().startPos()) && railSegment.endPos().equals(train.getAtsPrevSegment().endPos());
+        if (sameSegmentAsPrevious && Math.abs(rawDistance - train.getAtsPrevRawDistance()) > 1.0e-4) {
+            increasingRawDistance = rawDistance >= train.getAtsPrevRawDistance();
+        }
+
+        return increasingRawDistance;
     }
 
     private static class ScriptState {
