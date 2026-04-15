@@ -11,6 +11,6 @@ public class AssignmentStatement implements ScriptStatement {
 
     @Override
     public void execute(ScriptExecution execution) {
-        execution.setVar(name, expression.evaluate(execution));
+        execution.setValue(name, expression.evaluate(execution));
     }
 }

@@ -13,6 +13,6 @@ public class EmissiveStatement implements ScriptStatement {
 
     @Override
     public void execute(ScriptExecution execution) {
-        execution.emissive(pattern, value.evaluate(execution), color);
+        execution.emissive(pattern, value.evaluate(execution).asNumber(), color);
     }
 }

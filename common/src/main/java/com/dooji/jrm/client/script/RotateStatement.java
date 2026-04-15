@@ -13,6 +13,6 @@ public class RotateStatement implements ScriptStatement {
 
     @Override
     public void execute(ScriptExecution execution) {
-        execution.rotate(pattern, axis, degrees.evaluate(execution));
+        execution.rotate(pattern, axis, degrees.evaluate(execution).asNumber());
     }
 }

@@ -377,7 +377,11 @@ public class TrainScriptParser {
 
         private ScriptExpression parsePrimary() {
             if (match(TokenType.NUMBER)) {
-                return new LiteralExpr(previous().number());
+                return new LiteralExpr(ScriptValue.number(previous().number()));
+            }
+
+            if (match(TokenType.STRING)) {
+                return new LiteralExpr(ScriptValue.text(previous().text()));
             }
 
             if (match(TokenType.IDENT)) {
@@ -447,14 +451,14 @@ public class TrainScriptParser {
     }
 
     private static class LiteralExpr implements ScriptExpression {
-        private final double value;
+        private final ScriptValue value;
 
-        private LiteralExpr(double value) {
+        private LiteralExpr(ScriptValue value) {
             this.value = value;
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
+        public ScriptValue evaluate(ScriptExecution exec) {
             return value;
         }
     }
@@ -467,8 +471,8 @@ public class TrainScriptParser {
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
-            return exec.getVar(name);
+        public ScriptValue evaluate(ScriptExecution exec) {
+            return exec.getValue(name);
         }
     }
 
@@ -480,8 +484,8 @@ public class TrainScriptParser {
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
-            return exec.getProperty(path);
+        public ScriptValue evaluate(ScriptExecution exec) {
+            return exec.getPropertyValue(path);
         }
     }
 
@@ -495,13 +499,13 @@ public class TrainScriptParser {
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
-            double value = right.evaluate(exec);
+        public ScriptValue evaluate(ScriptExecution exec) {
+            double value = right.evaluate(exec).asNumber();
             if (operatorType == TokenType.MINUS) {
-                return -value;
+                return ScriptValue.number(-value);
             }
 
-            return value;
+            return ScriptValue.number(value);
         }
     }
 
@@ -517,16 +521,22 @@ public class TrainScriptParser {
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
-            double leftValue = left.evaluate(exec);
-            double rightValue = right.evaluate(exec);
+        public ScriptValue evaluate(ScriptExecution exec) {
+            ScriptValue leftValue = left.evaluate(exec);
+            ScriptValue rightValue = right.evaluate(exec);
+            if (operatorType == TokenType.PLUS && (leftValue.text() != null || rightValue.text() != null)) {
+                return ScriptValue.text(leftValue.asText() + rightValue.asText());
+            }
+
+            double leftNumber = leftValue.asNumber();
+            double rightNumber = rightValue.asNumber();
             return switch (operatorType) {
-                case PLUS -> leftValue + rightValue;
-                case MINUS -> leftValue - rightValue;
-                case STAR -> leftValue * rightValue;
-                case SLASH -> rightValue == 0.0 ? 0.0 : leftValue / rightValue;
-                case PERCENT -> rightValue == 0.0 ? 0.0 : leftValue % rightValue;
-                default -> 0.0;
+                case PLUS -> ScriptValue.number(leftNumber + rightNumber);
+                case MINUS -> ScriptValue.number(leftNumber - rightNumber);
+                case STAR -> ScriptValue.number(leftNumber * rightNumber);
+                case SLASH -> ScriptValue.number(rightNumber == 0.0 ? 0.0 : leftNumber / rightNumber);
+                case PERCENT -> ScriptValue.number(rightNumber == 0.0 ? 0.0 : leftNumber % rightNumber);
+                default -> ScriptValue.zero();
             };
         }
     }
@@ -541,8 +551,8 @@ public class TrainScriptParser {
         }
 
         @Override
-        public double evaluate(ScriptExecution exec) {
-            List<Double> resolved = new ArrayList<>();
+        public ScriptValue evaluate(ScriptExecution exec) {
+            List<ScriptValue> resolved = new ArrayList<>();
             for (ScriptExpression argument : arguments) {
                 resolved.add(argument.evaluate(exec));
             }

@@ -15,6 +15,6 @@ public class OffsetStatement implements ScriptStatement {
 
     @Override
     public void execute(ScriptExecution execution) {
-        execution.offset(pattern, x.evaluate(execution), y.evaluate(execution), z.evaluate(execution));
+        execution.offset(pattern, x.evaluate(execution).asNumber(), y.evaluate(execution).asNumber(), z.evaluate(execution).asNumber());
     }
 }

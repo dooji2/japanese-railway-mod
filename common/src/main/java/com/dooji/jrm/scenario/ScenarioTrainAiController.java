@@ -1367,13 +1367,28 @@ public final class ScenarioTrainAiController {
         }
 
         long dwellTicksRemaining = dwellTicksRemaining(activeRoute, gameTime);
+        RouteProgressSnapshot routeProgress = routeProgress(level, consistId);
+        boolean dwelling = routeProgress != null && routeProgress.dwelling();
+        String platformDoorSide = "auto";
+        if (routeProgress != null && routeProgress.platformMarkerId() > 0) {
+            PlatformMarker platformMarker = markerById(level, routeProgress.platformMarkerId());
+            Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
+            if (leadEntity instanceof TrainEntity leadTrain) {
+                platformDoorSide = resolvePlatformDoorSide(level, leadTrain, platformMarker).name().toLowerCase();
+            }
+        }
+        
+        double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
 
         ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, new ScenarioTrainDriverRegistry.DriverRuntime(
                 activeRoute.leadTrainId,
                 activeRoute.useRearAnchor,
                 activeRoute.searchCenter,
                 activeRoute.globalTargetIndex,
-                dwellTicksRemaining
+                dwellTicksRemaining,
+                dwelling,
+                platformDoorSide,
+                remainingDistance
         ));
     }
 

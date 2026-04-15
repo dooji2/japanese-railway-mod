@@ -120,6 +120,9 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putDouble("SearchZ", driverState.runtime().searchCenter().z);
                 runtimeTag.putInt("GlobalTargetIndex", driverState.runtime().globalTargetIndex());
                 runtimeTag.putLong("DwellTicksRemaining", driverState.runtime().dwellTicksRemaining());
+                runtimeTag.putBoolean("Dwelling", driverState.runtime().dwelling());
+                runtimeTag.putString("PlatformDoorSide", driverState.runtime().platformDoorSide());
+                runtimeTag.putDouble("RemainingDistance", driverState.runtime().remainingDistance());
                 stateTag.put("Runtime", runtimeTag);
             }
 
@@ -173,7 +176,10 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.getBoolean("UseRearAnchor"),
                 new Vec3(runtimeTag.getDouble("SearchX"), runtimeTag.getDouble("SearchY"), runtimeTag.getDouble("SearchZ")),
                 Math.max(0, runtimeTag.getInt("GlobalTargetIndex")),
-                Math.max(0L, runtimeTag.getLong("DwellTicksRemaining"))
+                Math.max(0L, runtimeTag.getLong("DwellTicksRemaining")),
+                runtimeTag.getBoolean("Dwelling"),
+                runtimeTag.getString("PlatformDoorSide"),
+                runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY
         );
     }
 
@@ -197,5 +203,5 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
     }
 
-    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining) {}
+    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining, boolean dwelling, String platformDoorSide, double remainingDistance) {}
 }

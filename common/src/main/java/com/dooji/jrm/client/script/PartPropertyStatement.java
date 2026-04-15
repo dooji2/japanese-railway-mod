@@ -14,7 +14,7 @@ public class PartPropertyStatement implements ScriptStatement {
     @Override
     public void execute(ScriptExecution execution) {
         if ("visible".equals(propertyName)) {
-            execution.setPartVisible(partName, value.evaluate(execution) > 0.5);
+            execution.setPartVisible(partName, value.evaluate(execution).asNumber() > 0.5);
         }
     }
 }
