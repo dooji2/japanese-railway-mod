@@ -1,12 +1,12 @@
 package com.dooji.jrm.client.gui;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.network.SpeedSignOverlayPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -19,38 +19,22 @@ import java.util.Comparator;
 import java.util.List;
 
 public class SpeedSignOverlayScreen extends AbstractContainerScreen<SpeedLimitSignMenu> {
+    private static final ResourceLocation modelPickerTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/model_picker_base.png");
+
     private final List<ResourceLocation> overlayTextures = new ArrayList<>();
     private int selectedIndex = 0;
-    private double scrollAmount = 0.0;
+    private int scrollOffset = 0;
     private boolean selectionLoaded = false;
     private boolean saved = false;
-    private boolean cancelled = false;
 
     public SpeedSignOverlayScreen(SpeedLimitSignMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        imageWidth = 308;
-        imageHeight = 320;
     }
 
     @Override
     protected void init() {
         super.init();
         loadOverlayTextures();
-
-        int sidePadding = 14;
-        int buttonGap = 8;
-        int buttonHeight = 24;
-        int buttonWidth = imageWidth - sidePadding * 2;
-        int cancelY = topPos + imageHeight - sidePadding - buttonHeight;
-        int saveY = cancelY - buttonGap - buttonHeight;
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_sign_overlay.save"), button -> {
-            save();
-            returnToSpeedScreen();
-        }).bounds(leftPos + sidePadding, saveY, buttonWidth, buttonHeight).build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_sign_overlay.cancel"), button -> {
-            cancelled = true;
-            returnToSpeedScreen();
-        }).bounds(leftPos + sidePadding, cancelY, buttonWidth, buttonHeight).build());
     }
 
     @Override
@@ -76,45 +60,43 @@ public class SpeedSignOverlayScreen extends AbstractContainerScreen<SpeedLimitSi
 
     @Override
     public void onClose() {
-        if (!cancelled) {
-            save();
-        }
-
+        save();
         returnToSpeedScreen();
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int contentHeight = contentHeight();
-        int viewHeight = gridViewportHeight();
-        int maxScroll = Math.max(0, contentHeight - viewHeight);
-        scrollAmount = Math.max(0.0, Math.min(maxScroll, scrollAmount - scrollY * 20.0));
-        return true;
+        if (scrollY > 0) {
+            scrollOffset -= 1;
+            int maxOffset = Math.max(0, overlayTextures.size() - 3);
+            scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+            return true;
+        }
+
+        if (scrollY < 0) {
+            scrollOffset += 1;
+            int maxOffset = Math.max(0, overlayTextures.size() - 3);
+            scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+            return true;
+        }
+
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            int sidePadding = 14;
-            int gridTop = 14;
-            int tileWidth = 136;
-            int tileHeight = 50;
-            int tileGap = 10;
-            int listLeft = leftPos + sidePadding;
-            int listRight = leftPos + imageWidth - sidePadding;
-            int viewTop = topPos + gridTop;
-            int viewBottom = viewTop + gridViewportHeight();
-            if (mouseX >= listLeft && mouseX <= listRight && mouseY >= viewTop && mouseY <= viewBottom) {
-                int relativeY = (int) (mouseY - viewTop + scrollAmount);
-                int row = relativeY / (tileHeight + tileGap);
-                int column = mouseX < listLeft + tileWidth ? 0 : 1;
-                int index = row * 2 + column;
-                if (column == 1 && mouseX > listLeft + tileWidth + tileGap + tileWidth) {
-                    index = -1;
-                }
+        int guiLeft = (this.width - 285) / 2;
+        int guiTop = (this.height - 169) / 2;
 
-                if (index >= 0 && index < overlayTextures.size() && isInsideTile(mouseX, mouseY, index)) {
-                    selectedIndex = index;
+        if (button == 0) {
+            for (int i = scrollOffset; i < scrollOffset + 3 && i < overlayTextures.size(); i++) {
+                int index = i - scrollOffset;
+                int x = guiLeft + 7;
+                int y = guiTop + 29 + (37 * index);
+
+                boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
+                if (isHovered) {
+                    selectedIndex = i;
                     return true;
                 }
             }
@@ -125,39 +107,25 @@ public class SpeedSignOverlayScreen extends AbstractContainerScreen<SpeedLimitSi
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        int sidePadding = 14;
-        int gridTop = 14;
-        int tileWidth = 136;
-        int tileHeight = 50;
-        int tileGap = 10;
-        int listLeft = leftPos + sidePadding;
-        int listRight = leftPos + imageWidth - sidePadding;
-        int viewTop = topPos + gridTop;
-        int viewBottom = viewTop + gridViewportHeight();
-
         super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.enableScissor(listLeft, viewTop, listRight, viewBottom);
+        int guiLeft = (this.width - 285) / 2;
+        int guiTop = (this.height - 169) / 2;
+        guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 169, 320, 320);
 
-        for (int index = 0; index < overlayTextures.size(); index++) {
-            int row = index / 2;
-            int column = index % 2;
-            int tileLeft = listLeft + column * (tileWidth + tileGap);
-            int tileTop = viewTop + row * (tileHeight + tileGap) - (int) scrollAmount;
-            int tileBottom = tileTop + tileHeight;
-            if (tileBottom < viewTop || tileTop > viewBottom) {
-                continue;
-            }
+        int maxOffset = Math.max(0, overlayTextures.size() - 3);
+        scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
 
-            guiGraphics.fill(tileLeft, tileTop, tileLeft + tileWidth, tileTop + tileHeight, 0xFFFFFFFF);
+        guiGraphics.enableScissor(guiLeft + 7, guiTop + 29, guiLeft + 149, guiTop + 139);
+        for (int i = scrollOffset; i < scrollOffset + 3 && i < overlayTextures.size(); i++) {
+            renderButton(guiGraphics, guiLeft, guiTop, mouseX, mouseY, i - scrollOffset, overlayTextures.get(i), i == selectedIndex);
+        }
+        guiGraphics.disableScissor();
 
-            ResourceLocation overlay = overlayTextures.get(index);
-            if (index != 0 && overlay != null) {
-                guiGraphics.blit(overlay, tileLeft, tileTop, 0, 0, tileWidth, tileHeight, tileWidth, tileHeight);
-            }
+        if (overlayTextures.size() > 3) {
+            renderScrollbar(guiGraphics, guiLeft, guiTop);
         }
 
-        guiGraphics.disableScissor();
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
         super.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
@@ -189,32 +157,88 @@ public class SpeedSignOverlayScreen extends AbstractContainerScreen<SpeedLimitSi
                 .toList());
     }
 
-    private int gridViewportHeight() {
-        return imageHeight - 14 - 14 - 8 - 24 * 2 - 8;
+    private void renderButton(
+            GuiGraphics guiGraphics, int guiLeft, int guiTop, int mouseX,
+            int mouseY, int index, ResourceLocation overlay, boolean isActive
+    ) {
+        int x = guiLeft + 7;
+        int y = guiTop + 29 + (37 * index);
+
+        int iconX = x + 4;
+        int iconY = y + 4;
+        int detailsX = iconX + 29 + 1;
+
+        boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
+        if (isActive) {
+            guiGraphics.blit(modelPickerTexture, x, y, 0, 206, 143, 37, 320, 320);
+        } else if (isHovered) {
+            guiGraphics.blit(modelPickerTexture, x, y, 143, 169, 143, 37, 320, 320);
+        } else {
+            guiGraphics.blit(modelPickerTexture, x, y, 0, 169, 143, 37, 320, 320);
+        }
+
+        guiGraphics.fill(iconX, iconY, iconX + 29, iconY + 29, 0xFFFFFFFF);
+        if (overlay != null) {
+            float scale = Math.min(29.0f / 136.0f, 29.0f / 50.0f);
+            float previewWidth = 136.0f * scale;
+            float previewHeight = 50.0f * scale;
+            float previewX = iconX + (29.0f - previewWidth) * 0.5f;
+            float previewY = iconY + (29.0f - previewHeight) * 0.5f;
+
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(previewX, previewY, 0.0f);
+            guiGraphics.pose().scale(scale, scale, 1.0f);
+            guiGraphics.blit(overlay, 0, 0, 0, 0, 136, 50, 136, 50);
+            guiGraphics.pose().popPose();
+        }
+
+        String label;
+        if (overlay == null) {
+            label = "none";
+        } else {
+            String path = overlay.getPath();
+            int slashIndex = path.lastIndexOf('/');
+            int dotIndex = path.lastIndexOf('.');
+            String trimmedPath = slashIndex >= 0 ? path.substring(slashIndex + 1) : path;
+            if (dotIndex >= 0 && dotIndex > slashIndex) {
+                trimmedPath = path.substring(slashIndex + 1, dotIndex);
+            }
+
+            if ("minecraft".equals(overlay.getNamespace()) || Constants.MOD_ID.equals(overlay.getNamespace())) {
+                label = trimmedPath;
+            } else {
+                label = overlay.getNamespace() + ":" + trimmedPath;
+            }
+        }
+
+        String clippedLabel = font.plainSubstrByWidth(label, 97);
+        int labelX = detailsX + (105 - font.width(clippedLabel)) / 2;
+        int labelY = iconY + (29 - font.lineHeight) / 2;
+        guiGraphics.drawString(font, clippedLabel, labelX, labelY, 0xFFFFFF, true);
     }
 
-    private int contentHeight() {
-        int tileHeight = 50;
-        int tileGap = 10;
-        int rows = Math.max(1, (overlayTextures.size() + 1) / 2);
-        return rows * tileHeight + Math.max(0, rows - 1) * tileGap;
-    }
+    private void renderScrollbar(GuiGraphics guiGraphics, int guiLeft, int guiTop) {
+        int total = overlayTextures.size();
+        if (total <= 3) {
+            return;
+        }
 
-    private boolean isInsideTile(double mouseX, double mouseY, int index) {
-        int sidePadding = 14;
-        int gridTop = 14;
-        int tileWidth = 136;
-        int tileHeight = 50;
-        int tileGap = 10;
-        int row = index / 2;
-        int column = index % 2;
-        int tileLeft = leftPos + sidePadding + column * (tileWidth + tileGap);
-        int tileTop = topPos + gridTop + row * (tileHeight + tileGap) - (int) scrollAmount;
-        int tileRight = tileLeft + tileWidth;
-        int tileBottom = tileTop + tileHeight;
-        return mouseX >= tileLeft && mouseX <= tileRight && mouseY >= tileTop && mouseY <= tileBottom;
-    }
+        int trackX = guiLeft + 153;
+        int trackY = guiTop + 29;
+        int trackHeight = 111;
 
+        int handleHeight = Math.max(3, (int) Math.round(trackHeight * (3 / (double) total)));
+        int maxOffset = Math.max(0, total - 3);
+        int travel = trackHeight - handleHeight;
+        int handleY = trackY + (maxOffset == 0 ? 0 : (int) Math.round((scrollOffset / (double) maxOffset) * travel));
+
+        guiGraphics.blit(modelPickerTexture, trackX, handleY, 285, 0, 9, 1, 320, 320);
+        for (int pixelOffset = 0; pixelOffset < handleHeight - 2; pixelOffset++) {
+            guiGraphics.blit(modelPickerTexture, trackX, handleY + 1 + pixelOffset, 285, 1, 9, 1, 320, 320);
+        }
+
+        guiGraphics.blit(modelPickerTexture, trackX, handleY + handleHeight - 1, 285, 2, 9, 1, 320, 320);
+    }
     private void returnToSpeedScreen() {
         if (minecraft == null || minecraft.player == null) {
             return;
