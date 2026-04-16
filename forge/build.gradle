@@ -75,6 +75,7 @@ sourceSets.main.resources.srcDir 'src/generated/resources'
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     annotationProcessor("org.spongepowered:mixin:0.8.5-SNAPSHOT:processor")
+    implementation group: 'org.mozilla', name: 'rhino-all', version: '1.9.0'
 }
 
 publishing {

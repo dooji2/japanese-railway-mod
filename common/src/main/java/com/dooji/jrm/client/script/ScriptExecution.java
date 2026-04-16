@@ -18,7 +18,6 @@ import java.util.Set;
 public class ScriptExecution {
     private final Map<String, Double> vars = new HashMap<>();
     private final Map<String, String> stringVars = new HashMap<>();
-    private final Map<String, Object> objectVars = new HashMap<>();
     private final Map<String, ObjTransform> transforms = new HashMap<>();
     private final Map<String, Float> emissive = new HashMap<>();
     private final Map<String, Integer> emissiveColors = new HashMap<>();
@@ -30,23 +29,32 @@ public class ScriptExecution {
     private final Set<String> hiddenPartsView = Collections.unmodifiableSet(hiddenParts);
     private final Map<String, List<String>> patternCache = new HashMap<>();
     private final ObjModel model;
-    private final ScriptObjects objects;
     private final ScriptTrainData trainData;
     private final String drawOwnerKey;
     private String activeScriptId = "script";
 
     ScriptExecution(TrainEntity train, ObjModel model, float partialTicks) {
         this.model = model;
-        objects = new ScriptObjects(this, objectVars);
         trainData = new ScriptTrainData(train, model, vars, stringVars);
         int trainId = train != null ? train.getId() : -1;
         drawOwnerKey = trainId + ":" + System.identityHashCode(model);
-        objects.initObjects();
         trainData.init(partialTicks);
     }
 
     public Map<String, ObjTransform> transforms() {
         return transformsView;
+    }
+
+    Map<String, Double> vars() {
+        return vars;
+    }
+
+    Map<String, String> stringVars() {
+        return stringVars;
+    }
+
+    String runtimeOwnerKey() {
+        return drawOwnerKey;
     }
 
     public Map<String, Float> emissive() {
@@ -97,43 +105,7 @@ public class ScriptExecution {
         }
     }
 
-    ScriptValue getValue(String name) {
-        if (objectVars.containsKey(name)) {
-            return ScriptValue.object(objectVars.get(name));
-        }
-
-        if (stringVars.containsKey(name)) {
-            return ScriptValue.text(stringVars.get(name));
-        }
-
-        return ScriptValue.number(vars.getOrDefault(name, 0.0));
-    }
-
-    void setValue(String name, ScriptValue value) {
-        if (value.object() != null) {
-            objectVars.put(name, value.object());
-            vars.remove(name);
-            stringVars.remove(name);
-        } else if (value.text() != null) {
-            stringVars.put(name, value.asText());
-            vars.remove(name);
-            objectVars.remove(name);
-        } else {
-            vars.put(name, value.asNumber());
-            stringVars.remove(name);
-            objectVars.remove(name);
-        }
-    }
-
-    ScriptValue getMemberValue(ScriptValue target, String name) {
-        return objects.getMemberValue(target, name);
-    }
-
-    ScriptValue callValue(ScriptValue callee, List<ScriptValue> args) {
-        return objects.callValue(callee, args);
-    }
-
-    ScriptValue getTrainPropertyValue(String name) {
+    Object getTrainPropertyValue(String name) {
         return trainData.getPropertyValue(name);
     }
 
@@ -224,21 +196,6 @@ public class ScriptExecution {
 
     public void log(String message) {
         logInternal(message);
-    }
-
-    void log(String message, ScriptValue value) {
-        if (value == null) {
-            logInternal(message);
-            return;
-        }
-
-        logInternal(message + " " + value.asText());
-    }
-
-    void log(ScriptValue value) {
-        if (value != null) {
-            logInternal(value.asText());
-        }
     }
 
     private List<String> resolvePattern(String pattern) {

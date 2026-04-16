@@ -1,26 +1,48 @@
 package com.dooji.jrm.client.script;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.resources.ResourceLocation;
+import org.mozilla.javascript.Context;
+import org.mozilla.javascript.NativeObject;
+import org.mozilla.javascript.Scriptable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 public class TrainScriptRuntime {
+    private static final Map<String, Scriptable> stateObjectsByKey = new HashMap<>();
+
     public static ScriptResult evaluate(TrainEntity train, ObjModel model, List<TrainScript> scripts, float partialTicks) {
         if (model == null || scripts == null || scripts.isEmpty()) {
             return ScriptResult.empty();
         }
 
         ScriptExecution execution = new ScriptExecution(train, model, partialTicks);
-        for (TrainScript script : scripts) {
-            execution.setActiveScriptId(script.scriptId());
-            for (ScriptStatement statement : script.statements()) {
-                statement.execute(execution);
+        Context context = Context.enter();
+        try {
+            context.setLanguageVersion(Context.VERSION_ES6);
+            for (TrainScript script : scripts) {
+                if (script == null || script.program() == null) {
+                    continue;
+                }
+
+                execution.setActiveScriptId(script.scriptId());
+                try {
+                    String stateKey = execution.runtimeOwnerKey() + "|" + script.scriptId();
+                    Scriptable stateObject = stateObjectsByKey.computeIfAbsent(stateKey, ignored -> new NativeObject());
+                    Scriptable scope = ScriptObjects.createScope(context, execution, stateObject);
+                    script.program().exec(context, scope);
+                } catch (RuntimeException exception) {
+                    Constants.LOGGER.warn("Failed to execute script {}", script.scriptId(), exception);
+                }
             }
+        } finally {
+            Context.exit();
         }
 
         return new ScriptResult(

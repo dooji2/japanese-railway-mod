@@ -1,5 +1,5 @@
 package com.dooji.jrm.client.script;
 
-import java.util.List;
+import org.mozilla.javascript.Script;
 
-public record TrainScript(String scriptId, List<ScriptStatement> statements) {}
+public record TrainScript(String scriptId, Script program) {}
