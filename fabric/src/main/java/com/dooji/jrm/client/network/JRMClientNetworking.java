@@ -15,6 +15,9 @@ import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
 import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersSyncPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
+import com.dooji.jrm.network.ScriptSync;
+import com.dooji.jrm.network.ScriptTrackSyncPayload;
+import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
 import com.dooji.jrm.network.TrainHornClientPayload;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
@@ -33,10 +36,24 @@ public final class JRMClientNetworking {
                         TrainSoundManager.playHorn(context.player().level(), payload.trainId());
                     }
                 }));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.addSyncedMarker(payload.marker())));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.applySyncedMarkers(payload.markers())));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.updateSyncedMarker(payload.marker())));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            ScenarioMarkerClient.addSyncedMarker(payload.marker());
+            ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            ScenarioMarkerClient.applySyncedMarkers(payload.markers());
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyMarkers(Minecraft.getInstance().level, payload.markers());
+            }
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            ScenarioMarkerClient.updateSyncedMarker(payload.marker());
+            ScriptSync.updateMarker(Minecraft.getInstance().level, payload.marker());
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId());
+            ScriptSync.removeMarker(Minecraft.getInstance().level, payload.markerType(), payload.markerId());
+        }));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioNetworkSyncPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
                     if (Minecraft.getInstance().level == null) {
@@ -49,5 +66,15 @@ public final class JRMClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor())));
+        ClientPlayNetworking.registerGlobalReceiver(ScriptTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
+            }
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(ScriptTrackSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyTrack(Minecraft.getInstance().level, payload);
+            }
+        }));
     }
 }

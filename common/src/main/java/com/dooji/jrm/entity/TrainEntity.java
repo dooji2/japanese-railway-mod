@@ -209,6 +209,8 @@ public class TrainEntity extends Entity {
 
     private double lineCurrentA;
     private double tractionCurrentA;
+    private double scenarioRemainingDistance = Double.POSITIVE_INFINITY;
+    private int scenarioDwellTicksRemaining;
 
     public TrainEntity(EntityType<? extends TrainEntity> type, Level level) {
         super(type, level);
@@ -223,11 +225,26 @@ public class TrainEntity extends Entity {
     }
 
     public UUID getConsistId() {
+        if (level().isClientSide) {
+            String syncedConsistId = entityData.get(TrainEntityDataKeys.dataConsistId);
+            if (!syncedConsistId.isBlank()) {
+                try {
+                    return UUID.fromString(syncedConsistId);
+                } catch (IllegalArgumentException ignoredException) {
+                }
+            }
+
+            return null;
+        }
+
         return consistId;
     }
 
     public void setConsistId(UUID consistId) {
         this.consistId = consistId;
+        if (isServerSide()) {
+            syncConsistIdData();
+        }
     }
 
     private boolean isServerSide() {
@@ -236,6 +253,10 @@ public class TrainEntity extends Entity {
 
     private void syncSpeedData() {
         entityData.set(TrainEntityDataKeys.dataSpeed, (float) speed);
+    }
+
+    private void syncConsistIdData() {
+        entityData.set(TrainEntityDataKeys.dataConsistId, consistId == null ? "" : consistId.toString());
     }
 
     private void syncBogieEntityIds(TrainBogieEntity front, TrainBogieEntity rear) {
@@ -278,6 +299,9 @@ public class TrainEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         TrainPersistence.read(this, tag);
+        if (isServerSide()) {
+            syncConsistIdData();
+        }
     }
 
     @Override
@@ -1448,6 +1472,28 @@ public class TrainEntity extends Entity {
 
     public void setCompressorActive(boolean active) {
         compressorActive = active;
+    }
+
+    public double getScenarioRemainingDistance() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataScenarioRemainingDistance) : scenarioRemainingDistance;
+    }
+
+    public void setScenarioRemainingDistance(double remainingDistance) {
+        scenarioRemainingDistance = remainingDistance;
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataScenarioRemainingDistance, (float) remainingDistance);
+        }
+    }
+
+    public int getScenarioDwellTicksRemaining() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataScenarioDwellTicksRemaining) : scenarioDwellTicksRemaining;
+    }
+
+    public void setScenarioDwellTicksRemaining(int dwellTicksRemaining) {
+        scenarioDwellTicksRemaining = Math.max(dwellTicksRemaining, 0);
+        if (isServerSide()) {
+            entityData.set(TrainEntityDataKeys.dataScenarioDwellTicksRemaining, scenarioDwellTicksRemaining);
+        }
     }
 
     public void setAnchor(RailAnchor railAnchor) {

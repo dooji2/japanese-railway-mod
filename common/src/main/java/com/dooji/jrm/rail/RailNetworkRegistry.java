@@ -2,6 +2,7 @@ package com.dooji.jrm.rail;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.RailSegmentsPushManager;
+import com.dooji.jrm.network.ScriptSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -198,14 +199,26 @@ public final class RailNetworkRegistry extends SavedData {
     }
 
     public JunctionState junctionState(Level level, BlockPos nodePos) {
+        if (level != null && level.isClientSide) {
+            JunctionData syncedJunction = junctionDataByNode.get(nodePos);
+            if (syncedJunction != null) {
+                return syncedJunction.toState(nodePos);
+            }
+        }
+
         refreshJunction(level, nodePos);
         JunctionData junctionData = junctionDataByNode.get(nodePos);
         return junctionData == null ? null : junctionData.toState(nodePos);
     }
 
     public void syncJunctionInput(Level level, BlockPos nodePos) {
+        JunctionData previousJunction = junctionDataByNode.get(nodePos);
         refreshJunction(level, nodePos);
         ScenarioMapPushManager.markDirty(level);
+        JunctionData nextJunction = junctionDataByNode.get(nodePos);
+        if (level instanceof ServerLevel serverLevel && !Objects.equals(previousJunction, nextJunction)) {
+            ScriptSync.broadcastTrack(serverLevel);
+        }
     }
 
     public List<JunctionState> junctions(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
@@ -239,6 +252,15 @@ public final class RailNetworkRegistry extends SavedData {
         return junctions;
     }
 
+    public void setJunctionStates(List<JunctionState> junctionStates) {
+        junctionDataByNode.clear();
+        for (JunctionState junctionState : junctionStates) {
+            junctionDataByNode.put(junctionState.nodePos(), new JunctionData(junctionState.facing(), junctionState.divergingSelected(), true));
+        }
+
+        setDirty();
+    }
+
     public void setJunctionOverride(Level level, BlockPos nodePos, boolean divergingSelected) {
         refreshJunction(level, nodePos);
         JunctionData junctionData = junctionDataByNode.get(nodePos);
@@ -254,17 +276,27 @@ public final class RailNetworkRegistry extends SavedData {
         junctionDataByNode.put(nodePos, next);
         setDirty();
         ScenarioMapPushManager.markDirty(level);
+        if (level instanceof ServerLevel serverLevel) {
+            ScriptSync.broadcastTrack(serverLevel);
+        }
     }
 
     public void clearJunctionOverride(Level level, BlockPos nodePos) {
+        JunctionData previousJunction = junctionDataByNode.get(nodePos);
         JunctionData junctionData = junctionDataByNode.get(nodePos);
         if (junctionData == null || !junctionData.overrideSelection()) {
             refreshJunction(level, nodePos);
+            if (level instanceof ServerLevel serverLevel && !Objects.equals(previousJunction, junctionDataByNode.get(nodePos))) {
+                ScriptSync.broadcastTrack(serverLevel);
+            }
             return;
         }
 
         junctionDataByNode.put(nodePos, new JunctionData(junctionData.facing(), junctionData.divergingSelected(), false));
         refreshJunction(level, nodePos);
+        if (level instanceof ServerLevel serverLevel && !Objects.equals(previousJunction, junctionDataByNode.get(nodePos))) {
+            ScriptSync.broadcastTrack(serverLevel);
+        }
     }
 
     public ResourceLocation getModelId(RailSegment railSegment) {

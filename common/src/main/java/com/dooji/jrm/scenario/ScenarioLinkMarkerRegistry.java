@@ -1,6 +1,7 @@
 package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.rail.RailSegmentRegistry;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class ScenarioLinkMarkerRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_link_markers";
@@ -65,13 +67,25 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
         }
 
         if (blockEntity instanceof ObjModelBlockEntity objModel && level.getBlockState(linkedBlockPos).getBlock() instanceof ObjSignalBlock) {
-            RailSignalRegistry.get(level).updateSignal(level, linkedBlockPos, objModel.getPlacementYaw());
+            RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+            RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(linkedBlockPos);
+            railSignalRegistry.updateSignal(level, linkedBlockPos, objModel.getPlacementYaw());
             ScenarioMapPushManager.markDirty(level);
+            if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(linkedBlockPos))) {
+                ScriptSync.broadcastTrack((ServerLevel) level);
+            }
             return;
         }
 
-        RailSegmentRegistry.get(level).removeMarkersForSign(linkedBlockPos);
-        RailSignalRegistry.get(level).removeSignal(linkedBlockPos);
+        RailSegmentRegistry railSegmentRegistry = RailSegmentRegistry.get(level);
+        RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+        boolean removedSpeedLimitMarkers = !railSegmentRegistry.markerStatesForSign(linkedBlockPos).isEmpty();
+        boolean removedSignalMarker = railSignalRegistry.markerState(linkedBlockPos) != null;
+        railSegmentRegistry.removeMarkersForSign(linkedBlockPos);
+        railSignalRegistry.removeSignal(linkedBlockPos);
+        if (removedSpeedLimitMarkers || removedSignalMarker) {
+            ScriptSync.broadcastTrack((ServerLevel) level);
+        }
     }
 
     public void setMarkers(List<LinkMarker> nextMarkers) {

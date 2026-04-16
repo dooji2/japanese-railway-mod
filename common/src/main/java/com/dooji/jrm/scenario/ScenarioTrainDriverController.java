@@ -3,6 +3,7 @@ package com.dooji.jrm.scenario;
 import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
@@ -69,6 +70,8 @@ public final class ScenarioTrainDriverController {
         boolean resumed = ScenarioTrainAiController.resume(serverLevel, consistId);
         if (!resumed) {
             driverRegistry.clearRuntime(consistId);
+            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
+            ScriptSync.broadcastTrain(serverLevel);
         }
 
         return resumed;
@@ -146,12 +149,16 @@ public final class ScenarioTrainDriverController {
 
         if (!ScenarioTrainAiController.isRunning(level, consistId) && !ScenarioTrainAiController.resume(serverLevel, consistId)) {
             driverRegistry.clearRuntime(consistId);
+            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
+            ScriptSync.broadcastTrain(serverLevel);
             return;
         }
 
         ScenarioTrainAiController.tick(train);
         if (!ScenarioTrainAiController.isRunning(level, consistId)) {
             driverRegistry.clearRuntime(consistId);
+            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
+            ScriptSync.broadcastTrain(serverLevel);
             return;
         }
 

@@ -12,6 +12,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -55,6 +56,24 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         return statesByConsist.getOrDefault(consistId, DriverState.disabled());
+    }
+
+    public List<UUID> consistIds() {
+        return List.copyOf(statesByConsist.keySet());
+    }
+
+    public void setStates(Map<UUID, DriverState> nextStatesByConsist) {
+        statesByConsist.clear();
+        for (Map.Entry<UUID, DriverState> entry : nextStatesByConsist.entrySet()) {
+            DriverState normalizedState = entry.getValue() == null ? null : entry.getValue().normalized();
+            if (normalizedState == null || (!normalizedState.enabled() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService())) {
+                continue;
+            }
+
+            statesByConsist.put(entry.getKey(), normalizedState);
+        }
+
+        setDirty();
     }
 
     public void setEnabled(UUID consistId, boolean enabled) {

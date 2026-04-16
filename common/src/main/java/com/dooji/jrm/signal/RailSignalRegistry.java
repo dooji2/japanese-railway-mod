@@ -96,6 +96,59 @@ public class RailSignalRegistry extends SavedData {
         setDirty();
     }
 
+    public List<SignalMarkerState> markerStates() {
+        List<SignalMarkerState> markerStates = new ArrayList<>();
+        for (Map.Entry<SegmentKey, List<SignalMarker>> entry : markersBySegment.entrySet()) {
+            for (SignalMarker marker : entry.getValue()) {
+                markerStates.add(new SignalMarkerState(
+                        entry.getKey().startPos(),
+                        entry.getKey().endPos(),
+                        marker.distance(),
+                        marker.forward(),
+                        marker.signPos()
+                ));
+            }
+        }
+
+        return List.copyOf(markerStates);
+    }
+
+    public void setMarkerStates(List<SignalMarkerState> markerStates) {
+        markersBySegment.clear();
+        segmentKeyBySignPos.clear();
+        markerBySignPos.clear();
+        pathCacheBySignPos.clear();
+
+        for (SignalMarkerState markerState : markerStates) {
+            SegmentKey segmentKey = SegmentKey.from(markerState.startPos(), markerState.endPos());
+            SignalMarker marker = new SignalMarker(markerState.distance(), markerState.forward(), markerState.signPos());
+            markersBySegment.computeIfAbsent(segmentKey, ignored -> new ArrayList<>()).add(marker);
+            segmentKeyBySignPos.put(marker.signPos(), segmentKey);
+            markerBySignPos.put(marker.signPos(), marker);
+        }
+
+        for (List<SignalMarker> markers : markersBySegment.values()) {
+            markers.sort(Comparator.naturalOrder());
+        }
+
+        setDirty();
+    }
+
+    public SignalMarkerState markerState(BlockPos signPos) {
+        SignalEntry entry = getEntry(signPos);
+        if (entry == null) {
+            return null;
+        }
+
+        return new SignalMarkerState(
+                entry.segmentKey().startPos(),
+                entry.segmentKey().endPos(),
+                entry.marker().distance(),
+                entry.marker().forward(),
+                entry.marker().signPos()
+        );
+    }
+
     public SignalAspect getAspect(Level level, BlockPos signPos) {
         SignalEntry entry = getEntry(signPos);
         if (entry == null || level == null) {
@@ -551,4 +604,5 @@ public class RailSignalRegistry extends SavedData {
     private record SignalPathCache(SignalPathResult firstPath, SignalPathResult secondPath) {}
     public record SignalPathDistance(BlockPos signPos, double distanceMeters) {}
     public record SignalDistance(BlockPos signPos, double distanceMeters, SignalAspect aspect) {}
+    public record SignalMarkerState(BlockPos startPos, BlockPos endPos, double distance, boolean forward, BlockPos signPos) {}
 }

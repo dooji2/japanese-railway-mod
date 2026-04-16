@@ -50,6 +50,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioMarkerUpdate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioMarkerDelete);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioNetworkRequestPayload.TYPE, JRMNetworking::handleScenarioNetworkRequest);
+        ServerPlayNetworking.registerGlobalReceiver(ScriptRequestPayload.TYPE, JRMNetworking::handleScriptRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMapRequestPayload.TYPE, JRMNetworking::handleScenarioMapRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMapSubscriptionPayload.TYPE, JRMNetworking::handleScenarioMapSubscription);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioStationPayload.TYPE, JRMNetworking::handleSaveScenarioStation);
@@ -342,6 +343,10 @@ public final class JRMNetworking {
 
     private static void handleScenarioNetworkRequest(ScenarioNetworkRequestPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> sendScenarioNetworkSync(context.player()));
+    }
+
+    private static void handleScriptRequest(ScriptRequestPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScriptSync.sendAll(context.player()));
     }
 
     private static void handleScenarioMapRequest(ScenarioMapRequestPayload payload, ServerPlayNetworking.Context context) {

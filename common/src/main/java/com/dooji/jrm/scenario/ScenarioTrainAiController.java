@@ -3,6 +3,7 @@ package com.dooji.jrm.scenario;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
@@ -277,7 +278,12 @@ public final class ScenarioTrainAiController {
 
         ActiveRoute activeRoute = routes(level).get(consistId);
         if (activeRoute == null) {
+            ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
             ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+            clearScriptState(level, consistId);
+            if (driverState.runtime() != null) {
+                ScriptSync.broadcastTrain(level);
+            }
             return;
         }
 
@@ -317,6 +323,8 @@ public final class ScenarioTrainAiController {
         }
 
         ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+        clearScriptState(serverLevel, consistId);
+        ScriptSync.broadcastTrain(serverLevel);
     }
 
     public static void tick(TrainEntity train) {
@@ -1367,6 +1375,7 @@ public final class ScenarioTrainAiController {
             return;
         }
 
+        ScenarioTrainDriverRegistry.DriverRuntime previousRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
         long dwellTicksRemaining = dwellTicksRemaining(activeRoute, gameTime);
         RouteProgressSnapshot routeProgress = routeProgress(level, consistId);
         boolean dwelling = routeProgress != null && routeProgress.dwelling();
@@ -1381,8 +1390,9 @@ public final class ScenarioTrainAiController {
         
         double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
         int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
+        applyScriptState(level, consistId, remainingDistance, dwellTicksRemaining);
 
-        ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, new ScenarioTrainDriverRegistry.DriverRuntime(
+        ScenarioTrainDriverRegistry.DriverRuntime nextRuntime = new ScenarioTrainDriverRegistry.DriverRuntime(
                 activeRoute.leadTrainId,
                 activeRoute.useRearAnchor,
                 activeRoute.searchCenter,
@@ -1392,7 +1402,63 @@ public final class ScenarioTrainAiController {
                 platformDoorSide,
                 remainingDistance,
                 occupiedPassengerSeatCount
-        ));
+        );
+        ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, nextRuntime);
+        if (scriptRuntimeChanged(previousRuntime, nextRuntime)) {
+            ScriptSync.broadcastTrain(level);
+        }
+    }
+
+    static void clearScriptState(ServerLevel level, UUID consistId) {
+        applyScriptState(level, consistId, Double.POSITIVE_INFINITY, 0L);
+    }
+
+    private static void applyScriptState(ServerLevel level, UUID consistId, double remainingDistance, long dwellTicksRemaining) {
+        for (TrainEntity train : trainsInConsist(level, consistId)) {
+            train.setScenarioRemainingDistance(remainingDistance);
+            train.setScenarioDwellTicksRemaining((int) Math.max(0L, Math.min(Integer.MAX_VALUE, dwellTicksRemaining)));
+        }
+    }
+
+    private static List<TrainEntity> trainsInConsist(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return List.of();
+        }
+
+        TrainEntity leadTrain = TrainConsistManager.getLead(level, consistId);
+        if (leadTrain != null) {
+            TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
+            if (consist != null) {
+                List<TrainEntity> trains = new ArrayList<>(consist.cars().size());
+                for (TrainConsist.CarState car : consist.cars()) {
+                    trains.add(car.train());
+                }
+
+                return List.copyOf(trains);
+            }
+
+            return List.of(leadTrain);
+        }
+
+        List<TrainEntity> trains = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof TrainEntity train && consistId.equals(TrainConsistManager.getConsistId(train))) {
+                trains.add(train);
+            }
+        }
+
+        return List.copyOf(trains);
+    }
+
+    private static boolean scriptRuntimeChanged(ScenarioTrainDriverRegistry.DriverRuntime previousRuntime, ScenarioTrainDriverRegistry.DriverRuntime nextRuntime) {
+        if (previousRuntime == null || nextRuntime == null) {
+            return previousRuntime != nextRuntime;
+        }
+
+        return previousRuntime.globalTargetIndex() != nextRuntime.globalTargetIndex()
+                || previousRuntime.dwelling() != nextRuntime.dwelling()
+                || previousRuntime.occupiedPassengerSeatCount() != nextRuntime.occupiedPassengerSeatCount()
+                || !previousRuntime.platformDoorSide().equals(nextRuntime.platformDoorSide());
     }
 
     private static int occupiedPassengerSeatCount(ServerLevel level, UUID leadTrainId) {

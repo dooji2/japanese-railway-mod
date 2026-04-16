@@ -43,6 +43,18 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
         return List.copyOf(routesByConsist.keySet());
     }
 
+    public void setRoutes(Map<UUID, List<UUID>> nextRoutesByConsist) {
+        routesByConsist.clear();
+        for (Map.Entry<UUID, List<UUID>> entry : nextRoutesByConsist.entrySet()) {
+            List<UUID> routeIds = entry.getValue() == null ? List.of() : List.copyOf(entry.getValue());
+            if (!routeIds.isEmpty()) {
+                routesByConsist.put(entry.getKey(), routeIds);
+            }
+        }
+
+        setDirty();
+    }
+
     public void setRoute(UUID consistId, List<UUID> routeIds) {
         List<UUID> savedRouteIds = routeIds == null ? List.of() : List.copyOf(routeIds);
         if (savedRouteIds.isEmpty()) {

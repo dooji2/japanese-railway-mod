@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
@@ -18,11 +19,15 @@ public final class ScenarioTrainDriverHandlers {
             return;
         }
 
+        boolean running = ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId).running() || ScenarioTrainAiController.isRunning(player.serverLevel(), consistId);
         List<UUID> routeIdsToSave = routeIds == null ? List.of() : routeIds;
         ScenarioTrainRouteRegistry.get(player.serverLevel()).setRoute(consistId, routeIdsToSave);
         ScenarioTrainDriverRegistry.get(player.serverLevel()).setService(consistId, serviceType, serviceName, serviceBackgroundColor, serviceTextColor);
         ScenarioTrainDriverController.onRouteChanged(player.serverLevel(), consistId);
         syncSelectedTrain(player, consistId);
+        if (!running) {
+            ScriptSync.broadcastTrain(player.serverLevel());
+        }
     }
 
     public static void handleToggle(ServerPlayer player, UUID consistId, boolean enabled) {
@@ -30,8 +35,12 @@ public final class ScenarioTrainDriverHandlers {
             return;
         }
 
+        boolean running = ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId).running() || ScenarioTrainAiController.isRunning(player.serverLevel(), consistId);
         ScenarioTrainDriverController.setEnabled(player.serverLevel(), consistId, enabled);
         syncSelectedTrain(player, consistId);
+        if (enabled || !running) {
+            ScriptSync.broadcastTrain(player.serverLevel());
+        }
     }
 
     public static void handleLoop(ServerPlayer player, UUID consistId, boolean loopRoute) {
@@ -41,6 +50,7 @@ public final class ScenarioTrainDriverHandlers {
 
         ScenarioTrainDriverController.setLoopRoute(player.serverLevel(), consistId, loopRoute);
         syncSelectedTrain(player, consistId);
+        ScriptSync.broadcastTrain(player.serverLevel());
     }
 
     public static void handleStart(ServerPlayer player, UUID consistId) {

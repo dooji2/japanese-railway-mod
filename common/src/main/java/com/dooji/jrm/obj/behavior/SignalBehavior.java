@@ -1,6 +1,7 @@
 package com.dooji.jrm.obj.behavior;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
@@ -8,6 +9,9 @@ import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+
+import java.util.Objects;
 
 public class SignalBehavior implements ObjBlockBehavior {
     private final String[] ledPartNames;
@@ -44,7 +48,12 @@ public class SignalBehavior implements ObjBlockBehavior {
 
         if (pendingSignalRegister) {
             pendingSignalRegister = false;
-            RailSignalRegistry.get(level).updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
+            RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+            RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(blockEntity.getBlockPos());
+            railSignalRegistry.updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
+            if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(blockEntity.getBlockPos()))) {
+                ScriptSync.broadcastTrack((ServerLevel) level);
+            }
         }
 
         SignalAspect nextAspect = RailSignalRegistry.get(level).getAspect(level, blockEntity.getBlockPos());

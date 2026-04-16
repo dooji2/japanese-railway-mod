@@ -74,6 +74,84 @@ public final class RailSegmentRegistry extends SavedData {
         setDirty();
     }
 
+    public List<SpeedLimitMarkerState> markerStates() {
+        List<SpeedLimitMarkerState> markerStates = new ArrayList<>();
+        for (Map.Entry<SegmentKey, List<SpeedLimitMarker>> entry : markersBySegment.entrySet()) {
+            for (SpeedLimitMarker marker : entry.getValue()) {
+                markerStates.add(new SpeedLimitMarkerState(
+                        entry.getKey().startPos(),
+                        entry.getKey().endPos(),
+                        marker.distance(),
+                        marker.speedLimit(),
+                        marker.direction(),
+                        marker.signPos()
+                ));
+            }
+        }
+
+        return List.copyOf(markerStates);
+    }
+
+    public void setMarkerStates(List<SpeedLimitMarkerState> markerStates) {
+        markersBySegment.clear();
+        segmentKeysBySign.clear();
+
+        for (SpeedLimitMarkerState markerState : markerStates) {
+            SegmentKey segmentKey = SegmentKey.from(markerState.startPos(), markerState.endPos());
+            SpeedLimitMarker marker = new SpeedLimitMarker(
+                    markerState.distance(),
+                    markerState.speedLimit(),
+                    markerState.direction(),
+                    markerState.signPos()
+            );
+            markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>()).add(marker);
+            segmentKeysBySign.computeIfAbsent(marker.signPos(), key -> new HashSet<>()).add(segmentKey);
+        }
+
+        for (List<SpeedLimitMarker> markers : markersBySegment.values()) {
+            markers.sort(Comparator.naturalOrder());
+        }
+
+        setDirty();
+    }
+
+    public List<SpeedLimitMarkerState> markerStatesForSign(BlockPos signPos) {
+        Set<SegmentKey> segmentKeys = segmentKeysBySign.get(signPos);
+        if (segmentKeys == null || segmentKeys.isEmpty()) {
+            return List.of();
+        }
+
+        List<SpeedLimitMarkerState> markerStates = new ArrayList<>();
+        for (SegmentKey segmentKey : segmentKeys) {
+            List<SpeedLimitMarker> markers = markersBySegment.get(segmentKey);
+            if (markers == null) {
+                continue;
+            }
+
+            for (SpeedLimitMarker marker : markers) {
+                if (marker.signPos().equals(signPos)) {
+                    markerStates.add(new SpeedLimitMarkerState(
+                            segmentKey.startPos(),
+                            segmentKey.endPos(),
+                            marker.distance(),
+                            marker.speedLimit(),
+                            marker.direction(),
+                            marker.signPos()
+                    ));
+                }
+            }
+        }
+
+        markerStates.sort(Comparator
+                .comparingLong((SpeedLimitMarkerState markerState) -> markerState.startPos().asLong())
+                .thenComparingLong(markerState -> markerState.endPos().asLong())
+                .thenComparingDouble(SpeedLimitMarkerState::distance)
+                .thenComparingInt(SpeedLimitMarkerState::speedLimit)
+                .thenComparingInt(SpeedLimitMarkerState::direction)
+                .thenComparingLong(markerState -> markerState.signPos().asLong()));
+        return List.copyOf(markerStates);
+    }
+
     public int getSpeedLimitAt(RailSegment railSegment, double distanceAlong, boolean increasingRawDistance) {
         SegmentKey segmentKey = SegmentKey.from(railSegment);
         List<SpeedLimitMarker> markers = markersBySegment.get(segmentKey);
@@ -359,4 +437,5 @@ public final class RailSegmentRegistry extends SavedData {
 
     private record SegmentVisit(SegmentKey segmentKey, boolean forward) {}
     public record SpeedLimitDistance(BlockPos signPos, double distanceMeters, int speedLimit) {}
+    public record SpeedLimitMarkerState(BlockPos startPos, BlockPos endPos, double distance, int speedLimit, int direction, BlockPos signPos) {}
 }

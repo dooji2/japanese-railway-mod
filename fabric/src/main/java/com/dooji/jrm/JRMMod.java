@@ -19,6 +19,9 @@ import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
 import com.dooji.jrm.network.ScenarioMarkersSyncPayload;
 import com.dooji.jrm.network.ScenarioNetworkRequestPayload;
+import com.dooji.jrm.network.ScriptRequestPayload;
+import com.dooji.jrm.network.ScriptTrackSyncPayload;
+import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
 import com.dooji.jrm.network.ScenarioRouteDeletePayload;
 import com.dooji.jrm.network.SaveScenarioRoutePayload;
@@ -73,6 +76,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMapSubscriptionPayload.TYPE, ScenarioMapSubscriptionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioStationPayload.TYPE, SaveScenarioStationPayload.STREAM_CODEC);
@@ -92,6 +96,8 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);

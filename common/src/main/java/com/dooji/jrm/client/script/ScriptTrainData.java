@@ -107,6 +107,8 @@ final class ScriptTrainData {
             return;
         }
 
+        ScriptClientSync.ensureSynced(train.level());
+
         double speed = train.getSpeed();
         double speedKmh = speed * 72.0;
         int reverser = train.getReverser();
@@ -255,9 +257,9 @@ final class ScriptTrainData {
         ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
         if (driverRuntime != null) {
             vars.put("global_target_index", (double) driverRuntime.globalTargetIndex());
-            vars.put("dwell_ticks_remaining", (double) driverRuntime.dwellTicksRemaining());
+            vars.put("dwell_ticks_remaining", (double) train.getScenarioDwellTicksRemaining());
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
-            vars.put("remaining_distance", driverRuntime.remainingDistance());
+            vars.put("remaining_distance", train.getScenarioRemainingDistance());
             vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
             stringVars.put("target_platform_side", driverRuntime.platformDoorSide() == null || driverRuntime.platformDoorSide().isBlank() ? "auto" : driverRuntime.platformDoorSide());
         }

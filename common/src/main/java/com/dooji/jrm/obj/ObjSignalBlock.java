@@ -1,6 +1,7 @@
 package com.dooji.jrm.obj;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
@@ -8,6 +9,7 @@ import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -79,9 +81,14 @@ public class ObjSignalBlock extends ObjModelBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
-            RailSignalRegistry.get(level).removeSignal(blockPos);
+            RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+            boolean hadSignalMarker = railSignalRegistry.markerState(blockPos) != null;
+            railSignalRegistry.removeSignal(blockPos);
             ScenarioLinkMarkerRegistry.get(level).removeByLinkedBlockPos(blockPos);
             ScenarioMapPushManager.markDirty(level);
+            if (hadSignalMarker) {
+                ScriptSync.broadcastTrack((ServerLevel) level);
+            }
         }
 
         super.onRemove(state, level, blockPos, newState, isMoving);

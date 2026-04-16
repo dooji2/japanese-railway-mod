@@ -64,6 +64,7 @@ public final class JRMNetworking {
         registrar.playToServer(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdate);
         registrar.playToServer(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDelete);
         registrar.playToServer(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkRequest);
+        registrar.playToServer(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC, JRMNetworking::handleScriptRequest);
         registrar.playToServer(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapRequest);
         registrar.playToServer(ScenarioMapSubscriptionPayload.TYPE, ScenarioMapSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapSubscription);
         registrar.playToServer(SaveScenarioStationPayload.TYPE, SaveScenarioStationPayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioStation);
@@ -85,6 +86,8 @@ public final class JRMNetworking {
         registrar.playToClient(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdateClient);
         registrar.playToClient(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDeleteClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
+        registrar.playToClient(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrainSyncClient);
+        registrar.playToClient(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrackSyncClient);
         registrar.playToClient(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSyncClient);
         registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
         registrar.playToClient(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDynamicClient);
@@ -424,6 +427,11 @@ public final class JRMNetworking {
         context.enqueueWork(() -> sendScenarioNetworkSync(player));
     }
 
+    private static void handleScriptRequest(ScriptRequestPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScriptSync.sendAll(player));
+    }
+
     private static void handleScenarioMapRequest(ScenarioMapRequestPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> PacketDistributor.sendToPlayer(player, ScenarioMapSync.build(player.serverLevel(), payload)));
@@ -524,19 +532,33 @@ public final class JRMNetworking {
     }
 
     private static void handleScenarioMarkersCreateClient(ScenarioMarkersCreatePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioMarkerClient.addSyncedMarker(payload.marker()));
+        context.enqueueWork(() -> {
+            ScenarioMarkerClient.addSyncedMarker(payload.marker());
+            ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());
+        });
     }
 
     private static void handleScenarioMarkersSyncClient(ScenarioMarkersSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioMarkerClient.applySyncedMarkers(payload.markers()));
+        context.enqueueWork(() -> {
+            ScenarioMarkerClient.applySyncedMarkers(payload.markers());
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyMarkers(Minecraft.getInstance().level, payload.markers());
+            }
+        });
     }
 
     private static void handleScenarioMarkerUpdateClient(ScenarioMarkerUpdatePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioMarkerClient.updateSyncedMarker(payload.marker()));
+        context.enqueueWork(() -> {
+            ScenarioMarkerClient.updateSyncedMarker(payload.marker());
+            ScriptSync.updateMarker(Minecraft.getInstance().level, payload.marker());
+        });
     }
 
     private static void handleScenarioMarkerDeleteClient(ScenarioMarkerDeletePayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId()));
+        context.enqueueWork(() -> {
+            ScenarioMarkerClient.removeSyncedMarker(payload.markerType(), payload.markerId());
+            ScriptSync.removeMarker(Minecraft.getInstance().level, payload.markerType(), payload.markerId());
+        });
     }
 
     private static void handleScenarioNetworkSyncClient(ScenarioNetworkSyncPayload payload, IPayloadContext context) {
@@ -563,6 +585,22 @@ public final class JRMNetworking {
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
+    }
+
+    private static void handleScriptTrainSyncClient(ScriptTrainSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
+            }
+        });
+    }
+
+    private static void handleScriptTrackSyncClient(ScriptTrackSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().level != null) {
+                ScriptSync.applyTrack(Minecraft.getInstance().level, payload);
+            }
+        });
     }
 
     private static void broadcastHorn(ServerPlayer player) {
