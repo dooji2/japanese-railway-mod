@@ -71,7 +71,7 @@ final class ScriptDrawSurface {
 
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                nativeImage.setPixelRGBA(x, y, argbToAbgr(image.getRGB(x, y)));
+                nativeImage.setPixelRGBA(x, y, argbToAbgr(image.getRGB(x, y) | 0xFF000000));
             }
         }
 
