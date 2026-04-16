@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.NativeJavaClass;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.Undefined;
@@ -121,7 +122,7 @@ final class ScriptObjects {
     }
 
     private static void bindJavaClass(Scriptable scope, Class<?> type) {
-        ScriptableObject.putProperty(scope, type.getSimpleName(), Context.javaToJS(type, scope));
+        ScriptableObject.putProperty(scope, type.getSimpleName(), new NativeJavaClass(scope, type));
     }
 
     private static void bindFunction(Scriptable scope, String name, ScriptFunctionHandler handler) {

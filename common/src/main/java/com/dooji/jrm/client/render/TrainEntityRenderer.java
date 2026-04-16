@@ -284,6 +284,11 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
 
         Set<String> interior = resolveInteriorMaterials(model, trainDefinition);
+        if (!interior.isEmpty() && scripts != null && !scripts.screenMaterials().isEmpty()) {
+            Set<String> filteredInterior = new LinkedHashSet<>(interior);
+            filteredInterior.removeAll(scripts.screenMaterials());
+            interior = filteredInterior.isEmpty() ? Set.of() : Set.copyOf(filteredInterior);
+        }
         if (interior.isEmpty()) {
             return;
         }
