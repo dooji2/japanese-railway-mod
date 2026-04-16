@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
+import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
@@ -66,37 +67,62 @@ public final class ScriptSync {
         }
 
         List<ScenarioPlatformMarkerRegistry.PlatformMarker> platformMarkers = new ArrayList<>();
+        List<ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker> platformDoorMarkers = new ArrayList<>();
         for (ScenarioMarkerData marker : markers) {
             if (marker.markerType() == MarkerType.PLATFORM) {
                 platformMarkers.add(marker.platformMarker());
+            } else if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
+                platformDoorMarkers.add(marker.platformDoorMarker());
             }
         }
 
         ScenarioPlatformMarkerRegistry.get(level).setMarkers(platformMarkers);
+        ScenarioPlatformDoorMarkerRegistry.get(level).setMarkers(platformDoorMarkers);
     }
 
     public static void addMarker(Level level, ScenarioMarkerData marker) {
-        if (level == null || marker.markerType() != MarkerType.PLATFORM) {
+        if (level == null) {
             return;
         }
 
-        ScenarioPlatformMarkerRegistry.get(level).addMarker(marker.platformMarker());
+        if (marker.markerType() == MarkerType.PLATFORM) {
+            ScenarioPlatformMarkerRegistry.get(level).addMarker(marker.platformMarker());
+            return;
+        }
+
+        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
+            ScenarioPlatformDoorMarkerRegistry.get(level).addAndReturn(marker.platformDoorMarker());
+        }
     }
 
     public static void updateMarker(Level level, ScenarioMarkerData marker) {
-        if (level == null || marker.markerType() != MarkerType.PLATFORM) {
+        if (level == null) {
             return;
         }
 
-        ScenarioPlatformMarkerRegistry.get(level).updateMarker(marker.platformMarker());
+        if (marker.markerType() == MarkerType.PLATFORM) {
+            ScenarioPlatformMarkerRegistry.get(level).updateMarker(marker.platformMarker());
+            return;
+        }
+
+        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
+            ScenarioPlatformDoorMarkerRegistry.get(level).updateMarker(marker.platformDoorMarker());
+        }
     }
 
     public static void removeMarker(Level level, MarkerType markerType, int markerId) {
-        if (level == null || markerType != MarkerType.PLATFORM) {
+        if (level == null) {
             return;
         }
 
-        ScenarioPlatformMarkerRegistry.get(level).removeMarker(markerId);
+        if (markerType == MarkerType.PLATFORM) {
+            ScenarioPlatformMarkerRegistry.get(level).removeMarker(markerId);
+            return;
+        }
+
+        if (markerType == MarkerType.PLATFORM_DOOR) {
+            ScenarioPlatformDoorMarkerRegistry.get(level).removeMarker(markerId);
+        }
     }
 
     public static void applyTrain(Level level, ScriptTrainSyncPayload payload) {
@@ -132,6 +158,10 @@ public final class ScriptSync {
         List<ScenarioMarkerData> markers = new ArrayList<>();
         for (ScenarioPlatformMarkerRegistry.PlatformMarker marker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
             markers.add(ScenarioMarkerData.platform(marker));
+        }
+
+        for (ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker marker : ScenarioPlatformDoorMarkerRegistry.get(level).markers()) {
+            markers.add(ScenarioMarkerData.platformDoor(marker));
         }
 
         for (ScenarioSidingMarkerRegistry.SidingMarker marker : ScenarioSidingMarkerRegistry.get(level).markers()) {

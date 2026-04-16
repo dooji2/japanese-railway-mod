@@ -54,14 +54,19 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         boolean removedSidingMarkers = sidingRegistry.removeInvalidMarkers(level);
         ScenarioLinkMarkerRegistry linkRegistry = ScenarioLinkMarkerRegistry.get(level);
         boolean removedLinkMarkers = linkRegistry.removeInvalidMarkers(level);
+        boolean removedPlatformDoorMarkers = !ScenarioPlatformDoorMarkerRegistry.get(level).removeInvalidMarkers(level).isEmpty();
 
         boolean removedPlatformMarkers = !removedPlatformMarkerIds.isEmpty();
-        if (!removedPlatformMarkers && !removedSidingMarkers && !removedLinkMarkers) {
+        if (!removedPlatformMarkers && !removedSidingMarkers && !removedLinkMarkers && !removedPlatformDoorMarkers) {
             return;
         }
 
         if (removedPlatformMarkers) {
             ScenarioNetworkRegistry.get(level).removePlatformMarkerReferences(removedPlatformMarkerIds);
+            ScenarioPlatformDoorMarkerRegistry platformDoorRegistry = ScenarioPlatformDoorMarkerRegistry.get(level);
+            for (int removedPlatformMarkerId : removedPlatformMarkerIds) {
+                platformDoorRegistry.removeByPlatformMarkerId(removedPlatformMarkerId);
+            }
         }
 
         ScenarioMapPushManager.markStaticDirty(level);

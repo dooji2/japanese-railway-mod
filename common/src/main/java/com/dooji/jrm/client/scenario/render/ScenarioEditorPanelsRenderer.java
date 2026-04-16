@@ -601,12 +601,18 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonThreeY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
-            ScenarioEditorClient.startMarkerMode(client, MarkerType.LINK);
+            ScenarioEditorClient.startMarkerMode(client, MarkerType.PLATFORM_DOOR);
             focus(null);
             return true;
         }
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonFourY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
+            ScenarioEditorClient.startMarkerMode(client, MarkerType.LINK);
+            focus(null);
+            return true;
+        }
+
+        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, top + ScenarioEditorPanelsUtil.homeButtonFiveY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.iconButtonHeight)) {
             ScenarioEditorClient.startMarkerManageMode(client);
             focus(null);
             return true;

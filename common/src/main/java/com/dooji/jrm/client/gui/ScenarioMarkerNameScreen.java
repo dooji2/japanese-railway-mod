@@ -30,7 +30,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super(Component.translatable(titleKey(marker.markerType())));
         this.marker = marker;
         this.initialName = marker.displayName();
-        this.showDisplayName = marker.markerType() != MarkerType.LINK;
+        this.showDisplayName = marker.markerType() == MarkerType.PLATFORM || marker.markerType() == MarkerType.SIDING;
         this.showDwellSeconds = marker.markerType() == MarkerType.PLATFORM;
         this.showPlatformNumber = marker.markerType() == MarkerType.PLATFORM;
         this.initialDwellSeconds = marker.dwellSeconds();
@@ -123,7 +123,9 @@ public class ScenarioMarkerNameScreen extends Screen {
                 marker.rightStopAreaSections(),
                 marker.startPoint(),
                 marker.endPoint(),
-                marker.linkedBlockPos()
+                marker.linkedBlockPos(),
+                marker.platformMarkerId(),
+                marker.stopAreaSide()
         )));
         saved = true;
     }
@@ -181,6 +183,7 @@ public class ScenarioMarkerNameScreen extends Screen {
     private static String titleKey(MarkerType markerType) {
         return switch (markerType) {
             case PLATFORM -> "screen.jrm.scenario_platform_marker_name";
+            case PLATFORM_DOOR -> "screen.jrm.scenario_platform_door_marker_name";
             case SIDING -> "screen.jrm.scenario_siding_marker_name";
             case LINK -> "screen.jrm.scenario_link_marker_name";
         };

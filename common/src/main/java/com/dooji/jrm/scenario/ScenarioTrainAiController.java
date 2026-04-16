@@ -12,6 +12,7 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
+import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.signal.RailSignalRegistry;
@@ -1274,6 +1275,18 @@ public final class ScenarioTrainAiController {
             return TrainDoorSide.NONE;
         }
 
+        ScenarioPlatformDoorMarkerRegistry doorMarkerRegistry = ScenarioPlatformDoorMarkerRegistry.get(level);
+        PlatformDoorMarker leftDoorMarker = doorMarkerRegistry.marker(platformMarker.markerId(), StopAreaSide.LEFT);
+        PlatformDoorMarker rightDoorMarker = doorMarkerRegistry.marker(platformMarker.markerId(), StopAreaSide.RIGHT);
+        if (leftDoorMarker != null && rightDoorMarker != null) {
+            return TrainDoorSide.BOTH;
+        }
+
+        if (leftDoorMarker != null || rightDoorMarker != null) {
+            PlatformDoorMarker doorMarker = leftDoorMarker != null ? leftDoorMarker : rightDoorMarker;
+            return resolveDoorSideFromRailSide(train, doorMarker.point(), doorMarker.side());
+        }
+
         boolean hasLeftStopArea = !platformMarker.leftStopAreaSections().isEmpty();
         boolean hasRightStopArea = !platformMarker.rightStopAreaSections().isEmpty();
         if (hasLeftStopArea && hasRightStopArea) {
@@ -1285,33 +1298,34 @@ public final class ScenarioTrainAiController {
         }
 
         StopAreaSide stopAreaSide = hasLeftStopArea ? StopAreaSide.LEFT : StopAreaSide.RIGHT;
-        Vec3 stopAreaCenter = stopAreaCenter(platformMarker, stopAreaSide);
-        Vec3 trainDirection = train.getRailDirection();
-        if (stopAreaCenter == null || trainDirection.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.NONE;
-        }
-
-        Vec3 horizontalDirection = new Vec3(trainDirection.x, 0.0, trainDirection.z);
-        if (horizontalDirection.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.NONE;
-        }
-
-        Vec3 left = new Vec3(-horizontalDirection.z, 0.0, horizontalDirection.x).normalize();
-        Vec3 toPlatform = new Vec3(stopAreaCenter.x - train.getX(), 0.0, stopAreaCenter.z - train.getZ());
-        if (toPlatform.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.NONE;
-        }
-
-        return left.dot(toPlatform.normalize()) >= 0.0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+        SegmentPoint stopAreaMidpoint = ScenarioRailPathing.midpoint(hasLeftStopArea ? platformMarker.leftStopAreaSections() : platformMarker.rightStopAreaSections());
+        return resolveDoorSideFromRailSide(train, stopAreaMidpoint, stopAreaSide);
     }
 
-    private static Vec3 stopAreaCenter(PlatformMarker platformMarker, StopAreaSide stopAreaSide) {
-        List<PathSection> stopAreaSections = stopAreaSide == StopAreaSide.LEFT ? platformMarker.leftStopAreaSections() : platformMarker.rightStopAreaSections();
-        if (platformMarker == null || stopAreaSections.isEmpty()) {
-            return null;
+    private static TrainDoorSide resolveDoorSideFromRailSide(TrainEntity train, SegmentPoint segmentPoint, StopAreaSide stopAreaSide) {
+        if (train == null || segmentPoint == null || segmentPoint.railSegment() == null || stopAreaSide == null) {
+            return TrainDoorSide.NONE;
         }
 
-        return ScenarioPlatformMarkerRegistry.stopAreaPosition(ScenarioRailPathing.midpoint(stopAreaSections), stopAreaSide);
+        RailTrace railTrace = RailTrace.build(segmentPoint.railSegment(), RailTrace.sampleCount(segmentPoint.railSegment()));
+        double clampedDistance = Math.clamp(segmentPoint.distanceAlong(), 0.0, railTrace.length());
+        Vec3 platformTangent = railTrace.sampleAtDistance(clampedDistance).tangent();
+        Vec3 horizontalPlatformTangent = new Vec3(platformTangent.x, 0.0, platformTangent.z);
+        if (horizontalPlatformTangent.lengthSqr() < 1.0e-9) {
+            return TrainDoorSide.NONE;
+        }
+
+        Vec3 trainDirection = train.getRailDirection();
+        Vec3 horizontalTrainDirection = new Vec3(trainDirection.x, 0.0, trainDirection.z);
+        if (horizontalTrainDirection.lengthSqr() < 1.0e-9) {
+            return TrainDoorSide.NONE;
+        }
+
+        boolean sameDirection = horizontalTrainDirection.normalize().dot(horizontalPlatformTangent.normalize()) >= 0.0;
+        return switch (stopAreaSide) {
+            case LEFT -> sameDirection ? TrainDoorSide.RIGHT : TrainDoorSide.LEFT;
+            case RIGHT -> sameDirection ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+        };
     }
 
     private static void applyTargetNotch(TrainEntity train, int targetNotch, ActiveRoute activeRoute, long gameTime) {

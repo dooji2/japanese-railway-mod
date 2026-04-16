@@ -14,6 +14,8 @@ import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
+import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
@@ -304,13 +306,16 @@ public final class JRMNetworking {
             ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null
                     ? ScenarioLinkMarkerRegistry.get(player.serverLevel()).findByLinkedBlockPos(payload.marker().linkedBlockPos())
                     : null;
+            PlatformDoorMarker existingPlatformDoorMarker = payload.marker().markerType() == MarkerType.PLATFORM_DOOR && payload.marker().platformMarkerId() > 0 && !payload.marker().stopAreaSide().isBlank()
+                    ? ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).marker(payload.marker().platformMarkerId(), "RIGHT".equalsIgnoreCase(payload.marker().stopAreaSide()) ? ScenarioPlatformMarkerRegistry.StopAreaSide.RIGHT : ScenarioPlatformMarkerRegistry.StopAreaSide.LEFT)
+                    : null;
             ScenarioMarkerData createdMarker = addMarker(player, payload.marker());
             if (createdMarker == null) {
                 return;
             }
 
             for (ServerPlayer target : player.serverLevel().players()) {
-                if (existingLinkMarker != null) {
+                if (existingLinkMarker != null || existingPlatformDoorMarker != null) {
                     PacketDistributor.sendToPlayer(target, new ScenarioMarkerUpdatePayload(createdMarker));
                 } else {
                     PacketDistributor.sendToPlayer(target, new ScenarioMarkersCreatePayload(createdMarker));
@@ -322,12 +327,16 @@ public final class JRMNetworking {
     private static void handleScenarioMarkerUpdate(ScenarioMarkerUpdatePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
-            if (!updateMarker(player, payload.marker())) {
+            List<Integer> removedPlatformDoorMarkerIds = new ArrayList<>();
+            if (!updateMarker(player, payload.marker(), removedPlatformDoorMarkerIds)) {
                 return;
             }
 
             for (ServerPlayer target : player.serverLevel().players()) {
                 PacketDistributor.sendToPlayer(target, payload);
+                for (int removedMarkerId : removedPlatformDoorMarkerIds) {
+                    PacketDistributor.sendToPlayer(target, new ScenarioMarkerDeletePayload(MarkerType.PLATFORM_DOOR, removedMarkerId));
+                }
             }
         });
     }
@@ -335,12 +344,16 @@ public final class JRMNetworking {
     private static void handleScenarioMarkerDelete(ScenarioMarkerDeletePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
-            if (!removeMarker(player, payload.markerType(), payload.markerId())) {
+            List<Integer> removedPlatformDoorMarkerIds = new ArrayList<>();
+            if (!removeMarker(player, payload.markerType(), payload.markerId(), removedPlatformDoorMarkerIds)) {
                 return;
             }
 
             for (ServerPlayer target : player.serverLevel().players()) {
                 PacketDistributor.sendToPlayer(target, payload);
+                for (int removedMarkerId : removedPlatformDoorMarkerIds) {
+                    PacketDistributor.sendToPlayer(target, new ScenarioMarkerDeletePayload(MarkerType.PLATFORM_DOOR, removedMarkerId));
+                }
             }
         });
     }
@@ -349,6 +362,10 @@ public final class JRMNetworking {
         List<ScenarioMarkerData> markers = new ArrayList<>();
         for (PlatformMarker marker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
             markers.add(ScenarioMarkerData.platform(marker));
+        }
+
+        for (PlatformDoorMarker marker : ScenarioPlatformDoorMarkerRegistry.get(level).markers()) {
+            markers.add(ScenarioMarkerData.platformDoor(marker));
         }
 
         for (SidingMarker marker : ScenarioSidingMarkerRegistry.get(level).markers()) {
@@ -368,6 +385,10 @@ public final class JRMNetworking {
             return ScenarioMarkerData.platform(ScenarioPlatformMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.platformMarker()));
         }
 
+        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
+            return ScenarioMarkerData.platformDoor(ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.platformDoorMarker()));
+        }
+
         if (marker.markerType() == MarkerType.LINK) {
             ScenarioMarkerData linkMarker = ScenarioMarkerData.link(ScenarioLinkMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.linkMarker()));
             ScenarioLinkMarkerRegistry.refreshLinkedBlock(player.serverLevel(), linkMarker.linkedBlockPos());
@@ -377,14 +398,21 @@ public final class JRMNetworking {
         return ScenarioMarkerData.siding(ScenarioSidingMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.sidingMarker()));
     }
 
-    private static boolean updateMarker(ServerPlayer player, ScenarioMarkerData marker) {
+    private static boolean updateMarker(ServerPlayer player, ScenarioMarkerData marker, List<Integer> removedPlatformDoorMarkerIds) {
         if (marker.markerType() == MarkerType.PLATFORM) {
             boolean updated = ScenarioPlatformMarkerRegistry.get(player.serverLevel()).updateMarker(marker.platformMarker());
             if (updated) {
                 ScenarioMapPushManager.markStaticDirty(player.serverLevel());
+                for (PlatformDoorMarker removedMarker : ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).removeInvalidMarkers(player.serverLevel())) {
+                    removedPlatformDoorMarkerIds.add(removedMarker.markerId());
+                }
             }
 
             return updated;
+        }
+
+        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
+            return ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).updateMarker(marker.platformDoorMarker());
         }
 
         if (marker.markerType() == MarkerType.LINK) {
@@ -399,14 +427,21 @@ public final class JRMNetworking {
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).updateMarker(marker.sidingMarker());
     }
 
-    private static boolean removeMarker(ServerPlayer player, MarkerType markerType, int markerId) {
+    private static boolean removeMarker(ServerPlayer player, MarkerType markerType, int markerId, List<Integer> removedPlatformDoorMarkerIds) {
         if (markerType == MarkerType.PLATFORM) {
             boolean removed = ScenarioPlatformMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
             if (removed) {
                 ScenarioMapPushManager.markStaticDirty(player.serverLevel());
+                for (PlatformDoorMarker removedMarker : ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).removeByPlatformMarkerId(markerId)) {
+                    removedPlatformDoorMarkerIds.add(removedMarker.markerId());
+                }
             }
 
             return removed;
+        }
+
+        if (markerType == MarkerType.PLATFORM_DOOR) {
+            return ScenarioPlatformDoorMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
         }
 
         if (markerType == MarkerType.LINK) {

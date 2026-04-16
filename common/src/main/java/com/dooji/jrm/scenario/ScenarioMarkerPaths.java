@@ -47,6 +47,22 @@ public final class ScenarioMarkerPaths {
         return pathSections;
     }
 
+    public static Double resolveDistanceAlong(RailSegment referenceSegment, SegmentPoint point) {
+        if (referenceSegment == null || point == null || point.railSegment() == null) {
+            return null;
+        }
+
+        RailSegment pointSegment = point.railSegment();
+        if (referenceSegment.startPos().equals(pointSegment.startPos())
+                && referenceSegment.endPos().equals(pointSegment.endPos())
+                && referenceSegment.startFacing() == pointSegment.startFacing()
+                && referenceSegment.endFacing() == pointSegment.endFacing()) {
+            return point.distanceAlong();
+        }
+
+        return null;
+    }
+
     public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}
     public record PathSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong) {}
 }

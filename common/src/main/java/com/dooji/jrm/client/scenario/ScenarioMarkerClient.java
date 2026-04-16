@@ -17,6 +17,7 @@ import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioRailPathing;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -44,6 +45,7 @@ public final class ScenarioMarkerClient {
     private static RailSegment startRailSegment;
     private static double startDistanceAlong;
     private static BlockPos pendingLinkBlockPos;
+    private static PlatformDoorPreview currentPlatformDoorPreview;
     private static List<PathSection> previewPathSections = List.of();
     private static ScenarioMarkerData hoveredMarker;
     private static boolean useKeyDown;
@@ -77,14 +79,24 @@ public final class ScenarioMarkerClient {
         currentRailHit = RailQuery.raycast(client.level, rayOrigin, rayDirection, raycastRange, 0.65);
         currentRailPoint = currentRailHit == null ? null : RailGeometry.sampleAtProgress(currentRailHit.railSegment(), currentRailHit.bestProgress());
 
-        if (ScenarioEditorClient.isMarkerMode() && startRailSegment != null && currentRailHit != null) {
+        if (ScenarioEditorClient.isMarkerMode() && ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
+            currentPlatformDoorPreview = findPlatformDoorPreview(client.level, rayOrigin, rayDirection);
+            previewPathSections = List.of();
+        } else {
+            currentPlatformDoorPreview = null;
+        }
+
+        if (ScenarioEditorClient.isMarkerMode() && ScenarioEditorClient.activeMarkerType() != MarkerType.PLATFORM_DOOR && startRailSegment != null && currentRailHit != null) {
             previewPathSections = ScenarioRailPathing.buildPathSections(client.level, startRailSegment, startDistanceAlong, currentRailHit.railSegment(), currentRailHit.bestDistanceAlong());
         } else {
             previewPathSections = List.of();
         }
 
-        if (ScenarioEditorClient.isMarkerManageMode() && currentRailHit != null) {
-            hoveredMarker = findHoveredMarker(currentRailHit);
+        if (ScenarioEditorClient.isMarkerManageMode()) {
+            hoveredMarker = findHoveredDoorMarker(rayOrigin, rayDirection);
+            if (hoveredMarker == null && currentRailHit != null) {
+                hoveredMarker = findHoveredMarker(currentRailHit);
+            }
         } else {
             hoveredMarker = null;
         }
@@ -93,6 +105,8 @@ public final class ScenarioMarkerClient {
             if (ScenarioEditorClient.isMarkerMode()) {
                 if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
                     handleLinkMarkerClick(client.level, currentRailHit);
+                } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
+                    handlePlatformDoorMarkerClick(client.level);
                 } else if (currentRailHit != null) {
                     handleRightClick(client.level, currentRailHit);
                 }
@@ -128,6 +142,12 @@ public final class ScenarioMarkerClient {
             previewHeight = Math.max(previewHeight, railSegmentComponentHeight(client.level, currentRailHit.railSegment()));
         }
 
+        if (ScenarioEditorClient.isMarkerMode() && ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
+            for (ScenarioMarkerData platformMarker : nearbyPlatformMarkers(client.player.getEyePosition())) {
+                previewHeight = Math.max(previewHeight, markerHeight(client.level, platformMarker));
+            }
+        }
+
         for (ScenarioMarkerData marker : markers) {
             if (ScenarioEditorClient.isMarkerManageMode() && hoveredMarker != null && marker.markerType() == hoveredMarker.markerType() && marker.markerId() == hoveredMarker.markerId()) {
                 continue;
@@ -139,11 +159,11 @@ public final class ScenarioMarkerClient {
                 drawPath(vertexConsumer, pose, cameraPosition, marker.markerType(), pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), markerHeight, 0.06, 1.0f);
             }
 
-            Vec3 startPoint = segmentPointPosition(marker.startPoint());
+            Vec3 startPoint = segmentPointPosition(marker, marker.startPoint());
             drawCircle(vertexConsumer, pose, cameraPosition, marker.markerType(), startPoint, markerHeight, 0.36, 1.0f);
 
             if (shouldDrawEndPoint(marker)) {
-                Vec3 endPoint = segmentPointPosition(marker.endPoint());
+                Vec3 endPoint = segmentPointPosition(marker, marker.endPoint());
                 drawCircle(vertexConsumer, pose, cameraPosition, marker.markerType(), endPoint, markerHeight, 0.36, 1.0f);
             }
         }
@@ -156,30 +176,34 @@ public final class ScenarioMarkerClient {
                 drawPath(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), markerHeight, 0.06 + 0.04 * pulse, 1.0f);
             }
 
-            Vec3 startPoint = segmentPointPosition(hoveredMarker.startPoint());
+            Vec3 startPoint = segmentPointPosition(hoveredMarker, hoveredMarker.startPoint());
             drawCircle(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), startPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
 
             if (shouldDrawEndPoint(hoveredMarker)) {
-                Vec3 endPoint = segmentPointPosition(hoveredMarker.endPoint());
+                Vec3 endPoint = segmentPointPosition(hoveredMarker, hoveredMarker.endPoint());
                 drawCircle(vertexConsumer, pose, cameraPosition, hoveredMarker.markerType(), endPoint, markerHeight, 0.36 + 0.08 * pulse, 1.0f);
             }
         }
 
         if (ScenarioEditorClient.isMarkerMode()) {
-            if (startRailSegment != null) {
-                RailTrace startTrace = RailTrace.build(startRailSegment, RailTrace.sampleCount(startRailSegment));
-                double startClampedDistance = Math.clamp(startDistanceAlong, 0.0, startTrace.length());
-                Vec3 startPoint = startTrace.sampleAtDistance(startClampedDistance).position();
-                drawCircle(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), startPoint, previewHeight, 0.36, 1.0f);
-            }
+            if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
+                renderPlatformDoorPreview(client.level, vertexConsumer, pose, cameraPosition, previewHeight);
+            } else {
+                if (startRailSegment != null) {
+                    RailTrace startTrace = RailTrace.build(startRailSegment, RailTrace.sampleCount(startRailSegment));
+                    double startClampedDistance = Math.clamp(startDistanceAlong, 0.0, startTrace.length());
+                    Vec3 startPoint = startTrace.sampleAtDistance(startClampedDistance).position();
+                    drawCircle(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), startPoint, previewHeight, 0.36, 1.0f);
+                }
 
-            if (currentRailPoint != null) {
-                drawCircle(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), currentRailPoint, previewHeight, 0.36, 1.0f);
-            }
+                if (currentRailPoint != null) {
+                    drawCircle(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), currentRailPoint, previewHeight, 0.36, 1.0f);
+                }
 
-            if (startRailSegment != null && !previewPathSections.isEmpty()) {
-                for (PathSection pathSection : previewPathSections) {
-                    drawPath(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), previewHeight, 0.06, 1.0f);
+                if (startRailSegment != null && !previewPathSections.isEmpty()) {
+                    for (PathSection pathSection : previewPathSections) {
+                        drawPath(vertexConsumer, pose, cameraPosition, ScenarioEditorClient.activeMarkerType(), pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), previewHeight, 0.06, 1.0f);
+                    }
                 }
             }
         }
@@ -203,10 +227,8 @@ public final class ScenarioMarkerClient {
 
     private static Vec3 centerPoint(ScenarioMarkerData marker) {
         if (marker.pathSections().isEmpty()) {
-            RailTrace startTrace = RailTrace.build(marker.startPoint().railSegment(), RailTrace.sampleCount(marker.startPoint().railSegment()));
-            RailTrace endTrace = RailTrace.build(marker.endPoint().railSegment(), RailTrace.sampleCount(marker.endPoint().railSegment()));
-            Vec3 startPoint = startTrace.sampleAtDistance(Math.clamp(marker.startPoint().distanceAlong(), 0.0, startTrace.length())).position();
-            Vec3 endPoint = endTrace.sampleAtDistance(Math.clamp(marker.endPoint().distanceAlong(), 0.0, endTrace.length())).position();
+            Vec3 startPoint = segmentPointPosition(marker, marker.startPoint());
+            Vec3 endPoint = segmentPointPosition(marker, marker.endPoint());
             return startPoint.add(endPoint).scale(0.5);
         }
 
@@ -218,7 +240,7 @@ public final class ScenarioMarkerClient {
         ScenarioMarkerData bestMarker = null;
         double bestDistanceSquared = 0.49;
         for (ScenarioMarkerData marker : markers) {
-            Vec3 startPoint = segmentPointPosition(marker.startPoint());
+            Vec3 startPoint = segmentPointPosition(marker, marker.startPoint());
             double startDistanceSquared = hoveredRailPoint.distanceToSqr(startPoint);
             if (startDistanceSquared < bestDistanceSquared) {
                 bestDistanceSquared = startDistanceSquared;
@@ -226,7 +248,7 @@ public final class ScenarioMarkerClient {
             }
 
             if (shouldDrawEndPoint(marker)) {
-                Vec3 endPoint = segmentPointPosition(marker.endPoint());
+                Vec3 endPoint = segmentPointPosition(marker, marker.endPoint());
                 double endDistanceSquared = hoveredRailPoint.distanceToSqr(endPoint);
                 if (endDistanceSquared < bestDistanceSquared) {
                     bestDistanceSquared = endDistanceSquared;
@@ -247,6 +269,30 @@ public final class ScenarioMarkerClient {
                     bestDistanceSquared = pathHit.bestDistanceSquared();
                     bestMarker = marker;
                 }
+            }
+        }
+
+        return bestMarker;
+    }
+
+    private static ScenarioMarkerData findHoveredDoorMarker(Vec3 rayOrigin, Vec3 rayDirection) {
+        if (rayOrigin == null || rayDirection == null) {
+            return null;
+        }
+
+        Vec3 direction = rayDirection.normalize();
+        ScenarioMarkerData bestMarker = null;
+        double bestDistanceSquared = 0.64;
+        for (ScenarioMarkerData marker : markers) {
+            if (marker.markerType() != MarkerType.PLATFORM_DOOR) {
+                continue;
+            }
+
+            Vec3 position = segmentPointPosition(marker, marker.startPoint());
+            double distanceSquared = distanceSquaredToViewRay(position, rayOrigin, direction);
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared;
+                bestMarker = marker;
             }
         }
 
@@ -284,12 +330,37 @@ public final class ScenarioMarkerClient {
                     List.of(),
                     new SegmentPoint(startRailSegment, startDistanceAlong),
                     new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()),
-                    null
+                    null,
+                    0,
+                    ""
             );
             Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
         }
 
         clearPreview();
+    }
+
+    private static void handlePlatformDoorMarkerClick(Level level) {
+        if (level == null || currentPlatformDoorPreview == null) {
+            return;
+        }
+
+        ScenarioMarkerData marker = new ScenarioMarkerData(
+                MarkerType.PLATFORM_DOOR,
+                0,
+                "",
+                0,
+                "",
+                List.of(),
+                List.of(),
+                List.of(),
+                currentPlatformDoorPreview.point(),
+                currentPlatformDoorPreview.point(),
+                null,
+                currentPlatformDoorPreview.platformMarkerId(),
+                currentPlatformDoorPreview.side().name()
+        );
+        Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
     }
 
     private static void handleLinkMarkerClick(Level level, RailHit railHit) {
@@ -315,7 +386,9 @@ public final class ScenarioMarkerClient {
                 List.of(),
                 point,
                 point,
-                pendingLinkBlockPos
+                pendingLinkBlockPos,
+                0,
+                ""
         );
         Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
         clearPreview();
@@ -340,7 +413,136 @@ public final class ScenarioMarkerClient {
         startRailSegment = null;
         startDistanceAlong = 0.0;
         pendingLinkBlockPos = null;
+        currentPlatformDoorPreview = null;
         previewPathSections = List.of();
+    }
+
+    private static void renderPlatformDoorPreview(Level level, VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, double previewHeight) {
+        if (level == null) {
+            return;
+        }
+
+        for (ScenarioMarkerData platformMarker : nearbyPlatformMarkers(cameraPosition)) {
+            double markerHeight = markerHeight(level, platformMarker);
+            boolean highlightLeft = currentPlatformDoorPreview != null && currentPlatformDoorPreview.platformMarkerId() == platformMarker.markerId() && currentPlatformDoorPreview.side() == StopAreaSide.LEFT;
+            boolean highlightRight = currentPlatformDoorPreview != null && currentPlatformDoorPreview.platformMarkerId() == platformMarker.markerId() && currentPlatformDoorPreview.side() == StopAreaSide.RIGHT;
+            for (PathSection pathSection : platformMarker.pathSections()) {
+                drawStopAreaPath(vertexConsumer, pose, cameraPosition, pathSection, StopAreaSide.LEFT, markerHeight, highlightLeft ? 0.09 : 0.04, highlightLeft ? 1.0f : 0.55f);
+                drawStopAreaPath(vertexConsumer, pose, cameraPosition, pathSection, StopAreaSide.RIGHT, markerHeight, highlightRight ? 0.09 : 0.04, highlightRight ? 1.0f : 0.55f);
+            }
+        }
+
+        if (currentPlatformDoorPreview != null) {
+            drawCircle(vertexConsumer, pose, cameraPosition, MarkerType.PLATFORM_DOOR, currentPlatformDoorPreview.position(), previewHeight, 0.36, 1.0f);
+        }
+    }
+
+    private static void drawStopAreaPath(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, PathSection pathSection, StopAreaSide stopAreaSide, double componentHeight, double lineHalfWidth, float alpha) {
+        double startDistance = pathSection.startDistanceAlong();
+        double endDistance = pathSection.endDistanceAlong();
+        double delta = endDistance - startDistance;
+        int sampleCount = Math.max(2, (int) Math.ceil(Math.abs(delta) / 0.4));
+        for (int sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
+            double sampleStartProgress = (double) sampleIndex / sampleCount;
+            double sampleEndProgress = (double) (sampleIndex + 1) / sampleCount;
+            double firstDistance = startDistance + delta * sampleStartProgress;
+            double secondDistance = startDistance + delta * sampleEndProgress;
+            Vec3 firstPoint = ScenarioPlatformMarkerRegistry.stopAreaPosition(pathSection, firstDistance, stopAreaSide).add(0.0, componentHeight + 0.02, 0.0);
+            Vec3 secondPoint = ScenarioPlatformMarkerRegistry.stopAreaPosition(pathSection, secondDistance, stopAreaSide).add(0.0, componentHeight + 0.02, 0.0);
+            drawLineSprite(vertexConsumer, pose, cameraPosition, MarkerType.PLATFORM_DOOR, firstPoint, secondPoint, lineHalfWidth, alpha);
+        }
+    }
+
+    private static PlatformDoorPreview findPlatformDoorPreview(Level level, Vec3 rayOrigin, Vec3 rayDirection) {
+        if (level == null || rayOrigin == null || rayDirection == null) {
+            return null;
+        }
+
+        Vec3 direction = rayDirection.normalize();
+        PlatformDoorPreview bestPreview = null;
+        double bestDistanceSquared = 0.64;
+        for (ScenarioMarkerData platformMarker : nearbyPlatformMarkers(rayOrigin)) {
+            for (PathSection pathSection : platformMarker.pathSections()) {
+                bestPreview = betterPreview(bestPreview, samplePlatformDoorPreview(platformMarker.markerId(), pathSection, StopAreaSide.LEFT, rayOrigin, direction, bestDistanceSquared));
+                if (bestPreview != null) {
+                    bestDistanceSquared = Math.min(bestDistanceSquared, bestPreview.distanceSquared());
+                }
+
+                bestPreview = betterPreview(bestPreview, samplePlatformDoorPreview(platformMarker.markerId(), pathSection, StopAreaSide.RIGHT, rayOrigin, direction, bestDistanceSquared));
+                if (bestPreview != null) {
+                    bestDistanceSquared = Math.min(bestDistanceSquared, bestPreview.distanceSquared());
+                }
+            }
+        }
+
+        return bestPreview;
+    }
+
+    private static PlatformDoorPreview samplePlatformDoorPreview(int platformMarkerId, PathSection pathSection, StopAreaSide stopAreaSide, Vec3 rayOrigin, Vec3 rayDirection, double maxDistanceSquared) {
+        double startDistance = pathSection.startDistanceAlong();
+        double endDistance = pathSection.endDistanceAlong();
+        double delta = endDistance - startDistance;
+        int sampleCount = Math.max(2, (int) Math.ceil(Math.abs(delta) / 0.35));
+        PlatformDoorPreview bestPreview = null;
+        for (int sampleIndex = 0; sampleIndex <= sampleCount; sampleIndex++) {
+            double alpha = (double) sampleIndex / sampleCount;
+            double distanceAlong = startDistance + delta * alpha;
+            Vec3 samplePosition = ScenarioPlatformMarkerRegistry.stopAreaPosition(pathSection, distanceAlong, stopAreaSide);
+            double distanceSquared = distanceSquaredToViewRay(samplePosition, rayOrigin, rayDirection);
+            if (distanceSquared > maxDistanceSquared) {
+                continue;
+            }
+
+            SegmentPoint point = new SegmentPoint(pathSection.railSegment(), distanceAlong);
+            if (bestPreview == null || distanceSquared < bestPreview.distanceSquared()) {
+                bestPreview = new PlatformDoorPreview(platformMarkerId, stopAreaSide, point, samplePosition, distanceSquared);
+            }
+        }
+
+        return bestPreview;
+    }
+
+    private static PlatformDoorPreview betterPreview(PlatformDoorPreview first, PlatformDoorPreview second) {
+        if (first == null) {
+            return second;
+        }
+
+        if (second == null) {
+            return first;
+        }
+
+        return second.distanceSquared() < first.distanceSquared() ? second : first;
+    }
+
+    private static double distanceSquaredToViewRay(Vec3 point, Vec3 rayOrigin, Vec3 rayDirection) {
+        Vec3 toPoint = point.subtract(rayOrigin);
+        double along = Math.clamp(toPoint.dot(rayDirection), 0.0, raycastRange);
+        Vec3 closestPoint = rayOrigin.add(rayDirection.scale(along));
+        return point.distanceToSqr(closestPoint);
+    }
+
+    private static List<ScenarioMarkerData> nearbyPlatformMarkers(Vec3 origin) {
+        if (origin == null) {
+            return List.of();
+        }
+
+        double maxDistanceSquared = raycastRange * raycastRange;
+        List<ScenarioMarkerData> resolved = new ArrayList<>();
+        for (ScenarioMarkerData marker : markers) {
+            if (marker.markerType() != MarkerType.PLATFORM) {
+                continue;
+            }
+
+            if (centerPoint(marker).distanceToSqr(origin) <= maxDistanceSquared) {
+                resolved.add(marker);
+            }
+        }
+
+        return resolved;
+    }
+
+    private static StopAreaSide stopAreaSide(String raw) {
+        return "RIGHT".equalsIgnoreCase(raw) ? StopAreaSide.RIGHT : StopAreaSide.LEFT;
     }
 
     private static void drawPath(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 cameraPosition, MarkerType markerType, RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double componentHeight, double lineHalfWidth, float alpha) {
@@ -412,6 +614,22 @@ public final class ScenarioMarkerClient {
         return markerHeight;
     }
 
+    private static Vec3 segmentPointPosition(ScenarioMarkerData marker, SegmentPoint segmentPoint) {
+        if (segmentPoint == null) {
+            return Vec3.ZERO;
+        }
+
+        if (marker != null && marker.markerType() == MarkerType.PLATFORM_DOOR) {
+            StopAreaSide stopAreaSide = stopAreaSide(marker.stopAreaSide());
+            Vec3 stopAreaPosition = ScenarioPlatformMarkerRegistry.stopAreaPosition(segmentPoint, stopAreaSide);
+            if (stopAreaPosition != null) {
+                return stopAreaPosition;
+            }
+        }
+
+        return segmentPointPosition(segmentPoint);
+    }
+
     private static Vec3 segmentPointPosition(SegmentPoint segmentPoint) {
         RailTrace railTrace = RailTrace.build(segmentPoint.railSegment(), RailTrace.sampleCount(segmentPoint.railSegment()));
         double clampedDistance = Math.clamp(segmentPoint.distanceAlong(), 0.0, railTrace.length());
@@ -429,6 +647,7 @@ public final class ScenarioMarkerClient {
     private static float[] markerLineUv(MarkerType markerType) {
         return switch (markerType) {
             case PLATFORM -> new float[]{8.0f / 320.0f, 170.0f / 320.0f, 10.0f / 320.0f, 171.0f / 320.0f};
+            case PLATFORM_DOOR -> new float[]{8.0f / 320.0f, 170.0f / 320.0f, 10.0f / 320.0f, 171.0f / 320.0f};
             case SIDING -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
             case LINK -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
         };
@@ -437,6 +656,7 @@ public final class ScenarioMarkerClient {
     private static float[] markerCircleUv(MarkerType markerType) {
         return switch (markerType) {
             case PLATFORM -> new float[]{0.0f / 320.0f, 152.0f / 320.0f, 18.0f / 320.0f, 170.0f / 320.0f};
+            case PLATFORM_DOOR -> new float[]{18.0f / 320.0f, 152.0f / 320.0f, 35.0f / 320.0f, 169.0f / 320.0f};
             case SIDING -> new float[]{36.0f / 320.0f, 152.0f / 320.0f, 54.0f / 320.0f, 170.0f / 320.0f};
             case LINK -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 71.0f / 320.0f, 169.0f / 320.0f};
         };
@@ -528,4 +748,5 @@ public final class ScenarioMarkerClient {
     }
 
     public record MarkerOption(int markerId, String displayName, String platformNumber) {}
+    private record PlatformDoorPreview(int platformMarkerId, StopAreaSide side, SegmentPoint point, Vec3 position, double distanceSquared) {}
 }
