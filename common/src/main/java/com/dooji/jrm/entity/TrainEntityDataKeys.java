@@ -1,7 +1,7 @@
 package com.dooji.jrm.entity;
 
 import com.dooji.jrm.train.TrainRegistry;
-import com.dooji.jrm.train.simulation.BrakeCylinderState;
+import com.dooji.jrm.train.simulation.BrakeMode;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -67,7 +67,7 @@ public class TrainEntityDataKeys {
         builder.define(dataBrakePipeDropRate, 0.0f);
         builder.define(dataMainReservoir, 0.0f);
         builder.define(dataLineCurrent, 0.0f);
-        builder.define(dataBcMode, (byte) BrakeCylinderState.Mode.RELEASE.ordinal());
+        builder.define(dataBcMode, (byte) BrakeMode.RELEASE.ordinal());
         builder.define(dataSpeedLimit, 0);
         builder.define(dataAtsState, (byte) TrainEntity.atsStateNone);
         builder.define(dataAtsAckTicks, 0);

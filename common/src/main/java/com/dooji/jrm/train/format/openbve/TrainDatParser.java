@@ -4,7 +4,6 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.train.TrainAccelCurve;
 import com.dooji.jrm.train.TrainMotorEntry;
 import com.dooji.jrm.train.TrainMotorTable;
-import com.dooji.jrm.train.TrainMoveConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -50,7 +49,6 @@ public class TrainDatParser {
         List<TrainMotorEntry> motorBrakeSecondary = new ArrayList<>();
         List<Double> performance = new ArrayList<>();
         List<Double> pressure = new ArrayList<>();
-        List<Double> move = new ArrayList<>();
         List<Double> handle = new ArrayList<>();
         List<Double> car = new ArrayList<>();
         String line;
@@ -96,7 +94,6 @@ public class TrainDatParser {
 
                 case "PERFORMANCE", "DECELERATION" -> addNumber(performance, cleaned);
                 case "PRESSURE" -> addNumber(pressure, cleaned);
-                case "MOVE" -> addNumber(move, cleaned);
                 case "HANDLE" -> addNumber(handle, cleaned);
                 case "CAR" -> addNumber(car, cleaned);
                 case "MOTOR_P1" -> addMotor(motorPowerPrimary, cleaned);
@@ -119,7 +116,6 @@ public class TrainDatParser {
         int trailerCars = (int) Math.round(valueAtIndex(car, 3, 0.0));
 
         TrainPressureConfig pressureConfig = new TrainPressureConfig(valueAtIndex(pressure, 0, 500.0), valueAtIndex(pressure, 1, 500.0), valueAtIndex(pressure, 2, 690.0), valueAtIndex(pressure, 3, 780.0), valueAtIndex(pressure, 4, 490.0));
-        TrainMoveConfig moveConfig = new TrainMoveConfig(valueAtIndex(move, 4, 300.0), valueAtIndex(move, 5, 200.0));
         TrainMotorTable motorTable = new TrainMotorTable(
                 List.copyOf(motorPowerPrimary),
                 List.copyOf(motorPowerSecondary),
@@ -131,7 +127,7 @@ public class TrainDatParser {
                 version, List.copyOf(accelCurves), serviceDecel, rolling,
                 aero, powerNotches, brakeNotches, motorMass,
                 motorCars, trailerMass, trailerCars, pressureConfig,
-                moveConfig, motorTable
+                motorTable
         );
     }
 

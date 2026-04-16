@@ -10,8 +10,6 @@ import com.dooji.jrm.train.safety.ats.TrainAtsType;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
-import com.dooji.jrm.train.simulation.BrakeSystemType;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -1020,13 +1018,12 @@ public class TrainRegistry {
                 1.80214f, 1.07432f, 1.07432f, 0.0625f,
                 100.0, 2.0, 30.6, serviceBrakeDecelKmhPerSec,
                 emergencyBrakeDecelKmhPerSec, 4, 8, 0.0025,
-                1.2, new TrainPressureConfig(500.0, 500.0, 730.0, 830.0, 672.5), new TrainMoveConfig(150.0, 150.0),
-                new TrainBrakeCylinderConfig(0.02, 1.2, 1.0, 3.0, 5.0, 5.0, 70.0, 50.0, 500.0),
+                1.2, new TrainPressureConfig(500.0, 500.0, 730.0, 830.0, 672.5),
                 new TrainMotorTable(motorP1, motorP2, motorB1, motorB2), parseAccelCurves(DEFAULT_ACCEL_CURVES_DATA),
                 null, defaultDoors(),
                 defaultSeats(), List.of(), List.of(), 19.5,
                 carMassKg, 10.02, -10.02, brakeForcePerKpaN,
-                1.0, maxBrakeForcePerCarN, BrakeSystemType.EP_STRAIGHT_AIR, 0.032,
+                1.0, maxBrakeForcePerCarN, 0.032,
                 0.3, 7.0e-5, 1.0e-4, 2.0e-4,
                 0.72, 120.0, 300.0, 4.0,
                 TrainAtsType.ATS_P, new TrainAtsPConfig(3.0, 3.5, 30.0, 2.0, 0.8, 45.0, 0.2, 0.5, 1.0, 0.2, 8.0, 2.0, 0.5, 0.5, 1.0),

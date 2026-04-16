@@ -1,11 +1,10 @@
 package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
-import com.dooji.jrm.train.simulation.BrakeCylinderState;
+import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
 import com.dooji.jrm.train.simulation.OrificeFlow;
 import com.dooji.jrm.train.simulation.PneumaticReservoir;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.simulation.TrainPhysics;
 import net.minecraft.util.Mth;
@@ -27,7 +26,6 @@ public class TrainConsist {
         private final double brakeForcePerKpaN;
         private final double brakeEfficiency;
         private final double maxBrakeForceN;
-        private final TrainBrakeCylinderConfig brakeCylinderConfig;
         private final TrainPressureConfig pressureConfig;
         private final double bcVolumeM3;
         private final double applyPortAreaM2;
@@ -47,7 +45,7 @@ public class TrainConsist {
         private double lineCurrentA;
         private double tractionCurrentA;
         private boolean linePowered;
-        private BrakeCylinderState.Mode brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
+        private BrakeMode brakeCylinderMode = BrakeMode.RELEASE;
         private boolean compressorActive;
         private PneumaticReservoir brakeCylinder;
         private boolean inverted;
@@ -60,7 +58,6 @@ public class TrainConsist {
             this.brakeForcePerKpaN = trainDefinition.brakeForcePerKpaN();
             this.brakeEfficiency = trainDefinition.brakeEfficiency();
             this.maxBrakeForceN = trainDefinition.maxBrakeForcePerCarN();
-            this.brakeCylinderConfig = trainDefinition.brakeCylinder();
             this.pressureConfig = trainDefinition.pressure();
             this.bcVolumeM3 = trainDefinition.bcVolumeM3();
             this.applyPortAreaM2 = trainDefinition.applyPortAreaM2();
@@ -112,7 +109,7 @@ public class TrainConsist {
             return mainReservoirKpa;
         }
 
-        public BrakeCylinderState.Mode brakeCylinderMode() {
+        public BrakeMode brakeCylinderMode() {
             return brakeCylinderMode;
         }
 
@@ -496,13 +493,8 @@ public class TrainConsist {
             car.brakePipeDropRateKpaPerSec = (car.lastBrakePipeKpa - localBrakePipeKpa) / deltaTimeSeconds;
             car.lastBrakePipeKpa = localBrakePipeKpa;
             TrainPressureConfig pressure = car.pressureConfig;
-            double maxAllowed = Math.max(pressure.brakeCylinderServiceMaxKpa(), pressure.brakeCylinderEmergencyMaxKpa());
-            if (car.brakeCylinderConfig != null) {
-                maxAllowed = Math.min(maxAllowed, car.brakeCylinderConfig.bcMaxKPa());
-            }
-
-            double serviceMax = Math.min(pressure.brakeCylinderServiceMaxKpa(), maxAllowed);
-            double emergencyMax = Math.min(pressure.brakeCylinderEmergencyMaxKpa(), maxAllowed);
+            double serviceMax = pressure.brakeCylinderServiceMaxKpa();
+            double emergencyMax = pressure.brakeCylinderEmergencyMaxKpa();
             boolean emergencyCommand = emergencyHandle || localBrakePipeKpa <= car.emergencyBpAbsoluteKpa || car.brakePipeDropRateKpaPerSec >= car.emergencyBpDropRateKpaPerS;
             double commandedBrakeCylinderKpa = 0.0;
 
@@ -516,17 +508,17 @@ public class TrainConsist {
 
             double currentKpa = car.brakeCylinder.gaugeKpa();
             if (emergencyCommand) {
-                car.brakeCylinderMode = BrakeCylinderState.Mode.EMERGENCY;
+                car.brakeCylinderMode = BrakeMode.EMERGENCY;
             } else if (Math.abs(currentKpa - commandedBrakeCylinderKpa) <= car.lapDeadbandKpa) {
-                car.brakeCylinderMode = BrakeCylinderState.Mode.LAP;
+                car.brakeCylinderMode = BrakeMode.LAP;
             } else if (currentKpa < commandedBrakeCylinderKpa) {
-                car.brakeCylinderMode = BrakeCylinderState.Mode.APPLY;
+                car.brakeCylinderMode = BrakeMode.APPLY;
             } else {
-                car.brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
+                car.brakeCylinderMode = BrakeMode.RELEASE;
             }
 
-            if (car.brakeCylinderMode == BrakeCylinderState.Mode.APPLY || car.brakeCylinderMode == BrakeCylinderState.Mode.EMERGENCY) {
-                double area = car.brakeCylinderMode == BrakeCylinderState.Mode.EMERGENCY ? car.emergencyPortAreaM2 : car.applyPortAreaM2;
+            if (car.brakeCylinderMode == BrakeMode.APPLY || car.brakeCylinderMode == BrakeMode.EMERGENCY) {
+                double area = car.brakeCylinderMode == BrakeMode.EMERGENCY ? car.emergencyPortAreaM2 : car.applyPortAreaM2;
                 double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(mainReservoir.absPa(), car.brakeCylinder.absPa(), area, car.dischargeCoeff);
                 double deltaMass = massFlowKgPerSec * deltaTimeSeconds;
 
@@ -534,7 +526,7 @@ public class TrainConsist {
                     mainReservoir.addMassKg(-deltaMass);
                     car.brakeCylinder.addMassKg(deltaMass);
                 }
-            } else if (car.brakeCylinderMode == BrakeCylinderState.Mode.RELEASE) {
+            } else if (car.brakeCylinderMode == BrakeMode.RELEASE) {
                 double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(car.brakeCylinder.absPa(), PneumaticReservoir.atmosphericPressurePa, car.releasePortAreaM2, car.dischargeCoeff);
                 double deltaMass = massFlowKgPerSec * deltaTimeSeconds;
                 if (deltaMass > 0.0) {

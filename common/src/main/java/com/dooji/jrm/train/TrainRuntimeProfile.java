@@ -9,8 +9,6 @@ import com.dooji.jrm.train.safety.ats.TrainAtsType;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
-import com.dooji.jrm.train.simulation.BrakeSystemType;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -46,8 +44,6 @@ public class TrainRuntimeProfile {
         tag.putDouble("RollingResistance", trainDefinition.rollingResistance());
         tag.putDouble("AeroDrag", trainDefinition.aeroDrag());
         tag.put("Pressure", savePressure(trainDefinition.pressure()));
-        tag.put("Move", saveMove(trainDefinition.move()));
-        tag.put("BrakeCylinder", saveBrakeCylinder(trainDefinition.brakeCylinder()));
         tag.put("MotorTable", saveMotorTable(trainDefinition.motorTable()));
         tag.put("AccelCurves", saveAccelCurves(trainDefinition.accelCurves()));
         tag.put("Doors", saveDoors(trainDefinition.doors()));
@@ -59,7 +55,6 @@ public class TrainRuntimeProfile {
         tag.putDouble("BrakeForcePerKpaN", trainDefinition.brakeForcePerKpaN());
         tag.putDouble("BrakeEfficiency", trainDefinition.brakeEfficiency());
         tag.putDouble("MaxBrakeForcePerCarN", trainDefinition.maxBrakeForcePerCarN());
-        tag.putString("BrakeSystemType", trainDefinition.brakeSystemType().name());
         tag.putDouble("BcVolumeM3", trainDefinition.bcVolumeM3());
         tag.putDouble("MrVolumeM3", trainDefinition.mrVolumeM3());
         tag.putDouble("ApplyPortAreaM2", trainDefinition.applyPortAreaM2());
@@ -102,12 +97,6 @@ public class TrainRuntimeProfile {
         TrainPressureConfig pressure = tag.contains("Pressure", Tag.TAG_COMPOUND)
                 ? loadPressure(tag.getCompound("Pressure"), fallback.pressure())
                 : fallback.pressure();
-        TrainMoveConfig move = tag.contains("Move", Tag.TAG_COMPOUND)
-                ? loadMove(tag.getCompound("Move"), fallback.move())
-                : fallback.move();
-        TrainBrakeCylinderConfig brakeCylinder = tag.contains("BrakeCylinder", Tag.TAG_COMPOUND)
-                ? loadBrakeCylinder(tag.getCompound("BrakeCylinder"), fallback.brakeCylinder())
-                : fallback.brakeCylinder();
         TrainMotorTable motorTable = tag.contains("MotorTable", Tag.TAG_COMPOUND)
                 ? loadMotorTable(tag.getCompound("MotorTable"), fallback.motorTable())
                 : fallback.motorTable();
@@ -129,15 +118,6 @@ public class TrainRuntimeProfile {
         TrainSuspensionConfig suspension = tag.contains("Suspension", Tag.TAG_COMPOUND)
                 ? loadSuspension(tag.getCompound("Suspension"), fallback.suspension())
                 : fallback.suspension();
-
-        BrakeSystemType brakeSystemType = fallback.brakeSystemType();
-        if (tag.contains("BrakeSystemType")) {
-            try {
-                brakeSystemType = BrakeSystemType.valueOf(tag.getString("BrakeSystemType"));
-            } catch (Exception ignoredException) {
-                brakeSystemType = fallback.brakeSystemType();
-            }
-        }
 
         TrainAtsType atsType = fallback.atsType();
         if (tag.contains("AtsType")) {
@@ -167,8 +147,6 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "RollingResistance", fallback.rollingResistance()),
                 readDouble(tag, "AeroDrag", fallback.aeroDrag()),
                 pressure,
-                move,
-                brakeCylinder,
                 motorTable,
                 accelCurves,
                 fallback.soundConfig(),
@@ -183,7 +161,6 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "BrakeForcePerKpaN", fallback.brakeForcePerKpaN()),
                 readDouble(tag, "BrakeEfficiency", fallback.brakeEfficiency()),
                 readDouble(tag, "MaxBrakeForcePerCarN", fallback.maxBrakeForcePerCarN()),
-                brakeSystemType,
                 readDouble(tag, "BcVolumeM3", fallback.bcVolumeM3()),
                 readDouble(tag, "MrVolumeM3", fallback.mrVolumeM3()),
                 readDouble(tag, "ApplyPortAreaM2", fallback.applyPortAreaM2()),
@@ -256,48 +233,6 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "MainReservoirMinKpa", fallback.mainReservoirMinKpa()),
                 readDouble(tag, "MainReservoirMaxKpa", fallback.mainReservoirMaxKpa()),
                 readDouble(tag, "BrakePipeNormalKpa", fallback.brakePipeNormalKpa())
-        );
-    }
-
-    private static CompoundTag saveMove(TrainMoveConfig move) {
-        CompoundTag tag = new CompoundTag();
-        tag.putDouble("BrakeCylinderUpRateKpaPerSec", move.brakeCylinderUpRateKpaPerSec());
-        tag.putDouble("BrakeCylinderDownRateKpaPerSec", move.brakeCylinderDownRateKpaPerSec());
-        return tag;
-    }
-
-    private static TrainMoveConfig loadMove(CompoundTag tag, TrainMoveConfig fallback) {
-        return new TrainMoveConfig(
-                readDouble(tag, "BrakeCylinderUpRateKpaPerSec", fallback.brakeCylinderUpRateKpaPerSec()),
-                readDouble(tag, "BrakeCylinderDownRateKpaPerSec", fallback.brakeCylinderDownRateKpaPerSec())
-        );
-    }
-
-    private static CompoundTag saveBrakeCylinder(TrainBrakeCylinderConfig brakeCylinder) {
-        CompoundTag tag = new CompoundTag();
-        tag.putDouble("BcVolumeM3", brakeCylinder.bcVolumeM3());
-        tag.putDouble("ServiceApplyTauS", brakeCylinder.serviceApplyTauS());
-        tag.putDouble("ServiceReleaseTauS", brakeCylinder.serviceReleaseTauS());
-        tag.putDouble("EmergencyMultiplier", brakeCylinder.emergencyMultiplier());
-        tag.putDouble("ApplyDeadbandKPa", brakeCylinder.applyDeadbandKPa());
-        tag.putDouble("ReleaseDeadbandKPa", brakeCylinder.releaseDeadbandKPa());
-        tag.putDouble("EmergencyDropRateKPaPerS", brakeCylinder.emergencyDropRateKPaPerS());
-        tag.putDouble("FullServiceReductionKPa", brakeCylinder.fullServiceReductionKPa());
-        tag.putDouble("BcMaxKPa", brakeCylinder.bcMaxKPa());
-        return tag;
-    }
-
-    private static TrainBrakeCylinderConfig loadBrakeCylinder(CompoundTag tag, TrainBrakeCylinderConfig fallback) {
-        return new TrainBrakeCylinderConfig(
-                readDouble(tag, "BcVolumeM3", fallback.bcVolumeM3()),
-                readDouble(tag, "ServiceApplyTauS", fallback.serviceApplyTauS()),
-                readDouble(tag, "ServiceReleaseTauS", fallback.serviceReleaseTauS()),
-                readDouble(tag, "EmergencyMultiplier", fallback.emergencyMultiplier()),
-                readDouble(tag, "ApplyDeadbandKPa", fallback.applyDeadbandKPa()),
-                readDouble(tag, "ReleaseDeadbandKPa", fallback.releaseDeadbandKPa()),
-                readDouble(tag, "EmergencyDropRateKPaPerS", fallback.emergencyDropRateKPaPerS()),
-                readDouble(tag, "FullServiceReductionKPa", fallback.fullServiceReductionKPa()),
-                readDouble(tag, "BcMaxKPa", fallback.bcMaxKPa())
         );
     }
 

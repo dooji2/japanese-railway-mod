@@ -108,18 +108,6 @@
           }
         ]
       },
-      "brakeCylinder": {
-        "bcVolume_m3": 0.02,
-        "serviceApplyTau_s": 1.2,
-        "serviceReleaseTau_s": 1.0,
-        "emergencyMultiplier": 3.0,
-        "applyDeadband_kPa": 5.0,
-        "releaseDeadband_kPa": 5.0,
-        "emergencyDropRate_kPaPerS": 70.0,
-        "fullServiceReduction_kPa": 50.0,
-        "bcMax_kPa": 500.0
-      },
-      "brakeSystemType": "EP_STRAIGHT_AIR",
       "bcVolume_m3": 0.032,
       "mrVolume_m3": 0.3,
       "applyPortArea_m2": 7e-05,

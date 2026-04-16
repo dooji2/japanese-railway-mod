@@ -12,9 +12,8 @@ public class TrainBrakeSystem {
         TrainPressureConfig pressure = trainDefinition.pressure();
 
         ensureBrakePipe(train, trainDefinition);
-        ensureBrakeCylinderState(train, trainDefinition);
+        ensureBrakeReservoirs(train, trainDefinition);
         BrakePipeModel brakePipe = train.getBrakePipe();
-        TrainBrakeCylinderConfig brakeCylinderConfig = train.getBrakeCylinderConfig();
         PneumaticReservoir brakeCylinderReservoir = train.getBrakeCylinderReservoir();
         PneumaticReservoir mainReservoirReservoir = train.getMainReservoirReservoir();
 
@@ -43,13 +42,8 @@ public class TrainBrakeSystem {
 
         train.setBrakePipeDropRateKpaPerSec((train.getLastBrakePipeKpa() - localBrakePipeKpa) / tickSeconds);
         train.setLastBrakePipeKpa(localBrakePipeKpa);
-        double maxAllowed = Math.max(pressure.brakeCylinderServiceMaxKpa(), pressure.brakeCylinderEmergencyMaxKpa());
-        if (brakeCylinderConfig != null) {
-            maxAllowed = Math.min(maxAllowed, brakeCylinderConfig.bcMaxKPa());
-        }
-
-        double serviceMax = Math.min(pressure.brakeCylinderServiceMaxKpa(), maxAllowed);
-        double emergencyMax = Math.min(pressure.brakeCylinderEmergencyMaxKpa(), maxAllowed);
+        double serviceMax = pressure.brakeCylinderServiceMaxKpa();
+        double emergencyMax = pressure.brakeCylinderEmergencyMaxKpa();
         boolean emergencyCommand = emergencyHandle || localBrakePipeKpa <= trainDefinition.emergencyBpAbsoluteKpa() || train.getBrakePipeDropRateKpaPerSec() >= trainDefinition.emergencyBpDropRateKpaPerS();
         double commandedBrakeCylinderKpa = 0.0;
 
@@ -63,17 +57,17 @@ public class TrainBrakeSystem {
 
         double currentKpa = brakeCylinderReservoir.gaugeKpa();
         if (emergencyCommand) {
-            train.setBrakeCylinderMode(BrakeCylinderState.Mode.EMERGENCY);
+            train.setBrakeCylinderMode(BrakeMode.EMERGENCY);
         } else if (Math.abs(currentKpa - commandedBrakeCylinderKpa) <= trainDefinition.lapDeadbandKpa()) {
-            train.setBrakeCylinderMode(BrakeCylinderState.Mode.LAP);
+            train.setBrakeCylinderMode(BrakeMode.LAP);
         } else if (currentKpa < commandedBrakeCylinderKpa) {
-            train.setBrakeCylinderMode(BrakeCylinderState.Mode.APPLY);
+            train.setBrakeCylinderMode(BrakeMode.APPLY);
         } else {
-            train.setBrakeCylinderMode(BrakeCylinderState.Mode.RELEASE);
+            train.setBrakeCylinderMode(BrakeMode.RELEASE);
         }
 
-        if (train.getBrakeCylinderMode() == BrakeCylinderState.Mode.APPLY || train.getBrakeCylinderMode() == BrakeCylinderState.Mode.EMERGENCY) {
-            double area = train.getBrakeCylinderMode() == BrakeCylinderState.Mode.EMERGENCY ? trainDefinition.emergencyPortAreaM2() : trainDefinition.applyPortAreaM2();
+        if (train.getBrakeCylinderMode() == BrakeMode.APPLY || train.getBrakeCylinderMode() == BrakeMode.EMERGENCY) {
+            double area = train.getBrakeCylinderMode() == BrakeMode.EMERGENCY ? trainDefinition.emergencyPortAreaM2() : trainDefinition.applyPortAreaM2();
             double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(mainReservoirReservoir.absPa(), brakeCylinderReservoir.absPa(), area, trainDefinition.dischargeCoeff());
             double deltaMass = massFlowKgPerSec * tickSeconds;
 
@@ -81,7 +75,7 @@ public class TrainBrakeSystem {
                 mainReservoirReservoir.addMassKg(-deltaMass);
                 brakeCylinderReservoir.addMassKg(deltaMass);
             }
-        } else if (train.getBrakeCylinderMode() == BrakeCylinderState.Mode.RELEASE) {
+        } else if (train.getBrakeCylinderMode() == BrakeMode.RELEASE) {
             double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(brakeCylinderReservoir.absPa(), PneumaticReservoir.atmosphericPressurePa, trainDefinition.releasePortAreaM2(), trainDefinition.dischargeCoeff());
             double deltaMass = massFlowKgPerSec * tickSeconds;
             
@@ -124,7 +118,7 @@ public class TrainBrakeSystem {
         }
 
         train.setCompressorActive(trainDefinition.hasCompressor() && train.getMainReservoirKpa() < trainDefinition.pressure().mainReservoirMinKpa());
-        ensureBrakeCylinderState(train, trainDefinition);
+        ensureBrakeReservoirs(train, trainDefinition);
         ensureBrakePipe(train, trainDefinition);
         if (train.getMainReservoirReservoir() != null) {
             train.getMainReservoirReservoir().setGaugeKpa(train.getMainReservoirKpa());
@@ -135,18 +129,7 @@ public class TrainBrakeSystem {
         }
     }
 
-    public static void ensureBrakeCylinderState(TrainEntity train, TrainDefinition trainDefinition) {
-        TrainBrakeCylinderConfig config = trainDefinition.brakeCylinder();
-        if (config == null) {
-            config = new TrainBrakeCylinderConfig(0.02, 1.2, 1.0, 3.0, 5.0, 5.0, 70.0, 50.0, 500.0);
-        }
-
-        if (train.getBrakeCylinderState() == null || train.getBrakeCylinderConfig() == null || !train.getBrakeCylinderConfig().equals(config)) {
-            train.setBrakeCylinderConfig(config);
-            train.setBrakeCylinderState(new BrakeCylinderState());
-            train.getBrakeCylinderState().reset(train.getBrakeCylinderKpa());
-        }
-
+    public static void ensureBrakeReservoirs(TrainEntity train, TrainDefinition trainDefinition) {
         if (train.getBrakeCylinderReservoir() == null || train.getMainReservoirReservoir() == null) {
             double bcInit = Math.max(0.0, train.getBrakeCylinderKpa());
             train.setBrakeCylinderReservoir(new PneumaticReservoir(trainDefinition.bcVolumeM3(), bcInit));

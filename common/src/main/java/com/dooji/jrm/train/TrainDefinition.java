@@ -5,8 +5,6 @@ import com.dooji.jrm.train.safety.ats.TrainAtsPConfig;
 import com.dooji.jrm.train.safety.ats.TrainAtsType;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
-import com.dooji.jrm.train.simulation.BrakeSystemType;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
@@ -17,11 +15,11 @@ public record TrainDefinition(
         float bogieWidth, float bogieHeight, float bogieOffsetY, float railOffset,
         double maxSpeedKmh, double accelerationKmhPerSec, double weight, double serviceBrakeDecelKmhPerSec,
         double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, double rollingResistance,
-        double aeroDrag, TrainPressureConfig pressure, TrainMoveConfig move, TrainBrakeCylinderConfig brakeCylinder,
+        double aeroDrag, TrainPressureConfig pressure,
         TrainMotorTable motorTable, List<TrainAccelCurve> accelCurves, ResourceLocation soundConfig, TrainDoorConfig doors,
         List<TrainSeatDefinition> seats, List<String> interiorLights, List<TrainScriptDefinition> scripts, double carLengthMeters,
         double carMassKg, double couplerFrontOffset, double couplerRearOffset, double brakeForcePerKpaN,
-        double brakeEfficiency, double maxBrakeForcePerCarN, BrakeSystemType brakeSystemType, double bcVolumeM3,
+        double brakeEfficiency, double maxBrakeForcePerCarN, double bcVolumeM3,
         double mrVolumeM3, double applyPortAreaM2, double releasePortAreaM2, double emergencyPortAreaM2,
         double dischargeCoeff, double emergencyBpDropRateKpaPerS, double emergencyBpAbsoluteKpa, double lapDeadbandKpa,
         TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric,
@@ -44,14 +42,6 @@ public record TrainDefinition(
 
         if (pressure == null) {
             pressure = new TrainPressureConfig(500.0, 500.0, 690.0, 780.0, 490.0);
-        }
-
-        if (move == null) {
-            move = new TrainMoveConfig(300.0, 200.0);
-        }
-
-        if (brakeCylinder == null) {
-            brakeCylinder = new TrainBrakeCylinderConfig(0.02, 1.2, 1.0, 3.0, 5.0, 5.0, 70.0, 50.0, 500.0);
         }
 
         if (doors == null) {
@@ -104,10 +94,6 @@ public record TrainDefinition(
 
         if (collectorCurrentLimitA <= 0.0 && hasPantograph && electric != null && electric.isValid()) {
             collectorCurrentLimitA = electric.currentLimitA(carMassKg, carMassKg);
-        }
-
-        if (brakeSystemType == null) {
-            brakeSystemType = BrakeSystemType.EP_STRAIGHT_AIR;
         }
 
         if (!Double.isFinite(bcVolumeM3) || bcVolumeM3 <= 0.0) {

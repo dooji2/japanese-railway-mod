@@ -27,10 +27,9 @@ import com.dooji.jrm.train.door.TrainDoorSystem;
 import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
-import com.dooji.jrm.train.simulation.BrakeCylinderState;
+import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
 import com.dooji.jrm.train.simulation.PneumaticReservoir;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainBrakeSystem;
 import com.dooji.jrm.train.simulation.TrainMotionSystem;
 import net.minecraft.nbt.CompoundTag;
@@ -100,8 +99,6 @@ public class TrainEntity extends Entity {
     private BrakePipeModel brakePipe;
     private double brakePipeNormalKpa;
 
-    private BrakeCylinderState brakeCylinderState;
-    private TrainBrakeCylinderConfig brakeCylinderConfig;
     private PneumaticReservoir brakeCylinderReservoir;
     private PneumaticReservoir mainReservoirReservoir;
 
@@ -110,7 +107,7 @@ public class TrainEntity extends Entity {
     private double brakePipeDropRateKpaPerSec;
     private double lastBrakePipeKpa = Double.NaN;
 
-    private BrakeCylinderState.Mode brakeCylinderMode = BrakeCylinderState.Mode.RELEASE;
+    private BrakeMode brakeCylinderMode = BrakeMode.RELEASE;
 
     private Vec3 lastRailDir = new Vec3(0.0, 0.0, 1.0);
     private int forwardSign = 1;
@@ -1395,22 +1392,6 @@ public class TrainEntity extends Entity {
         brakePipe = model;
     }
 
-    public BrakeCylinderState getBrakeCylinderState() {
-        return brakeCylinderState;
-    }
-
-    public void setBrakeCylinderState(BrakeCylinderState model) {
-        brakeCylinderState = model;
-    }
-
-    public TrainBrakeCylinderConfig getBrakeCylinderConfig() {
-        return brakeCylinderConfig;
-    }
-
-    public void setBrakeCylinderConfig(TrainBrakeCylinderConfig config) {
-        brakeCylinderConfig = config;
-    }
-
     public PneumaticReservoir getBrakeCylinderReservoir() {
         return brakeCylinderReservoir;
     }
@@ -1443,12 +1424,12 @@ public class TrainEntity extends Entity {
         return tractionCurrentA;
     }
 
-    public BrakeCylinderState.Mode getBrakeCylinderMode() {
+    public BrakeMode getBrakeCylinderMode() {
         if (level().isClientSide) {
             byte modeIndex = entityData.get(TrainEntityDataKeys.dataBcMode);
-            BrakeCylinderState.Mode[] values = BrakeCylinderState.Mode.values();
+            BrakeMode[] values = BrakeMode.values();
             if (modeIndex < 0 || modeIndex >= values.length) {
-                return BrakeCylinderState.Mode.RELEASE;
+                return BrakeMode.RELEASE;
             }
 
             return values[modeIndex];
@@ -1457,7 +1438,7 @@ public class TrainEntity extends Entity {
         return brakeCylinderMode;
     }
 
-    public void setBrakeCylinderMode(BrakeCylinderState.Mode mode) {
+    public void setBrakeCylinderMode(BrakeMode mode) {
         brakeCylinderMode = mode;
     }
 

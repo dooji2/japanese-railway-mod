@@ -12,7 +12,6 @@ import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainElectricConfig;
 import com.dooji.jrm.train.TrainMotorEntry;
 import com.dooji.jrm.train.TrainMotorTable;
-import com.dooji.jrm.train.TrainMoveConfig;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainSuspensionConfig;
 import com.dooji.jrm.train.door.TrainDoorAxis;
@@ -26,8 +25,6 @@ import com.dooji.jrm.train.safety.ats.TrainAtsType;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
-import com.dooji.jrm.train.simulation.BrakeSystemType;
-import com.dooji.jrm.train.simulation.TrainBrakeCylinderConfig;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
 import com.dooji.jrm.train.script.TrainScriptTarget;
@@ -252,8 +249,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     double rollingResistance = trainDatDefinition != null ? trainDatDefinition.rollingResistance() : (trainObject.has("rollingResistance") ? GsonHelper.getAsDouble(trainObject, "rollingResistance") : fallback.rollingResistance());
                     double aeroDrag = trainDatDefinition != null ? trainDatDefinition.aeroDrag() : (trainObject.has("aeroDrag") ? GsonHelper.getAsDouble(trainObject, "aeroDrag") : fallback.aeroDrag());
                     TrainPressureConfig pressure = parsePressure(trainObject, trainDatDefinition != null ? trainDatDefinition.pressure() : fallback.pressure());
-                    TrainMoveConfig move = parseMove(trainObject, trainDatDefinition != null ? trainDatDefinition.move() : fallback.move());
-                    TrainBrakeCylinderConfig brakeCylinder = parseBrakeCylinder(trainObject, fallback.brakeCylinder());
                     TrainMotorTable motorTable = parseMotorTable(trainObject, trainDatDefinition != null ? trainDatDefinition.motorTable() : fallback.motorTable());
                     List<TrainAccelCurve> accelCurves = parseAccelCurves(trainObject, trainDatDefinition != null && !trainDatDefinition.accelCurves().isEmpty() ? trainDatDefinition.accelCurves() : fallback.accelCurves());
                     TrainSuspensionConfig suspension = parseSuspension(trainObject, fallback.suspension());
@@ -279,15 +274,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     double brakeForcePerKpaN = trainObject.has("brakeForcePerKpa_N") ? GsonHelper.getAsDouble(trainObject, "brakeForcePerKpa_N") : 0.0;
                     double brakeEfficiency = trainObject.has("brakeEfficiency") ? GsonHelper.getAsDouble(trainObject, "brakeEfficiency") : 1.0;
                     double maxBrakeForcePerCarN = trainObject.has("maxBrakeForcePerCar_N") ? GsonHelper.getAsDouble(trainObject, "maxBrakeForcePerCar_N") : 0.0;
-                    BrakeSystemType brakeSystemType = fallback.brakeSystemType();
-                    if (trainObject.has("brakeSystemType")) {
-                        String brakeSystemTypeName = GsonHelper.getAsString(trainObject, "brakeSystemType", brakeSystemType.name());
-                        try {
-                            brakeSystemType = BrakeSystemType.valueOf(brakeSystemTypeName.toUpperCase());
-                        } catch (IllegalArgumentException ignored) {
-                            brakeSystemType = fallback.brakeSystemType();
-                        }
-                    }
 
                     double bcVolumeM3 = trainObject.has("bcVolume_m3") ? GsonHelper.getAsDouble(trainObject, "bcVolume_m3") : fallback.bcVolumeM3();
                     double mrVolumeM3 = trainObject.has("mrVolume_m3") ? GsonHelper.getAsDouble(trainObject, "mrVolume_m3") : fallback.mrVolumeM3();
@@ -382,11 +368,11 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             (float) bogieWidth, (float) bogieHeight, (float) bogieOffsetY, fallback.railOffset(),
                             maxSpeedKmh, accelKmhPerSec, weight, serviceBrake,
                             emergencyBrake, powerNotches, brakeNotches, rollingResistance,
-                            aeroDrag, pressure, move, brakeCylinder,
+                            aeroDrag, pressure,
                             motorTable, accelCurves, soundConfigPath, doors,
                             seats, interiorLights, scripts, carLengthMeters,
                             carMassKg, couplerFront, couplerRear, brakeForcePerKpaN,
-                            brakeEfficiency, maxBrakeForcePerCarN, brakeSystemType, bcVolumeM3,
+                            brakeEfficiency, maxBrakeForcePerCarN, bcVolumeM3,
                             mrVolumeM3, applyPortAreaM2, releasePortAreaM2, emergencyPortAreaM2,
                             dischargeCoeff, emergencyBpDropRateKpaPerS, emergencyBpAbsoluteKpa, lapDeadbandKpa,
                             atsType, atsPConfig, trainElectricConfig,
@@ -552,17 +538,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         );
     }
 
-    private static TrainMoveConfig parseMove(JsonObject train, TrainMoveConfig fallback) {
-        if (!train.has("move") || !train.get("move").isJsonObject()) {
-            return fallback;
-        }
-
-        JsonObject moveObject = train.getAsJsonObject("move");
-        double upRateKpaPerSec = GsonHelper.getAsDouble(moveObject, "brakeCylinderUpRateKpaPerSec", fallback.brakeCylinderUpRateKpaPerSec());
-        double downRateKpaPerSec = GsonHelper.getAsDouble(moveObject, "brakeCylinderDownRateKpaPerSec", fallback.brakeCylinderDownRateKpaPerSec());
-        return new TrainMoveConfig(upRateKpaPerSec, downRateKpaPerSec);
-    }
-
     private static TrainMotorTable parseMotorTable(JsonObject train, TrainMotorTable fallback) {
         if (!train.has("motorTable") || !train.get("motorTable").isJsonObject()) {
             return fallback;
@@ -628,28 +603,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         }
 
         return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
-    }
-
-    private static TrainBrakeCylinderConfig parseBrakeCylinder(JsonObject train, TrainBrakeCylinderConfig fallback) {
-        if (!train.has("brakeCylinder") || !train.get("brakeCylinder").isJsonObject()) {
-            return fallback;
-        }
-
-        JsonObject brakeCylinderObject = train.getAsJsonObject("brakeCylinder");
-        double volume = GsonHelper.getAsDouble(brakeCylinderObject, "bcVolume_m3", fallback.bcVolumeM3());
-        double applyTau = GsonHelper.getAsDouble(brakeCylinderObject, "serviceApplyTau_s", fallback.serviceApplyTauS());
-        double releaseTau = GsonHelper.getAsDouble(brakeCylinderObject, "serviceReleaseTau_s", fallback.serviceReleaseTauS());
-        double emergencyMult = GsonHelper.getAsDouble(brakeCylinderObject, "emergencyMultiplier", fallback.emergencyMultiplier());
-        double applyDeadband = GsonHelper.getAsDouble(brakeCylinderObject, "applyDeadband_kPa", fallback.applyDeadbandKPa());
-        double releaseDeadband = GsonHelper.getAsDouble(brakeCylinderObject, "releaseDeadband_kPa", fallback.releaseDeadbandKPa());
-        double emergencyDrop = GsonHelper.getAsDouble(brakeCylinderObject, "emergencyDropRate_kPaPerS", fallback.emergencyDropRateKPaPerS());
-        double fullServiceReduction = GsonHelper.getAsDouble(brakeCylinderObject, "fullServiceReduction_kPa", fallback.fullServiceReductionKPa());
-        double bcMax = GsonHelper.getAsDouble(brakeCylinderObject, "bcMax_kPa", fallback.bcMaxKPa());
-        return new TrainBrakeCylinderConfig(
-                volume, applyTau, releaseTau, emergencyMult,
-                applyDeadband, releaseDeadband, emergencyDrop, fullServiceReduction,
-                bcMax
-        );
     }
 
     private static TrainDoorConfig parseDoors(JsonObject train, ObjModel model) {

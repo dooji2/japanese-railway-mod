@@ -4,7 +4,7 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.train.simulation.BrakeCylinderState;
+import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -193,7 +193,7 @@ public class TrainPersistence {
 
         if (tag.contains("BrakeCylinderMode")) {
             int mode = tag.getInt("BrakeCylinderMode");
-            BrakeCylinderState.Mode[] modes = BrakeCylinderState.Mode.values();
+            BrakeMode[] modes = BrakeMode.values();
             if (mode >= 0 && mode < modes.length) {
                 train.setBrakeCylinderMode(modes[mode]);
                 train.data().set(TrainEntityDataKeys.dataBcMode, (byte) mode);
@@ -528,7 +528,7 @@ public class TrainPersistence {
             tag.put("BrakePipeVelocity", writeDoubleList(train.getBrakePipe().velocitySnapshot()));
         }
 
-        if (train.getBrakeCylinderMode() != BrakeCylinderState.Mode.RELEASE) {
+        if (train.getBrakeCylinderMode() != BrakeMode.RELEASE) {
             tag.putInt("BrakeCylinderMode", train.getBrakeCylinderMode().ordinal());
         }
 
