@@ -65,17 +65,17 @@
       "scripts": [
         {
           "id": "bogie_wheels",
-          "file": "wheels.jrms",
+          "file": "wheels.js",
           "target": "bogie"
         },
         {
           "id": "door_leds",
-          "file": "door_leds.jrms",
+          "file": "door_leds.js",
           "target": "body"
         },
         {
           "id": "power_lights",
-          "file": "power_lights.jrms",
+          "file": "power_lights.js",
           "target": "body"
         }
       ],
