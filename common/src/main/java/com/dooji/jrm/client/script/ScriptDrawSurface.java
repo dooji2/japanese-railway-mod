@@ -12,12 +12,13 @@ import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
 
-final class ScriptDrawSurface {
+public final class ScriptDrawSurface {
     private static final Map<String, ScriptDrawSurface> surfacesByKey = new HashMap<>();
 
     private final ResourceLocation textureLocation;
     private BufferedImage image;
     private Graphics2D graphics;
+    private ScriptGraphics scriptGraphics;
     private DynamicTexture texture;
 
     private ScriptDrawSurface(String key, int width, int height) {
@@ -45,8 +46,8 @@ final class ScriptDrawSurface {
         return image;
     }
 
-    public Graphics2D graphics() {
-        return graphics;
+    public ScriptGraphics graphics() {
+        return scriptGraphics;
     }
 
     public ResourceLocation texture() {
@@ -90,6 +91,11 @@ final class ScriptDrawSurface {
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        if (scriptGraphics == null) {
+            scriptGraphics = new ScriptGraphics(graphics);
+        } else {
+            scriptGraphics.setGraphics(graphics);
+        }
     }
 
     private static int argbToAbgr(int argb) {
