@@ -38,7 +38,7 @@ public class TrainScriptRuntime {
                     Map<String, Scriptable> stateObjects = train != null
                             ? stateObjectsByTrain.computeIfAbsent(train, ignored -> new HashMap<>())
                             : stateObjectsByModel.computeIfAbsent(model, ignored -> new HashMap<>());
-                    String stateKey = Integer.toHexString(System.identityHashCode(model)) + "|" + script.scriptId();
+                    String stateKey = script.scriptId() == null || script.scriptId().isBlank() ? "script" : script.scriptId();
                     Scriptable stateObject = stateObjects.computeIfAbsent(stateKey, ignored -> new NativeObject());
                     Scriptable scope = ScriptObjects.createScope(context, execution, stateObject);
                     script.program().exec(context, scope, scope);

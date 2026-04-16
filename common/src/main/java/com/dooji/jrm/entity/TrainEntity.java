@@ -1,5 +1,6 @@
 package com.dooji.jrm.entity;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.train.physics.TrainSuspensionSystem;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
@@ -230,7 +231,8 @@ public class TrainEntity extends Entity {
             if (!syncedConsistId.isBlank()) {
                 try {
                     return UUID.fromString(syncedConsistId);
-                } catch (IllegalArgumentException ignoredException) {
+                } catch (IllegalArgumentException exception) {
+                    Constants.LOGGER.warn("Ignoring invalid synced consist id {}", syncedConsistId, exception);
                 }
             }
 
