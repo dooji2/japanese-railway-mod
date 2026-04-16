@@ -53,10 +53,6 @@ public class ScriptExecution {
         return stringVars;
     }
 
-    String runtimeOwnerKey() {
-        return drawOwnerKey;
-    }
-
     public Map<String, Float> emissive() {
         return emissiveView;
     }

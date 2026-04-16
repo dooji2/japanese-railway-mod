@@ -13,9 +13,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public class TrainScriptRuntime {
-    private static final Map<String, Scriptable> stateObjectsByKey = new HashMap<>();
+    private static final Map<TrainEntity, Map<String, Scriptable>> stateObjectsByTrain = new WeakHashMap<>();
+    private static final Map<ObjModel, Map<String, Scriptable>> stateObjectsByModel = new WeakHashMap<>();
 
     public static ScriptResult evaluate(TrainEntity train, ObjModel model, List<TrainScript> scripts, float partialTicks) {
         if (model == null || scripts == null || scripts.isEmpty()) {
@@ -33,10 +35,13 @@ public class TrainScriptRuntime {
 
                 execution.setActiveScriptId(script.scriptId());
                 try {
-                    String stateKey = execution.runtimeOwnerKey() + "|" + script.scriptId();
-                    Scriptable stateObject = stateObjectsByKey.computeIfAbsent(stateKey, ignored -> new NativeObject());
+                    Map<String, Scriptable> stateObjects = train != null
+                            ? stateObjectsByTrain.computeIfAbsent(train, ignored -> new HashMap<>())
+                            : stateObjectsByModel.computeIfAbsent(model, ignored -> new HashMap<>());
+                    String stateKey = Integer.toHexString(System.identityHashCode(model)) + "|" + script.scriptId();
+                    Scriptable stateObject = stateObjects.computeIfAbsent(stateKey, ignored -> new NativeObject());
                     Scriptable scope = ScriptObjects.createScope(context, execution, stateObject);
-                    script.program().exec(context, scope);
+                    script.program().exec(context, scope, scope);
                 } catch (RuntimeException exception) {
                     Constants.LOGGER.warn("Failed to execute script {}", script.scriptId(), exception);
                 }
