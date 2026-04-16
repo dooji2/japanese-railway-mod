@@ -316,6 +316,14 @@ public class TrainEntity extends Entity {
         super.tick();
         tickPantograph();
 
+        if (isServerSide()) {
+            String syncedConsistId = entityData.get(TrainEntityDataKeys.dataConsistId);
+            String expectedConsistId = consistId == null ? "" : consistId.toString();
+            if (!expectedConsistId.equals(syncedConsistId)) {
+                syncConsistIdData();
+            }
+        }
+
         if (level().isClientSide) {
             tickDoors();
             bodyRollPrev = bodyRollNow;
