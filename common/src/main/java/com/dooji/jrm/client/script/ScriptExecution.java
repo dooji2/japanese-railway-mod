@@ -109,6 +109,14 @@ public class ScriptExecution {
         return trainData.pathData(behindDistanceM, aheadDistanceM);
     }
 
+    String currentRouteStopName(int stopIndex) {
+        return trainData.currentRouteStopName(stopIndex);
+    }
+
+    String currentRouteStopPlatform(int stopIndex) {
+        return trainData.currentRouteStopPlatform(stopIndex);
+    }
+
     ScriptDrawSurface drawMaterial(String material, int width, int height) {
         String normalizedMaterial = material == null ? "" : material.trim();
         if (normalizedMaterial.isEmpty()) {

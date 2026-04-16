@@ -86,6 +86,8 @@ final class ScriptObjects {
         });
         bindFunction(scope, "drawMat", args -> args.length >= 3 ? Context.javaToJS(execution.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2)), scope) : Undefined.instance);
         bindFunction(scope, "pathData", args -> args.length >= 2 ? Context.javaToJS(execution.pathData(numberArg(args, 0), numberArg(args, 1)), scope) : Undefined.instance);
+        bindFunction(scope, "currentRouteStopName", args -> args.length >= 1 ? execution.currentRouteStopName(intArg(args, 0)) : "");
+        bindFunction(scope, "currentRouteStopPlatform", args -> args.length >= 1 ? execution.currentRouteStopPlatform(intArg(args, 0)) : "");
         bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(args.length >= 1 ? stringArg(args, 0) : ""), scope));
         bindFunction(scope, "readImg", args -> Context.javaToJS(copyImage(readImageResource(args.length >= 1 ? stringArg(args, 0) : "")), scope));
         bindFunction(scope, "log", args -> {

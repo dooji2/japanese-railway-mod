@@ -35,6 +35,7 @@ final class ScriptTrainData {
     private final Map<String, Double> vars;
     private final Map<String, String> stringVars;
     private final Map<PathWindow, ScriptPathData> pathDataByWindow = new HashMap<>();
+    private List<RouteStopData> currentRouteStops = List.of();
 
     ScriptTrainData(TrainEntity train, ObjModel model, Map<String, Double> vars, Map<String, String> stringVars) {
         this.train = train;
@@ -267,6 +268,7 @@ final class ScriptTrainData {
         List<UUID> routeIds = ScenarioTrainRouteRegistry.get(train.level()).route(consistId);
         vars.put("route_assigned", scriptBool(!routeIds.isEmpty()));
         vars.put("route_count", (double) routeIds.size());
+        currentRouteStops = List.of();
         if (routeIds.isEmpty()) {
             return;
         }
@@ -328,18 +330,15 @@ final class ScriptTrainData {
                         stringVars.put("current_route_name", routeDefinition.displayName());
                     }
                 }
+
+                currentRouteStops = buildCurrentRouteStops(routeBaseIndex, routeStopCount, assignedStops, stationsByPlatformMarkerId(markersById));
                 break;
             }
 
             routeBaseIndex += routeStopCounts.get(routeIndex);
         }
 
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = new HashMap<>();
-        for (ScenarioNetworkRegistry.StationDefinition stationDefinition : ScenarioNetworkRegistry.get(train.level()).stations()) {
-            for (Integer platformMarkerId : stationDefinition.platformMarkerIds()) {
-                stationsByPlatformMarkerId.put(platformMarkerId, stationDefinition);
-            }
-        }
+        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(markersById);
 
         fillStopStrings("target", targetIndex, assignedStops, stationsByPlatformMarkerId);
         fillStopStrings("previous", targetIndex - 1, assignedStops, stationsByPlatformMarkerId);
@@ -457,6 +456,22 @@ final class ScriptTrainData {
         return pathData;
     }
 
+    String currentRouteStopName(int stopIndex) {
+        if (stopIndex < 0 || stopIndex >= currentRouteStops.size()) {
+            return "";
+        }
+
+        return currentRouteStops.get(stopIndex).stationName();
+    }
+
+    String currentRouteStopPlatform(int stopIndex) {
+        if (stopIndex < 0 || stopIndex >= currentRouteStops.size()) {
+            return "";
+        }
+
+        return currentRouteStops.get(stopIndex).platform();
+    }
+
     private void fillStopStrings(String prefix, int stopIndex, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
         if (stopIndex < 0 || stopIndex >= assignedStops.size()) {
             return;
@@ -471,6 +486,47 @@ final class ScriptTrainData {
 
         stringVars.put(prefix + "_station_name", stationName == null ? "" : stationName);
         stringVars.put(prefix + "_platform", stop.platformNumber() == null ? "" : stop.platformNumber());
+    }
+
+    private Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId(Map<Integer, ScenarioPlatformMarkerRegistry.PlatformMarker> markersById) {
+        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = new HashMap<>();
+        for (ScenarioNetworkRegistry.StationDefinition stationDefinition : ScenarioNetworkRegistry.get(train.level()).stations()) {
+            for (Integer platformMarkerId : stationDefinition.platformMarkerIds()) {
+                if (markersById.containsKey(platformMarkerId)) {
+                    stationsByPlatformMarkerId.put(platformMarkerId, stationDefinition);
+                }
+            }
+        }
+
+        return stationsByPlatformMarkerId;
+    }
+
+    private List<RouteStopData> buildCurrentRouteStops(int routeBaseIndex, int routeStopCount, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
+        if (routeStopCount <= 0) {
+            return List.of();
+        }
+
+        List<RouteStopData> stops = new ArrayList<>(routeStopCount);
+        for (int routeStopIndex = 0; routeStopIndex < routeStopCount; routeStopIndex++) {
+            int globalStopIndex = routeBaseIndex + routeStopIndex;
+            if (globalStopIndex < 0 || globalStopIndex >= assignedStops.size()) {
+                continue;
+            }
+
+            ScenarioPlatformMarkerRegistry.PlatformMarker stop = assignedStops.get(globalStopIndex);
+            String stationName = stop.displayName();
+            ScenarioNetworkRegistry.StationDefinition stationDefinition = stationsByPlatformMarkerId.get(stop.markerId());
+            if (stationDefinition != null) {
+                stationName = stationDefinition.displayName();
+            }
+
+            stops.add(new RouteStopData(
+                    stationName == null ? "" : stationName,
+                    stop.platformNumber() == null ? "" : stop.platformNumber()
+            ));
+        }
+
+        return stops.isEmpty() ? List.of() : List.copyOf(stops);
     }
 
     private static float smoothstep(float value) {
@@ -522,5 +578,6 @@ final class ScriptTrainData {
         }
     }
 
+    private record RouteStopData(String stationName, String platform) {}
     private record PathWindow(double behindDistanceM, double aheadDistanceM) {}
 }
