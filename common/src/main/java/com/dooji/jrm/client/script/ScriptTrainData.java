@@ -11,6 +11,8 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
+import com.dooji.jrm.train.TrainConsist;
+import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -55,6 +57,8 @@ final class ScriptTrainData {
         vars.put("door_right_target", 0.0);
         vars.put("door_count_left", 0.0);
         vars.put("door_count_right", 0.0);
+        vars.put("car_count", 1.0);
+        vars.put("lead_index", 0.0);
         vars.put("distance", 0.0);
         vars.put("movement_dir", 0.0);
         vars.put("movement_distance", 0.0);
@@ -85,6 +89,7 @@ final class ScriptTrainData {
         vars.put("service_text_color", (double) ScenarioTrainDriverRegistry.defaultServiceTextColor());
         stringVars.put("service_type", "");
         stringVars.put("service_name", "");
+        stringVars.put("model_id", "");
         stringVars.put("current_route_name", "");
         stringVars.put("next_signal_aspect", "none");
         stringVars.put("target_platform_side", "auto");
@@ -159,6 +164,16 @@ final class ScriptTrainData {
         vars.put("door_right_target", train.isDoorRightTargetOpen() ? 1.0 : 0.0);
 
         TrainDefinition trainDefinition = train.getDefinition();
+        if (trainDefinition != null && trainDefinition.id() != null) {
+            stringVars.put("model_id", trainDefinition.id().toString());
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist != null) {
+            vars.put("car_count", (double) consist.cars().size());
+            vars.put("lead_index", (double) Math.max(consist.indexOf(train), 0));
+        }
+
         if (trainDefinition != null && trainDefinition.doors() != null && !trainDefinition.doors().isEmpty()) {
             int leftDoorCount = 0;
             int rightDoorCount = 0;
@@ -372,6 +387,8 @@ final class ScriptTrainData {
             case "door_right_target" -> ScriptValue.number(scriptBool(train.isDoorRightTargetOpen()));
             case "door_count_left" -> ScriptValue.number(getVar("door_count_left"));
             case "door_count_right" -> ScriptValue.number(getVar("door_count_right"));
+            case "car_count" -> ScriptValue.number(getVar("car_count"));
+            case "lead_index" -> ScriptValue.number(getVar("lead_index"));
             case "pantograph_raised" -> ScriptValue.number(scriptBool(train.isPantographRaised()));
             case "driver_enabled" -> ScriptValue.number(getVar("driver_enabled"));
             case "driver_running" -> ScriptValue.number(getVar("driver_running"));
@@ -399,6 +416,7 @@ final class ScriptTrainData {
             case "service_text_color" -> ScriptValue.number(getVar("service_text_color"));
             case "service_type" -> ScriptValue.text(stringVars.getOrDefault("service_type", ""));
             case "service_name" -> ScriptValue.text(stringVars.getOrDefault("service_name", ""));
+            case "model_id" -> ScriptValue.text(stringVars.getOrDefault("model_id", ""));
             case "current_route_name" -> ScriptValue.text(stringVars.getOrDefault("current_route_name", ""));
             case "next_signal_aspect" -> ScriptValue.text(stringVars.getOrDefault("next_signal_aspect", "none"));
             case "target_platform_side" -> ScriptValue.text(stringVars.getOrDefault("target_platform_side", "auto"));
