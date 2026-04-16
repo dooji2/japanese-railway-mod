@@ -123,6 +123,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putBoolean("Dwelling", driverState.runtime().dwelling());
                 runtimeTag.putString("PlatformDoorSide", driverState.runtime().platformDoorSide());
                 runtimeTag.putDouble("RemainingDistance", driverState.runtime().remainingDistance());
+                runtimeTag.putInt("OccupiedPassengerSeatCount", driverState.runtime().occupiedPassengerSeatCount());
                 stateTag.put("Runtime", runtimeTag);
             }
 
@@ -179,7 +180,8 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 Math.max(0L, runtimeTag.getLong("DwellTicksRemaining")),
                 runtimeTag.getBoolean("Dwelling"),
                 runtimeTag.getString("PlatformDoorSide"),
-                runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY
+                runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY,
+                Math.max(0, runtimeTag.getInt("OccupiedPassengerSeatCount"))
         );
     }
 
@@ -203,5 +205,5 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
     }
 
-    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining, boolean dwelling, String platformDoorSide, double remainingDistance) {}
+    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining, boolean dwelling, String platformDoorSide, double remainingDistance, int occupiedPassengerSeatCount) {}
 }

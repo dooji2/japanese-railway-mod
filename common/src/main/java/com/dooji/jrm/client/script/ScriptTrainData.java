@@ -80,6 +80,7 @@ final class ScriptTrainData {
         vars.put("stops_remaining", 0.0);
         vars.put("next_platform_marker_id", 0.0);
         vars.put("next_platform_dwell_sec", 0.0);
+        vars.put("occupied_passenger_seat_count", 0.0);
         vars.put("service_background_color", (double) ScenarioTrainDriverRegistry.defaultServiceBackgroundColor());
         vars.put("service_text_color", (double) ScenarioTrainDriverRegistry.defaultServiceTextColor());
         stringVars.put("service_type", "");
@@ -241,6 +242,7 @@ final class ScriptTrainData {
             vars.put("dwell_ticks_remaining", (double) driverRuntime.dwellTicksRemaining());
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
             vars.put("remaining_distance", driverRuntime.remainingDistance());
+            vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
             stringVars.put("target_platform_side", driverRuntime.platformDoorSide() == null || driverRuntime.platformDoorSide().isBlank() ? "auto" : driverRuntime.platformDoorSide());
         }
 
@@ -392,6 +394,7 @@ final class ScriptTrainData {
             case "stops_remaining" -> ScriptValue.number(getVar("stops_remaining"));
             case "next_platform_marker_id" -> ScriptValue.number(getVar("next_platform_marker_id"));
             case "next_platform_dwell_sec" -> ScriptValue.number(getVar("next_platform_dwell_sec"));
+            case "occupied_passenger_seat_count" -> ScriptValue.number(getVar("occupied_passenger_seat_count"));
             case "service_background_color" -> ScriptValue.number(getVar("service_background_color"));
             case "service_text_color" -> ScriptValue.number(getVar("service_text_color"));
             case "service_type" -> ScriptValue.text(stringVars.getOrDefault("service_type", ""));

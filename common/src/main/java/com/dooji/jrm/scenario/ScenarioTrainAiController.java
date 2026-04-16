@@ -2,6 +2,7 @@ package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailGraph;
@@ -1379,6 +1380,7 @@ public final class ScenarioTrainAiController {
         }
         
         double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
+        int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
 
         ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, new ScenarioTrainDriverRegistry.DriverRuntime(
                 activeRoute.leadTrainId,
@@ -1388,8 +1390,58 @@ public final class ScenarioTrainAiController {
                 dwellTicksRemaining,
                 dwelling,
                 platformDoorSide,
-                remainingDistance
+                remainingDistance,
+                occupiedPassengerSeatCount
         ));
+    }
+
+    private static int occupiedPassengerSeatCount(ServerLevel level, UUID leadTrainId) {
+        if (level == null || leadTrainId == null) {
+            return 0;
+        }
+
+        Entity leadEntity = level.getEntity(leadTrainId);
+        if (!(leadEntity instanceof TrainEntity leadTrain)) {
+            return 0;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
+        if (consist == null) {
+            return occupiedPassengerSeatCount(leadTrain);
+        }
+
+        int occupiedPassengerSeatCount = 0;
+        for (TrainConsist.CarState car : consist.cars()) {
+            occupiedPassengerSeatCount += occupiedPassengerSeatCount(car.train());
+        }
+
+        return occupiedPassengerSeatCount;
+    }
+
+    private static int occupiedPassengerSeatCount(TrainEntity train) {
+        if (train == null || train.level() == null) {
+            return 0;
+        }
+
+        double searchRange = Math.max(8.0, train.getDefinition().bodyLength() * 0.75);
+        AABB aabb = train.getBoundingBox().inflate(searchRange);
+        int occupiedPassengerSeatCount = 0;
+        for (TrainSeatEntity seatEntity : train.level().getEntitiesOfClass(TrainSeatEntity.class, aabb)) {
+            TrainEntity owner = seatEntity.getTrain();
+            if (owner == null || !owner.getUUID().equals(train.getUUID())) {
+                continue;
+            }
+
+            if (seatEntity.getSeatType().isDriver()) {
+                continue;
+            }
+
+            if (!seatEntity.getPassengers().isEmpty()) {
+                occupiedPassengerSeatCount++;
+            }
+        }
+
+        return occupiedPassengerSeatCount;
     }
 
     private static long dwellTicksRemaining(ActiveRoute activeRoute, long gameTime) {
