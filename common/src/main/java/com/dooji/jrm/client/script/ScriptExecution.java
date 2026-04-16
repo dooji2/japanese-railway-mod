@@ -137,6 +137,10 @@ public class ScriptExecution {
         return trainData.getPropertyValue(name);
     }
 
+    ScriptPathData pathData(double behindDistanceM, double aheadDistanceM) {
+        return trainData.pathData(behindDistanceM, aheadDistanceM);
+    }
+
     ScriptDrawSurface drawMaterial(String material, int width, int height) {
         String normalizedMaterial = material == null ? "" : material.trim();
         if (normalizedMaterial.isEmpty()) {

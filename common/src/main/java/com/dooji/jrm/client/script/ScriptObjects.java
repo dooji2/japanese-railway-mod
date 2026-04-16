@@ -105,7 +105,17 @@ final class ScriptObjects {
 
             return ScriptValue.object(execution.drawMaterial(args.get(0).asText(), (int) Math.round(args.get(1).asNumber()), (int) Math.round(args.get(2).asNumber())));
         };
+
         objectVars.put("drawMat", drawMaterial);
+        ScriptCallable pathData = args -> {
+            if (args.size() < 2) {
+                return ScriptValue.zero();
+            }
+
+            return ScriptValue.object(execution.pathData(args.get(0).asNumber(), args.get(1).asNumber()));
+        };
+        
+        objectVars.put("pathData", pathData);
         objectVars.put("readFont", (ScriptCallable) args -> ScriptValue.object(readFont(args.isEmpty() ? "" : args.get(0).asText())));
         ScriptCallable readImage = args -> ScriptValue.object(copyImage(readImageResource(args.isEmpty() ? "" : args.get(0).asText())));
         objectVars.put("readImg", readImage);

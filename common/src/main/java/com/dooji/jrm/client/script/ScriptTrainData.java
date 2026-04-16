@@ -34,6 +34,7 @@ final class ScriptTrainData {
     private final ObjModel model;
     private final Map<String, Double> vars;
     private final Map<String, String> stringVars;
+    private final Map<PathWindow, ScriptPathData> pathDataByWindow = new HashMap<>();
 
     ScriptTrainData(TrainEntity train, ObjModel model, Map<String, Double> vars, Map<String, String> stringVars) {
         this.train = train;
@@ -118,14 +119,14 @@ final class ScriptTrainData {
         int directionSign = 1;
         RailAnchor frontAnchor = null;
 
-        Entity frontEntity = train.level().getEntity(train.getFrontBogieEntityId());
-        Entity rearEntity = train.level().getEntity(train.getRearBogieEntityId());
-        if (frontEntity instanceof TrainBogieEntity front && rearEntity instanceof TrainBogieEntity rear) {
-            frontAnchor = front.getAnchor();
-            Vec3 bodyForward = front.position().subtract(rear.position());
-            Vec3 travelTangent = front.getTangent().add(rear.getTangent());
+        TrainBogieEntity frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
+        TrainBogieEntity rearBogie = bogieEntity(train, train.getRearBogieEntityId());
+        if (frontBogie != null && rearBogie != null) {
+            frontAnchor = frontBogie.getAnchor();
+            Vec3 bodyForward = frontBogie.position().subtract(rearBogie.position());
+            Vec3 travelTangent = frontBogie.getTangent().add(rearBogie.getTangent());
             if (travelTangent.lengthSqr() <= 1.0e-9) {
-                travelTangent = front.getTangent();
+                travelTangent = frontBogie.getTangent();
             }
 
             if (bodyForward.lengthSqr() > 1.0e-9 && travelTangent.lengthSqr() > 1.0e-9) {
@@ -436,6 +437,24 @@ final class ScriptTrainData {
         return vars.getOrDefault(name, 0.0);
     }
 
+    ScriptPathData pathData(double behindDistanceM, double aheadDistanceM) {
+        if (train == null || train.level() == null) {
+            return ScriptPathData.empty();
+        }
+
+        double resolvedBehindDistanceM = Math.max(0.0, behindDistanceM);
+        double resolvedAheadDistanceM = Math.max(0.0, aheadDistanceM);
+        PathWindow window = new PathWindow(resolvedBehindDistanceM, resolvedAheadDistanceM);
+        ScriptPathData cached = pathDataByWindow.get(window);
+        if (cached != null) {
+            return cached;
+        }
+
+        ScriptPathData pathData = ScriptPathData.build(train, resolvedBehindDistanceM, resolvedAheadDistanceM);
+        pathDataByWindow.put(window, pathData);
+        return pathData;
+    }
+
     private void fillStopStrings(String prefix, int stopIndex, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
         if (stopIndex < 0 || stopIndex >= assignedStops.size()) {
             return;
@@ -461,7 +480,25 @@ final class ScriptTrainData {
         return value ? 1.0 : 0.0;
     }
 
-    private static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
+    static TrainBogieEntity bogieEntity(TrainEntity train, int bogieEntityId) {
+        if (train == null || train.level() == null) {
+            return null;
+        }
+
+        Entity entity = train.level().getEntity(bogieEntityId);
+        if (entity instanceof TrainBogieEntity bogie) {
+            return bogie;
+        }
+
+        return null;
+    }
+
+    static RailAnchor bogieAnchor(TrainEntity train, int bogieEntityId) {
+        TrainBogieEntity bogie = bogieEntity(train, bogieEntityId);
+        return bogie != null ? bogie.getAnchor() : null;
+    }
+
+    static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
         RailSegment railSegment = railAnchor.railSegment();
         double rawDistance = railAnchor.distanceAlong();
         boolean increasingRawDistance = train.getDriveSign() >= 0;
@@ -482,4 +519,6 @@ final class ScriptTrainData {
             this.lastGameTime = gameTime;
         }
     }
+
+    private record PathWindow(double behindDistanceM, double aheadDistanceM) {}
 }
