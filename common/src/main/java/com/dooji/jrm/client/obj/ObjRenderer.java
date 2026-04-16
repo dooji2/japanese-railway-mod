@@ -24,7 +24,7 @@ public class ObjRenderer {
     }
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, boolean backfaceCulling) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, null, null, null, null, null, null, null, null);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, null, null, null, null, null, null, null, null, null, null);
     }
 
     public static void render(
@@ -33,7 +33,7 @@ public class ObjRenderer {
             Map<String, Integer> tints, Set<String> includeParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive
     ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, null, null, transforms, emissive);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, null, null, transforms, emissive, null, null);
     }
 
     public static void render(
@@ -43,7 +43,7 @@ public class ObjRenderer {
             Set<String> includeMaterials, Map<String, ObjTransform> transforms,
             Map<String, Float> emissive
     ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, null, null, transforms, emissive);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, null, null, transforms, emissive, null, null);
     }
 
     public static void render(
@@ -52,6 +52,16 @@ public class ObjRenderer {
             Map<String, Integer> tints, Set<String> includeParts,
             Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
             Map<String, Float> emissive
+    ) {
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, null, null);
+    }
+
+    public static void render(
+            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
+            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
+            Map<String, Integer> tints, Set<String> includeParts,
+            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
+            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials
     ) {
         PoseStack.Pose pose = poseStack.last();
         boolean filterParts = includeParts != null && !includeParts.isEmpty();
@@ -103,7 +113,8 @@ public class ObjRenderer {
             }
 
             boolean additive = additiveMaterials != null && additiveMaterials.contains(mesh.material());
-            RenderType renderType = resolveRenderType(mesh.texture(), backfaceCulling, additive);
+            ResourceLocation texture = materialTextures != null ? materialTextures.getOrDefault(mesh.material(), mesh.texture()) : mesh.texture();
+            RenderType renderType = resolveRenderType(texture, backfaceCulling, additive);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
             int tint = tints != null && tints.containsKey(mesh.name()) ? tints.get(mesh.name()) : model.materialColor(mesh.material());
@@ -112,7 +123,7 @@ public class ObjRenderer {
             float blue = (tint & 0xFF) / 255.0f;
 
             int meshLight = packedLight;
-            if (emissive != null && emissive.getOrDefault(mesh.name(), 0.0f) > 0.5f) {
+            if ((emissive != null && emissive.getOrDefault(mesh.name(), 0.0f) > 0.5f) || (screenMaterials != null && screenMaterials.contains(mesh.material()))) {
                 meshLight = LightTexture.FULL_BRIGHT;
             }
 

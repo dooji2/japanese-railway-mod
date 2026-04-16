@@ -114,11 +114,11 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(), model.backfaceCulling(), doorOffsets, null,
-                    null, model.additiveMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors());
+                    null, model.additiveMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
             if (model.underTrain() != null) {
                 renderModel(model.underTrain(), model.underTrainTransform(), poseStack, buffer, packedLight,
                         OverlayTexture.NO_OVERLAY, trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(),
-                        model.backfaceCulling(), null, null, null, model.additiveMaterials(), scriptResult.hiddenParts(), null, null, null, model.body().bounds());
+                        model.backfaceCulling(), null, null, null, model.additiveMaterials(), scriptResult.hiddenParts(), null, null, null, scriptResult.materialTextures(), scriptResult.screenMaterials(), model.body().bounds());
             }
 
             renderInteriorLights(entity, trainDefinition, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult);
@@ -149,9 +149,10 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             MultiBufferSource buffer, int packedLight, int packedOverlay, double width, double height, double length,
             boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> hiddenParts,
-            Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints) {
+            Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
+            Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials) {
         renderModel(model, transform, poseStack, buffer, packedLight, packedOverlay, width, height, length,
-                backfaceCulling, offsets, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, tints, null);
+                backfaceCulling, offsets, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, tints, materialTextures, screenMaterials, null);
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
@@ -159,7 +160,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> hiddenParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
-            ObjModel.Bounds referenceBounds) {
+            Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials, ObjModel.Bounds referenceBounds) {
         poseStack.pushPose();
 
         ObjModel.Bounds bounds = model.bounds();
@@ -192,7 +193,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             }
         }
 
-        model.render(poseStack, buffer, packedLight, packedOverlay, backfaceCulling, adjustedOffsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive);
+        model.render(poseStack, buffer, packedLight, packedOverlay, backfaceCulling, adjustedOffsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, materialTextures, screenMaterials);
         poseStack.popPose();
     }
 
@@ -289,7 +290,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         renderModel(model, transform, poseStack, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                 trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(), backfaceCulling, offsets, null, interior,
-                Set.of(), Set.of(), scripts.transforms(), scripts.emissive(), scripts.emissiveColors());
+                Set.of(), Set.of(), scripts.transforms(), scripts.emissive(), scripts.emissiveColors(), scripts.materialTextures(), scripts.screenMaterials());
     }
 
     private static Set<String> resolveInteriorMaterials(ObjModel model, TrainDefinition trainDefinition) {

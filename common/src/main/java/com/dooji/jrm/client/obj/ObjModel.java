@@ -313,6 +313,26 @@ public class ObjModel {
         ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive);
     }
 
+    public void render(
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
+            Map<String, Integer> tints, Set<String> includeParts,
+            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
+            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures
+    ) {
+        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, materialTextures, null);
+    }
+
+    public void render(
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
+            Map<String, Integer> tints, Set<String> includeParts,
+            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
+            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials
+    ) {
+        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, materialTextures, screenMaterials);
+    }
+
     public int materialColor(String material) {
         return materialColors.getOrDefault(material, 0xFFFFFF);
     }

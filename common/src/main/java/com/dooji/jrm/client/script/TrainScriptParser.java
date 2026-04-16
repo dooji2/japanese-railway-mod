@@ -62,27 +62,66 @@ public class TrainScriptParser {
     }
 
     private static ScriptStatement parseLine(String line) {
+        if (matchesFunctionCall(line, "rotate")) {
+            Parser parser = new Parser(line);
+            parser.expect(TokenType.IDENT);
+            parser.expect(TokenType.LPAREN);
+            return parseRotate(parser);
+        }
+
+        if (matchesFunctionCall(line, "offset")) {
+            Parser parser = new Parser(line);
+            parser.expect(TokenType.IDENT);
+            parser.expect(TokenType.LPAREN);
+            return parseOffset(parser);
+        }
+
+        if (matchesFunctionCall(line, "emissive")) {
+            Parser parser = new Parser(line);
+            parser.expect(TokenType.IDENT);
+            parser.expect(TokenType.LPAREN);
+            return parseEmissive(parser);
+        }
+
+        if (matchesFunctionCall(line, "log") || matchesFunctionCall(line, "debug")) {
+            Parser parser = new Parser(line);
+            parser.expect(TokenType.IDENT);
+            parser.expect(TokenType.LPAREN);
+            return parseLog(parser);
+        }
+
         Parser parser = new Parser(line);
-        Token first = parser.expect(TokenType.IDENT);
-        if ("part".equals(first.text()) && parser.check(TokenType.LBRACKET)) {
+        if (parser.check(TokenType.IDENT) && "part".equals(parser.currentToken().text()) && parser.peek(TokenType.LBRACKET)) {
+            parser.expect(TokenType.IDENT);
             return parsePartPropertyAssignment(parser);
         }
 
+        ScriptExpression expression = parser.parseExpression();
         if (parser.match(TokenType.EQ)) {
-            ScriptExpression expression = parser.parseExpression();
+            if (!(expression instanceof VariableExpr variableExpr)) {
+                throw new IllegalArgumentException("Expected variable assignment target");
+            }
+
+            ScriptExpression value = parser.parseExpression();
             parser.expect(TokenType.EOF);
-            return new AssignmentStatement(first.text(), expression);
+            return new AssignmentStatement(variableExpr.name, value);
         }
 
-        parser.expect(TokenType.LPAREN);
-        String callName = first.text();
-        return switch (callName) {
-            case "rotate" -> parseRotate(parser);
-            case "offset" -> parseOffset(parser);
-            case "emissive" -> parseEmissive(parser);
-            case "log", "debug" -> parseLog(parser);
-            default -> throw new IllegalArgumentException("Unknown statement: " + callName);
-        };
+        parser.expect(TokenType.EOF);
+        return new ExpressionStatement(expression);
+    }
+
+    private static boolean matchesFunctionCall(String line, String name) {
+        if (!line.startsWith(name)) {
+            return false;
+        }
+
+        int index = name.length();
+        while (index < line.length() && Character.isWhitespace(line.charAt(index))) {
+            index++;
+        }
+
+        return index < line.length() && line.charAt(index) == '(';
     }
 
     private static ScriptStatement parsePartPropertyAssignment(Parser parser) {
@@ -372,7 +411,34 @@ public class TrainScriptParser {
                 return new UnaryExpr(operatorToken.type(), right);
             }
 
-            return parsePrimary();
+            return parsePostfix();
+        }
+
+        private ScriptExpression parsePostfix() {
+            ScriptExpression expression = parsePrimary();
+            while (true) {
+                if (match(TokenType.DOT)) {
+                    expression = new MemberExpr(expression, expect(TokenType.IDENT).text());
+                    continue;
+                }
+
+                if (match(TokenType.LPAREN)) {
+                    List<ScriptExpression> args = new ArrayList<>();
+                    if (!check(TokenType.RPAREN)) {
+                        do {
+                            args.add(parseExpression());
+                        } while (match(TokenType.COMMA));
+                    }
+
+                    expect(TokenType.RPAREN);
+                    expression = new CallExpr(expression, args);
+                    continue;
+                }
+
+                break;
+            }
+
+            return expression;
         }
 
         private ScriptExpression parsePrimary() {
@@ -385,30 +451,7 @@ public class TrainScriptParser {
             }
 
             if (match(TokenType.IDENT)) {
-                String name = previous().text();
-                if (match(TokenType.LPAREN)) {
-                    List<ScriptExpression> args = new ArrayList<>();
-                    if (!check(TokenType.RPAREN)) {
-                        do {
-                            args.add(parseExpression());
-                        } while (match(TokenType.COMMA));
-                    }
-
-                    expect(TokenType.RPAREN);
-                    return new CallExpr(name, args);
-                }
-
-                List<String> path = new ArrayList<>();
-                path.add(name);
-                while (match(TokenType.DOT)) {
-                    path.add(expect(TokenType.IDENT).text());
-                }
-
-                if (path.size() == 1) {
-                    return new VariableExpr(name);
-                }
-
-                return new PropertyExpr(List.copyOf(path));
+                return new VariableExpr(previous().text());
             }
 
             if (match(TokenType.LPAREN)) {
@@ -418,6 +461,17 @@ public class TrainScriptParser {
             }
 
             throw new IllegalArgumentException("Unexpected token: " + current.text());
+        }
+
+        Token currentToken() {
+            return current;
+        }
+
+        boolean peek(TokenType type) {
+            int index = tokenizer.index;
+            Token token = tokenizer.next();
+            tokenizer.index = index;
+            return token.type() == type;
         }
 
         Token expect(TokenType type) {
@@ -476,16 +530,18 @@ public class TrainScriptParser {
         }
     }
 
-    private static class PropertyExpr implements ScriptExpression {
-        private final List<String> path;
+    private static class MemberExpr implements ScriptExpression {
+        private final ScriptExpression target;
+        private final String name;
 
-        private PropertyExpr(List<String> path) {
-            this.path = path;
+        private MemberExpr(ScriptExpression target, String name) {
+            this.target = target;
+            this.name = name;
         }
 
         @Override
         public ScriptValue evaluate(ScriptExecution exec) {
-            return exec.getPropertyValue(path);
+            return exec.getMemberValue(target.evaluate(exec), name);
         }
     }
 
@@ -542,22 +598,23 @@ public class TrainScriptParser {
     }
 
     private static class CallExpr implements ScriptExpression {
-        private final String name;
+        private final ScriptExpression target;
         private final List<ScriptExpression> arguments;
 
-        private CallExpr(String name, List<ScriptExpression> arguments) {
-            this.name = name;
+        private CallExpr(ScriptExpression target, List<ScriptExpression> arguments) {
+            this.target = target;
             this.arguments = arguments;
         }
 
         @Override
         public ScriptValue evaluate(ScriptExecution exec) {
+            ScriptValue resolvedTarget = target.evaluate(exec);
             List<ScriptValue> resolved = new ArrayList<>();
             for (ScriptExpression argument : arguments) {
                 resolved.add(argument.evaluate(exec));
             }
-            
-            return exec.callFunction(name, resolved);
+
+            return exec.callValue(resolvedTarget, resolved);
         }
     }
 

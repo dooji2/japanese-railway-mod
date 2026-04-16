@@ -22,6 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
+import java.util.Set;
 
 public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
     private static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/misc/white.png");
@@ -58,7 +59,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY, trainDefinition.bogieWidth(), trainDefinition.bogieHeight(), trainDefinition.bogieLength(),
                     model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),
-                    scriptResult.emissiveColors());
+                    scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
         }
 
         poseStack.popPose();
@@ -73,7 +74,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay, double width, double height, double length,
             boolean backfaceCulling, Map<String, ObjTransform> transforms, Map<String, Float> emissive,
-            Map<String, Integer> tints) {
+            Map<String, Integer> tints, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials) {
         poseStack.pushPose();
         ObjModel.Bounds bounds = model.bounds();
 
@@ -91,7 +92,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
         poseStack.translate(0.0, -bounds.minY(), 0.0);
         poseStack.scale(scaleX, scaleY, scaleZ);
-        model.render(poseStack, buffer, packedLight, packedOverlay, backfaceCulling, null, tints, null, null, transforms, emissive);
+        model.render(poseStack, buffer, packedLight, packedOverlay, backfaceCulling, null, tints, null, null, null, null, transforms, emissive, materialTextures, screenMaterials);
         poseStack.popPose();
     }
 }
