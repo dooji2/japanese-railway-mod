@@ -32,6 +32,7 @@ import com.dooji.jrm.util.JRMResourceUtil;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -648,7 +649,17 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             int count = GsonHelper.getAsInt(part, "count", 0);
             String suffixMode = GsonHelper.getAsString(part, "suffixMode", "number");
             boolean includeBase = GsonHelper.getAsBoolean(part, "includeBase", true);
-            TrainDoorSide side = TrainDoorSide.fromString(GsonHelper.getAsString(part, "side", "auto"));
+            if (!part.has("side")) {
+                throw new JsonParseException("Door part \"" + pattern + "\" is missing required field \"side\"");
+            }
+
+            TrainDoorSide side;
+            try {
+                side = TrainDoorSide.fromString(GsonHelper.getAsString(part, "side"));
+            } catch (IllegalArgumentException exception) {
+                throw new JsonParseException("Door part \"" + pattern + "\" has invalid side", exception);
+            }
+            
             TrainDoorAxis axis = TrainDoorAxis.fromString(GsonHelper.getAsString(part, "axis", "x"));
             double distance = part.has("slideDistance") ? GsonHelper.getAsDouble(part, "slideDistance") : slideDistance;
             int pairSize = GsonHelper.getAsInt(part, "pairSize", 1);

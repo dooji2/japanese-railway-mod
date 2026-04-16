@@ -1271,7 +1271,7 @@ public final class ScenarioTrainAiController {
 
     private static TrainDoorSide resolvePlatformDoorSide(ServerLevel level, TrainEntity train, PlatformMarker platformMarker) {
         if (level == null || train == null || platformMarker == null) {
-            return TrainDoorSide.AUTO;
+            return TrainDoorSide.NONE;
         }
 
         boolean hasLeftStopArea = !platformMarker.leftStopAreaSections().isEmpty();
@@ -1281,25 +1281,25 @@ public final class ScenarioTrainAiController {
         }
 
         if (!hasLeftStopArea && !hasRightStopArea) {
-            return TrainDoorSide.AUTO;
+            return TrainDoorSide.NONE;
         }
 
         StopAreaSide stopAreaSide = hasLeftStopArea ? StopAreaSide.LEFT : StopAreaSide.RIGHT;
         Vec3 stopAreaCenter = stopAreaCenter(platformMarker, stopAreaSide);
         Vec3 trainDirection = train.getRailDirection();
         if (stopAreaCenter == null || trainDirection.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.AUTO;
+            return TrainDoorSide.NONE;
         }
 
         Vec3 horizontalDirection = new Vec3(trainDirection.x, 0.0, trainDirection.z);
         if (horizontalDirection.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.AUTO;
+            return TrainDoorSide.NONE;
         }
 
         Vec3 left = new Vec3(-horizontalDirection.z, 0.0, horizontalDirection.x).normalize();
         Vec3 toPlatform = new Vec3(stopAreaCenter.x - train.getX(), 0.0, stopAreaCenter.z - train.getZ());
         if (toPlatform.lengthSqr() < 1.0e-9) {
-            return TrainDoorSide.AUTO;
+            return TrainDoorSide.NONE;
         }
 
         return left.dot(toPlatform.normalize()) >= 0.0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
@@ -1379,7 +1379,7 @@ public final class ScenarioTrainAiController {
         long dwellTicksRemaining = dwellTicksRemaining(activeRoute, gameTime);
         RouteProgressSnapshot routeProgress = routeProgress(level, consistId);
         boolean dwelling = routeProgress != null && routeProgress.dwelling();
-        String platformDoorSide = "auto";
+        String platformDoorSide = "none";
         if (routeProgress != null && routeProgress.platformMarkerId() > 0) {
             PlatformMarker platformMarker = markerById(level, routeProgress.platformMarkerId());
             Entity leadEntity = level.getEntity(activeRoute.leadTrainId);

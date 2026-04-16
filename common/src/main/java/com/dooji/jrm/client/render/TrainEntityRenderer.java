@@ -233,7 +233,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                     case LEFT -> left;
                     case RIGHT -> right;
                     case BOTH -> Math.max(left, right);
-                    case AUTO -> center < 0.0 ? left : right;
+                    case NONE -> 0.0f;
                 };
 
                 if (progress <= 0.0f) {
@@ -243,8 +243,6 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 double signed = progress * distance;
                 double dir = 1.0;
                 if (part.side() == TrainDoorSide.LEFT) {
-                    dir = -1.0;
-                } else if (part.side() == TrainDoorSide.AUTO && center < 0.0) {
                     dir = -1.0;
                 } else if (part.side() == TrainDoorSide.BOTH) {
                     dir = center < 0.0 ? -1.0 : 1.0;

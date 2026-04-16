@@ -94,7 +94,7 @@ final class ScriptTrainData {
         stringVars.put("model_id", "");
         stringVars.put("current_route_name", "");
         stringVars.put("next_signal_aspect", "none");
-        stringVars.put("target_platform_side", "auto");
+        stringVars.put("target_platform_side", "none");
         stringVars.put("target_station_name", "");
         stringVars.put("target_platform", "");
         stringVars.put("previous_station_name", "");
@@ -192,7 +192,7 @@ final class ScriptTrainData {
                 for (int materialIndex = 0; materialIndex < materials.size(); materialIndex += pairSize) {
                     int pairEnd = Math.min(materialIndex + pairSize, materials.size());
                     TrainDoorSide side = part.side();
-                    if (side == TrainDoorSide.AUTO || side == TrainDoorSide.BOTH) {
+                    if (side == TrainDoorSide.BOTH) {
                         double center = 0.0;
                         int counted = 0;
                         for (int pairIndex = materialIndex; pairIndex < pairEnd; pairIndex++) {
@@ -262,7 +262,7 @@ final class ScriptTrainData {
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
             vars.put("remaining_distance", train.getScenarioRemainingDistance());
             vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
-            stringVars.put("target_platform_side", driverRuntime.platformDoorSide() == null || driverRuntime.platformDoorSide().isBlank() ? "auto" : driverRuntime.platformDoorSide());
+            stringVars.put("target_platform_side", normalizePlatformSide(driverRuntime.platformDoorSide()));
         }
 
         List<UUID> routeIds = ScenarioTrainRouteRegistry.get(train.level()).route(consistId);
@@ -421,7 +421,7 @@ final class ScriptTrainData {
             case "model_id" -> stringVars.getOrDefault("model_id", "");
             case "current_route_name" -> stringVars.getOrDefault("current_route_name", "");
             case "next_signal_aspect" -> stringVars.getOrDefault("next_signal_aspect", "none");
-            case "target_platform_side" -> stringVars.getOrDefault("target_platform_side", "auto");
+            case "target_platform_side" -> stringVars.getOrDefault("target_platform_side", "none");
             case "target_station_name" -> stringVars.getOrDefault("target_station_name", "");
             case "target_platform" -> stringVars.getOrDefault("target_platform", "");
             case "previous_station_name" -> stringVars.getOrDefault("previous_station_name", "");
@@ -536,6 +536,15 @@ final class ScriptTrainData {
 
     private static double scriptBool(boolean value) {
         return value ? 1.0 : 0.0;
+    }
+
+    private static String normalizePlatformSide(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "none";
+        }
+
+        String normalized = raw.trim().toLowerCase();
+        return "auto".equals(normalized) ? "none" : normalized;
     }
 
     static TrainBogieEntity bogieEntity(TrainEntity train, int bogieEntityId) {

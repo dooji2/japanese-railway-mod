@@ -4,19 +4,19 @@ public enum TrainDoorSide {
     LEFT,
     RIGHT,
     BOTH,
-    AUTO;
+    NONE;
 
     public static TrainDoorSide fromString(String raw) {
-        if (raw == null) {
-            return AUTO;
+        if (raw == null || raw.trim().isEmpty()) {
+            throw new IllegalArgumentException("Door side is required");
         }
 
-        return switch (raw.toLowerCase()) {
+        return switch (raw.trim().toLowerCase()) {
             case "left" -> LEFT;
             case "right" -> RIGHT;
             case "both" -> BOTH;
-            case "auto" -> AUTO;
-            default -> AUTO;
+            case "none", "auto" -> NONE;
+            default -> throw new IllegalArgumentException("Unknown door side: " + raw);
         };
     }
 }

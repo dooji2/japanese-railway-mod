@@ -23,6 +23,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
     private static final String defaultServiceName = "";
     private static final int defaultServiceBackgroundColor = 0x732436;
     private static final int defaultServiceTextColor = 0xF3D6DF;
+    private static final String defaultPlatformDoorSide = "none";
 
     private final Map<UUID, DriverState> statesByConsist = new HashMap<>();
 
@@ -140,7 +141,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putInt("GlobalTargetIndex", driverState.runtime().globalTargetIndex());
                 runtimeTag.putLong("DwellTicksRemaining", driverState.runtime().dwellTicksRemaining());
                 runtimeTag.putBoolean("Dwelling", driverState.runtime().dwelling());
-                runtimeTag.putString("PlatformDoorSide", driverState.runtime().platformDoorSide());
+                runtimeTag.putString("PlatformDoorSide", normalizePlatformDoorSide(driverState.runtime().platformDoorSide()));
                 runtimeTag.putDouble("RemainingDistance", driverState.runtime().remainingDistance());
                 runtimeTag.putInt("OccupiedPassengerSeatCount", driverState.runtime().occupiedPassengerSeatCount());
                 stateTag.put("Runtime", runtimeTag);
@@ -198,7 +199,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 Math.max(0, runtimeTag.getInt("GlobalTargetIndex")),
                 Math.max(0L, runtimeTag.getLong("DwellTicksRemaining")),
                 runtimeTag.getBoolean("Dwelling"),
-                runtimeTag.getString("PlatformDoorSide"),
+                normalizePlatformDoorSide(runtimeTag.getString("PlatformDoorSide")),
                 runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY,
                 Math.max(0, runtimeTag.getInt("OccupiedPassengerSeatCount"))
         );
@@ -220,9 +221,33 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         public DriverState normalized() {
             String normalizedServiceType = serviceType == null || serviceType.trim().isEmpty() ? defaultServiceType : serviceType.trim();
             String normalizedServiceName = serviceName == null ? "" : serviceName.trim();
-            return new DriverState(enabled, loopRoute, enabled ? runtime : null, normalizedServiceType, normalizedServiceName, serviceBackgroundColor & 0xFFFFFF, serviceTextColor & 0xFFFFFF);
+            DriverRuntime normalizedRuntime = null;
+            if (enabled && runtime != null) {
+                normalizedRuntime = new DriverRuntime(
+                        runtime.leadTrainId(),
+                        runtime.useRearAnchor(),
+                        runtime.searchCenter(),
+                        runtime.globalTargetIndex(),
+                        runtime.dwellTicksRemaining(),
+                        runtime.dwelling(),
+                        normalizePlatformDoorSide(runtime.platformDoorSide()),
+                        runtime.remainingDistance(),
+                        runtime.occupiedPassengerSeatCount()
+                );
+            }
+
+            return new DriverState(enabled, loopRoute, normalizedRuntime, normalizedServiceType, normalizedServiceName, serviceBackgroundColor & 0xFFFFFF, serviceTextColor & 0xFFFFFF);
         }
     }
 
     public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining, boolean dwelling, String platformDoorSide, double remainingDistance, int occupiedPassengerSeatCount) {}
+
+    private static String normalizePlatformDoorSide(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return defaultPlatformDoorSide;
+        }
+
+        String normalized = raw.trim().toLowerCase();
+        return "auto".equals(normalized) ? defaultPlatformDoorSide : normalized;
+    }
 }
