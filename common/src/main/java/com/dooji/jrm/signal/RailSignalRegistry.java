@@ -11,6 +11,7 @@ import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry.SegmentKey;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainInterlocking;
 import com.dooji.jrm.speed.SpeedLimitMarker;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import net.minecraft.core.BlockPos;
@@ -181,6 +182,8 @@ public class RailSignalRegistry extends SavedData {
             pathCacheBySignPos.put(signPos, new SignalPathCache(firstPath, secondPath));
         }
 
+        boolean firstPathReserved = ScenarioTrainInterlocking.hasReservedPath(level, segmentKeys(firstPath.ranges()));
+
         if (firstPath.marker() == null) {
             if (firstPath.blocked()) {
                 return SignalAspect.RED;
@@ -193,8 +196,18 @@ public class RailSignalRegistry extends SavedData {
             return SignalAspect.RED;
         }
 
-        if (secondPath.blocked() || secondPath.marker() != null && isOccupied(level, secondPath.ranges())) {
+        if (secondPath.blocked()) {
             return SignalAspect.YELLOW;
+        }
+
+        if (secondPath.marker() != null) {
+            if (isOccupied(level, secondPath.ranges())) {
+                return SignalAspect.YELLOW;
+            }
+
+            if (firstPathReserved && !ScenarioTrainInterlocking.hasReservedPath(level, segmentKeys(secondPath.ranges()))) {
+                return SignalAspect.YELLOW;
+            }
         }
 
         return SignalAspect.GREEN;
@@ -493,6 +506,23 @@ public class RailSignalRegistry extends SavedData {
         }
 
         return false;
+    }
+
+    private static List<Long> segmentKeys(List<SegmentRange> ranges) {
+        if (ranges.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> segmentKeys = new ArrayList<>(ranges.size());
+        Set<Long> seen = new HashSet<>();
+        for (SegmentRange range : ranges) {
+            long segmentKey = RailSegmentIndex.pairKey(range.segmentKey().startPos(), range.segmentKey().endPos());
+            if (seen.add(segmentKey)) {
+                segmentKeys.add(segmentKey);
+            }
+        }
+
+        return List.copyOf(segmentKeys);
     }
 
     private static AABB buildBounds(Level level, List<SegmentRange> ranges) {

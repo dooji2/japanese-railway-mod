@@ -7,6 +7,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
 import net.minecraft.core.BlockPos;
@@ -23,6 +24,11 @@ public class TrainAtsSystem {
 
         train.setCurrentSpeedLimit(Math.max(0, limit));
         train.data().set(TrainEntityDataKeys.dataSpeedLimit, train.getCurrentSpeedLimitValue());
+        if (ScenarioTrainDriverController.isDriverEnabled(train)) {
+            resetAtsState(train);
+            return;
+        }
+
         TrainAtsType atsType = train.getDefinition().atsType();
         switch (atsType) {
             case ATS_S -> updateAtsS(train, front);

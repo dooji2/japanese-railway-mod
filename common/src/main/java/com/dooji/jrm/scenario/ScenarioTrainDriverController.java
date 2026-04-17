@@ -3,7 +3,6 @@ package com.dooji.jrm.scenario;
 import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
-import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
@@ -68,13 +67,11 @@ public final class ScenarioTrainDriverController {
         }
 
         boolean resumed = ScenarioTrainAiController.resume(serverLevel, consistId);
-        if (!resumed) {
-            driverRegistry.clearRuntime(consistId);
-            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
-            ScriptSync.broadcastTrain(serverLevel);
+        if (!resumed && driverRegistry.state(consistId).running()) {
+            ScenarioTrainAiController.dispatchWaiting(serverLevel);
         }
 
-        return resumed;
+        return resumed || ScenarioTrainAiController.isRunning(serverLevel, consistId);
     }
 
     public static boolean startNow(Level level, UUID consistId) {
@@ -92,7 +89,12 @@ public final class ScenarioTrainDriverController {
             return false;
         }
 
-        return ScenarioTrainAiController.start(serverLevel, searchCenter, consistId);
+        boolean started = ScenarioTrainAiController.start(serverLevel, searchCenter, consistId);
+        if (!started && ScenarioTrainDriverRegistry.get(serverLevel).state(consistId).running()) {
+            ScenarioTrainAiController.dispatchWaiting(serverLevel);
+        }
+
+        return started || ScenarioTrainAiController.isRunning(serverLevel, consistId);
     }
 
     public static void stop(Level level, UUID consistId) {
@@ -148,18 +150,22 @@ public final class ScenarioTrainDriverController {
         }
 
         if (!ScenarioTrainAiController.isRunning(level, consistId) && !ScenarioTrainAiController.resume(serverLevel, consistId)) {
-            driverRegistry.clearRuntime(consistId);
-            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
-            ScriptSync.broadcastTrain(serverLevel);
+            ScenarioTrainAiController.dispatchWaiting(serverLevel);
+            if (!ScenarioTrainAiController.isRunning(level, consistId)) {
+                return;
+            }
+        }
+
+        if (!ScenarioTrainAiController.isRunning(level, consistId)) {
             return;
         }
 
         ScenarioTrainAiController.tick(train);
         if (!ScenarioTrainAiController.isRunning(level, consistId)) {
-            driverRegistry.clearRuntime(consistId);
-            ScenarioTrainAiController.clearScriptState(serverLevel, consistId);
-            ScriptSync.broadcastTrain(serverLevel);
-            return;
+            ScenarioTrainAiController.dispatchWaiting(serverLevel);
+            if (!ScenarioTrainAiController.isRunning(level, consistId)) {
+                return;
+            }
         }
 
         TrainConsist consist = TrainConsistManager.getConsist(train);

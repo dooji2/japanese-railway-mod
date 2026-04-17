@@ -1,0 +1,360 @@
+package com.dooji.jrm.scenario;
+
+import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.ScriptSync;
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
+import com.dooji.jrm.train.TrainConsist;
+import com.dooji.jrm.train.TrainConsistManager;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+final class ScenarioTrainAiRuntime {
+    static final double trainSearchRadius = 256.0;
+    static final long controlStepTicks = 10L;
+    static final long platformDoorDelayTicks = 20L;
+    static final double platformStopMargin = 1.0;
+    static final double stopSnapDistance = 0.35;
+    static final double stationArrivalSpeedMs = 0.18;
+    static final double unlimitedCruiseSpeedKmh = 30.0;
+    static final double cautionSignalSpeedKmh = 25.0;
+    static final double signalControlMarginM = 2.0;
+    static final double routeCommitProgressM = 2.0;
+
+    private static final Map<ResourceKey<Level>, Map<UUID, ActiveRoute>> activeRoutesByDimension = new HashMap<>();
+
+    private ScenarioTrainAiRuntime() {
+    }
+
+    static Map<UUID, ActiveRoute> routes(Level level) {
+        return activeRoutesByDimension.computeIfAbsent(level.dimension(), key -> new HashMap<>());
+    }
+
+    static List<PlatformMarker> enabledRouteMarkers(ServerLevel level, UUID consistId) {
+        List<ScenarioAssignedRouteStops.AssignedStop> assignedStops = ScenarioAssignedRouteStops.resolve(level, consistId);
+        List<PlatformMarker> routeMarkers = new ArrayList<>();
+        for (ScenarioAssignedRouteStops.AssignedStop assignedStop : assignedStops) {
+            routeMarkers.add(assignedStop.platformMarker());
+        }
+
+        return routeMarkers;
+    }
+
+    static TrainBogieEntity bogieEntity(Level level, int bogieEntityId) {
+        if (level == null || bogieEntityId == -1) {
+            return null;
+        }
+
+        Entity entity = level.getEntity(bogieEntityId);
+        if (entity instanceof TrainBogieEntity bogie) {
+            return bogie;
+        }
+
+        return null;
+    }
+
+    static RailAnchor bogieAnchor(Level level, int bogieEntityId) {
+        TrainBogieEntity bogie = bogieEntity(level, bogieEntityId);
+        return bogie != null ? bogie.getAnchor() : null;
+    }
+
+    static Vec3 anchorPosition(RailAnchor anchor) {
+        RailTrace railTrace = RailTrace.build(anchor.railSegment(), RailTrace.sampleCount(anchor.railSegment()));
+        return RailGeometry.sampleAtProgress(anchor.railSegment(), railTrace.progressAtDistance(anchor.distanceAlong()));
+    }
+
+    static void applyImmediateNotch(TrainEntity train, int targetNotch) {
+        int clampedTarget = Math.max(train.getEmergencyBrakeNotch(), Math.min(train.getMaxNotchForSounds(), targetNotch));
+        int delta = clampedTarget - train.getThrottleNotch();
+        if (delta != 0) {
+            train.addThrottleNotch(delta);
+        }
+    }
+
+    static PlatformMarker markerById(ServerLevel level, int markerId) {
+        for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
+            if (platformMarker.markerId() == markerId) {
+                return platformMarker;
+            }
+        }
+
+        return null;
+    }
+
+    static PlatformMarker currentDwellMarker(ServerLevel level, ActiveRoute activeRoute) {
+        if (activeRoute == null || activeRoute.dwellUntilTick <= 0L || activeRoute.nextStopIndex <= 0 || activeRoute.nextStopIndex > activeRoute.stops.size()) {
+            return null;
+        }
+
+        return markerById(level, activeRoute.stops.get(activeRoute.nextStopIndex - 1).markerId);
+    }
+
+    static long dwellTicks(PlatformMarker platformMarker) {
+        int dwellSeconds = platformMarker != null ? platformMarker.dwellSeconds() : ScenarioPlatformMarkerRegistry.defaultDwellSeconds();
+        return Math.max(0, dwellSeconds) * 20L;
+    }
+
+    static ScenarioTrainAiController.RouteProgressSnapshot routeProgress(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return null;
+        }
+
+        ActiveRoute activeRoute = routes(level).get(consistId);
+        if (activeRoute == null) {
+            return null;
+        }
+
+        long gameTime = level.getGameTime();
+        if (activeRoute.dwellUntilTick > 0L) {
+            PlatformMarker platformMarker = currentDwellMarker(level, activeRoute);
+            int platformMarkerId = platformMarker != null ? platformMarker.markerId() : -1;
+            return new ScenarioTrainAiController.RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, platformMarkerId, 0.0, true, dwellTicksRemaining(activeRoute, gameTime));
+        }
+
+        if (activeRoute.nextStopIndex < 0 || activeRoute.nextStopIndex >= activeRoute.stops.size()) {
+            return new ScenarioTrainAiController.RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, -1, Double.POSITIVE_INFINITY, false, 0L);
+        }
+
+        StopPlan stopPlan = activeRoute.stops.get(activeRoute.nextStopIndex);
+        double remainingDistance = stopPlan.progress - activeRoute.lastProgress;
+        return new ScenarioTrainAiController.RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, stopPlan.markerId, remainingDistance, false, 0L);
+    }
+
+    static void savePendingRuntime(ServerLevel level, UUID consistId, Boolean preferredRearAnchor, Vec3 searchCenter, int globalTargetIndex, UUID leadTrainId) {
+        if (level == null || consistId == null || searchCenter == null || leadTrainId == null) {
+            return;
+        }
+
+        ScenarioTrainDriverRegistry.DriverRuntime previousRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
+        ScenarioTrainDriverRegistry.DriverRuntime nextRuntime = new ScenarioTrainDriverRegistry.DriverRuntime(
+                leadTrainId,
+                preferredRearAnchor != null && preferredRearAnchor,
+                searchCenter,
+                Math.max(0, globalTargetIndex),
+                0L,
+                false,
+                "none",
+                Double.POSITIVE_INFINITY,
+                occupiedPassengerSeatCount(level, leadTrainId)
+        );
+
+        ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, nextRuntime);
+        applyScriptState(level, consistId, Double.POSITIVE_INFINITY, 0L);
+        if (scriptRuntimeChanged(previousRuntime, nextRuntime)) {
+            ScriptSync.broadcastTrain(level);
+        }
+    }
+
+    static void saveRuntime(ServerLevel level, UUID consistId, ActiveRoute activeRoute, long gameTime) {
+        if (level == null || consistId == null || activeRoute == null) {
+            return;
+        }
+
+        ScenarioTrainDriverRegistry.DriverRuntime previousRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
+        long dwellTicksRemaining = dwellTicksRemaining(activeRoute, gameTime);
+        ScenarioTrainAiController.RouteProgressSnapshot routeProgress = routeProgress(level, consistId);
+        boolean dwelling = routeProgress != null && routeProgress.dwelling();
+        String platformDoorSide = "none";
+        if (routeProgress != null && routeProgress.platformMarkerId() > 0) {
+            PlatformMarker platformMarker = markerById(level, routeProgress.platformMarkerId());
+            Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
+            if (leadEntity instanceof TrainEntity leadTrain) {
+                platformDoorSide = ScenarioTrainAiDriving.resolvePlatformDoorSide(level, leadTrain, platformMarker).name().toLowerCase();
+            }
+        }
+
+        double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
+        int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
+        applyScriptState(level, consistId, remainingDistance, dwellTicksRemaining);
+
+        ScenarioTrainDriverRegistry.DriverRuntime nextRuntime = new ScenarioTrainDriverRegistry.DriverRuntime(
+                activeRoute.leadTrainId,
+                activeRoute.useRearAnchor,
+                activeRoute.searchCenter,
+                activeRoute.globalTargetIndex,
+                dwellTicksRemaining,
+                dwelling,
+                platformDoorSide,
+                remainingDistance,
+                occupiedPassengerSeatCount
+        );
+
+        ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, nextRuntime);
+        if (scriptRuntimeChanged(previousRuntime, nextRuntime)) {
+            ScriptSync.broadcastTrain(level);
+        }
+    }
+
+    static void clearScriptState(ServerLevel level, UUID consistId) {
+        applyScriptState(level, consistId, Double.POSITIVE_INFINITY, 0L);
+    }
+
+    static void applyScriptState(ServerLevel level, UUID consistId, double remainingDistance, long dwellTicksRemaining) {
+        for (TrainEntity train : trainsInConsist(level, consistId)) {
+            train.setScenarioRemainingDistance(remainingDistance);
+            train.setScenarioDwellTicksRemaining((int) Math.max(0L, Math.min(Integer.MAX_VALUE, dwellTicksRemaining)));
+        }
+    }
+
+    static List<TrainEntity> trainsInConsist(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return List.of();
+        }
+
+        TrainEntity leadTrain = TrainConsistManager.getLead(level, consistId);
+        if (leadTrain != null) {
+            TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
+            if (consist != null) {
+                List<TrainEntity> trains = new ArrayList<>(consist.cars().size());
+                for (TrainConsist.CarState car : consist.cars()) {
+                    trains.add(car.train());
+                }
+
+                return List.copyOf(trains);
+            }
+
+            return List.of(leadTrain);
+        }
+
+        List<TrainEntity> trains = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof TrainEntity train && consistId.equals(TrainConsistManager.getConsistId(train))) {
+                trains.add(train);
+            }
+        }
+
+        return List.copyOf(trains);
+    }
+
+    static boolean scriptRuntimeChanged(ScenarioTrainDriverRegistry.DriverRuntime previousRuntime, ScenarioTrainDriverRegistry.DriverRuntime nextRuntime) {
+        if (previousRuntime == null || nextRuntime == null) {
+            return previousRuntime != nextRuntime;
+        }
+
+        return previousRuntime.globalTargetIndex() != nextRuntime.globalTargetIndex()
+                || previousRuntime.dwelling() != nextRuntime.dwelling()
+                || previousRuntime.occupiedPassengerSeatCount() != nextRuntime.occupiedPassengerSeatCount()
+                || !previousRuntime.platformDoorSide().equals(nextRuntime.platformDoorSide());
+    }
+
+    static int occupiedPassengerSeatCount(ServerLevel level, UUID leadTrainId) {
+        if (level == null || leadTrainId == null) {
+            return 0;
+        }
+
+        Entity leadEntity = level.getEntity(leadTrainId);
+        if (!(leadEntity instanceof TrainEntity leadTrain)) {
+            return 0;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
+        if (consist == null) {
+            return occupiedPassengerSeatCount(leadTrain);
+        }
+
+        int occupiedPassengerSeatCount = 0;
+        for (TrainConsist.CarState car : consist.cars()) {
+            occupiedPassengerSeatCount += occupiedPassengerSeatCount(car.train());
+        }
+
+        return occupiedPassengerSeatCount;
+    }
+
+    static int occupiedPassengerSeatCount(TrainEntity train) {
+        if (train == null || train.level() == null) {
+            return 0;
+        }
+
+        double searchRange = Math.max(8.0, train.getDefinition().bodyLength() * 0.75);
+        AABB aabb = train.getBoundingBox().inflate(searchRange);
+        int occupiedPassengerSeatCount = 0;
+        for (TrainSeatEntity seatEntity : train.level().getEntitiesOfClass(TrainSeatEntity.class, aabb)) {
+            TrainEntity owner = seatEntity.getTrain();
+            if (owner == null || !owner.getUUID().equals(train.getUUID())) {
+                continue;
+            }
+
+            if (seatEntity.getSeatType().isDriver()) {
+                continue;
+            }
+
+            if (!seatEntity.getPassengers().isEmpty()) {
+                occupiedPassengerSeatCount++;
+            }
+        }
+
+        return occupiedPassengerSeatCount;
+    }
+
+    static long dwellTicksRemaining(ActiveRoute activeRoute, long gameTime) {
+        if (activeRoute == null) {
+            return 0L;
+        }
+
+        if (activeRoute.departAfterCloseTick > gameTime) {
+            return activeRoute.departAfterCloseTick - gameTime;
+        }
+
+        if (activeRoute.doorsCloseTick > gameTime) {
+            return activeRoute.doorsCloseTick - gameTime;
+        }
+
+        if (activeRoute.doorsOpenTick > gameTime) {
+            return activeRoute.doorsOpenTick - gameTime;
+        }
+
+        return 0L;
+    }
+
+    static double consistLength(TrainEntity train) {
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist != null) {
+            return Math.max(train.getDefinition().bodyLength(), consist.totalLengthMeters());
+        }
+
+        return train.getDefinition().bodyLength();
+    }
+
+    static double leadEndOffset(TrainEntity leadTrain, boolean useRearAnchor) {
+        double halfBodyLength = leadTrain.getDefinition().bodyLength() * 0.5;
+        double bogieOffsetFromCenter = useRearAnchor ? Math.abs(leadTrain.getDefinition().resolvedRearOffset()) : Math.abs(leadTrain.getDefinition().resolvedFrontOffset());
+        return Math.max(0.0, halfBodyLength - bogieOffsetFromCenter);
+    }
+
+    static TrainEntity resolvePantographTrain(TrainEntity train) {
+        if (train == null) {
+            return null;
+        }
+
+        if (train.getDefinition().hasPantograph()) {
+            return train;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null) {
+            return null;
+        }
+
+        for (TrainConsist.CarState car : consist.cars()) {
+            if (car.trainDefinition().hasPantograph()) {
+                return car.train();
+            }
+        }
+
+        return null;
+    }
+}
