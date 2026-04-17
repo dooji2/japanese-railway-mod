@@ -14,8 +14,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
@@ -119,7 +119,7 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         TextureAtlasSprite sprite = getSprite(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "block/unlimited"));
         double size = Math.min(face.sizeX(), face.sizeY()) * 0.4;
         Matrix4f matrix = poseStack.last().pose();
-        VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutout(TextureAtlas.LOCATION_BLOCKS));
+        VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS));
         buffer.addVertex(matrix, (float) -size, (float) -size, 0).setColor(255, 255, 255, 255)
                 .setUv(sprite.getU0(), sprite.getV1()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
         buffer.addVertex(matrix, (float) size, (float) -size, 0).setColor(255, 255, 255, 255)
@@ -131,6 +131,6 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
     }
 
     private static TextureAtlasSprite getSprite(ResourceLocation location) {
-        return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(location);
+        return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(location);
     }
 }

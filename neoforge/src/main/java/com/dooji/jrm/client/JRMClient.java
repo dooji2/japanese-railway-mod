@@ -20,12 +20,10 @@ import com.dooji.jrm.client.render.TrainSeatEntityRenderer;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
-import com.dooji.jrm.registry.JRMBlocks;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.registry.JRMMenus;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -68,8 +66,6 @@ public class JRMClient {
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
         });
-
-        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(JRMBlocks.railNode, RenderType.cutout()));
     }
 
     @SubscribeEvent
