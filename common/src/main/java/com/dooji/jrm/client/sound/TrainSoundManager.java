@@ -24,7 +24,7 @@ public class TrainSoundManager {
                 continue;
             }
 
-            TrainSoundController controller = controllersByTrainId.computeIfAbsent(train.getId(), entityId -> new TrainSoundController(train, profile));
+            TrainSoundController controller = controllerFor(train, profile);
             controller.tick(client);
         }
 
@@ -52,8 +52,23 @@ public class TrainSoundManager {
             return;
         }
 
-        TrainSoundController controller = controllersByTrainId.computeIfAbsent(train.getId(), entityId -> new TrainSoundController(train, profile));
+        TrainSoundController controller = controllerFor(train, profile);
         controller.playHorn(Minecraft.getInstance());
+    }
+
+    private static TrainSoundController controllerFor(TrainEntity train, TrainSoundProfile profile) {
+        TrainSoundController existing = controllersByTrainId.get(train.getId());
+        if (existing != null && existing.usesProfile(profile)) {
+            return existing;
+        }
+
+        if (existing != null) {
+            existing.stop();
+        }
+
+        TrainSoundController controller = new TrainSoundController(train, profile);
+        controllersByTrainId.put(train.getId(), controller);
+        return controller;
     }
 
     public static void stopAll() {

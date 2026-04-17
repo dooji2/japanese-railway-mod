@@ -33,6 +33,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
 
     private final List<PlatformMarker> markers = new ArrayList<>();
     private int nextMarkerId = 1;
+    private long revision = 0L;
 
     public static ScenarioPlatformMarkerRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -79,19 +80,21 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         for (PlatformMarker marker : markers) {
             nextMarkerId = Math.max(nextMarkerId, marker.markerId() + 1);
         }
-        
+        revision++;
         setDirty();
     }
 
     public void addMarker(PlatformMarker marker) {
         PlatformMarker normalized = normalizeMarker(marker);
         markers.add(normalized);
+        revision++;
         setDirty();
     }
 
     public PlatformMarker addAndReturn(PlatformMarker marker) {
         PlatformMarker normalized = normalizeMarker(marker);
         markers.add(normalized);
+        revision++;
         setDirty();
         return normalized;
     }
@@ -104,6 +107,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             }
 
             markers.set(markerIndex, normalizeMarker(updatedMarker));
+            revision++;
             setDirty();
             return true;
         }
@@ -118,6 +122,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             }
 
             markers.remove(markerIndex);
+            revision++;
             setDirty();
             return true;
         }
@@ -142,6 +147,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         }
 
         if (!removedMarkerIds.isEmpty()) {
+            revision++;
             setDirty();
         }
 
@@ -150,6 +156,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
 
     public static int defaultDwellSeconds() {
         return defaultDwellSeconds;
+    }
+
+    public long revision() {
+        return revision;
     }
 
     @Override
@@ -178,6 +188,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         }
 
         tag.put("Markers", markerList);
+        tag.putLong("Revision", revision);
         return tag;
     }
 
@@ -206,6 +217,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
         }
 
+        registry.revision = tag.getLong("Revision");
         return registry;
     }
 

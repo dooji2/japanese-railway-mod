@@ -1,9 +1,5 @@
 package com.dooji.jrm.rail;
 
-import com.dooji.jrm.rail.RailAnchor;
-import com.dooji.jrm.rail.RailGraph;
-import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.rail.RailTrace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;

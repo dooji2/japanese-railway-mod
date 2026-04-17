@@ -42,7 +42,6 @@ public record ScenarioMapDynamicPayload(int minX, int maxX, int minY, int maxY, 
                 for (ScenarioMapDataPayload.TrainMarker train : payload.trains()) {
                     buffer.writeUUID(train.trainId());
                     buffer.writeUUID(train.consistId());
-                    buffer.writeVarInt(train.consistIndex());
                     buffer.writeDouble(train.x());
                     buffer.writeDouble(train.z());
                     buffer.writeDouble(train.dirX());
@@ -89,7 +88,6 @@ public record ScenarioMapDynamicPayload(int minX, int maxX, int minY, int maxY, 
                     trains.add(new ScenarioMapDataPayload.TrainMarker(
                             buffer.readUUID(),
                             buffer.readUUID(),
-                            buffer.readVarInt(),
                             buffer.readDouble(),
                             buffer.readDouble(),
                             buffer.readDouble(),

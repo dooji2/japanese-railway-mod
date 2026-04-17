@@ -14,7 +14,6 @@ import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
-import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import net.minecraft.core.BlockPos;
@@ -96,13 +95,10 @@ public final class ScenarioMapSync {
                 dirZ = 0.0;
             }
 
-            TrainConsist consist = TrainConsistManager.getConsist(train);
             UUID consistId = TrainConsistManager.getConsistId(train);
             if (consistId == null) {
                 consistId = train.getUUID();
             }
-
-            int consistIndex = consist != null ? consist.indexOf(train) : 0;
             boolean locomotive = false;
             for (TrainSeatDefinition seat : train.getDefinition().seats()) {
                 if (seat.isDriver()) {
@@ -111,7 +107,7 @@ public final class ScenarioMapSync {
                 }
             }
 
-            trains.add(new ScenarioMapDataPayload.TrainMarker(train.getUUID(), consistId, consistIndex, train.getX(), train.getZ(), dirX, dirZ, train.getDefinition().bodyLength(), locomotive));
+            trains.add(new ScenarioMapDataPayload.TrainMarker(train.getUUID(), consistId, train.getX(), train.getZ(), dirX, dirZ, train.getDefinition().bodyLength(), locomotive));
         }
 
         return trains;

@@ -85,7 +85,7 @@ public class TrainConsist {
             return massKg;
         }
 
-        public double weightTons() {
+        public double massTons() {
             return massKg / 1000.0;
         }
 
@@ -571,7 +571,7 @@ public class TrainConsist {
         totalLineCurrentA = 0.0;
         
         for (CarState car : cars) {
-            double force = TrainPhysics.computeTractionForce(car.trainDefinition, notch, speedMs, car.massKg, car.weightTons(), lead.getReverser(), railDir, car.tractionCurrentA);
+            double force = TrainPhysics.computeTractionForce(car.trainDefinition, notch, speedMs, car.massKg, car.massTons(), lead.getReverser(), railDir, car.tractionCurrentA);
             total += force;
             car.lineCurrentA = TrainPhysics.estimateLineCurrent(car.trainDefinition, speedMs, force);
             totalLineCurrentA += car.lineCurrentA;
@@ -585,7 +585,7 @@ public class TrainConsist {
         TrainEntity lead = lead();
         int emergencyNotch = lead != null ? lead.getEmergencyBrakeNotch() : -1;
         for (CarState car : cars) {
-            double force = TrainPhysics.computeBrakeForce(car.trainDefinition, car.brakeCylinderKpa, notch, car.massKg, car.weightTons(), emergencyNotch, car.brakeForcePerKpaN, car.brakeEfficiency, car.maxBrakeForceN);
+            double force = TrainPhysics.computeBrakeForce(car.trainDefinition, car.brakeCylinderKpa, notch, car.massKg, car.massTons(), emergencyNotch, car.brakeForcePerKpaN, car.brakeEfficiency, car.maxBrakeForceN);
             total += force;
         }
 

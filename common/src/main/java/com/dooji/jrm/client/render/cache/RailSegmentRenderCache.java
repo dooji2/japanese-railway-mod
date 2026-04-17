@@ -1,6 +1,5 @@
 package com.dooji.jrm.client.render.cache;
 
-import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.rail.RailGeometry;

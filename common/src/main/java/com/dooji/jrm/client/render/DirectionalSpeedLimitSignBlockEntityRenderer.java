@@ -3,6 +3,7 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -45,7 +46,9 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
-        model.render(poseStack, buffers, packedLight, packedOverlay, true);
+        model.render(poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                .backfaceCulling(true)
+                .build());
         renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
         renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
 

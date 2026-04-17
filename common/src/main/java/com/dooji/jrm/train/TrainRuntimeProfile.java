@@ -36,7 +36,7 @@ public class TrainRuntimeProfile {
         tag.putFloat("RailOffset", trainDefinition.railOffset());
         tag.putDouble("MaxSpeedKmh", trainDefinition.maxSpeedKmh());
         tag.putDouble("AccelerationKmhPerSec", trainDefinition.accelerationKmhPerSec());
-        tag.putDouble("Weight", trainDefinition.weight());
+        tag.putDouble("Mass", trainDefinition.mass());
         tag.putDouble("ServiceBrakeDecelKmhPerSec", trainDefinition.serviceBrakeDecelKmhPerSec());
         tag.putDouble("EmergencyBrakeDecelKmhPerSec", trainDefinition.emergencyBrakeDecelKmhPerSec());
         tag.putInt("PowerNotches", trainDefinition.powerNotches());
@@ -139,7 +139,7 @@ public class TrainRuntimeProfile {
                 readFloat(tag, "RailOffset", fallback.railOffset()),
                 readDouble(tag, "MaxSpeedKmh", fallback.maxSpeedKmh()),
                 readDouble(tag, "AccelerationKmhPerSec", fallback.accelerationKmhPerSec()),
-                readDouble(tag, "Weight", fallback.weight()),
+                readDouble(tag, "Mass", fallback.mass()),
                 readDouble(tag, "ServiceBrakeDecelKmhPerSec", fallback.serviceBrakeDecelKmhPerSec()),
                 readDouble(tag, "EmergencyBrakeDecelKmhPerSec", fallback.emergencyBrakeDecelKmhPerSec()),
                 readInt(tag, "PowerNotches", fallback.powerNotches()),

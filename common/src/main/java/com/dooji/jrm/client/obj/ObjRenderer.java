@@ -20,68 +20,33 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, false);
-    }
-
-    public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay, boolean backfaceCulling) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, null, null, null, null, null, null, null, null, null, null);
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, ObjRenderOptions.DEFAULT);
     }
 
     public static void render(
             ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Map<String, ObjTransform> transforms, Map<String, Float> emissive
+            int packedOverlay, ObjRenderOptions options
     ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, null, null, transforms, emissive, null, null);
-    }
-
-    public static void render(
-            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive
-    ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, null, null, transforms, emissive, null, null);
-    }
-
-    public static void render(
-            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive
-    ) {
-        render(model, poseStack, bufferSource, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, null, null);
-    }
-
-    public static void render(
-            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials
-    ) {
+        ObjRenderOptions resolvedOptions = options != null ? options : ObjRenderOptions.DEFAULT;
         PoseStack.Pose pose = poseStack.last();
-        boolean filterParts = includeParts != null && !includeParts.isEmpty();
-        boolean filterMaterials = includeMaterials != null && !includeMaterials.isEmpty();
+        boolean filterParts = resolvedOptions.includeParts() != null && !resolvedOptions.includeParts().isEmpty();
+        boolean filterMaterials = resolvedOptions.includeMaterials() != null && !resolvedOptions.includeMaterials().isEmpty();
 
         for (ObjModel.Mesh mesh : model.meshes()) {
-            if (filterParts && !includeParts.contains(mesh.name())) {
+            if (filterParts && !resolvedOptions.includeParts().contains(mesh.name())) {
                 continue;
             }
 
-            if (hiddenParts != null && hiddenParts.contains(mesh.name())) {
+            if (resolvedOptions.hiddenParts() != null && resolvedOptions.hiddenParts().contains(mesh.name())) {
                 continue;
             }
 
-            if (filterMaterials && !includeMaterials.contains(mesh.material())) {
+            if (filterMaterials && !resolvedOptions.includeMaterials().contains(mesh.material())) {
                 continue;
             }
 
-            Vec3 offset = offsets != null ? offsets.get(mesh.name()) : null;
-            ObjTransform transform = transforms != null ? transforms.get(mesh.name()) : null;
+            Vec3 offset = resolvedOptions.offsets() != null ? resolvedOptions.offsets().get(mesh.name()) : null;
+            ObjTransform transform = resolvedOptions.transforms() != null ? resolvedOptions.transforms().get(mesh.name()) : null;
             boolean hasOffset = offset != null && (offset.x != 0.0 || offset.y != 0.0 || offset.z != 0.0);
             boolean hasTransform = transform != null && (transform.hasOffset() || transform.hasRotation());
 
@@ -112,18 +77,19 @@ public class ObjRenderer {
                 pose = poseStack.last();
             }
 
-            boolean additive = additiveMaterials != null && additiveMaterials.contains(mesh.material());
-            ResourceLocation texture = materialTextures != null ? materialTextures.getOrDefault(mesh.material(), mesh.texture()) : mesh.texture();
-            RenderType renderType = resolveRenderType(texture, backfaceCulling, additive);
+            boolean additive = resolvedOptions.additiveMaterials() != null && resolvedOptions.additiveMaterials().contains(mesh.material());
+            ResourceLocation texture = resolvedOptions.materialTextures() != null ? resolvedOptions.materialTextures().getOrDefault(mesh.material(), mesh.texture()) : mesh.texture();
+            RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
-            int tint = tints != null && tints.containsKey(mesh.name()) ? tints.get(mesh.name()) : model.materialColor(mesh.material());
+            int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : model.materialColor(mesh.material());
             float red = ((tint >> 16) & 0xFF) / 255.0f;
             float green = ((tint >> 8) & 0xFF) / 255.0f;
             float blue = (tint & 0xFF) / 255.0f;
 
             int meshLight = packedLight;
-            if ((emissive != null && emissive.getOrDefault(mesh.name(), 0.0f) > 0.5f) || (screenMaterials != null && screenMaterials.contains(mesh.material()))) {
+            if ((resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
+                    || (resolvedOptions.screenMaterials() != null && resolvedOptions.screenMaterials().contains(mesh.material()))) {
                 meshLight = LightTexture.FULL_BRIGHT;
             }
 
@@ -168,5 +134,113 @@ public class ObjRenderer {
                 .setOverlay(packedOverlay)
                 .setLight(packedLight)
                 .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
+    }
+
+    public record ObjRenderOptions(
+            boolean backfaceCulling,
+            Map<String, Vec3> offsets,
+            Map<String, Integer> tints,
+            Set<String> includeParts,
+            Set<String> includeMaterials,
+            Set<String> additiveMaterials,
+            Set<String> hiddenParts,
+            Map<String, ObjTransform> transforms,
+            Map<String, Float> emissive,
+            Map<String, ResourceLocation> materialTextures,
+            Set<String> screenMaterials
+    ) {
+        public static final ObjRenderOptions DEFAULT = builder().build();
+
+        public static Builder builder() {
+            return new Builder();
+        }
+
+        public static final class Builder {
+            private boolean backfaceCulling;
+            private Map<String, Vec3> offsets;
+            private Map<String, Integer> tints;
+            private Set<String> includeParts;
+            private Set<String> includeMaterials;
+            private Set<String> additiveMaterials;
+            private Set<String> hiddenParts;
+            private Map<String, ObjTransform> transforms;
+            private Map<String, Float> emissive;
+            private Map<String, ResourceLocation> materialTextures;
+            private Set<String> screenMaterials;
+
+            private Builder() {
+            }
+
+            public Builder backfaceCulling(boolean backfaceCulling) {
+                this.backfaceCulling = backfaceCulling;
+                return this;
+            }
+
+            public Builder offsets(Map<String, Vec3> offsets) {
+                this.offsets = offsets;
+                return this;
+            }
+
+            public Builder tints(Map<String, Integer> tints) {
+                this.tints = tints;
+                return this;
+            }
+
+            public Builder includeParts(Set<String> includeParts) {
+                this.includeParts = includeParts;
+                return this;
+            }
+
+            public Builder includeMaterials(Set<String> includeMaterials) {
+                this.includeMaterials = includeMaterials;
+                return this;
+            }
+
+            public Builder additiveMaterials(Set<String> additiveMaterials) {
+                this.additiveMaterials = additiveMaterials;
+                return this;
+            }
+
+            public Builder hiddenParts(Set<String> hiddenParts) {
+                this.hiddenParts = hiddenParts;
+                return this;
+            }
+
+            public Builder transforms(Map<String, ObjTransform> transforms) {
+                this.transforms = transforms;
+                return this;
+            }
+
+            public Builder emissive(Map<String, Float> emissive) {
+                this.emissive = emissive;
+                return this;
+            }
+
+            public Builder materialTextures(Map<String, ResourceLocation> materialTextures) {
+                this.materialTextures = materialTextures;
+                return this;
+            }
+
+            public Builder screenMaterials(Set<String> screenMaterials) {
+                this.screenMaterials = screenMaterials;
+                return this;
+            }
+
+            public ObjRenderOptions build() {
+                return new ObjRenderOptions(
+                        backfaceCulling,
+                        offsets,
+                        tints,
+                        includeParts,
+                        includeMaterials,
+                        additiveMaterials,
+                        hiddenParts,
+                        transforms,
+                        emissive,
+                        materialTextures,
+                        screenMaterials
+                );
+            }
+        }
     }
 }

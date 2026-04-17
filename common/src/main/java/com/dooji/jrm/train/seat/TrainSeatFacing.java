@@ -1,5 +1,7 @@
 package com.dooji.jrm.train.seat;
 
+import java.util.Locale;
+
 public enum TrainSeatFacing {
     FRONT,
     BACK,
@@ -11,7 +13,7 @@ public enum TrainSeatFacing {
             return FRONT;
         }
 
-        String normalized = raw.toLowerCase();
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
         if ("back".equals(normalized)) {
             return BACK;
         }

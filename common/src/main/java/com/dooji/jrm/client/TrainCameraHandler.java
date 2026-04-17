@@ -27,15 +27,13 @@ public class TrainCameraHandler {
 
         Entity vehicle = client.player.getVehicle();
         if (!(vehicle instanceof TrainSeatEntity seat)) {
-            surge.reset();
-            headLag.reset();
-            camPitch.reset();
-            wasRiding = false;
+            reset();
             return;
         }
 
         TrainEntity train = seat.getTrain();
         if (train == null) {
+            reset();
             return;
         }
 
@@ -81,5 +79,14 @@ public class TrainCameraHandler {
         double denominator = Math.max(1.0e-6, end - start);
         double normalized = Mth.clamp((value - start) / denominator, 0.0, 1.0);
         return normalized * normalized * (3.0 - 2.0 * normalized);
+    }
+
+    private static void reset() {
+        surge.reset();
+        headLag.reset();
+        camPitch.reset();
+        filteredLongAccel = 0.0;
+        lastTrainYaw = 0.0;
+        wasRiding = false;
     }
 }

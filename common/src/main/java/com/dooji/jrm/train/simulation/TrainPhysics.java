@@ -12,10 +12,10 @@ public class TrainPhysics {
     private static final double airDensity = 1.225;
 
     public static double computeNetForce(TrainDefinition trainDefinition, double speedMs, double brakePressureKpa, int notch,
-            double massKg, double weightTons, int reverser, Vec3 railDir,
+            double massKg, double massTons, int reverser, Vec3 railDir,
             double tractionCurrentA, int emergencyNotch) {
-        double tractionForce = computeTractionForce(trainDefinition, notch, speedMs, massKg, weightTons, reverser, railDir, tractionCurrentA);
-        double brakeForce = computeBrakeForce(trainDefinition, brakePressureKpa, notch, massKg, weightTons, emergencyNotch, trainDefinition.brakeForcePerKpaN(), trainDefinition.brakeEfficiency(), trainDefinition.maxBrakeForcePerCarN());
+        double tractionForce = computeTractionForce(trainDefinition, notch, speedMs, massKg, massTons, reverser, railDir, tractionCurrentA);
+        double brakeForce = computeBrakeForce(trainDefinition, brakePressureKpa, notch, massKg, massTons, emergencyNotch, trainDefinition.brakeForcePerKpaN(), trainDefinition.brakeEfficiency(), trainDefinition.maxBrakeForcePerCarN());
 
         if (Math.abs(speedMs) > 1.0e-4) {
             brakeForce = Math.copySign(brakeForce, speedMs);
@@ -45,7 +45,7 @@ public class TrainPhysics {
     }
 
     public static double computeTractionForce(TrainDefinition trainDefinition, int notch, double speedMs, double massKg,
-            double weightTons, int reverser, Vec3 railDir, double currentA) {
+            double massTons, int reverser, Vec3 railDir, double currentA) {
         if (notch <= 0 || reverser == 0) {
             return 0.0;
         }
@@ -58,8 +58,8 @@ public class TrainPhysics {
         } else {
             double accelKmhPerSec = trainDefinition.accelForNotch(notch, speedMs * 3.6);
             if (trainDefinition.accelCurves().isEmpty()) {
-                double weightScale = TrainEntity.weightRef / Math.max(1.0, weightTons);
-                accelKmhPerSec *= weightScale;
+                double massScale = TrainEntity.massRef / Math.max(1.0, massTons);
+                accelKmhPerSec *= massScale;
             }
 
             double accelMs2 = accelKmhPerSec / 3.6;
@@ -67,11 +67,12 @@ public class TrainPhysics {
         }
 
         double maxAdhesionForce = 0.25 * normalForce(massKg, railDir);
-        return Math.min(tractionForce, maxAdhesionForce);
+        return Math.min(tractionForce, maxAdhesionForce) * Math.signum(reverser);
     }
 
     public static double estimateLineCurrent(TrainDefinition trainDefinition, double speedMs, double forceN) {
-        if (forceN <= 0.0) {
+        double absForceN = Math.abs(forceN);
+        if (absForceN <= 0.0) {
             return 0.0;
         }
 
@@ -88,16 +89,16 @@ public class TrainPhysics {
         double transitionSpeedMs = trainElectricConfig.transitionSpeedMs();
         double absSpeedMs = Math.abs(speedMs);
         if (absSpeedMs < transitionSpeedMs) {
-            return forceN / forcePerAmp;
+            return absForceN / forcePerAmp;
         }
         
-        double power = forceN * absSpeedMs;
+        double power = absForceN * absSpeedMs;
         double denominator = trainElectricConfig.lineVoltageV() * trainElectricConfig.efficiency();
         return denominator > 0.0 ? power / denominator : 0.0;
     }
 
     public static double computeBrakeForce(TrainDefinition trainDefinition, double pressureKpa, int notch, double massKg,
-            double weightTons, int emergencyNotch, double brakeForcePerKpaN, double brakeEfficiency,
+            double massTons, int emergencyNotch, double brakeForcePerKpaN, double brakeEfficiency,
             double maxBrakeForceN) {
         if (brakeForcePerKpaN > 0.0) {
             double force = brakeForcePerKpaN * pressureKpa * Math.max(0.0, brakeEfficiency);
@@ -117,8 +118,8 @@ public class TrainPhysics {
         }
 
         if (trainDefinition.accelCurves().isEmpty()) {
-            double weightScale = TrainEntity.weightRef / Math.max(1.0, weightTons);
-            maxDecelKmhPerSec *= weightScale;
+            double massScale = TrainEntity.massRef / Math.max(1.0, massTons);
+            maxDecelKmhPerSec *= massScale;
         }
 
         double maxDecelMs2 = maxDecelKmhPerSec / 3.6;

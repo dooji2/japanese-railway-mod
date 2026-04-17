@@ -357,6 +357,16 @@ public final class RailSegmentIndex extends SavedData {
             return railSegment;
         }
 
+        // BlockEntity startEntity = level.getBlockEntity(startPos);
+        // BlockEntity endEntity = level.getBlockEntity(endPos);
+        // if (!(startEntity instanceof RailNodeBlockEntity startNode) || !(endEntity instanceof RailNodeBlockEntity endNode)) {
+        //     return null;
+        // }
+
+        // if (!startNode.hasLink(endPos) || !endNode.hasLink(startPos)) {
+        //     return null;
+        // }
+
         BlockState startState = level.getBlockState(startPos);
         BlockState endState = level.getBlockState(endPos);
         if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {

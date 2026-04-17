@@ -12,6 +12,7 @@ import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.awt.image.ImageObserver;
 
 public final class ScriptGraphics {
     private Graphics2D graphics;
@@ -92,7 +93,7 @@ public final class ScriptGraphics {
 
     public void drawImage(BufferedImage image, double x, double y, double width, double height, Object observer) {
         if (image != null) {
-            graphics.drawImage(image, (int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height), null);
+            graphics.drawImage(image, (int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height), asImageObserver(observer));
         }
     }
 
@@ -108,7 +109,7 @@ public final class ScriptGraphics {
                     (int) Math.round(sy1),
                     (int) Math.round(sx2),
                     (int) Math.round(sy2),
-                    null
+                    asImageObserver(observer)
             );
         }
     }
@@ -216,5 +217,9 @@ public final class ScriptGraphics {
 
     public void scale(double x, double y) {
         graphics.scale(x, y);
+    }
+
+    private static ImageObserver asImageObserver(Object observer) {
+        return observer instanceof ImageObserver imageObserver ? imageObserver : null;
     }
 }

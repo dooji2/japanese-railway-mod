@@ -57,7 +57,7 @@ public class TrainEntity extends Entity {
         TrainEntityDataKeys.init();
     }
 
-    public static final double weightRef = 30.0;
+    public static final double massRef = 30.0;
     public static final double gradeGravity = 9.80665 / 400.0;
     public static final double compressorRateKpaPerSec = 5.0;
 
@@ -91,7 +91,7 @@ public class TrainEntity extends Entity {
     private double rearDistance = Double.NaN;
 
     private double speed;
-    private double weight = weightRef;
+    private double mass = massRef;
 
     private double brakeCylinderKpa;
     private double mainReservoirKpa;
@@ -805,7 +805,7 @@ public class TrainEntity extends Entity {
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         TrainDefinition trainDefinition = getDefinition();
-        return EntityDimensions.scalable(trainDefinition.bogieWidth(), trainDefinition.bogieHeight());
+        return EntityDimensions.scalable(trainDefinition.bodyWidth(), trainDefinition.bodyHeight());
     }
 
     public float getBodyRoll(float partialTicks) {
@@ -953,7 +953,7 @@ public class TrainEntity extends Entity {
             entityData.set(TrainEntityDataKeys.dataTrainType, trainType.toString());
         }
 
-        updateSpeedSettings();
+        syncBrakeState();
         refreshDimensions();
 
         if (isServerSide()) {
@@ -1442,12 +1442,12 @@ public class TrainEntity extends Entity {
         mainReservoirReservoir = reservoir;
     }
 
-    public double getWeight() {
-        return weight;
+    public double getMass() {
+        return mass;
     }
 
-    public void setWeight(double weightTons) {
-        weight = weightTons;
+    public void setMass(double massTons) {
+        mass = massTons;
     }
 
     public double getLineCurrentA() {
@@ -1899,7 +1899,7 @@ public class TrainEntity extends Entity {
     }
 
     public double getConsistTotalMassKg() {
-        return getConsist() != null ? getConsist().totalMassKg() : weight * 1000.0;
+        return getConsist() != null ? getConsist().totalMassKg() : mass * 1000.0;
     }
 
     public double getConsistTotalBrakeForceN() {
@@ -2268,8 +2268,8 @@ public class TrainEntity extends Entity {
         return RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
     }
 
-    public void updateSpeedSettings() {
-        TrainBrakeSystem.updateSpeedSettings(this);
+    public void syncBrakeState() {
+        TrainBrakeSystem.syncBrakeState(this);
     }
 
     private int getMaxNotch() {

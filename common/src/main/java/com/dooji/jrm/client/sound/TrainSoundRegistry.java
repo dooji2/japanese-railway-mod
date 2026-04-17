@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class TrainSoundRegistry {
     private static final Map<ResourceLocation, TrainSoundProfile> profilesByTrain = new HashMap<>();
@@ -32,24 +34,25 @@ public class TrainSoundRegistry {
             return;
         }
 
-        Map<String, List<ResourceLocation>> sectionLists = new HashMap<>();
+        Map<String, Map<Integer, ResourceLocation>> indexedSectionSounds = new HashMap<>();
         Map<String, Map<String, ResourceLocation>> sectionMaps = new HashMap<>();
         for (ParsedTrainSound sound : parsedSounds) {
             ResourceLocation eventId = OpenBveSoundCfgParser.soundEventId(trainId, sound.section(), sound.soundKey());
-            String sectionKey = sound.section().toLowerCase();
+            String sectionKey = sound.section().toLowerCase(Locale.ROOT);
             if (isNumericKey(sound.soundKey())) {
-                sectionLists.computeIfAbsent(sectionKey, ignored -> new ArrayList<>()).add(eventId);
+                int slotIndex = Integer.parseInt(sound.soundKey());
+                indexedSectionSounds.computeIfAbsent(sectionKey, ignored -> new TreeMap<>()).put(slotIndex, eventId);
             } else {
                 sectionMaps.computeIfAbsent(sectionKey, ignored -> new LinkedHashMap<>()).put(normalize(sound.soundKey()), eventId);
             }
         }
 
         TrainSoundProfile profile = new TrainSoundProfile(
-                sectionList(sectionLists, "flange"),
-                sectionList(sectionLists, "motor"),
-                sectionList(sectionLists, "run"),
-                sectionList(sectionLists, "switch"),
-                sectionList(sectionLists, "ats"),
+                sectionList(indexedSectionSounds, "flange"),
+                sectionList(indexedSectionSounds, "motor"),
+                sectionList(indexedSectionSounds, "run"),
+                sectionList(indexedSectionSounds, "switch"),
+                sectionList(indexedSectionSounds, "ats"),
                 sectionMap(sectionMaps, "brake"),
                 sectionMap(sectionMaps, "brake handle"),
                 sectionMap(sectionMaps, "master controller"),
@@ -72,11 +75,16 @@ public class TrainSoundRegistry {
     }
 
     private static String normalize(String soundKey) {
-        return soundKey.trim().toLowerCase().replaceAll("\\s+", " ");
+        return soundKey.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
-    private static List<ResourceLocation> sectionList(Map<String, List<ResourceLocation>> sectionLists, String sectionName) {
-        return sectionLists.getOrDefault(sectionName, List.of());
+    private static List<ResourceLocation> sectionList(Map<String, Map<Integer, ResourceLocation>> indexedSectionSounds, String sectionName) {
+        Map<Integer, ResourceLocation> soundsByIndex = indexedSectionSounds.get(sectionName);
+        if (soundsByIndex == null || soundsByIndex.isEmpty()) {
+            return List.of();
+        }
+
+        return List.copyOf(new ArrayList<>(soundsByIndex.values()));
     }
 
     private static Map<String, ResourceLocation> sectionMap(Map<String, Map<String, ResourceLocation>> sectionMaps, String sectionName) {

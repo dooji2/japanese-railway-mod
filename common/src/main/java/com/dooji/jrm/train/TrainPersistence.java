@@ -339,7 +339,7 @@ public class TrainPersistence {
 
         if (train.getAnchor() != null) {
             syncEntityDataFromLoadedState(train);
-            train.updateSpeedSettings();
+            train.syncBrakeState();
 
             if (brakePipePressurePa != null) {
                 int nodes = brakePipeNodes > 0 ? brakePipeNodes : brakePipePressurePa.length;

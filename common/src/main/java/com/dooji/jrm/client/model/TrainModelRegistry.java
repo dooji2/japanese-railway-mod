@@ -221,7 +221,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
 
                     TrainDatDefinition trainDatDefinition = TrainDatParser.load(manager, trainDatPath).orElse(null);
 
-                    double weight = resolveWeight(trainObject, trainDatDefinition, fallback);
+                    double mass = resolveMass(trainObject, trainDatDefinition, fallback);
 
                     double serviceBrake = fallback.serviceBrakeDecelKmhPerSec();
                     if (trainDatDefinition != null && trainDatDefinition.serviceDecelKmhPerSec() > 0.0) {
@@ -258,7 +258,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<String> interiorLights = parseInteriorLights(trainObject, body);
                     List<TrainScriptDefinition> scripts = parseScripts(trainObject, entry.getKey());
                     double carLengthMeters = trainObject.has("carLength_m") ? GsonHelper.getAsDouble(trainObject, "carLength_m") : length;
-                    double carMassKg = trainObject.has("carMass_kg") ? GsonHelper.getAsDouble(trainObject, "carMass_kg") : weight * 1000.0;
+                    double carMassKg = trainObject.has("carMass_kg") ? GsonHelper.getAsDouble(trainObject, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;
                     double couplerRear = -10.02;
                     if (trainObject.has("couplers") && trainObject.get("couplers").isJsonObject()) {
@@ -367,7 +367,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             trainModelId, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
                             (float) bogieWidth, (float) bogieHeight, (float) bogieOffsetY, fallback.railOffset(),
-                            maxSpeedKmh, accelKmhPerSec, weight, serviceBrake,
+                            maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
                             emergencyBrake, powerNotches, brakeNotches, rollingResistance,
                             aeroDrag, pressure,
                             motorTable, accelCurves, soundConfigPath, doors,
@@ -477,9 +477,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return value;
     }
 
-    private static double resolveWeight(JsonObject train, TrainDatDefinition trainDatDefinition, TrainDefinition fallback) {
-        if (train.has("weight")) {
-            return GsonHelper.getAsDouble(train, "weight", fallback.weight());
+    private static double resolveMass(JsonObject train, TrainDatDefinition trainDatDefinition, TrainDefinition fallback) {
+        if (train.has("mass")) {
+            return GsonHelper.getAsDouble(train, "mass", fallback.mass());
         }
 
         boolean hasCarComposition = train.has("motorCarMass_t") || train.has("motorCars")
@@ -490,17 +490,17 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             int motorCars = GsonHelper.getAsInt(train, "motorCars", 0);
             double trailerCarMass = train.has("trailerCarMass_t") ? GsonHelper.getAsDouble(train, "trailerCarMass_t", 0.0) : GsonHelper.getAsDouble(train, "trailerCarMass", 0.0);
             int trailerCars = GsonHelper.getAsInt(train, "trailerCars", 0);
-            double computedWeight = motorCarMass * Math.max(0, motorCars) + trailerCarMass * Math.max(0, trailerCars);
-            if (computedWeight > 0.0) {
-                return computedWeight;
+            double computedMass = motorCarMass * Math.max(0, motorCars) + trailerCarMass * Math.max(0, trailerCars);
+            if (computedMass > 0.0) {
+                return computedMass;
             }
         }
 
-        if (trainDatDefinition != null && trainDatDefinition.totalWeight() > 0.0) {
-            return trainDatDefinition.totalWeight();
+        if (trainDatDefinition != null && trainDatDefinition.totalMass() > 0.0) {
+            return trainDatDefinition.totalMass();
         }
 
-        return fallback.weight();
+        return fallback.mass();
     }
 
     private static TrainPressureConfig parsePressure(JsonObject train, TrainPressureConfig fallback) {

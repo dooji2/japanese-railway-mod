@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.render.cache;
 
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LightTexture;
@@ -19,6 +20,7 @@ public class ObjBlockRenderCache {
     private static final long cacheTtlNanos = 30_000_000_000L;
     private static long lastCachePruneNanos = 0L;
     private static final Map<StaticRenderKey, StaticCacheEntry> staticCache = new HashMap<>();
+    private static int reloadVersion = 0;
 
     private static class StaticCacheEntry implements AutoCloseable {
         private final List<RenderCacheCommon.CachedDraw> draws;
@@ -60,8 +62,9 @@ public class ObjBlockRenderCache {
                 Double.doubleToLongBits(offsetX),
                 Double.doubleToLongBits(offsetY),
                 Double.doubleToLongBits(offsetZ),
-                tints.hashCode(),
-                emissive.hashCode());
+                reloadVersion,
+                copyMap(tints),
+                copyMap(emissive));
         StaticCacheEntry cacheEntry = staticCache.get(cacheKey);
         if (cacheEntry == null) {
             cacheEntry = buildStaticCache(model, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, tints, emissive, nowNanos);
@@ -91,11 +94,18 @@ public class ObjBlockRenderCache {
         capturePose.translate(offsetX, offsetY, offsetZ);
         capturePose.scale((float) scale, (float) scale, (float) scale);
 
-        model.render(capturePose, capture, packedLight, packedOverlay, true, null, tints, null, null, null, null);
+        model.render(capturePose, capture, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                .backfaceCulling(true)
+                .tints(tints)
+                .build());
         if (!emissive.isEmpty()) {
             int fullBright = LightTexture.FULL_BRIGHT;
             Set<String> emissiveParts = emissive.keySet();
-            model.render(capturePose, capture, fullBright, packedOverlay, true, null, emissive, emissiveParts, null, null, null);
+            model.render(capturePose, capture, fullBright, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                    .backfaceCulling(true)
+                    .tints(emissive)
+                    .includeParts(emissiveParts)
+                    .build());
         }
 
         List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
@@ -126,9 +136,26 @@ public class ObjBlockRenderCache {
         }
     }
 
+    public static void clear() {
+        for (StaticCacheEntry entry : staticCache.values()) {
+            entry.close();
+        }
+
+        staticCache.clear();
+    }
+
+    public static void onModelsReloaded() {
+        reloadVersion++;
+        clear();
+    }
+
+    private static Map<String, Integer> copyMap(Map<String, Integer> values) {
+        return values == null || values.isEmpty() ? Map.of() : Map.copyOf(values);
+    }
+
     private record StaticRenderKey(
             ResourceKey<Level> dimension, long blockPos, ResourceLocation modelId, int packedLight,
             int packedOverlay, long scaleBits, long offsetXBits, long offsetYBits,
-            long offsetZBits, int tintHash, int emissiveHash
+            long offsetZBits, int reloadVersion, Map<String, Integer> tints, Map<String, Integer> emissive
     ) {}
 }

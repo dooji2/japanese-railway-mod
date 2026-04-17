@@ -46,17 +46,6 @@ public class JRMBlocks {
     public static final Block concrete1 = registerDirectionalBlock();
     public static final Block concrete2 = registerDirectionalBlock();
 
-    private static ObjModelBlock registerObjBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
-        ObjModelBlock block = new ObjModelBlock(BlockBehaviour.Properties.of()
-                .strength(0.2f)
-                .sound(SoundType.METAL)
-                .noOcclusion()
-                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
-                scale, anchorPrefix, anchorToFloor, autoFitToBlock);
-        objBlocks.put(id, block);
-        return block;
-    }
-
     private static ObjModelBlock registerSignStandBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
         ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
                 .strength(0.2f)

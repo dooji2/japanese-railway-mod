@@ -9,7 +9,7 @@ public enum TrainScriptTarget {
             return BODY;
         }
 
-        if ("bogie".equalsIgnoreCase(raw)) {
+        if ("bogie".equalsIgnoreCase(raw.trim())) {
             return BOGIE;
         }
 

@@ -3,6 +3,7 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.client.render.cache.ObjBlockRenderCache;
 import com.dooji.jrm.obj.ObjModelBlock;
@@ -121,12 +122,21 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
-        model.render(poseStack, buffer, packedLight, packedOverlay, true, null, ledTints, null, null, transforms, null);
+        model.render(poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                .backfaceCulling(true)
+                .tints(ledTints)
+                .transforms(transforms)
+                .build());
 
         if (!emissiveTints.isEmpty()) {
             int fullBright = LightTexture.FULL_BRIGHT;
             Set<String> emissiveParts = emissiveTints.keySet();
-            model.render(poseStack, buffer, fullBright, packedOverlay, true, null, emissiveTints, emissiveParts, null, transforms, null);
+            model.render(poseStack, buffer, fullBright, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                    .backfaceCulling(true)
+                    .tints(emissiveTints)
+                    .includeParts(emissiveParts)
+                    .transforms(transforms)
+                    .build());
         }
 
         renderStationSignOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);

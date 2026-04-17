@@ -15,7 +15,7 @@ public class TrainBrakeSystem {
         ensureBrakeReservoirs(train, trainDefinition);
         BrakePipeModel brakePipe = train.getBrakePipe();
         PneumaticReservoir brakeCylinderReservoir = train.getBrakeCylinderReservoir();
-        PneumaticReservoir mainReservoirReservoir = train.getMainReservoirReservoir();
+        PneumaticReservoir mainReservoir = train.getMainReservoirReservoir();
 
         double brakePipeNormalKpa = Math.max(1.0, pressure.brakePipeNormalKpa());
         boolean emergencyHandle = notch <= train.getEmergencyBrakeNotch();
@@ -68,11 +68,11 @@ public class TrainBrakeSystem {
 
         if (train.getBrakeCylinderMode() == BrakeMode.APPLY || train.getBrakeCylinderMode() == BrakeMode.EMERGENCY) {
             double area = train.getBrakeCylinderMode() == BrakeMode.EMERGENCY ? trainDefinition.emergencyPortAreaM2() : trainDefinition.applyPortAreaM2();
-            double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(mainReservoirReservoir.absPa(), brakeCylinderReservoir.absPa(), area, trainDefinition.dischargeCoeff());
+            double massFlowKgPerSec = OrificeFlow.massFlowKgPerS(mainReservoir.absPa(), brakeCylinderReservoir.absPa(), area, trainDefinition.dischargeCoeff());
             double deltaMass = massFlowKgPerSec * tickSeconds;
 
             if (deltaMass > 0.0) {
-                mainReservoirReservoir.addMassKg(-deltaMass);
+                mainReservoir.addMassKg(-deltaMass);
                 brakeCylinderReservoir.addMassKg(deltaMass);
             }
         } else if (train.getBrakeCylinderMode() == BrakeMode.RELEASE) {
@@ -85,7 +85,7 @@ public class TrainBrakeSystem {
         }
 
         train.setBrakeCylinderKpa(brakeCylinderReservoir.gaugeKpa());
-        train.setMainReservoirKpa(mainReservoirReservoir.gaugeKpa());
+        train.setMainReservoirKpa(mainReservoir.gaugeKpa());
         boolean compressorAvailable = train.getDefinition().hasCompressor() && train.isLinePowered();
         if (!compressorAvailable) {
             train.setCompressorActive(false);
@@ -94,8 +94,8 @@ public class TrainBrakeSystem {
         }
 
         if (train.isCompressorActive() && compressorAvailable) {
-            mainReservoirReservoir.addGaugeKpa(TrainEntity.compressorRateKpaPerSec * tickSeconds, pressure.mainReservoirMaxKpa());
-            train.setMainReservoirKpa(mainReservoirReservoir.gaugeKpa());
+            mainReservoir.addGaugeKpa(TrainEntity.compressorRateKpaPerSec * tickSeconds, pressure.mainReservoirMaxKpa());
+            train.setMainReservoirKpa(mainReservoir.gaugeKpa());
             if (train.getMainReservoirKpa() >= pressure.mainReservoirMaxKpa()) {
                 train.setCompressorActive(false);
             }
@@ -106,9 +106,9 @@ public class TrainBrakeSystem {
         }
     }
 
-    public static void updateSpeedSettings(TrainEntity train) {
+    public static void syncBrakeState(TrainEntity train) {
         TrainDefinition trainDefinition = train.getDefinition();
-        train.setWeight(trainDefinition.weight());
+        train.setMass(trainDefinition.mass());
         if (train.getMainReservoirKpa() <= 0.0) {
             train.setMainReservoirKpa(trainDefinition.pressure().mainReservoirMaxKpa());
         }

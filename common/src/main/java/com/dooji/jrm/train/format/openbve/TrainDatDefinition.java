@@ -12,7 +12,7 @@ public record TrainDatDefinition(
         int motorCars, double trailerCarMass, int trailerCars, TrainPressureConfig pressure,
         TrainMotorTable motorTable
 ) {
-    public double totalWeight() {
+    public double totalMass() {
         double motor = motorCarMass * Math.max(0, motorCars);
         double trailer = trailerCarMass * Math.max(0, trailerCars);
         return motor + trailer;

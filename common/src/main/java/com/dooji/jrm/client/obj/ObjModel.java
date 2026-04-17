@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.obj;
 
+import com.dooji.jrm.Constants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
@@ -9,15 +10,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import java.io.BufferedReader;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class ObjModel {
     private static final ResourceLocation defaultTexture = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -238,7 +236,8 @@ public class ObjModel {
                     Map.copyOf(frozenMaterialMeshes),
                     Map.copyOf(loadedMaterialColors)
             );
-        } catch (Exception ignored) {
+        } catch (Exception exception) {
+            Constants.LOGGER.warn("Failed to load OBJ model {}", objId, exception);
             return null;
         }
     }
@@ -247,90 +246,11 @@ public class ObjModel {
         ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay);
     }
 
-    public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling);
-    }
-
     public void render(
             PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets
+            int packedOverlay, ObjRenderer.ObjRenderOptions options
     ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, null, null, null, null);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, null, null, null);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, null, null);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Map<String, ObjTransform> transforms, Map<String, Float> emissive
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, transforms, emissive);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, transforms, emissive);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, null, transforms, emissive);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, materialTextures, null);
-    }
-
-    public void render(
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets,
-            Map<String, Integer> tints, Set<String> includeParts,
-            Set<String> includeMaterials, Set<String> additiveMaterials, Set<String> hiddenParts, Map<String, ObjTransform> transforms,
-            Map<String, Float> emissive, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials
-    ) {
-        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, backfaceCulling, offsets, tints, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, materialTextures, screenMaterials);
+        ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, options);
     }
 
     public int materialColor(String material) {

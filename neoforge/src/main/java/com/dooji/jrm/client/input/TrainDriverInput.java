@@ -77,7 +77,7 @@ public class TrainDriverInput {
         }
 
         if (horn != null && horn.consumeClick()) {
-            JRMNetworking.sendHorn(seat.getTrain().getId());
+            JRMNetworking.sendHorn();
         }
 
         if (reverserForward != null && reverserForward.consumeClick()) {

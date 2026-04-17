@@ -31,7 +31,7 @@
       "backfaceCulling": true,
       "maxSpeedKmh": 100.0,
       "accelerationKmhPerSec": 2.0,
-      "weight": 30.6,
+      "mass": 30.6,
       "rollingResistance": 0.0015,
       "serviceBrakeDecelKmhPerSec": 3.0,
       "emergencyBrakeDecelKmhPerSec": 3.5,

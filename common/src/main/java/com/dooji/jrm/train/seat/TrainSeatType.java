@@ -9,7 +9,7 @@ public enum TrainSeatType {
             return PASSENGER;
         }
 
-        return "driver".equalsIgnoreCase(raw) ? DRIVER : PASSENGER;
+        return "driver".equalsIgnoreCase(raw.trim()) ? DRIVER : PASSENGER;
     }
 
     public boolean isDriver() {

@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -247,7 +248,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             return defaultPlatformDoorSide;
         }
 
-        String normalized = raw.trim().toLowerCase();
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
         return "auto".equals(normalized) ? defaultPlatformDoorSide : normalized;
     }
 }

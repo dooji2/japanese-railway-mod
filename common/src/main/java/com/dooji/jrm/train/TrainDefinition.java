@@ -13,7 +13,7 @@ public record TrainDefinition(
         ResourceLocation id, double bogieSpacing, double frontBogieOffset, double rearBogieOffset,
         float bodyLength, float bodyWidth, float bodyHeight, float bogieLength,
         float bogieWidth, float bogieHeight, float bogieOffsetY, float railOffset,
-        double maxSpeedKmh, double accelerationKmhPerSec, double weight, double serviceBrakeDecelKmhPerSec,
+        double maxSpeedKmh, double accelerationKmhPerSec, double mass, double serviceBrakeDecelKmhPerSec,
         double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, double rollingResistance,
         double aeroDrag, TrainPressureConfig pressure,
         TrainMotorTable motorTable, List<TrainAccelCurve> accelCurves, ResourceLocation soundConfig, TrainDoorConfig doors,
@@ -65,7 +65,7 @@ public record TrainDefinition(
         }
 
         if (!Double.isFinite(carMassKg) || carMassKg <= 0.0) {
-            carMassKg = weight * 1000.0;
+            carMassKg = mass * 1000.0;
         }
 
         if (!Double.isFinite(couplerFrontOffset) || couplerFrontOffset == 0.0) {
@@ -206,7 +206,7 @@ public record TrainDefinition(
 
     public double maxAccelKmhPerSec() {
         if (electric != null && electric.isValid()) {
-            double massKg = carMassKg > 0.0 ? carMassKg : weight * 1000.0;
+            double massKg = carMassKg > 0.0 ? carMassKg : mass * 1000.0;
             double current = electric.currentLimitA(carMassKg, carMassKg);
             double force = electric.maxForceN(0.0, current);
             return massKg > 0.0 ? (force / massKg) * 3.6 : 0.0;

@@ -100,8 +100,8 @@ public final class JRMNetworking {
         sendToServer(new TrainThrottlePayload(throttleDelta));
     }
 
-    public static void sendHorn(int trainId) {
-        sendToServer(new TrainHornPayload(trainId));
+    public static void sendHorn() {
+        sendToServer(new TrainHornPayload());
     }
 
     public static void sendReverser(int reverserDirection) {

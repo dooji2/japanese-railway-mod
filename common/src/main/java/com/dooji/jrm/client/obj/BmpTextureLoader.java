@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import javax.imageio.ImageIO;
@@ -33,7 +34,12 @@ public class BmpTextureLoader {
     }
 
     private static ResourceLocation load(ResourceManager resourceManager, ResourceLocation texturePath) {
-        try (InputStream stream = resourceManager.getResource(texturePath).orElseThrow().open()) {
+        Resource resource = resourceManager.getResource(texturePath).orElse(null);
+        if (resource == null) {
+            return fallbackTexture;
+        }
+
+        try (InputStream stream = resource.open()) {
             BufferedImage image = ImageIO.read(stream);
             if (image == null) {
                 return fallbackTexture;

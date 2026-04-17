@@ -110,5 +110,5 @@ public record ScenarioMapDataPayload(int minX, int maxX, int minY, int maxY, int
     public record Line(double x1, double z1, double x2, double z2, int color) {}
     public record Marker(double x, double z, int kind, double dirX, double dirZ) {}
     public record Label(double x, double z, double dirX, double dirZ, String text, int color) {}
-    public record TrainMarker(UUID trainId, UUID consistId, int consistIndex, double x, double z, double dirX, double dirZ, double length, boolean locomotive) {}
+    public record TrainMarker(UUID trainId, UUID consistId, double x, double z, double dirX, double dirZ, double length, boolean locomotive) {}
 }

@@ -98,6 +98,10 @@ public class TrainSoundController {
         }
     }
 
+    public boolean usesProfile(TrainSoundProfile soundProfile) {
+        return profile == soundProfile;
+    }
+
     public void playDoorOpen(Minecraft client, boolean left) {
         playDoor(client, left ? "open left" : "open right");
     }

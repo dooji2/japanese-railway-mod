@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -173,7 +174,7 @@ final class ScenarioTrainAiRuntime {
             PlatformMarker platformMarker = markerById(level, routeProgress.platformMarkerId());
             Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
             if (leadEntity instanceof TrainEntity leadTrain) {
-                platformDoorSide = ScenarioTrainAiDriving.resolvePlatformDoorSide(level, leadTrain, platformMarker).name().toLowerCase();
+                platformDoorSide = ScenarioTrainAiDriving.resolvePlatformDoorSide(level, leadTrain, platformMarker).name().toLowerCase(Locale.ROOT);
             }
         }
 

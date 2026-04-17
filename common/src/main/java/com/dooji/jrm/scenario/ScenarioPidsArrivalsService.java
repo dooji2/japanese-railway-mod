@@ -18,13 +18,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public final class ScenarioPidsManager {
+public final class ScenarioPidsArrivalsService {
     public static final long snapshotIntervalTicks = 20L;
     private static final int scheduleDelayMinutes = 0;
     private static final Map<ResourceKey<Level>, ArrivalsSnapshot> arrivalsSnapshotByDimension = new HashMap<>();
     private static final Map<ResourceKey<Level>, Map<PlatformPairKey, Double>> distanceByPlatformPairByDimension = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Long> distanceRevisionByDimension = new HashMap<>();
 
-    private ScenarioPidsManager() {
+    private ScenarioPidsArrivalsService() {
     }
 
     public static List<PlatformArrival> getPlatformArrivals(ServerLevel level, int platformMarkerId) {
@@ -59,17 +60,18 @@ public final class ScenarioPidsManager {
 
     private static ArrivalsSnapshot arrivalsSnapshot(ServerLevel level) {
         long snapshotTick = level.getGameTime() / snapshotIntervalTicks;
+        long platformRevision = ScenarioPlatformMarkerRegistry.get(level).revision();
         ArrivalsSnapshot snapshot = arrivalsSnapshotByDimension.get(level.dimension());
-        if (snapshot != null && snapshot.snapshotTick() == snapshotTick) {
+        if (snapshot != null && snapshot.snapshotTick() == snapshotTick && snapshot.platformRevision() == platformRevision) {
             return snapshot;
         }
 
-        ArrivalsSnapshot rebuiltSnapshot = buildArrivalsSnapshot(level, snapshotTick);
+        ArrivalsSnapshot rebuiltSnapshot = buildArrivalsSnapshot(level, snapshotTick, platformRevision);
         arrivalsSnapshotByDimension.put(level.dimension(), rebuiltSnapshot);
         return rebuiltSnapshot;
     }
 
-    private static ArrivalsSnapshot buildArrivalsSnapshot(ServerLevel level, long snapshotTick) {
+    private static ArrivalsSnapshot buildArrivalsSnapshot(ServerLevel level, long snapshotTick, long platformRevision) {
         Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(level);
         Map<Integer, PlatformMarker> markersById = markersById(level);
         Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId = new HashMap<>();
@@ -124,7 +126,7 @@ public final class ScenarioPidsManager {
             snapshotArrivalsByPlatformMarkerId.put(entry.getKey(), List.copyOf(platformArrivals));
         }
 
-        return new ArrivalsSnapshot(snapshotTick, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
+        return new ArrivalsSnapshot(snapshotTick, platformRevision, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
     }
 
     private static void addConsistArrivals(
@@ -360,6 +362,12 @@ public final class ScenarioPidsManager {
         }
 
         ResourceKey<Level> dimension = level.dimension();
+        long platformRevision = ScenarioPlatformMarkerRegistry.get(level).revision();
+        if (distanceRevisionByDimension.getOrDefault(dimension, -1L) != platformRevision) {
+            distanceByPlatformPairByDimension.remove(dimension);
+            distanceRevisionByDimension.put(dimension, platformRevision);
+        }
+
         PlatformPairKey pairKey = new PlatformPairKey(firstStop.markerId(), secondStop.markerId());
         Map<PlatformPairKey, Double> distanceByPlatformPair = distanceByPlatformPairByDimension.computeIfAbsent(dimension, key -> new HashMap<>());
         Double cachedDistance = distanceByPlatformPair.get(pairKey);
@@ -419,7 +427,7 @@ public final class ScenarioPidsManager {
     private record StopVisitPreview(int stopIndex, ScenarioAssignedRouteStops.AssignedStop assignedStop, int stopsAway) {
     }
 
-    private record ArrivalsSnapshot(long snapshotTick, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId) {
+    private record ArrivalsSnapshot(long snapshotTick, long platformRevision, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId) {
         private List<PlatformArrival> platformArrivals(int platformMarkerId) {
             List<PlatformArrival> arrivals = arrivalsByPlatformMarkerId.get(platformMarkerId);
             return arrivals != null ? arrivals : List.of();

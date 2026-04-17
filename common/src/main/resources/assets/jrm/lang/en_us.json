@@ -41,6 +41,8 @@
   "screen.jrm.speed_limit_sign.overlays": "Overlays",
   "screen.jrm.speed_limit_sign.cancel": "Cancel",
   "screen.jrm.speed_limit_sign.speed_label": "Speed (km/h)",
+  "screen.jrm.scenario_marker_name.save": "Save",
+  "screen.jrm.scenario_marker_name.cancel": "Cancel",
   "screen.jrm.speed_sign_overlay.save": "Save",
   "screen.jrm.speed_sign_overlay.cancel": "Cancel",
   "screen.jrm.station_sign_overlay.save": "Save",

@@ -14,7 +14,6 @@ import java.util.Map;
 
 public final class ScriptDrawSurface {
     private static final Map<String, ScriptDrawSurface> surfacesByKey = new HashMap<>();
-
     private final ResourceLocation textureLocation;
     private BufferedImage image;
     private Graphics2D graphics;
@@ -72,7 +71,7 @@ public final class ScriptDrawSurface {
 
         for (int y = 0; y < image.getHeight(); y++) {
             for (int x = 0; x < image.getWidth(); x++) {
-                nativeImage.setPixelRGBA(x, y, argbToAbgr(image.getRGB(x, y) | 0xFF000000));
+                nativeImage.setPixelRGBA(x, y, argbToAbgr(image.getRGB(x, y)));
             }
         }
 

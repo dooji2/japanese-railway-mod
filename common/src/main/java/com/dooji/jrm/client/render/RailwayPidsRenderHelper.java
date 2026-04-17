@@ -231,7 +231,7 @@ public final class RailwayPidsRenderHelper {
             int drawY = (int) Math.round((image.getHeight() - bounds.getHeight()) * 0.5 - bounds.getY());
             graphics.drawString(serviceType, drawX, drawY);
         } else {
-            Font serviceTypeFont = fittedFont(graphics, serviceType, image.getWidth() / 2, image.getHeight() / 4, 0.9, 0.68).deriveFont(Font.BOLD, 54.0f);
+            Font serviceTypeFont = fittedFont(graphics, serviceType, image.getWidth() / 2, image.getHeight() / 4, 0.9, 0.68).deriveFont(Font.BOLD);
             graphics.setFont(serviceTypeFont);
             graphics.drawString(serviceType, 28, 58);
 
@@ -262,6 +262,17 @@ public final class RailwayPidsRenderHelper {
         textTexturesByKey.put(cacheKey, textureLocation);
         dynamicTexturesByKey.put(cacheKey, texture);
         return textureLocation;
+    }
+
+    public static void onResourcesReloaded() {
+        cachedFont = null;
+        missingFontLogged = false;
+        textTexturesByKey.clear();
+        for (DynamicTexture texture : dynamicTexturesByKey.values()) {
+            texture.close();
+        }
+
+        dynamicTexturesByKey.clear();
     }
 
     private static int argbToAbgr(int argb) {

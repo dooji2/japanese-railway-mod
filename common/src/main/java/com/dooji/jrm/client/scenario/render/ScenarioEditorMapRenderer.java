@@ -610,7 +610,7 @@ public final class ScenarioEditorMapRenderer {
         long now = System.nanoTime();
         List<TrainVisual> updated = new ArrayList<>(trainVisuals.size());
         for (TrainVisual trainVisual : trainVisuals.values()) {
-            double animation = Math.min(1.0, (now - trainVisual.lastSyncMs()) / (double) trainInterpolationNanos);
+            double animation = Math.min(1.0, (now - trainVisual.lastSyncNanos()) / (double) trainInterpolationNanos);
             updated.add(new TrainVisual(
                     trainVisual.trainId(),
                     trainVisual.consistId(),
@@ -624,7 +624,7 @@ public final class ScenarioEditorMapRenderer {
                     trainVisual.targetZ(),
                     trainVisual.dirX(),
                     trainVisual.dirZ(),
-                    trainVisual.lastSyncMs()
+                    trainVisual.lastSyncNanos()
             ));
         }
 
@@ -745,5 +745,5 @@ public final class ScenarioEditorMapRenderer {
         zoomAnchored = false;
     }
 
-    private record TrainVisual(UUID trainId, UUID consistId, boolean locomotive, double length, double displayX, double displayZ, double startX, double startZ, double targetX, double targetZ, double dirX, double dirZ, long lastSyncMs) {}
+    private record TrainVisual(UUID trainId, UUID consistId, boolean locomotive, double length, double displayX, double displayZ, double startX, double startZ, double targetX, double targetZ, double dirX, double dirZ, long lastSyncNanos) {}
 }

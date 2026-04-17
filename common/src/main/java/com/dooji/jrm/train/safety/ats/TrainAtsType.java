@@ -1,5 +1,7 @@
 package com.dooji.jrm.train.safety.ats;
 
+import java.util.Locale;
+
 public enum TrainAtsType {
     ATS_P,
     ATS_S;
@@ -9,7 +11,7 @@ public enum TrainAtsType {
             return ATS_P;
         }
 
-        String normalized = raw.trim().toUpperCase().replace("-", "_");
+        String normalized = raw.trim().toUpperCase(Locale.ROOT).replace("-", "_");
         if ("ATS_S".equals(normalized) || "ATSS".equals(normalized)) {
             return ATS_S;
         }

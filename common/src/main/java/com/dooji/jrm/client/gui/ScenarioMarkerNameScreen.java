@@ -84,12 +84,12 @@ public class ScenarioMarkerNameScreen extends Screen {
             addRenderableWidget(platformNumberInput);
         }
 
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.save"), button -> {
+        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.save"), button -> {
             save();
             onClose();
         }).bounds(buttonStartX, buttonY, buttonWidth, buttonHeight).build());
 
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.speed_limit_sign.cancel"), button -> {
+        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.cancel"), button -> {
             cancelled = true;
             onClose();
         }).bounds(buttonStartX + buttonWidth + gap, buttonY, buttonWidth, buttonHeight).build());

@@ -13,7 +13,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-public class TrainControlHandlers {
+public final class TrainControlHandlers {
+    private TrainControlHandlers() {
+    }
+
     public static Integer resolveHornTrainId(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
         if (train == null) {

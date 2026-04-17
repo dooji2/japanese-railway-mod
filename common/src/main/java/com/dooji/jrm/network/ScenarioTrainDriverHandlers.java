@@ -4,6 +4,7 @@ import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -67,6 +68,7 @@ public final class ScenarioTrainDriverHandlers {
             return;
         }
 
+        ScenarioTrainSelectionManager.clearSelecting(player);
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(player.serverLevel());
         ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId);
         Services.PLATFORM.sendToPlayer(player, new ScenarioSelectedTrainSyncPayload(

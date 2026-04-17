@@ -4,6 +4,7 @@ import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.client.script.TrainScriptRegistry;
 import com.dooji.jrm.client.script.TrainScriptRuntime;
@@ -92,7 +93,14 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
         poseStack.translate(0.0, -bounds.minY(), 0.0);
         poseStack.scale(scaleX, scaleY, scaleZ);
-        model.render(poseStack, buffer, packedLight, packedOverlay, backfaceCulling, null, tints, null, null, null, null, transforms, emissive, materialTextures, screenMaterials);
+        model.render(poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                .backfaceCulling(backfaceCulling)
+                .tints(tints)
+                .transforms(transforms)
+                .emissive(emissive)
+                .materialTextures(materialTextures)
+                .screenMaterials(screenMaterials)
+                .build());
         poseStack.popPose();
     }
 }

@@ -68,16 +68,21 @@ public final class ScriptSync {
 
         List<ScenarioPlatformMarkerRegistry.PlatformMarker> platformMarkers = new ArrayList<>();
         List<ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker> platformDoorMarkers = new ArrayList<>();
+        List<ScenarioSidingMarkerRegistry.SidingMarker> sidingMarkers = new ArrayList<>();
+        List<ScenarioLinkMarkerRegistry.LinkMarker> linkMarkers = new ArrayList<>();
         for (ScenarioMarkerData marker : markers) {
-            if (marker.markerType() == MarkerType.PLATFORM) {
-                platformMarkers.add(marker.platformMarker());
-            } else if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
-                platformDoorMarkers.add(marker.platformDoorMarker());
+            switch (marker.markerType()) {
+                case PLATFORM -> platformMarkers.add(marker.platformMarker());
+                case PLATFORM_DOOR -> platformDoorMarkers.add(marker.platformDoorMarker());
+                case SIDING -> sidingMarkers.add(marker.sidingMarker());
+                case LINK -> linkMarkers.add(marker.linkMarker());
             }
         }
 
         ScenarioPlatformMarkerRegistry.get(level).setMarkers(platformMarkers);
         ScenarioPlatformDoorMarkerRegistry.get(level).setMarkers(platformDoorMarkers);
+        ScenarioSidingMarkerRegistry.get(level).setMarkers(sidingMarkers);
+        ScenarioLinkMarkerRegistry.get(level).setMarkers(linkMarkers);
     }
 
     public static void addMarker(Level level, ScenarioMarkerData marker) {
@@ -85,13 +90,11 @@ public final class ScriptSync {
             return;
         }
 
-        if (marker.markerType() == MarkerType.PLATFORM) {
-            ScenarioPlatformMarkerRegistry.get(level).addMarker(marker.platformMarker());
-            return;
-        }
-
-        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
-            ScenarioPlatformDoorMarkerRegistry.get(level).addAndReturn(marker.platformDoorMarker());
+        switch (marker.markerType()) {
+            case PLATFORM -> ScenarioPlatformMarkerRegistry.get(level).addMarker(marker.platformMarker());
+            case PLATFORM_DOOR -> ScenarioPlatformDoorMarkerRegistry.get(level).addAndReturn(marker.platformDoorMarker());
+            case SIDING -> ScenarioSidingMarkerRegistry.get(level).addAndReturn(marker.sidingMarker());
+            case LINK -> ScenarioLinkMarkerRegistry.get(level).addAndReturn(marker.linkMarker());
         }
     }
 
@@ -100,13 +103,11 @@ public final class ScriptSync {
             return;
         }
 
-        if (marker.markerType() == MarkerType.PLATFORM) {
-            ScenarioPlatformMarkerRegistry.get(level).updateMarker(marker.platformMarker());
-            return;
-        }
-
-        if (marker.markerType() == MarkerType.PLATFORM_DOOR) {
-            ScenarioPlatformDoorMarkerRegistry.get(level).updateMarker(marker.platformDoorMarker());
+        switch (marker.markerType()) {
+            case PLATFORM -> ScenarioPlatformMarkerRegistry.get(level).updateMarker(marker.platformMarker());
+            case PLATFORM_DOOR -> ScenarioPlatformDoorMarkerRegistry.get(level).updateMarker(marker.platformDoorMarker());
+            case SIDING -> ScenarioSidingMarkerRegistry.get(level).updateMarker(marker.sidingMarker());
+            case LINK -> ScenarioLinkMarkerRegistry.get(level).updateMarker(marker.linkMarker());
         }
     }
 
@@ -115,13 +116,11 @@ public final class ScriptSync {
             return;
         }
 
-        if (markerType == MarkerType.PLATFORM) {
-            ScenarioPlatformMarkerRegistry.get(level).removeMarker(markerId);
-            return;
-        }
-
-        if (markerType == MarkerType.PLATFORM_DOOR) {
-            ScenarioPlatformDoorMarkerRegistry.get(level).removeMarker(markerId);
+        switch (markerType) {
+            case PLATFORM -> ScenarioPlatformMarkerRegistry.get(level).removeMarker(markerId);
+            case PLATFORM_DOOR -> ScenarioPlatformDoorMarkerRegistry.get(level).removeMarker(markerId);
+            case SIDING -> ScenarioSidingMarkerRegistry.get(level).removeMarker(markerId);
+            case LINK -> ScenarioLinkMarkerRegistry.get(level).removeMarker(markerId);
         }
     }
 

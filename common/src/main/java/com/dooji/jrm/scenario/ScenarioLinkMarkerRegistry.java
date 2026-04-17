@@ -261,7 +261,7 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
             return false;
         }
 
-        if (!level.isLoaded(marker.linkedBlockPos()) | !level.isLoaded(railSegment.startPos()) | !level.isLoaded(railSegment.endPos())) {
+        if (!level.isLoaded(marker.linkedBlockPos()) || !level.isLoaded(railSegment.startPos()) || !level.isLoaded(railSegment.endPos())) {
             return true;
         }
 
