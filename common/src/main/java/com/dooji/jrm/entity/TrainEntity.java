@@ -262,8 +262,16 @@ public class TrainEntity extends Entity {
     }
 
     private void syncBogieEntityIds(TrainBogieEntity front, TrainBogieEntity rear) {
+        if (front != null && !front.isFront()) {
+            front.setIsFront(true);
+        }
+
         if (front != null && entityData.get(TrainEntityDataKeys.frontBogieId) != front.getId()) {
             entityData.set(TrainEntityDataKeys.frontBogieId, front.getId());
+        }
+
+        if (rear != null && rear.isFront()) {
+            rear.setIsFront(false);
         }
 
         if (rear != null && entityData.get(TrainEntityDataKeys.rearBogieId) != rear.getId()) {
@@ -467,6 +475,9 @@ public class TrainEntity extends Entity {
         }
 
         bodyForward = bodyForward.normalize();
+        if (isInvertedInConsist()) {
+            bodyForward = bodyForward.scale(-1.0);
+        }
         Vec3 travelTangent = front.getTangent().add(rear.getTangent());
         if (travelTangent.lengthSqr() <= 1.0e-9) {
             travelTangent = front.getTangent();
@@ -545,6 +556,20 @@ public class TrainEntity extends Entity {
 
     private TrainConsist getConsist() {
         return TrainConsistManager.getConsist(this);
+    }
+
+    private boolean isInvertedInConsist() {
+        TrainConsist consist = getConsist();
+        if (consist == null) {
+            return false;
+        }
+
+        int index = consist.indexOf(this);
+        if (index < 0 || index >= consist.cars().size()) {
+            return false;
+        }
+
+        return consist.cars().get(index).inverted();
     }
 
     public void setLineCurrentA(double currentA) {
@@ -1679,12 +1704,14 @@ public class TrainEntity extends Entity {
         front.setTrainType(trainType);
         front.setTrainId(getUUID());
         front.setRailHeight(railHeight);
+        front.setIsFront(true);
         front.setAnchor(frontAnchor);
 
         TrainBogieEntity rear = new TrainBogieEntity(JRMEntities.trainBogie, level());
         rear.setTrainType(trainType);
         rear.setTrainId(getUUID());
         rear.setRailHeight(railHeight);
+        rear.setIsFront(false);
         rear.setAnchor(rearAnchor);
 
         boolean okFront = level().addFreshEntity(front);

@@ -63,6 +63,7 @@ public class TrainBogieEntity extends Entity {
     private RailCursor cursor;
     private double railDirection = 1.0;
     private double railTravelDirection = 1.0;
+    private boolean isFront = true;
     private int currentSpeedLimit = 0;
     private boolean blocked;
     private int lerpSteps;
@@ -125,6 +126,10 @@ public class TrainBogieEntity extends Entity {
             railDirection = tag.getDouble("RailDirection");
         }
 
+        if (tag.contains("IsFront")) {
+            isFront = tag.getBoolean("IsFront");
+        }
+
         if (tag.contains("RailTravelDirection")) {
             railTravelDirection = tag.getDouble("RailTravelDirection");
         } else {
@@ -165,6 +170,7 @@ public class TrainBogieEntity extends Entity {
 
         tag.putDouble("RailDirection", railDirection);
         tag.putDouble("RailTravelDirection", railTravelDirection);
+        tag.putBoolean("IsFront", isFront);
 
         if (currentSpeedLimit > 0) {
             tag.putInt("SpeedLimit", currentSpeedLimit);
@@ -296,6 +302,13 @@ public class TrainBogieEntity extends Entity {
     }
 
     public Vec3 getTangent() {
+        if (level() != null && level().isClientSide) {
+            Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
+            if (syncedTangent.lengthSqr() > 1.0e-9) {
+                return syncedTangent.normalize();
+            }
+        }
+
         return lastTangent;
     }
 
@@ -441,6 +454,21 @@ public class TrainBogieEntity extends Entity {
 
     public double getRenderHeight() {
         return getDefinition().bogieHeight();
+    }
+
+    public boolean isFront() {
+        return isFront;
+    }
+
+    public void setIsFront(boolean front) {
+        if (isFront == front) {
+            return;
+        }
+
+        isFront = front;
+        if (railAnchor != null) {
+            updateFromAnchor();
+        }
     }
 
     public void advance(double distanceDelta) {
@@ -595,15 +623,19 @@ public class TrainBogieEntity extends Entity {
         }
 
         RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong());
-        Vec3 tangent = sample.tangent();
+        Vec3 sampleTangent = sample.tangent();
+        Vec3 movementTangent = sampleTangent;
         if (railTravelDirection < 0.0) {
-            tangent = tangent.scale(-1.0);
+            movementTangent = movementTangent.scale(-1.0);
         }
 
-        lastTangent = tangent;
+        TrainEntity train = findTrain();
+        boolean carFacesForward = train == null || train.getForwardSign() >= 0;
+        Vec3 renderTangent = carFacesForward ? sampleTangent : sampleTangent.scale(-1.0);
+        lastTangent = movementTangent;
         syncRailForClient();
         syncTangentForClient(lastTangent);
-        updateFromVector(sample.position(), lastTangent, lastTangent);
+        updateFromVector(sample.position(), renderTangent, renderTangent);
     }
 
     private void syncTangentForClient(Vec3 tangent) {
@@ -631,7 +663,9 @@ public class TrainBogieEntity extends Entity {
         entityData.set(syncRailStart, anchorSegment.startPos().asLong());
         entityData.set(syncRailEnd, anchorSegment.endPos().asLong());
         entityData.set(syncRailDistance, (float) railAnchor.distanceAlong());
-        entityData.set(syncRailDirection, railTravelDirection >= 0.0 ? 1.0f : -1.0f);
+        TrainEntity train = findTrain();
+        boolean carFacesForward = train == null || train.getForwardSign() >= 0;
+        entityData.set(syncRailDirection, carFacesForward ? 1.0f : -1.0f);
     }
 
     private RailGeometry.RailSample sampleClientSyncedRail() {
@@ -663,10 +697,8 @@ public class TrainBogieEntity extends Entity {
         }
 
         RailGeometry.RailSample sample = clientRailTrace.sampleAtDistance(distance);
-        Vec3 tangent = sample.tangent();
-        if (entityData.get(syncRailDirection) < 0.0f) {
-            tangent = tangent.scale(-1.0);
-        }
+        boolean carFacesForwardSynced = entityData.get(syncRailDirection) >= 0.0f;
+        Vec3 tangent = carFacesForwardSynced ? sample.tangent() : sample.tangent().scale(-1.0);
 
         return new RailGeometry.RailSample(sample.position(), tangent);
     }
@@ -739,10 +771,7 @@ public class TrainBogieEntity extends Entity {
 
     private ClientPose clientPoseFromSyncedRail(RailGeometry.RailSample sample) {
         float packetYaw = getYRot();
-        Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
-        if (syncedTangent.lengthSqr() <= 1.0e-9) {
-            syncedTangent = sample.tangent();
-        }
+        Vec3 syncedTangent = sample.tangent();
 
         if (syncedTangent.lengthSqr() <= 1e-9) {
             return new ClientPose(packetYaw, getXRot(), false);

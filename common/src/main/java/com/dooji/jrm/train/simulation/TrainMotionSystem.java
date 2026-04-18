@@ -20,9 +20,10 @@ public class TrainMotionSystem {
         double speedMs = train.getSpeed() * 20.0;
 
         TrainDefinition trainDefinition = train.getDefinition();
-        double netForce = TrainPhysics.computeNetForce(trainDefinition, speedMs, train.getBrakeCylinderKpa(), notch, massKg, train.getMass(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA(), train.getEmergencyBrakeNotch());
+        double netForce = TrainPhysics.computeNetForce(trainDefinition, speedMs, train.getBrakeCylinderKpa(), notch, massKg, train.getMass(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA(), train.getEmergencyBrakeNotch(), train.getDriveSign(), train.getForwardSign());
         double tractiveForceAtStop = TrainPhysics.computeTractionForce(trainDefinition, notch, 0.0, massKg, train.getMass(), train.getReverser(), train.getRailDirection(), train.getTractionCurrentA());
-        double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection());
+        int speedAxisSign = train.getDriveSign() * train.getForwardSign();
+        double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection()) * speedAxisSign;
         double brakeForceCurrent = TrainPhysics.computeBrakeForce(trainDefinition, train.getBrakeCylinderKpa(), notch, massKg, train.getMass(), train.getEmergencyBrakeNotch(), trainDefinition.brakeForcePerKpaN(), trainDefinition.brakeEfficiency(), trainDefinition.maxBrakeForcePerCarN());
 
         if (shouldHoldAtZero(train, speedMs, tractiveForceAtStop, gradeForce, brakeForceCurrent, massKg)) {

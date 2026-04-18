@@ -372,7 +372,8 @@ public class TrainConsist {
 
         double rollingResistanceForce = computeTotalRollingResistance(speedMs);
         double aerodynamicDragForce = computeTotalAerodynamicDrag(speedMs);
-        double gradeForce = TrainPhysics.computeGradeForce(totalMassKg, lead.getRailDirection());
+        int speedAxisSign = lead.getDriveSign() * lead.getForwardSign();
+        double gradeForce = TrainPhysics.computeGradeForce(totalMassKg, lead.getRailDirection()) * speedAxisSign;
         double netForce = tractiveForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
         double nextSpeedMs;
 

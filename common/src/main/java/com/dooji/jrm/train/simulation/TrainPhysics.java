@@ -13,7 +13,7 @@ public class TrainPhysics {
 
     public static double computeNetForce(TrainDefinition trainDefinition, double speedMs, double brakePressureKpa, int notch,
             double massKg, double massTons, int reverser, Vec3 railDir,
-            double tractionCurrentA, int emergencyNotch) {
+            double tractionCurrentA, int emergencyNotch, int driveSign, int forwardSign) {
         double tractionForce = computeTractionForce(trainDefinition, notch, speedMs, massKg, massTons, reverser, railDir, tractionCurrentA);
         double brakeForce = computeBrakeForce(trainDefinition, brakePressureKpa, notch, massKg, massTons, emergencyNotch, trainDefinition.brakeForcePerKpaN(), trainDefinition.brakeEfficiency(), trainDefinition.maxBrakeForcePerCarN());
 
@@ -23,7 +23,8 @@ public class TrainPhysics {
             brakeForce = 0.0;
         }
 
-        double gradeForce = computeGradeForce(massKg, railDir);
+        int speedAxisSign = driveSign * forwardSign;
+        double gradeForce = computeGradeForce(massKg, railDir) * speedAxisSign;
         double rollingResistanceForce = computeRollingResistance(trainDefinition, speedMs, massKg, railDir);
         double aerodynamicDragForce = computeAeroDrag(trainDefinition, speedMs);
         return tractionForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
@@ -50,13 +51,14 @@ public class TrainPhysics {
             return 0.0;
         }
 
+        double tractionSpeedMs = Math.abs(speedMs);
         double tractionForce;
         TrainElectricConfig trainElectricConfig = trainDefinition.electric();
         if (trainElectricConfig != null && trainElectricConfig.isValid()) {
             double clampedCurrentA = Math.max(0.0, currentA);
-            tractionForce = trainElectricConfig.maxForceN(speedMs, clampedCurrentA);
+            tractionForce = trainElectricConfig.maxForceN(tractionSpeedMs, clampedCurrentA);
         } else {
-            double accelKmhPerSec = trainDefinition.accelForNotch(notch, speedMs * 3.6);
+            double accelKmhPerSec = trainDefinition.accelForNotch(notch, tractionSpeedMs * 3.6);
             if (trainDefinition.accelCurves().isEmpty()) {
                 double massScale = TrainEntity.massRef / Math.max(1.0, massTons);
                 accelKmhPerSec *= massScale;
@@ -67,7 +69,7 @@ public class TrainPhysics {
         }
 
         double maxAdhesionForce = 0.25 * normalForce(massKg, railDir);
-        return Math.min(tractionForce, maxAdhesionForce) * Math.signum(reverser);
+        return Math.min(tractionForce, maxAdhesionForce);
     }
 
     public static double estimateLineCurrent(TrainDefinition trainDefinition, double speedMs, double forceN) {
