@@ -89,6 +89,15 @@ public class TrainBogieEntity extends Entity {
     private double lastClientSyncedDelta = Double.NaN;
     private double lastClientSyncedStepMagnitude = Double.NaN;
     private double lastClientDistanceStep = Double.NaN;
+    private long clientSeatSampledGameTime = Long.MIN_VALUE;
+    private double clientSeatSampledXo;
+    private double clientSeatSampledYo;
+    private double clientSeatSampledZo;
+    private double clientSeatSampledXOld;
+    private double clientSeatSampledYOld;
+    private double clientSeatSampledZOld;
+    private float clientSeatSampledYRotO;
+    private float clientSeatSampledXRotO;
     private int cachedTrainEntityId = -1;
 
     public TrainBogieEntity(EntityType<? extends TrainBogieEntity> type, Level level) {
@@ -190,6 +199,7 @@ public class TrainBogieEntity extends Entity {
         super.tick();
         if (level().isClientSide) {
             updateClientRailLerp();
+            restoreClientSeatSampledOldPose();
             return;
         }
 
@@ -530,6 +540,45 @@ public class TrainBogieEntity extends Entity {
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+    }
+
+    public void updateClientRailPoseForSeatSampling() {
+        if (level() == null || !level().isClientSide) {
+            return;
+        }
+
+        long gameTime = level().getGameTime();
+        if (lastClientLerpGameTime == gameTime) {
+            return;
+        }
+
+        setOldPosAndRot();
+        clientSeatSampledXo = xo;
+        clientSeatSampledYo = yo;
+        clientSeatSampledZo = zo;
+        clientSeatSampledXOld = xOld;
+        clientSeatSampledYOld = yOld;
+        clientSeatSampledZOld = zOld;
+        clientSeatSampledYRotO = yRotO;
+        clientSeatSampledXRotO = xRotO;
+        clientSeatSampledGameTime = gameTime;
+        updateClientRailLerp();
+    }
+
+    private void restoreClientSeatSampledOldPose() {
+        if (clientSeatSampledGameTime != level().getGameTime()) {
+            return;
+        }
+
+        xo = clientSeatSampledXo;
+        yo = clientSeatSampledYo;
+        zo = clientSeatSampledZo;
+        xOld = clientSeatSampledXOld;
+        yOld = clientSeatSampledYOld;
+        zOld = clientSeatSampledZOld;
+        yRotO = clientSeatSampledYRotO;
+        xRotO = clientSeatSampledXRotO;
+        clientSeatSampledGameTime = Long.MIN_VALUE;
     }
 
     private void updateFromAnchor() {
