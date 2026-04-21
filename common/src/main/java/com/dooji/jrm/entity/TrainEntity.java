@@ -2328,7 +2328,7 @@ public class TrainEntity extends Entity {
         lerpZ = z;
         lerpYRot = yRot;
         lerpXRot = xRot;
-        lerpSteps = 1;
+        lerpSteps = steps;
     }
 
     private void runLerp() {
