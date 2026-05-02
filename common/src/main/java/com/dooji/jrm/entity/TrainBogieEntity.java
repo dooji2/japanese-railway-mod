@@ -782,7 +782,6 @@ public class TrainBogieEntity extends Entity {
         applyClientDistanceSample();
         lastClientDistanceStep = Double.NaN;
         lastClientSyncedDelta = Double.NaN;
-        lastClientAppliedTangent = null;
         clientRailPredictionAhead = false;
         return true;
     }
@@ -828,11 +827,12 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
-        tangent = orientClientRenderTangent(tangent.normalize());
         boolean carFacesForward = entityData.get(syncRailDirection) >= 0.0f;
+        tangent = tangent.normalize();
         if (!carFacesForward) {
             tangent = tangent.scale(-1.0);
         }
+        tangent = orientClientRenderTangent(tangent);
 
         double tx = Math.abs(tangent.x) < 1e-4 ? 0.0 : tangent.x;
         double tz = Math.abs(tangent.z) < 1e-4 ? 0.0 : tangent.z;
@@ -848,9 +848,9 @@ public class TrainBogieEntity extends Entity {
     }
 
     private Vec3 orientClientRenderTangent(Vec3 sampledTangent) {
-        Vec3 movementTangent = syncedMovementTangent();
-        if (movementTangent == null && lastClientAppliedTangent != null) {
-            movementTangent = lastClientAppliedTangent;
+        Vec3 movementTangent = lastClientAppliedTangent;
+        if (movementTangent == null) {
+            movementTangent = currentClientFacingTangent();
         }
 
         if (movementTangent != null && sampledTangent.dot(movementTangent) < 0.0) {
@@ -860,8 +860,11 @@ public class TrainBogieEntity extends Entity {
         return sampledTangent;
     }
 
-    private Vec3 syncedMovementTangent() {
-        Vec3 tangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
+    private Vec3 currentClientFacingTangent() {
+        float yawRadians = getYRot() * Mth.DEG_TO_RAD;
+        float pitchRadians = getXRot() * Mth.DEG_TO_RAD;
+        double horizontal = Math.cos(pitchRadians);
+        Vec3 tangent = new Vec3(-Math.sin(yawRadians) * horizontal, Math.sin(pitchRadians), Math.cos(yawRadians) * horizontal);
         return tangent.lengthSqr() > 1.0e-9 ? tangent.normalize() : null;
     }
 

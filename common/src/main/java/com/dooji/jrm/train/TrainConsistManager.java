@@ -53,6 +53,12 @@ public class TrainConsistManager {
         return lead;
     }
 
+    public static void clear() {
+        consists.clear();
+        consistsById.clear();
+        pending.clear();
+    }
+
     public static void clear(Level level) {
         if (level == null) {
             return;
@@ -60,18 +66,18 @@ public class TrainConsistManager {
 
         consists.entrySet().removeIf(entry -> {
             TrainEntity lead = entry.getValue().lead();
-            return lead == null || lead.level() != level;
+            return lead == null || lead.level() == level || lead.isRemoved();
         });
 
         consistsById.entrySet().removeIf(entry -> {
             TrainEntity lead = entry.getValue().lead();
-            return lead == null || lead.level() != level;
+            return lead == null || lead.level() == level || lead.isRemoved();
         });
 
         Iterator<Map.Entry<UUID, List<PendingCar>>> pendingEntryIterator = pending.entrySet().iterator();
         while (pendingEntryIterator.hasNext()) {
             Map.Entry<UUID, List<PendingCar>> entry = pendingEntryIterator.next();
-            entry.getValue().removeIf(car -> car.train() == null || car.train().level() != level || car.train().isRemoved());
+            entry.getValue().removeIf(car -> car.train() == null || car.train().level() == level || car.train().isRemoved());
             if (entry.getValue().isEmpty()) {
                 pendingEntryIterator.remove();
             }

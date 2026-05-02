@@ -47,7 +47,9 @@ import com.dooji.jrm.network.TrainReverserPayload;
 import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
 import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
+import com.dooji.jrm.train.TrainConsistManager;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -106,6 +108,7 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC);
         ServerTickEvents.END_SERVER_TICK.register(RailSegmentsPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TrainConsistManager.clear());
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ScenarioTrainSelectionManager.clearSelecting(handler.player));
         JRMNetworking.register();
     }
