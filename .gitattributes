@@ -13,6 +13,8 @@
 *.pyd binary
 *.cfg text eol=lf
 *.jks binary
+*.ttf binary
+*.otf binary
 *.ogg binary
 *.wav binary
 *.bmp binary
