@@ -56,7 +56,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.translate(0.0, railHeight, 0.0);
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(trainType);
         if (model != null && model.bogie() != null) {
-            TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
+            TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, entity, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY, trainDefinition.bogieWidth(), trainDefinition.bogieHeight(), trainDefinition.bogieLength(),
                     model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),

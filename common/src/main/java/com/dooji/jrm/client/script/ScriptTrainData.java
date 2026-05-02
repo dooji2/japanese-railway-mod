@@ -28,17 +28,19 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 final class ScriptTrainData {
-    private static final WeakHashMap<TrainEntity, ScriptState> statesByTrain = new WeakHashMap<>();
+    private static final WeakHashMap<TrainEntity, Map<String, ScriptState>> statesByTrain = new WeakHashMap<>();
 
     private final TrainEntity train;
+    private final TrainBogieEntity bogie;
     private final ObjModel model;
     private final Map<String, Double> vars;
     private final Map<String, String> stringVars;
     private final Map<PathWindow, ScriptPathData> pathDataByWindow = new HashMap<>();
     private List<RouteStopData> currentRouteStops = List.of();
 
-    ScriptTrainData(TrainEntity train, ObjModel model, Map<String, Double> vars, Map<String, String> stringVars) {
+    ScriptTrainData(TrainEntity train, TrainBogieEntity bogie, ObjModel model, Map<String, Double> vars, Map<String, String> stringVars) {
         this.train = train;
+        this.bogie = bogie;
         this.model = model;
         this.vars = vars;
         this.stringVars = stringVars;
@@ -119,21 +121,27 @@ final class ScriptTrainData {
         vars.put("reverser", (double) reverser);
         vars.put("line_powered", train.isLinePowered() ? 1.0 : 0.0);
 
-        int directionSign = 1;
+        int directionSign = train.getDriveSign() >= 0 ? 1 : -1;
         RailAnchor frontAnchor = null;
 
         TrainBogieEntity frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
         TrainBogieEntity rearBogie = bogieEntity(train, train.getRearBogieEntityId());
         if (frontBogie != null && rearBogie != null) {
             frontAnchor = frontBogie.getAnchor();
-            Vec3 bodyForward = frontBogie.position().subtract(rearBogie.position());
-            Vec3 travelTangent = frontBogie.getTangent().add(rearBogie.getTangent());
-            if (travelTangent.lengthSqr() <= 1.0e-9) {
-                travelTangent = frontBogie.getTangent();
-            }
+        } else if (frontBogie != null) {
+            frontAnchor = frontBogie.getAnchor();
+        }
 
-            if (bodyForward.lengthSqr() > 1.0e-9 && travelTangent.lengthSqr() > 1.0e-9) {
-                directionSign = bodyForward.normalize().dot(travelTangent.normalize()) >= 0.0 ? 1 : -1;
+        Vec3 movement = train.getDeltaMovement();
+        if (bogie != null) {
+            Vec3 bogieForward = bogieFacing(partialTicks);
+            if (bogieForward.lengthSqr() > 1.0e-9 && movement.lengthSqr() > 1.0e-9) {
+                directionSign = bogieForward.normalize().dot(movement.normalize()) >= 0.0 ? 1 : -1;
+            }
+        } else {
+            Vec3 bodyForward = train.getRailDirection();
+            if (bodyForward.lengthSqr() > 1.0e-9 && movement.lengthSqr() > 1.0e-9) {
+                directionSign = bodyForward.normalize().dot(movement.normalize()) >= 0.0 ? 1 : -1;
             }
         }
 
@@ -230,7 +238,8 @@ final class ScriptTrainData {
         vars.put("time_sec", rawTime / 20.0);
         vars.put("system_time_sec", (double) systemTimeMs / 1000.0);
 
-        ScriptState state = statesByTrain.computeIfAbsent(train, key -> new ScriptState(gameTime));
+        Map<String, ScriptState> statesByContext = statesByTrain.computeIfAbsent(train, key -> new HashMap<>());
+        ScriptState state = statesByContext.computeIfAbsent(stateKey(), key -> new ScriptState(gameTime));
         long deltaTicks = gameTime - state.lastGameTime;
         if (deltaTicks < 0 || deltaTicks > 20) {
             deltaTicks = 0;
@@ -575,6 +584,27 @@ final class ScriptTrainData {
         }
 
         return increasingRawDistance;
+    }
+
+    private Vec3 bogieFacing(float partialTicks) {
+        if (bogie == null) {
+            return Vec3.ZERO;
+        }
+
+        float yaw = bogie.getClientRenderYaw(partialTicks);
+        float pitch = bogie.getClientRenderPitch(partialTicks);
+        float yawRadians = yaw * Mth.DEG_TO_RAD;
+        float pitchRadians = pitch * Mth.DEG_TO_RAD;
+        double horizontal = Math.cos(pitchRadians);
+        return new Vec3(
+                -Math.sin(yawRadians) * horizontal,
+                Math.sin(pitchRadians),
+                Math.cos(yawRadians) * horizontal
+        );
+    }
+
+    private String stateKey() {
+        return bogie != null ? "bogie:" + bogie.getId() : "train";
     }
 
     private static final class ScriptState {

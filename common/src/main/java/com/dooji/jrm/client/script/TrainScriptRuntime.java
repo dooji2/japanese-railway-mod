@@ -3,6 +3,7 @@ package com.dooji.jrm.client.script;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.resources.ResourceLocation;
 import org.mozilla.javascript.Context;
@@ -20,11 +21,15 @@ public class TrainScriptRuntime {
     private static final Map<ObjModel, Map<String, Scriptable>> stateObjectsByModel = new WeakHashMap<>();
 
     public static ScriptResult evaluate(TrainEntity train, ObjModel model, List<TrainScript> scripts, float partialTicks) {
+        return evaluate(train, null, model, scripts, partialTicks);
+    }
+
+    public static ScriptResult evaluate(TrainEntity train, TrainBogieEntity bogie, ObjModel model, List<TrainScript> scripts, float partialTicks) {
         if (model == null || scripts == null || scripts.isEmpty()) {
             return ScriptResult.empty();
         }
 
-        ScriptExecution execution = new ScriptExecution(train, model, partialTicks);
+        ScriptExecution execution = new ScriptExecution(train, bogie, model, partialTicks);
         Context context = Context.enter();
         try {
             context.setLanguageVersion(Context.VERSION_ES6);
@@ -38,7 +43,9 @@ public class TrainScriptRuntime {
                     Map<String, Scriptable> stateObjects = train != null
                             ? stateObjectsByTrain.computeIfAbsent(train, ignored -> new HashMap<>())
                             : stateObjectsByModel.computeIfAbsent(model, ignored -> new HashMap<>());
-                    String stateKey = Integer.toHexString(System.identityHashCode(model)) + "|" + script.scriptId();
+                    String stateKey = Integer.toHexString(System.identityHashCode(model))
+                            + "|" + script.scriptId()
+                            + "|" + (bogie != null ? "bogie:" + bogie.getId() : "train");
                     Scriptable stateObject = stateObjects.computeIfAbsent(stateKey, ignored -> new NativeObject());
                     Scriptable scope = ScriptObjects.createScope(context, execution, stateObject);
                     script.program().exec(context, scope, scope);

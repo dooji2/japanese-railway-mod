@@ -3,6 +3,7 @@ package com.dooji.jrm.client.script;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -33,11 +34,12 @@ public class ScriptExecution {
     private final String drawOwnerKey;
     private String activeScriptId = "script";
 
-    ScriptExecution(TrainEntity train, ObjModel model, float partialTicks) {
+    ScriptExecution(TrainEntity train, TrainBogieEntity bogie, ObjModel model, float partialTicks) {
         this.model = model;
-        trainData = new ScriptTrainData(train, model, vars, stringVars);
+        trainData = new ScriptTrainData(train, bogie, model, vars, stringVars);
         int trainId = train != null ? train.getId() : -1;
-        drawOwnerKey = trainId + ":" + System.identityHashCode(model);
+        int bogieId = bogie != null ? bogie.getId() : -1;
+        drawOwnerKey = trainId + ":" + bogieId + ":" + System.identityHashCode(model);
         trainData.init(partialTicks);
     }
 
