@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -35,8 +34,9 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
     @Override
     public void render(TrainBogieEntity entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - entityYaw));
-        float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
+        float yaw = entity.getClientRenderYaw(partialTicks);
+        float pitch = entity.getClientRenderPitch(partialTicks);
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
         TrainEntity train = entity.getTrain();
@@ -56,7 +56,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.translate(0.0, railHeight, 0.0);
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(trainType);
         if (model != null && model.bogie() != null) {
-            TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
+            TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, entity, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY, trainDefinition.bogieWidth(), trainDefinition.bogieHeight(), trainDefinition.bogieLength(),
                     model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),

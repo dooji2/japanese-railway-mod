@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.NativeJavaClass;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
@@ -36,12 +37,13 @@ import java.util.Map;
 final class ScriptObjects {
     private static final Map<ResourceLocation, Font> fontCache = new HashMap<>();
     private static final Map<ResourceLocation, BufferedImage> imageCache = new HashMap<>();
+    private static Scriptable sharedBaseScope;
 
     private ScriptObjects() {
     }
 
     static Scriptable createScope(Context context, ScriptExecution execution, Scriptable stateObject) {
-        Scriptable scope = context.initSafeStandardObjects();
+        Scriptable scope = createChildScope(context);
         stateObject.setParentScope(scope);
         stateObject.setPrototype(ScriptableObject.getObjectPrototype(scope));
         ScriptableObject.putProperty(scope, "state", stateObject);
@@ -49,8 +51,25 @@ final class ScriptObjects {
         ScriptableObject.putProperty(scope, "part", new PartObject(execution, scope));
         putGlobals(scope, execution);
         putFunctions(scope, execution);
-        putJavaClasses(scope);
         return scope;
+    }
+
+    private static Scriptable createChildScope(Context context) {
+        Scriptable baseScope = getSharedBaseScope(context);
+        NativeObject scope = new NativeObject();
+        scope.setParentScope(baseScope);
+        scope.setPrototype(ScriptableObject.getObjectPrototype(baseScope));
+        return scope;
+    }
+
+    private static Scriptable getSharedBaseScope(Context context) {
+        if (sharedBaseScope == null) {
+            Scriptable scope = context.initSafeStandardObjects();
+            putJavaClasses(scope);
+            sharedBaseScope = scope;
+        }
+
+        return sharedBaseScope;
     }
 
     private static void putGlobals(Scriptable scope, ScriptExecution execution) {

@@ -271,8 +271,10 @@ public class TrainSeatEntity extends Entity {
 
         TrainBogieEntity frontBogie = (TrainBogieEntity) front;
         TrainBogieEntity rearBogie = (TrainBogieEntity) rear;
-        Vec3 frontPos = frontBogie.getClientLerpSamplePos();
-        Vec3 rearPos = rearBogie.getClientLerpSamplePos();
+        frontBogie.updateClientRailPoseForSeatSampling();
+        rearBogie.updateClientRailPoseForSeatSampling();
+        Vec3 frontPos = frontBogie.position();
+        Vec3 rearPos = rearBogie.position();
         Vec3 center = frontPos.add(rearPos).scale(0.5);
         Vec3 direction = frontPos.subtract(rearPos);
         if (direction.lengthSqr() < 1e-9) {
@@ -308,7 +310,7 @@ public class TrainSeatEntity extends Entity {
 
         Vec3 seatPosition = referencePosition.add(worldOffset);
         setPos(seatPosition.x, seatPosition.y, seatPosition.z);
-        
+
         setYRot(yawDegrees + (float) (huntYaw * Mth.RAD_TO_DEG));
         setXRot(pitchDegrees + (float) (extraPitch * Mth.RAD_TO_DEG));
     }
