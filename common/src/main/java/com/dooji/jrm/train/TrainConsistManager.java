@@ -126,6 +126,44 @@ public class TrainConsistManager {
         return true;
     }
 
+    public static boolean uncouple(TrainEntity train, TrainCouplerEnd end) {
+        if (train == null || end == null) {
+            return false;
+        }
+
+        TrainConsist consist = getConsist(train);
+        if (consist == null) {
+            return false;
+        }
+
+        List<TrainConsist.Entry> entries = consist.entries();
+        int index = consist.indexOf(train);
+        if (index < 0 || entries.size() < 2) {
+            return false;
+        }
+
+        TrainConsist.Entry entry = entries.get(index);
+        int splitIndex;
+        if (frontEnd(entry) == end) {
+            splitIndex = index;
+        } else if (rearEnd(entry) == end) {
+            splitIndex = index + 1;
+        } else {
+            return false;
+        }
+
+        if (splitIndex <= 0 || splitIndex >= entries.size()) {
+            return false;
+        }
+
+        TrainEntity previousLead = consist.lead();
+        unregister(consist);
+
+        restoreSegment(entries.subList(0, splitIndex), previousLead, consist.consistId());
+        restoreSegment(entries.subList(splitIndex, entries.size()), previousLead, consist.consistId());
+        return true;
+    }
+
     public static boolean registerPending(TrainEntity train, UUID leadId, int index, int totalCount, boolean inverted) {
         if (train == null || leadId == null) {
             return false;
@@ -344,6 +382,35 @@ public class TrainConsistManager {
         }
 
         return false;
+    }
+
+    private static void unregister(TrainConsist consist) {
+        if (consist == null) {
+            return;
+        }
+
+        for (TrainConsist.CarState car : consist.cars()) {
+            consists.remove(car.train().getUUID());
+        }
+
+        consistsById.remove(consist.consistId());
+    }
+
+    private static void restoreSegment(List<TrainConsist.Entry> entries, TrainEntity previousLead, UUID originalConsistId) {
+        if (entries == null || entries.isEmpty()) {
+            return;
+        }
+
+        if (entries.size() == 1) {
+            entries.get(0).train().setConsistId(null);
+            return;
+        }
+
+        boolean leadInSegment = containsTrain(entries, previousLead);
+        UUID consistId = leadInSegment ? originalConsistId : UUID.randomUUID();
+        TrainConsist nextConsist = TrainConsist.createConsist(consistId, List.copyOf(entries));
+        nextConsist.restoreLead(leadInSegment ? previousLead : entries.get(0).train());
+        register(nextConsist);
     }
 
     private static void snapConsist(TrainConsist consist) {

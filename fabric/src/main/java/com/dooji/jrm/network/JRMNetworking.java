@@ -4,6 +4,7 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
@@ -14,10 +15,10 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -59,7 +60,6 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioStationDeletePayload.TYPE, JRMNetworking::handleScenarioStationDelete);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioRoutePayload.TYPE, JRMNetworking::handleSaveScenarioRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioRouteDeletePayload.TYPE, JRMNetworking::handleScenarioRouteDelete);
-        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainSelectionModePayload.TYPE, JRMNetworking::handleScenarioTrainSelectionMode);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioTrainRoutePayload.TYPE, JRMNetworking::handleSaveScenarioTrainRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverTogglePayload.TYPE, JRMNetworking::handleScenarioTrainDriverToggle);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
@@ -121,7 +121,7 @@ public final class JRMNetworking {
                 return;
             }
 
-            if (player.level().getBlockEntity(payload.blockPos()) instanceof com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity blockEntity) {
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof AbstractSpeedLimitSignBlockEntity blockEntity) {
                 blockEntity.setOverlayId(payload.overlayId());
             }
         });
@@ -430,15 +430,11 @@ public final class JRMNetworking {
         });
     }
 
-    private static void handleScenarioTrainSelectionMode(ScenarioTrainSelectionModePayload payload, ServerPlayNetworking.Context context) {
-        context.server().execute(() -> ScenarioTrainSelectionManager.setSelecting(context.player(), payload.active()));
-    }
-
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> ScenarioTrainDriverHandlers.handleRouteSave(
                 context.player(),
                 payload.consistId(),
-                payload.routeIds(),
+                payload.taskEntries(),
                 payload.serviceType(),
                 payload.serviceName(),
                 payload.serviceBackgroundColor(),
@@ -508,7 +504,7 @@ public final class JRMNetworking {
     }
 
     private static void sendToServer(CustomPacketPayload payload) {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(payload);
+        ClientPlayNetworking.send(payload);
     }
 
     private static void broadcastHorn(ServerPlayer player) {

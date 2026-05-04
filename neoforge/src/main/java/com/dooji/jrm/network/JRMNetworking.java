@@ -10,6 +10,7 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
@@ -20,7 +21,6 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
@@ -73,7 +73,6 @@ public final class JRMNetworking {
         registrar.playToServer(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioStationDelete);
         registrar.playToServer(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioRoute);
         registrar.playToServer(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioRouteDelete);
-        registrar.playToServer(ScenarioTrainSelectionModePayload.TYPE, ScenarioTrainSelectionModePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainSelectionMode);
         registrar.playToServer(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioTrainRoute);
         registrar.playToServer(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverToggle);
         registrar.playToServer(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverLoop);
@@ -189,7 +188,7 @@ public final class JRMNetworking {
                 return;
             }
 
-            if (player.level().getBlockEntity(payload.blockPos()) instanceof com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity blockEntity) {
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof AbstractSpeedLimitSignBlockEntity blockEntity) {
                 blockEntity.setOverlayId(payload.overlayId());
             }
         });
@@ -515,17 +514,12 @@ public final class JRMNetworking {
         });
     }
 
-    private static void handleScenarioTrainSelectionMode(ScenarioTrainSelectionModePayload payload, IPayloadContext context) {
-        ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> ScenarioTrainSelectionManager.setSelecting(player, payload.active()));
-    }
-
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleRouteSave(
                 player,
                 payload.consistId(),
-                payload.routeIds(),
+                payload.taskEntries(),
                 payload.serviceType(),
                 payload.serviceName(),
                 payload.serviceBackgroundColor(),
@@ -619,7 +613,7 @@ public final class JRMNetworking {
     }
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.routeIds(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
+        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
     }
 
     private static void handleScriptTrainSyncClient(ScriptTrainSyncPayload payload, IPayloadContext context) {

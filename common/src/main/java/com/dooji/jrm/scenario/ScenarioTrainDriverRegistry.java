@@ -68,7 +68,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         statesByConsist.clear();
         for (Map.Entry<UUID, DriverState> entry : nextStatesByConsist.entrySet()) {
             DriverState normalizedState = entry.getValue() == null ? null : entry.getValue().normalized();
-            if (normalizedState == null || (!normalizedState.enabled() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService())) {
+            if (normalizedState == null || (!normalizedState.enabled() && !normalizedState.manualScheduleActive() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService())) {
                 continue;
             }
 
@@ -80,27 +80,32 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
 
     public void setEnabled(UUID consistId, boolean enabled) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(enabled, driverState.loopRoute(), enabled ? driverState.runtime() : null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+        setState(consistId, new DriverState(enabled, false, driverState.loopRoute(), enabled ? driverState.runtime() : null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void setLoopRoute(UUID consistId, boolean loopRoute) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), loopRoute, driverState.runtime(), driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.manualScheduleActive(), loopRoute, driverState.runtime(), driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void setRuntime(UUID consistId, DriverRuntime driverRuntime) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), driverRuntime, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.manualScheduleActive(), driverState.loopRoute(), driverRuntime, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void clearRuntime(UUID consistId) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.manualScheduleActive(), driverState.loopRoute(), null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
+    }
+
+    public void setManualScheduleActive(UUID consistId, boolean manualScheduleActive) {
+        DriverState driverState = state(consistId);
+        setState(consistId, new DriverState(false, manualScheduleActive, driverState.loopRoute(), manualScheduleActive ? driverState.runtime() : null, driverState.serviceType(), driverState.serviceName(), driverState.serviceBackgroundColor(), driverState.serviceTextColor()));
     }
 
     public void setService(UUID consistId, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
         DriverState driverState = state(consistId);
-        setState(consistId, new DriverState(driverState.enabled(), driverState.loopRoute(), driverState.runtime(), serviceType, serviceName, serviceBackgroundColor, serviceTextColor));
+        setState(consistId, new DriverState(driverState.enabled(), driverState.manualScheduleActive(), driverState.loopRoute(), driverState.runtime(), serviceType, serviceName, serviceBackgroundColor, serviceTextColor));
     }
 
     public void setState(UUID consistId, DriverState driverState) {
@@ -109,7 +114,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         DriverState normalizedState = driverState.normalized();
-        if (!normalizedState.enabled() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService()) {
+        if (!normalizedState.enabled() && !normalizedState.manualScheduleActive() && !normalizedState.loopRoute() && normalizedState.runtime() == null && !normalizedState.hasCustomService()) {
             statesByConsist.remove(consistId);
         } else {
             statesByConsist.put(consistId, normalizedState);
@@ -126,6 +131,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             CompoundTag stateTag = new CompoundTag();
             stateTag.putUUID("ConsistId", entry.getKey());
             stateTag.putBoolean("Enabled", driverState.enabled());
+            stateTag.putBoolean("ManualScheduleActive", driverState.manualScheduleActive());
             stateTag.putBoolean("LoopRoute", driverState.loopRoute());
             stateTag.putString("ServiceType", driverState.serviceType());
             stateTag.putString("ServiceName", driverState.serviceName());
@@ -140,11 +146,19 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putDouble("SearchY", driverState.runtime().searchCenter().y);
                 runtimeTag.putDouble("SearchZ", driverState.runtime().searchCenter().z);
                 runtimeTag.putInt("GlobalTargetIndex", driverState.runtime().globalTargetIndex());
+                runtimeTag.putInt("ScheduledTaskEntryIndex", driverState.runtime().scheduledTaskEntryIndex());
+                runtimeTag.putLong("ScheduledTaskStartTimeMillis", driverState.runtime().scheduledTaskStartTimeMillis());
+                runtimeTag.putLong("PlannedElapsedBeforeTargetTicks", driverState.runtime().plannedElapsedBeforeTargetTicks());
+                runtimeTag.putLong("CycleAnchorTimeMillis", driverState.runtime().cycleAnchorTimeMillis());
+                runtimeTag.putInt("CycleAnchorScheduledMinutes", driverState.runtime().cycleAnchorScheduledMinutes());
+                runtimeTag.putBoolean("RelativeCycleScheduling", driverState.runtime().relativeCycleScheduling());
                 runtimeTag.putLong("DwellTicksRemaining", driverState.runtime().dwellTicksRemaining());
                 runtimeTag.putBoolean("Dwelling", driverState.runtime().dwelling());
                 runtimeTag.putString("PlatformDoorSide", normalizePlatformDoorSide(driverState.runtime().platformDoorSide()));
                 runtimeTag.putDouble("RemainingDistance", driverState.runtime().remainingDistance());
+                runtimeTag.putLong("DelayTicks", driverState.runtime().delayTicks());
                 runtimeTag.putInt("OccupiedPassengerSeatCount", driverState.runtime().occupiedPassengerSeatCount());
+                runtimeTag.putBoolean("RequiredPlatformDoorsOpened", driverState.runtime().requiredPlatformDoorsOpened());
                 stateTag.put("Runtime", runtimeTag);
             }
 
@@ -166,6 +180,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
 
             DriverState driverState = new DriverState(
                     stateTag.getBoolean("Enabled"),
+                    stateTag.contains("ManualScheduleActive", Tag.TAG_BYTE) && stateTag.getBoolean("ManualScheduleActive"),
                     stateTag.getBoolean("LoopRoute"),
                     loadRuntime(stateTag),
                     stateTag.getString("ServiceType"),
@@ -173,7 +188,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                     stateTag.contains("ServiceBackgroundColor", Tag.TAG_INT) ? stateTag.getInt("ServiceBackgroundColor") : defaultServiceBackgroundColor,
                     stateTag.contains("ServiceTextColor", Tag.TAG_INT) ? stateTag.getInt("ServiceTextColor") : defaultServiceTextColor
             ).normalized();
-            if (!driverState.enabled() && !driverState.loopRoute() && driverState.runtime() == null && !driverState.hasCustomService()) {
+            if (!driverState.enabled() && !driverState.manualScheduleActive() && !driverState.loopRoute() && driverState.runtime() == null && !driverState.hasCustomService()) {
                 continue;
             }
 
@@ -198,21 +213,33 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.getBoolean("UseRearAnchor"),
                 new Vec3(runtimeTag.getDouble("SearchX"), runtimeTag.getDouble("SearchY"), runtimeTag.getDouble("SearchZ")),
                 Math.max(0, runtimeTag.getInt("GlobalTargetIndex")),
+                runtimeTag.contains("ScheduledTaskEntryIndex", Tag.TAG_INT) ? runtimeTag.getInt("ScheduledTaskEntryIndex") : -1,
+                runtimeTag.contains("ScheduledTaskStartTimeMillis", Tag.TAG_LONG) ? runtimeTag.getLong("ScheduledTaskStartTimeMillis") : -1L,
+                Math.max(0L, runtimeTag.contains("PlannedElapsedBeforeTargetTicks", Tag.TAG_LONG) ? runtimeTag.getLong("PlannedElapsedBeforeTargetTicks") : 0L),
+                runtimeTag.contains("CycleAnchorTimeMillis", Tag.TAG_LONG) ? runtimeTag.getLong("CycleAnchorTimeMillis") : -1L,
+                runtimeTag.contains("CycleAnchorScheduledMinutes", Tag.TAG_INT) ? runtimeTag.getInt("CycleAnchorScheduledMinutes") : 0,
+                runtimeTag.contains("RelativeCycleScheduling", Tag.TAG_BYTE) && runtimeTag.getBoolean("RelativeCycleScheduling"),
                 Math.max(0L, runtimeTag.getLong("DwellTicksRemaining")),
                 runtimeTag.getBoolean("Dwelling"),
                 normalizePlatformDoorSide(runtimeTag.getString("PlatformDoorSide")),
                 runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY,
-                Math.max(0, runtimeTag.getInt("OccupiedPassengerSeatCount"))
+                Math.max(0L, runtimeTag.contains("DelayTicks", Tag.TAG_LONG) ? runtimeTag.getLong("DelayTicks") : 0L),
+                Math.max(0, runtimeTag.getInt("OccupiedPassengerSeatCount")),
+                runtimeTag.contains("RequiredPlatformDoorsOpened", Tag.TAG_BYTE) && runtimeTag.getBoolean("RequiredPlatformDoorsOpened")
         );
     }
 
-    public record DriverState(boolean enabled, boolean loopRoute, DriverRuntime runtime, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+    public record DriverState(boolean enabled, boolean manualScheduleActive, boolean loopRoute, DriverRuntime runtime, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
         public static DriverState disabled() {
-            return new DriverState(false, false, null, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
+            return new DriverState(false, false, false, null, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
         }
 
         public boolean running() {
-            return enabled && runtime != null;
+            return scheduleActive() && runtime != null;
+        }
+
+        public boolean scheduleActive() {
+            return enabled || manualScheduleActive;
         }
 
         public boolean hasCustomService() {
@@ -220,28 +247,78 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         public DriverState normalized() {
+            boolean normalizedEnabled = enabled;
+            boolean normalizedManualScheduleActive = manualScheduleActive && !normalizedEnabled;
             String normalizedServiceType = serviceType == null || serviceType.trim().isEmpty() ? defaultServiceType : serviceType.trim();
             String normalizedServiceName = serviceName == null ? "" : serviceName.trim();
             DriverRuntime normalizedRuntime = null;
-            if (enabled && runtime != null) {
+            if ((normalizedEnabled || normalizedManualScheduleActive) && runtime != null) {
                 normalizedRuntime = new DriverRuntime(
                         runtime.leadTrainId(),
                         runtime.useRearAnchor(),
                         runtime.searchCenter(),
                         runtime.globalTargetIndex(),
+                        runtime.scheduledTaskEntryIndex(),
+                        runtime.scheduledTaskStartTimeMillis(),
+                        runtime.plannedElapsedBeforeTargetTicks(),
+                        runtime.cycleAnchorTimeMillis(),
+                        runtime.cycleAnchorScheduledMinutes(),
+                        runtime.relativeCycleScheduling(),
                         runtime.dwellTicksRemaining(),
                         runtime.dwelling(),
                         normalizePlatformDoorSide(runtime.platformDoorSide()),
                         runtime.remainingDistance(),
-                        runtime.occupiedPassengerSeatCount()
+                        runtime.delayTicks(),
+                        runtime.occupiedPassengerSeatCount(),
+                        runtime.requiredPlatformDoorsOpened()
                 );
             }
 
-            return new DriverState(enabled, loopRoute, normalizedRuntime, normalizedServiceType, normalizedServiceName, serviceBackgroundColor & 0xFFFFFF, serviceTextColor & 0xFFFFFF);
+            return new DriverState(normalizedEnabled, normalizedManualScheduleActive, loopRoute, normalizedRuntime, normalizedServiceType, normalizedServiceName, serviceBackgroundColor & 0xFFFFFF, serviceTextColor & 0xFFFFFF);
         }
     }
 
-    public record DriverRuntime(UUID leadTrainId, boolean useRearAnchor, Vec3 searchCenter, int globalTargetIndex, long dwellTicksRemaining, boolean dwelling, String platformDoorSide, double remainingDistance, int occupiedPassengerSeatCount) {}
+    public record DriverRuntime(
+            UUID leadTrainId,
+            boolean useRearAnchor,
+            Vec3 searchCenter,
+            int globalTargetIndex,
+            int scheduledTaskEntryIndex,
+            long scheduledTaskStartTimeMillis,
+            long plannedElapsedBeforeTargetTicks,
+            long cycleAnchorTimeMillis,
+            int cycleAnchorScheduledMinutes,
+            boolean relativeCycleScheduling,
+            long dwellTicksRemaining,
+            boolean dwelling,
+            String platformDoorSide,
+            double remainingDistance,
+            long delayTicks,
+            int occupiedPassengerSeatCount,
+            boolean requiredPlatformDoorsOpened
+    ) {
+        public static DriverRuntime script(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount) {
+            return new DriverRuntime(
+                    null,
+                    false,
+                    Vec3.ZERO,
+                    Math.max(0, globalTargetIndex),
+                    -1,
+                    -1L,
+                    0L,
+                    -1L,
+                    0,
+                    false,
+                    0L,
+                    dwelling,
+                    normalizePlatformDoorSide(platformDoorSide),
+                    Double.POSITIVE_INFINITY,
+                    0L,
+                    Math.max(0, occupiedPassengerSeatCount),
+                    false
+            );
+        }
+    }
 
     private static String normalizePlatformDoorSide(String raw) {
         if (raw == null || raw.trim().isEmpty()) {

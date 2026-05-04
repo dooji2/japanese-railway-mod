@@ -2,6 +2,7 @@ package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailGraph;
+import com.dooji.jrm.scenario.ScenarioAssignedTrainTargets.AssignedTarget;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
@@ -99,7 +100,8 @@ public final class ScenarioPidsArrivalsService {
             ScenarioTrainAiController.RouteProgressSnapshot routeProgress = ScenarioTrainAiController.routeProgress(level, consistId);
             UUID leadTrainId = routeProgress != null ? routeProgress.leadTrainId() : driverRuntime.leadTrainId();
             TrainEntity leadTrain = leadTrain(level, leadTrainId);
-            List<StopVisitPreview> upcomingVisits = upcomingVisits(assignedStops, Math.max(0, driverRuntime.globalTargetIndex()), driverState.loopRoute());
+            int platformTargetIndex = normalizePlatformTargetIndex(level, consistId, driverRuntime.globalTargetIndex());
+            List<StopVisitPreview> upcomingVisits = upcomingVisits(assignedStops, platformTargetIndex, driverState.loopRoute());
             if (upcomingVisits.isEmpty()) {
                 continue;
             }
@@ -129,6 +131,27 @@ public final class ScenarioPidsArrivalsService {
         return new ArrivalsSnapshot(snapshotTick, platformRevision, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
     }
 
+    private static int normalizePlatformTargetIndex(ServerLevel level, UUID consistId, int globalTargetIndex) {
+        if (level == null || consistId == null || globalTargetIndex <= 0) {
+            return Math.max(0, globalTargetIndex);
+        }
+
+        List<AssignedTarget> assignedTargets = ScenarioAssignedTrainTargets.resolve(level, consistId);
+        if (assignedTargets.isEmpty()) {
+            return Math.max(0, globalTargetIndex);
+        }
+
+        int platformTargetIndex = 0;
+        int limit = Math.min(globalTargetIndex, assignedTargets.size());
+        for (int targetIndex = 0; targetIndex < limit; targetIndex++) {
+            if (assignedTargets.get(targetIndex).isPlatform()) {
+                platformTargetIndex++;
+            }
+        }
+
+        return platformTargetIndex;
+    }
+
     private static void addConsistArrivals(
             ServerLevel level,
             UUID consistId,
@@ -146,12 +169,22 @@ public final class ScenarioPidsArrivalsService {
             return;
         }
 
+        ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
         double currentSpeed = currentSpeed(leadTrain);
-        double cruiseSpeed = cruiseSpeed(leadTrain);
+        long projectedDelayTicks = Math.max(0L, driverRuntime != null ? driverRuntime.delayTicks() : 0L);
         long runningArrivalTicks = 0L;
+        Map<Integer, Long> scheduledStartTimeMillisByTaskEntryIndex = new HashMap<>();
+        long latestScheduledTaskStartTimeMillis = driverRuntime != null ? driverRuntime.scheduledTaskStartTimeMillis() : -1L;
+        long loopCycleAnchorTimeMillis = driverRuntime != null ? driverRuntime.cycleAnchorTimeMillis() : -1L;
+        int loopCycleAnchorScheduledMinutes = driverRuntime != null ? driverRuntime.cycleAnchorScheduledMinutes() : 0;
+        boolean relativeCycleScheduling = driverRuntime != null && driverRuntime.relativeCycleScheduling();
+        if (driverRuntime != null && driverRuntime.scheduledTaskEntryIndex() >= 0 && driverRuntime.scheduledTaskStartTimeMillis() > 0L) {
+            scheduledStartTimeMillisByTaskEntryIndex.put(driverRuntime.scheduledTaskEntryIndex(), driverRuntime.scheduledTaskStartTimeMillis());
+        }
         int activePlatformMarkerId = routeProgress != null ? routeProgress.platformMarkerId() : -1;
         boolean currentStopIsLive = routeProgress != null && !routeProgress.dwelling() && activePlatformMarkerId == upcomingVisits.get(0).assignedStop().platformMarkerId();
         boolean currentStopIsBoarding = routeProgress != null && routeProgress.dwelling() && activePlatformMarkerId == upcomingVisits.get(0).assignedStop().platformMarkerId();
+        int previousTaskEntryIndex = -1;
 
         for (int visitIndex = 0; visitIndex < upcomingVisits.size(); visitIndex++) {
             StopVisitPreview visit = upcomingVisits.get(visitIndex);
@@ -162,27 +195,59 @@ public final class ScenarioPidsArrivalsService {
                 continue;
             }
 
+            if (relativeCycleScheduling && visitIndex > 0 && previousTaskEntryIndex >= 0 && assignedStop.taskEntryIndex() < previousTaskEntryIndex) {
+                loopCycleAnchorTimeMillis = scheduleBaseTimeMillis + runningArrivalTicks * 50L;
+                loopCycleAnchorScheduledMinutes = assignedStop.scheduledMinutes();
+                scheduledStartTimeMillisByTaskEntryIndex.clear();
+                latestScheduledTaskStartTimeMillis = loopCycleAnchorTimeMillis;
+            }
+
+            long taskScheduledStartTimeMillis = scheduledStartTimeMillisByTaskEntryIndex.getOrDefault(assignedStop.taskEntryIndex(), -1L);
+            if (taskScheduledStartTimeMillis <= 0L) {
+                taskScheduledStartTimeMillis = relativeCycleScheduling && loopCycleAnchorTimeMillis > 0L
+                        ? ScenarioTrainScheduleLogic.loopCycleScheduledStartTimeMillis(loopCycleAnchorTimeMillis, loopCycleAnchorScheduledMinutes, assignedStop.scheduledMinutes())
+                        : latestScheduledTaskStartTimeMillis > 0L
+                                ? ScenarioTrainScheduleLogic.nextScheduledStartTimeMillis(assignedStop.scheduledMinutes(), latestScheduledTaskStartTimeMillis)
+                                : ScenarioTrainScheduleLogic.initialScheduledStartTimeMillis(assignedStop.scheduledMinutes(), scheduleBaseTimeMillis);
+                scheduledStartTimeMillisByTaskEntryIndex.put(assignedStop.taskEntryIndex(), taskScheduledStartTimeMillis);
+            }
+            latestScheduledTaskStartTimeMillis = Math.max(latestScheduledTaskStartTimeMillis, taskScheduledStartTimeMillis);
+
+            if (visitIndex > 0 && previousTaskEntryIndex != assignedStop.taskEntryIndex() && runningArrivalTicks >= 0L) {
+                long projectedCurrentTimeMillis = scheduleBaseTimeMillis + runningArrivalTicks * 50L;
+                if (taskScheduledStartTimeMillis > projectedCurrentTimeMillis) {
+                    runningArrivalTicks += (long) Math.ceil((taskScheduledStartTimeMillis - projectedCurrentTimeMillis) / 50.0);
+                    projectedDelayTicks = 0L;
+                }
+            }
+
+            double projectedCruiseSpeed = cruiseSpeed(leadTrain, projectedDelayTicks);
+
             if (visitIndex == 0) {
                 if (currentStopIsBoarding) {
                     runningArrivalTicks = 0L;
                 } else if (currentStopIsLive) {
-                    long arrivalTicks = runTicks(routeProgress.remainingDistance(), cruiseSpeed, true);
+                    long arrivalTicks = ScenarioTrainScheduleLogic.remainingLegRunTicks(routeProgress.remainingDistance(), projectedCruiseSpeed);
                     if (arrivalTicks < 0L) {
                         break;
                     }
 
                     runningArrivalTicks = arrivalTicks;
+                    long scheduledArrivalTicks = ScenarioTrainScheduleLogic.remainingLegRunTicks(routeProgress.remainingDistance(), ScenarioTrainScheduleLogic.scheduledCruiseKmh(leadTrain));
+                    projectedDelayTicks = Math.max(0L, projectedDelayTicks + Math.max(0L, arrivalTicks) - Math.max(0L, scheduledArrivalTicks));
                 } else {
                     runningArrivalTicks = -1L;
                 }
             } else {
                 ScenarioAssignedRouteStops.AssignedStop previousStop = upcomingVisits.get(visitIndex - 1).assignedStop();
-                long legTicks = legTicks(level, previousStop.platformMarker(), assignedStop.platformMarker(), cruiseSpeed);
+                long legTicks = legTicks(level, previousStop.platformMarker(), assignedStop.platformMarker(), projectedCruiseSpeed);
                 if (legTicks < 0L || runningArrivalTicks < 0L) {
                     break;
                 }
 
                 runningArrivalTicks += legTicks;
+                long scheduledLegTicks = legTicks(level, previousStop.platformMarker(), assignedStop.platformMarker(), ScenarioTrainScheduleLogic.scheduledCruiseKmh(leadTrain));
+                projectedDelayTicks = Math.max(0L, projectedDelayTicks + Math.max(0L, legTicks) - Math.max(0L, scheduledLegTicks));
             }
 
             ScenarioAssignedRouteStops.AssignedStop destinationStop = routeDestinationStop(assignedStops, visit.stopIndex());
@@ -210,7 +275,7 @@ public final class ScenarioPidsArrivalsService {
                     boarding,
                     visit.stopsAway(),
                     currentSpeed,
-                    cruiseSpeed,
+                    projectedCruiseSpeed,
                     remainingDistance,
                     dwellTicksRemaining,
                     roundedArrivalTimeMillis(scheduleBaseTimeMillis, runningArrivalTicks),
@@ -226,9 +291,14 @@ public final class ScenarioPidsArrivalsService {
 
             if (boarding && routeProgress != null) {
                 runningArrivalTicks += routeProgress.dwellTicksRemaining();
+                projectedDelayTicks = Math.max(0L, projectedDelayTicks + routeProgress.dwellTicksRemaining() - ScenarioTrainScheduleLogic.scheduledDwellTicks(platformMarker));
             } else {
-                runningArrivalTicks += dwellTicks(platformMarker);
+                long projectedDwellTicks = ScenarioTrainScheduleLogic.trimmedDwellTicks(platformMarker, projectedDelayTicks);
+                runningArrivalTicks += projectedDwellTicks;
+                projectedDelayTicks = Math.max(0L, projectedDelayTicks + projectedDwellTicks - ScenarioTrainScheduleLogic.scheduledDwellTicks(platformMarker));
             }
+
+            previousTaskEntryIndex = assignedStop.taskEntryIndex();
         }
     }
 
@@ -265,7 +335,7 @@ public final class ScenarioPidsArrivalsService {
             return 0L;
         }
 
-        return runTicks(distanceBetweenStops(level, previousStop, nextStop), cruiseSpeed, false);
+        return ScenarioTrainScheduleLogic.fullLegRunTicks(distanceBetweenStops(level, previousStop, nextStop), cruiseSpeed);
     }
 
     private static Comparator<PlatformArrival> arrivalComparator() {
@@ -320,11 +390,6 @@ public final class ScenarioPidsArrivalsService {
         return null;
     }
 
-    private static long dwellTicks(PlatformMarker platformMarker) {
-        int dwellSeconds = platformMarker != null ? platformMarker.dwellSeconds() : ScenarioPlatformMarkerRegistry.defaultDwellSeconds();
-        return Math.max(0, dwellSeconds) * 20L;
-    }
-
     private static double currentSpeed(TrainEntity train) {
         if (train == null) {
             return 0.0;
@@ -333,27 +398,8 @@ public final class ScenarioPidsArrivalsService {
         return Math.abs(train.getSpeed());
     }
 
-    private static double cruiseSpeed(TrainEntity train) {
-        if (train == null) {
-            return 30.0;
-        }
-
-        double maxSpeed = train.getDefinition().maxSpeedKmh();
-        int currentSpeedLimit = train.getCurrentSpeedLimit();
-        double limitedSpeed = currentSpeedLimit > 0 ? currentSpeedLimit : maxSpeed;
-        return Math.max(12.0, Math.min(maxSpeed, limitedSpeed) * 0.72);
-    }
-
-    private static long runTicks(double distanceMeters, double cruiseSpeed, boolean activeStop) {
-        if (!Double.isFinite(distanceMeters)) {
-            return -1L;
-        }
-
-        double resolvedDistanceMeters = Math.max(0.0, distanceMeters);
-        double resolvedCruiseSpeed = Math.max(1.0, cruiseSpeed);
-        double motionTicks = resolvedDistanceMeters * 72.0 / resolvedCruiseSpeed;
-        long stopPenaltyTicks = activeStop ? 160L : 320L;
-        return (long) Math.ceil(motionTicks + stopPenaltyTicks);
+    private static double cruiseSpeed(TrainEntity train, long delayTicks) {
+        return ScenarioTrainScheduleLogic.cruiseKmh(train, delayTicks > 0L);
     }
 
     private static double distanceBetweenStops(ServerLevel level, PlatformMarker firstStop, PlatformMarker secondStop) {

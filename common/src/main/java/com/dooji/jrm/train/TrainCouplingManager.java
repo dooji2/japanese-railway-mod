@@ -22,12 +22,20 @@ public class TrainCouplingManager {
             return;
         }
 
+        UUID playerId = player.getUUID();
         if (!isCouplerAvailable(train, end)) {
-            player.displayClientMessage(Component.translatable("message.jrm.coupling.coupler_must_be_end"), true);
+            boolean uncoupled = TrainConsistManager.uncouple(train, end);
+            if (uncoupled) {
+                selectionsByPlayer.remove(playerId);
+                pendingCouplesByPlayer.remove(playerId);
+                player.displayClientMessage(Component.translatable("message.jrm.coupling.uncoupled"), true);
+            } else {
+                player.displayClientMessage(Component.translatable("message.jrm.coupling.uncouple_failed"), true);
+            }
+
             return;
         }
 
-        UUID playerId = player.getUUID();
         if (pendingCouplesByPlayer.remove(playerId) != null) {
             player.displayClientMessage(Component.translatable("message.jrm.coupling.canceled"), true);
             return;

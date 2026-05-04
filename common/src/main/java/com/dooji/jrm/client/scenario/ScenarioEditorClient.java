@@ -5,11 +5,11 @@ import com.dooji.jrm.network.SaveScenarioTrainRoutePayload;
 import com.dooji.jrm.network.ScenarioTrainDriverLoopPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverStartPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
-import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -24,12 +24,11 @@ public final class ScenarioEditorClient {
     private static MarkerType activeMarkerType = MarkerType.PLATFORM;
     private static boolean markerMode;
     private static boolean markerManageMode;
-    private static boolean trainSelectionMode;
     private static UUID selectedTrainConsistId;
     private static boolean selectedTrainDriverEnabled;
     private static boolean selectedTrainLoopRoute;
-    private static final List<UUID> selectedTrainRoute = new ArrayList<>();
-    private static int selectedTrainRouteIndex = -1;
+    private static final List<ScenarioTrainRouteRegistry.TaskEntry> selectedTrainTasks = new ArrayList<>();
+    private static int selectedTrainTaskIndex = -1;
     private static String selectedTrainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
     private static String selectedTrainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
     private static int selectedTrainServiceBackgroundColor = ScenarioTrainDriverRegistry.defaultServiceBackgroundColor();
@@ -51,14 +50,9 @@ public final class ScenarioEditorClient {
             return;
         }
 
-        if (markerMode || markerManageMode || trainSelectionMode) {
-            if (trainSelectionMode) {
-                Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(false));
-            }
-
+        if (markerMode || markerManageMode) {
             markerMode = false;
             markerManageMode = false;
-            trainSelectionMode = false;
             if (isHoldingScenarioEditor(client.player)) {
                 client.setScreen(new ScenarioEditorScreen());
             } else {
@@ -88,7 +82,6 @@ public final class ScenarioEditorClient {
         activeMarkerType = markerType;
         markerMode = true;
         markerManageMode = false;
-        trainSelectionMode = false;
         client.setScreen(null);
     }
 
@@ -99,24 +92,7 @@ public final class ScenarioEditorClient {
 
         markerMode = false;
         markerManageMode = true;
-        trainSelectionMode = false;
         client.setScreen(null);
-    }
-
-    public static void startTrainSelectionMode(Minecraft client) {
-        if (client == null || client.player == null || !isHoldingScenarioEditor(client.player)) {
-            return;
-        }
-
-        markerMode = false;
-        markerManageMode = false;
-        trainSelectionMode = true;
-        Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(true));
-        client.setScreen(null);
-    }
-
-    public static boolean isTrainSelectionMode() {
-        return trainSelectionMode;
     }
 
     public static boolean isMarkerMode() {
@@ -139,8 +115,8 @@ public final class ScenarioEditorClient {
         selectedTrainConsistId = null;
         selectedTrainDriverEnabled = false;
         selectedTrainLoopRoute = false;
-        selectedTrainRoute.clear();
-        selectedTrainRouteIndex = -1;
+        selectedTrainTasks.clear();
+        selectedTrainTaskIndex = -1;
         selectedTrainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
         selectedTrainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
         selectedTrainServiceBackgroundColor = ScenarioTrainDriverRegistry.defaultServiceBackgroundColor();
@@ -155,12 +131,12 @@ public final class ScenarioEditorClient {
         return selectedTrainLoopRoute;
     }
 
-    public static List<UUID> selectedTrainRoute() {
-        return List.copyOf(selectedTrainRoute);
+    public static List<ScenarioTrainRouteRegistry.TaskEntry> selectedTrainTaskEntries() {
+        return List.copyOf(selectedTrainTasks);
     }
 
-    public static int selectedTrainRouteIndex() {
-        return selectedTrainRouteIndex;
+    public static int selectedTrainTaskIndex() {
+        return selectedTrainTaskIndex;
     }
 
     public static String selectedTrainServiceType() {
@@ -195,46 +171,94 @@ public final class ScenarioEditorClient {
         selectedTrainServiceTextColor = serviceTextColor & 0xFFFFFF;
     }
 
-    public static void setSelectedTrainRouteIndex(int selectedIndex) {
-        selectedTrainRouteIndex = Math.clamp(selectedIndex, -1, selectedTrainRoute.size() - 1);
+    public static void setSelectedTrainTaskIndex(int selectedIndex) {
+        selectedTrainTaskIndex = Math.clamp(selectedIndex, -1, selectedTrainTasks.size() - 1);
     }
 
-    public static void addSelectedTrainRoute(UUID routeId) {
-        if (routeId == null) {
+    public static void addSelectedTrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry) {
+        if (taskEntry == null) {
             return;
         }
 
-        selectedTrainRoute.add(routeId);
-        selectedTrainRouteIndex = selectedTrainRoute.size() - 1;
-    }
-
-    public static void removeSelectedTrainRouteStop() {
-        if (selectedTrainRouteIndex < 0 || selectedTrainRouteIndex >= selectedTrainRoute.size()) {
+        ScenarioTrainRouteRegistry.TaskEntry normalizedTaskEntry = taskEntry.normalized();
+        if (normalizedTaskEntry.isFixedTerminal()) {
             return;
         }
 
-        selectedTrainRoute.remove(selectedTrainRouteIndex);
-        selectedTrainRouteIndex = Math.clamp(selectedTrainRouteIndex, -1, selectedTrainRoute.size() - 1);
+        ensureTerminalReturnTask();
+        int insertIndex = Math.max(0, selectedTrainTasks.size() - 1);
+        selectedTrainTasks.add(insertIndex, normalizedTaskEntry);
+        selectedTrainTaskIndex = insertIndex;
     }
 
-    public static void moveSelectedTrainRouteStopUp() {
-        if (selectedTrainRouteIndex <= 0 || selectedTrainRouteIndex >= selectedTrainRoute.size()) {
+    public static void setSelectedTrainTaskTimeText(int taskIndex, String timeText) {
+        if (taskIndex < 0 || taskIndex >= selectedTrainTasks.size()) {
             return;
         }
 
-        UUID routeId = selectedTrainRoute.remove(selectedTrainRouteIndex);
-        selectedTrainRouteIndex--;
-        selectedTrainRoute.add(selectedTrainRouteIndex, routeId);
-    }
-
-    public static void moveSelectedTrainRouteStopDown() {
-        if (selectedTrainRouteIndex < 0 || selectedTrainRouteIndex >= selectedTrainRoute.size() - 1) {
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = selectedTrainTasks.get(taskIndex);
+        if (!taskEntry.usesTimeField()) {
             return;
         }
 
-        UUID routeId = selectedTrainRoute.remove(selectedTrainRouteIndex);
-        selectedTrainRouteIndex++;
-        selectedTrainRoute.add(selectedTrainRouteIndex, routeId);
+        selectedTrainTasks.set(taskIndex, taskEntry.withTimeText(timeText));
+    }
+
+    public static void setSelectedTrainTaskDepot(int taskIndex, Integer sidingMarkerId) {
+        if (taskIndex < 0 || taskIndex >= selectedTrainTasks.size()) {
+            return;
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = selectedTrainTasks.get(taskIndex);
+        if (!taskEntry.usesDepotAssignment()) {
+            return;
+        }
+
+        selectedTrainTasks.set(taskIndex, taskEntry.withSidingMarkerId(sidingMarkerId));
+    }
+
+    public static void removeSelectedTrainTask() {
+        if (selectedTrainTaskIndex < 0 || selectedTrainTaskIndex >= selectedTrainTasks.size()) {
+            return;
+        }
+
+        if (selectedTrainTasks.get(selectedTrainTaskIndex).isFixedTerminal()) {
+            return;
+        }
+
+        selectedTrainTasks.remove(selectedTrainTaskIndex);
+        ensureTerminalReturnTask();
+        selectedTrainTaskIndex = Math.clamp(selectedTrainTaskIndex, -1, selectedTrainTasks.size() - 1);
+    }
+
+    public static void moveSelectedTrainTaskUp() {
+        if (selectedTrainTaskIndex <= 0 || selectedTrainTaskIndex >= selectedTrainTasks.size()) {
+            return;
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = selectedTrainTasks.get(selectedTrainTaskIndex);
+        if (taskEntry.isFixedTerminal()) {
+            return;
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry movedTaskEntry = selectedTrainTasks.remove(selectedTrainTaskIndex);
+        selectedTrainTaskIndex--;
+        selectedTrainTasks.add(selectedTrainTaskIndex, movedTaskEntry);
+    }
+
+    public static void moveSelectedTrainTaskDown() {
+        if (selectedTrainTaskIndex < 0 || selectedTrainTaskIndex >= selectedTrainTasks.size() - 1) {
+            return;
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = selectedTrainTasks.get(selectedTrainTaskIndex);
+        if (taskEntry.isFixedTerminal() || selectedTrainTaskIndex >= selectedTrainTasks.size() - 2) {
+            return;
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry movedTaskEntry = selectedTrainTasks.remove(selectedTrainTaskIndex);
+        selectedTrainTaskIndex++;
+        selectedTrainTasks.add(selectedTrainTaskIndex, movedTaskEntry);
     }
 
     public static void saveSelectedTrain() {
@@ -244,7 +268,7 @@ public final class ScenarioEditorClient {
 
         Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(
                 selectedTrainConsistId,
-                List.copyOf(selectedTrainRoute),
+                ScenarioTrainRouteRegistry.normalizeTaskEntries(selectedTrainTasks),
                 selectedTrainServiceType,
                 selectedTrainServiceName,
                 selectedTrainServiceBackgroundColor,
@@ -257,9 +281,17 @@ public final class ScenarioEditorClient {
             return;
         }
 
+        boolean nextEnabled = !selectedTrainDriverEnabled;
+        if (!nextEnabled) {
+            selectedTrainDriverEnabled = false;
+            Services.PLATFORM.sendToServer(new ScenarioTrainDriverTogglePayload(selectedTrainConsistId, false));
+            saveSelectedTrain();
+            return;
+        }
+
         saveSelectedTrain();
-        selectedTrainDriverEnabled = !selectedTrainDriverEnabled;
-        Services.PLATFORM.sendToServer(new ScenarioTrainDriverTogglePayload(selectedTrainConsistId, selectedTrainDriverEnabled));
+        selectedTrainDriverEnabled = true;
+        Services.PLATFORM.sendToServer(new ScenarioTrainDriverTogglePayload(selectedTrainConsistId, true));
     }
 
     public static void toggleSelectedTrainLoopRoute() {
@@ -273,7 +305,7 @@ public final class ScenarioEditorClient {
     }
 
     public static void startSelectedTrainDriver() {
-        if (selectedTrainConsistId == null || !selectedTrainDriverEnabled) {
+        if (selectedTrainConsistId == null) {
             return;
         }
 
@@ -281,22 +313,27 @@ public final class ScenarioEditorClient {
         Services.PLATFORM.sendToServer(new ScenarioTrainDriverStartPayload(selectedTrainConsistId));
     }
 
-    public static void applySelectedTrain(UUID consistId, List<UUID> routeIds, boolean driverEnabled, boolean loopRoute, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+    public static void applySelectedTrain(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, boolean driverEnabled, boolean loopRoute, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
         Minecraft client = Minecraft.getInstance();
         selectedTrainConsistId = consistId;
         selectedTrainDriverEnabled = driverEnabled;
         selectedTrainLoopRoute = loopRoute;
-        selectedTrainRoute.clear();
-        selectedTrainRoute.addAll(routeIds);
-        selectedTrainRouteIndex = routeIds.isEmpty() ? -1 : 0;
+        selectedTrainTasks.clear();
+        selectedTrainTasks.addAll(ScenarioTrainRouteRegistry.normalizeTaskEntries(taskEntries));
+        selectedTrainTaskIndex = selectedTrainTasks.isEmpty() ? -1 : 0;
         selectedTrainServiceType = normalizeServiceText(serviceType, ScenarioTrainDriverRegistry.defaultServiceType());
         selectedTrainServiceName = normalizeServiceText(serviceName, ScenarioTrainDriverRegistry.defaultServiceName());
         selectedTrainServiceBackgroundColor = serviceBackgroundColor & 0xFFFFFF;
         selectedTrainServiceTextColor = serviceTextColor & 0xFFFFFF;
-        trainSelectionMode = false;
         if (client.player != null && isHoldingScenarioEditor(client.player) && !(client.screen instanceof ScenarioEditorScreen)) {
             client.setScreen(new ScenarioEditorScreen());
         }
+    }
+
+    private static void ensureTerminalReturnTask() {
+        List<ScenarioTrainRouteRegistry.TaskEntry> normalizedTaskEntries = ScenarioTrainRouteRegistry.normalizeTaskEntries(selectedTrainTasks);
+        selectedTrainTasks.clear();
+        selectedTrainTasks.addAll(normalizedTaskEntries);
     }
 
     private static String normalizeServiceText(String value, String fallback) {
@@ -310,13 +347,8 @@ public final class ScenarioEditorClient {
         }
 
         if (client.player == null || !isHoldingScenarioEditor(client.player)) {
-            if (trainSelectionMode) {
-                Services.PLATFORM.sendToServer(new ScenarioTrainSelectionModePayload(false));
-            }
-
             markerMode = false;
             markerManageMode = false;
-            trainSelectionMode = false;
             if (client.screen instanceof ScenarioEditorScreen) {
                 client.setScreen(null);
             }

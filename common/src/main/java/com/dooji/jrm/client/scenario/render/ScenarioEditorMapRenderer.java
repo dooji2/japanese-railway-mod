@@ -443,7 +443,7 @@ public final class ScenarioEditorMapRenderer {
         double pixelsPerBlock = ScenarioEditorMap.zoom();
         double centerX = x + width * 0.5;
         double centerY = y + height * 0.5;
-        UUID bestConsistId = null;
+        TrainVisual bestTrainVisual = null;
         double bestDistanceSquared = Double.POSITIVE_INFINITY;
         tickTrainVisuals();
         for (TrainVisual trainVisual : trainVisuals.values()) {
@@ -455,10 +455,10 @@ public final class ScenarioEditorMapRenderer {
             }
 
             bestDistanceSquared = distanceSquared;
-            bestConsistId = trainVisual.consistId();
+            bestTrainVisual = trainVisual;
         }
 
-        return bestConsistId;
+        return bestTrainVisual == null ? null : bestTrainVisual.consistId();
     }
 
     private static double trainHitDistanceSquared(double mouseX, double mouseY, double centerX, double centerY, double dirX, double dirZ, double lengthPixels, boolean locomotive) {

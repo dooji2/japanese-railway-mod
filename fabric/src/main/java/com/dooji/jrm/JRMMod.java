@@ -33,7 +33,6 @@ import com.dooji.jrm.network.SaveScenarioStationPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverLoopPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverStartPayload;
 import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
-import com.dooji.jrm.network.ScenarioTrainSelectionModePayload;
 import com.dooji.jrm.network.SpeedLimitSignPayload;
 import com.dooji.jrm.network.TrainPantographPayload;
 import com.dooji.jrm.network.SpeedSignOverlayPayload;
@@ -46,12 +45,11 @@ import com.dooji.jrm.network.TrainInteriorLightsPayload;
 import com.dooji.jrm.network.TrainReverserPayload;
 import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
-import com.dooji.jrm.scenario.ScenarioTrainSelectionManager;
+import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.train.TrainConsistManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 public class JRMMod implements ModInitializer {
@@ -87,7 +85,6 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC);
-        PayloadTypeRegistry.playC2S().register(ScenarioTrainSelectionModePayload.TYPE, ScenarioTrainSelectionModePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
@@ -108,8 +105,10 @@ public class JRMMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC);
         ServerTickEvents.END_SERVER_TICK.register(RailSegmentsPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> TrainConsistManager.clear());
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ScenarioTrainSelectionManager.clearSelecting(handler.player));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            ScenarioTrainAiController.clearAllState();
+            TrainConsistManager.clear();
+        });
         JRMNetworking.register();
     }
 }

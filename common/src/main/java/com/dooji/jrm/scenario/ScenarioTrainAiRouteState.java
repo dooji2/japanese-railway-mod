@@ -15,6 +15,12 @@ final class ActiveRoute {
     final List<RouteSection> sections;
     final List<StopPlan> stops;
     final double totalLength;
+    int scheduledTaskEntryIndex;
+    long scheduledTaskStartTimeMillis;
+    long plannedElapsedBeforeTargetTicks;
+    long cycleAnchorTimeMillis;
+    int cycleAnchorScheduledMinutes;
+    boolean relativeCycleScheduling;
     int globalTargetIndex;
     Vec3 searchCenter;
     int nextStopIndex;
@@ -31,6 +37,7 @@ final class ActiveRoute {
     int tunnelCoveredTicks;
     int tunnelClearTicks;
     boolean finalStopRecoveryActive;
+    boolean requiredPlatformDoorsOpened;
 
     ActiveRoute(PlannedRoute plannedRoute) {
         leadTrainId = plannedRoute.leadTrain.getUUID();
@@ -38,6 +45,12 @@ final class ActiveRoute {
         sections = plannedRoute.sections;
         stops = plannedRoute.stops;
         totalLength = plannedRoute.totalLength;
+        scheduledTaskEntryIndex = -1;
+        scheduledTaskStartTimeMillis = -1L;
+        plannedElapsedBeforeTargetTicks = 0L;
+        cycleAnchorTimeMillis = -1L;
+        cycleAnchorScheduledMinutes = 0;
+        relativeCycleScheduling = false;
         searchCenter = plannedRoute.searchCenter;
         nextStopIndex = 0;
         currentSectionIndex = 0;
@@ -53,6 +66,7 @@ final class ActiveRoute {
         tunnelCoveredTicks = 0;
         tunnelClearTicks = 0;
         finalStopRecoveryActive = false;
+        requiredPlatformDoorsOpened = false;
     }
 
     RailAnchor currentAnchor(TrainEntity train) {
@@ -85,12 +99,34 @@ final class PlannedRoute {
 }
 
 final class StopPlan {
+    final ScenarioAssignedTrainTargets.TargetKind targetKind;
     final int markerId;
     final double progress;
+    final double markerStartProgress;
+    final double markerEndProgress;
 
-    StopPlan(int markerId, double progress) {
+    StopPlan(ScenarioAssignedTrainTargets.TargetKind targetKind, int markerId, double progress, double markerStartProgress, double markerEndProgress) {
+        this.targetKind = targetKind;
         this.markerId = markerId;
         this.progress = progress;
+        this.markerStartProgress = Math.min(markerStartProgress, markerEndProgress);
+        this.markerEndProgress = Math.max(markerStartProgress, markerEndProgress);
+    }
+
+    boolean isPlatform() {
+        return targetKind == ScenarioAssignedTrainTargets.TargetKind.PLATFORM;
+    }
+
+    boolean overlapsConsist(double leadEndProgress, double consistLength) {
+        double consistStartProgress = leadEndProgress - Math.max(0.0, consistLength);
+        return leadEndProgress + 1.0e-6 >= markerStartProgress && consistStartProgress <= markerEndProgress + 1.0e-6;
+    }
+
+    String locationKey() {
+        return switch (targetKind) {
+            case PLATFORM -> "platform:" + markerId;
+            case SIDING -> "siding:" + markerId;
+        };
     }
 }
 

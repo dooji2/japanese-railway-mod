@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +20,9 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                 buffer.writeVarInt(payload.routesByConsist().size());
                 for (RouteState routeState : payload.routesByConsist()) {
                     buffer.writeUUID(routeState.consistId());
-                    buffer.writeVarInt(routeState.routeIds().size());
-                    for (UUID routeId : routeState.routeIds()) {
-                        buffer.writeUUID(routeId);
+                    buffer.writeVarInt(routeState.taskEntries().size());
+                    for (ScenarioTrainRouteRegistry.TaskEntry taskEntry : routeState.taskEntries()) {
+                        ScenarioTrainRouteRegistry.writeTaskEntry(buffer, taskEntry);
                     }
                 }
 
@@ -31,6 +30,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                 for (DriverState driverState : payload.driverStatesByConsist()) {
                     buffer.writeUUID(driverState.consistId());
                     buffer.writeBoolean(driverState.enabled());
+                    buffer.writeBoolean(driverState.manualScheduleActive());
                     buffer.writeBoolean(driverState.loopRoute());
                     buffer.writeUtf(driverState.serviceType(), 64);
                     buffer.writeUtf(driverState.serviceName(), 64);
@@ -50,13 +50,13 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                 List<RouteState> routesByConsist = new ArrayList<>(routeStateCount);
                 for (int routeStateIndex = 0; routeStateIndex < routeStateCount; routeStateIndex++) {
                     UUID consistId = buffer.readUUID();
-                    int routeCount = buffer.readVarInt();
-                    List<UUID> routeIds = new ArrayList<>(routeCount);
-                    for (int routeIndex = 0; routeIndex < routeCount; routeIndex++) {
-                        routeIds.add(buffer.readUUID());
+                    int taskCount = buffer.readVarInt();
+                    List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries = new ArrayList<>(taskCount);
+                    for (int taskIndex = 0; taskIndex < taskCount; taskIndex++) {
+                        taskEntries.add(ScenarioTrainRouteRegistry.readTaskEntry(buffer));
                     }
 
-                    routesByConsist.add(new RouteState(consistId, List.copyOf(routeIds)));
+                    routesByConsist.add(new RouteState(consistId, List.copyOf(taskEntries)));
                 }
 
                 int driverStateCount = buffer.readVarInt();
@@ -64,6 +64,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                 for (int driverStateIndex = 0; driverStateIndex < driverStateCount; driverStateIndex++) {
                     UUID consistId = buffer.readUUID();
                     boolean enabled = buffer.readBoolean();
+                    boolean manualScheduleActive = buffer.readBoolean();
                     boolean loopRoute = buffer.readBoolean();
                     String serviceType = buffer.readUtf(64);
                     String serviceName = buffer.readUtf(64);
@@ -79,7 +80,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                         );
                     }
 
-                    driverStatesByConsist.add(new DriverState(consistId, enabled, loopRoute, serviceType, serviceName, serviceBackgroundColor, serviceTextColor, runtime));
+                    driverStatesByConsist.add(new DriverState(consistId, enabled, manualScheduleActive, loopRoute, serviceType, serviceName, serviceBackgroundColor, serviceTextColor, runtime));
                 }
 
                 return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist));
@@ -90,7 +91,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
         List<RouteState> routesByConsist = new ArrayList<>();
         for (UUID consistId : routeRegistry.consistIds()) {
-            routesByConsist.add(new RouteState(consistId, routeRegistry.route(consistId)));
+            routesByConsist.add(new RouteState(consistId, routeRegistry.taskEntries(consistId)));
         }
 
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
@@ -107,6 +108,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
             driverStatesByConsist.add(new DriverState(
                     consistId,
                     driverState.enabled(),
+                    driverState.manualScheduleActive(),
                     driverState.loopRoute(),
                     driverState.serviceType(),
                     driverState.serviceName(),
@@ -119,11 +121,12 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist));
     }
 
-    public record RouteState(UUID consistId, List<UUID> routeIds) {}
+    public record RouteState(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries) {}
 
     public record DriverState(
             UUID consistId,
             boolean enabled,
+            boolean manualScheduleActive,
             boolean loopRoute,
             String serviceType,
             String serviceName,
@@ -134,16 +137,12 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         public ScenarioTrainDriverRegistry.DriverState toRegistryState() {
             return new ScenarioTrainDriverRegistry.DriverState(
                     enabled,
+                    manualScheduleActive,
                     loopRoute,
-                    runtime == null ? null : new ScenarioTrainDriverRegistry.DriverRuntime(
-                            consistId,
-                            false,
-                            Vec3.ZERO,
+                    runtime == null ? null : ScenarioTrainDriverRegistry.DriverRuntime.script(
                             runtime.globalTargetIndex(),
-                            0L,
                             runtime.dwelling(),
                             runtime.platformDoorSide(),
-                            Double.POSITIVE_INFINITY,
                             runtime.occupiedPassengerSeatCount()
                     ),
                     serviceType,

@@ -5,9 +5,9 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.scenario.ScenarioAssignedTrainTargets.AssignedTarget;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
-import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainCouplerEnd;
@@ -25,7 +25,7 @@ final class ScenarioTrainAiPlanning {
     private ScenarioTrainAiPlanning() {
     }
 
-    static boolean activateRoute(ServerLevel level, UUID consistId, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime, int globalTargetIndex, PlannedRoute plannedRoute, ScenarioTrainInterlocking.AuthorityPlan authorityPlan) {
+    static boolean activateRoute(ServerLevel level, UUID consistId, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime, int globalTargetIndex, PlannedRoute plannedRoute, ScenarioTrainInterlocking.AuthorityPlan authorityPlan, ScenarioTrainScheduleLogic.ScheduleContext scheduleContext, boolean automaticDriving) {
         if (level == null || consistId == null || plannedRoute == null || authorityPlan == null) {
             return false;
         }
@@ -41,27 +41,37 @@ final class ScenarioTrainAiPlanning {
             desiredReverser = routeReverser >= 0 ? 1 : -1;
         }
 
-        if (!ScenarioTrainAiController.prepareConsistForStart(plannedRoute.leadTrain, desiredReverser)) {
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID());
-            return false;
+        if (automaticDriving) {
+            if (!ScenarioTrainAiController.prepareConsistForStart(plannedRoute.leadTrain, desiredReverser)) {
+                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
+                return false;
+            }
         }
 
         if (!ScenarioTrainInterlocking.tryGrantAuthority(level, authorityPlan)) {
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID());
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
             return false;
         }
 
         ActiveRoute activeRoute = new ActiveRoute(plannedRoute);
+        activeRoute.scheduledTaskEntryIndex = scheduleContext != null ? scheduleContext.scheduledTaskEntryIndex() : -1;
+        activeRoute.scheduledTaskStartTimeMillis = scheduleContext != null ? scheduleContext.scheduledTaskStartTimeMillis() : -1L;
+        activeRoute.plannedElapsedBeforeTargetTicks = scheduleContext != null ? scheduleContext.plannedElapsedBeforeTargetTicks() : 0L;
+        activeRoute.cycleAnchorTimeMillis = scheduleContext != null ? scheduleContext.cycleAnchorTimeMillis() : -1L;
+        activeRoute.cycleAnchorScheduledMinutes = scheduleContext != null ? scheduleContext.cycleAnchorScheduledMinutes() : 0;
+        activeRoute.relativeCycleScheduling = scheduleContext != null && scheduleContext.relativeCycleScheduling();
         activeRoute.globalTargetIndex = globalTargetIndex;
         activeRoute.authorityLimitProgress = authorityPlan.limitProgress();
         restoreRuntime(level, activeRoute, driverRuntime);
-        ScenarioTrainAiRuntime.applyImmediateNotch(plannedRoute.leadTrain, 0);
+        if (automaticDriving) {
+            ScenarioTrainAiRuntime.applyImmediateNotch(plannedRoute.leadTrain, 0);
+        }
         ScenarioTrainAiRuntime.routes(level).put(consistId, activeRoute);
         ScenarioTrainAiRuntime.saveRuntime(level, consistId, activeRoute, level.getGameTime());
         return true;
     }
 
-    static PlannedRoute findBestRoute(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, PlatformMarker targetMarker) {
+    static PlannedRoute findBestRoute(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, AssignedTarget target) {
         PlannedRoute bestRoute = null;
         double bestRouteScore = Double.POSITIVE_INFINITY;
         PlannedRoute preferredRoute = null;
@@ -86,7 +96,7 @@ final class ScenarioTrainAiPlanning {
 
             RailAnchor frontAnchor = allowFrontAnchor ? ScenarioTrainAiRuntime.bogieAnchor(level, train.getFrontBogieEntityId()) : null;
             if (frontAnchor != null) {
-                PlannedRoute plannedRoute = buildRoute(train, false, frontAnchor, targetMarker, level);
+                PlannedRoute plannedRoute = buildRoute(train, false, frontAnchor, target, level);
                 double routeScore = routeScore(plannedRoute);
                 if (plannedRoute != null && preferredRearAnchor != null && !preferredRearAnchor.booleanValue() && routeScore < preferredRouteScore) {
                     preferredRoute = plannedRoute;
@@ -101,7 +111,7 @@ final class ScenarioTrainAiPlanning {
 
             RailAnchor rearAnchor = allowRearAnchor ? ScenarioTrainAiRuntime.bogieAnchor(level, train.getRearBogieEntityId()) : null;
             if (rearAnchor != null) {
-                PlannedRoute plannedRoute = buildRoute(train, true, rearAnchor, targetMarker, level);
+                PlannedRoute plannedRoute = buildRoute(train, true, rearAnchor, target, level);
                 double routeScore = routeScore(plannedRoute);
                 if (plannedRoute != null && preferredRearAnchor != null && preferredRearAnchor.booleanValue() && routeScore < preferredRouteScore) {
                     preferredRoute = plannedRoute;
@@ -144,11 +154,13 @@ final class ScenarioTrainAiPlanning {
             activeRoute.doorsOpenTick = level.getGameTime();
             activeRoute.doorsCloseTick = level.getGameTime() + driverRuntime.dwellTicksRemaining();
             activeRoute.departAfterCloseTick = 0L;
+            activeRoute.requiredPlatformDoorsOpened = driverRuntime.requiredPlatformDoorsOpened();
         } else {
             activeRoute.dwellUntilTick = 0L;
             activeRoute.doorsOpenTick = 0L;
             activeRoute.doorsCloseTick = 0L;
             activeRoute.departAfterCloseTick = 0L;
+            activeRoute.requiredPlatformDoorsOpened = false;
         }
 
         activeRoute.searchCenter = driverRuntime.searchCenter();
@@ -196,10 +208,10 @@ final class ScenarioTrainAiPlanning {
         return null;
     }
 
-    private static PlannedRoute buildRoute(TrainEntity leadTrain, boolean useRearAnchor, RailAnchor startAnchor, PlatformMarker targetMarker, ServerLevel level) {
+    private static PlannedRoute buildRoute(TrainEntity leadTrain, boolean useRearAnchor, RailAnchor startAnchor, AssignedTarget target, ServerLevel level) {
         List<RouteSection> sections = new ArrayList<>();
         List<StopPlan> stops = new ArrayList<>();
-        MarkerPathChoice markerPathChoice = chooseMarkerPath(level, startAnchor.railSegment(), startAnchor.distanceAlong(), targetMarker);
+        MarkerPathChoice markerPathChoice = chooseMarkerPath(level, startAnchor.railSegment(), startAnchor.distanceAlong(), target);
         if (markerPathChoice == null) {
             return null;
         }
@@ -214,15 +226,15 @@ final class ScenarioTrainAiPlanning {
             totalLength = nextLength;
         }
 
-        stops.add(new StopPlan(targetMarker.markerId(), stopProgress));
+        stops.add(new StopPlan(target.kind(), target.markerId(), stopProgress, markerPathChoice.approachLength(), markerPathChoice.approachLength() + markerPathChoice.markerLength()));
 
         List<RouteSection> routeSections = List.copyOf(sections);
         List<JunctionPlan> junctionPlans = buildJunctionPlans(level, routeSections);
         return new PlannedRoute(leadTrain, useRearAnchor, routeSections, List.copyOf(stops), junctionPlans, totalLength, ScenarioTrainAiRuntime.anchorPosition(startAnchor));
     }
 
-    private static MarkerPathChoice chooseMarkerPath(Level level, RailSegment startSegment, double startDistance, PlatformMarker platformMarker) {
-        List<MarkerPathChoice> pathChoices = buildMarkerPathChoices(level, startSegment, startDistance, platformMarker);
+    private static MarkerPathChoice chooseMarkerPath(Level level, RailSegment startSegment, double startDistance, AssignedTarget target) {
+        List<MarkerPathChoice> pathChoices = buildMarkerPathChoices(level, startSegment, startDistance, target);
         if (pathChoices.isEmpty()) {
             return null;
         }
@@ -241,45 +253,45 @@ final class ScenarioTrainAiPlanning {
         return bestChoice;
     }
 
-    private static List<MarkerPathChoice> buildMarkerPathChoices(Level level, RailSegment startSegment, double startDistance, PlatformMarker platformMarker) {
-        List<MarkerPathChoice> inMarkerChoices = buildInMarkerPathChoices(startSegment, startDistance, platformMarker);
+    private static List<MarkerPathChoice> buildMarkerPathChoices(Level level, RailSegment startSegment, double startDistance, AssignedTarget target) {
+        List<MarkerPathChoice> inMarkerChoices = buildInMarkerPathChoices(startSegment, startDistance, target);
         if (!inMarkerChoices.isEmpty()) {
             return inMarkerChoices;
         }
 
-        List<PathSection> sectionsToStart = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, platformMarker.startPoint().railSegment(), platformMarker.startPoint().distanceAlong());
-        if (sectionsToStart.isEmpty() && !RailGraph.sameSegment(startSegment, platformMarker.startPoint().railSegment())) {
+        List<PathSection> sectionsToStart = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, target.startPoint().railSegment(), target.startPoint().distanceAlong());
+        if (sectionsToStart.isEmpty() && !RailGraph.sameSegment(startSegment, target.startPoint().railSegment())) {
             sectionsToStart = null;
         }
 
-        List<PathSection> sectionsToEnd = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, platformMarker.endPoint().railSegment(), platformMarker.endPoint().distanceAlong());
-        if (sectionsToEnd.isEmpty() && !RailGraph.sameSegment(startSegment, platformMarker.endPoint().railSegment())) {
+        List<PathSection> sectionsToEnd = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, target.endPoint().railSegment(), target.endPoint().distanceAlong());
+        if (sectionsToEnd.isEmpty() && !RailGraph.sameSegment(startSegment, target.endPoint().railSegment())) {
             sectionsToEnd = null;
         }
 
-        double markerLength = ScenarioRailPathing.sectionsLength(platformMarker.pathSections());
+        double markerLength = ScenarioRailPathing.sectionsLength(target.pathSections());
         List<MarkerPathChoice> pathChoices = new ArrayList<>(2);
         if (sectionsToStart != null) {
             List<PathSection> sections = new ArrayList<>(sectionsToStart);
-            sections.addAll(platformMarker.pathSections());
-            pathChoices.add(new MarkerPathChoice(platformMarker.endPoint(), List.copyOf(sections), ScenarioRailPathing.sectionsLength(sectionsToStart), markerLength, ScenarioRailPathing.sectionsLength(sections), true));
+            sections.addAll(target.pathSections());
+            pathChoices.add(new MarkerPathChoice(target.endPoint(), List.copyOf(sections), ScenarioRailPathing.sectionsLength(sectionsToStart), markerLength, ScenarioRailPathing.sectionsLength(sections), true));
         }
 
         if (sectionsToEnd != null) {
             List<PathSection> sections = new ArrayList<>(sectionsToEnd);
-            for (int sectionIndex = platformMarker.pathSections().size() - 1; sectionIndex >= 0; sectionIndex--) {
-                PathSection pathSection = platformMarker.pathSections().get(sectionIndex);
+            for (int sectionIndex = target.pathSections().size() - 1; sectionIndex >= 0; sectionIndex--) {
+                PathSection pathSection = target.pathSections().get(sectionIndex);
                 sections.add(new PathSection(pathSection.railSegment(), pathSection.endDistanceAlong(), pathSection.startDistanceAlong()));
             }
 
-            pathChoices.add(new MarkerPathChoice(platformMarker.startPoint(), List.copyOf(sections), ScenarioRailPathing.sectionsLength(sectionsToEnd), markerLength, ScenarioRailPathing.sectionsLength(sections), false));
+            pathChoices.add(new MarkerPathChoice(target.startPoint(), List.copyOf(sections), ScenarioRailPathing.sectionsLength(sectionsToEnd), markerLength, ScenarioRailPathing.sectionsLength(sections), false));
         }
 
         return pathChoices;
     }
 
-    private static List<MarkerPathChoice> buildInMarkerPathChoices(RailSegment startSegment, double startDistance, PlatformMarker platformMarker) {
-        List<PathSection> markerSections = platformMarker.pathSections();
+    private static List<MarkerPathChoice> buildInMarkerPathChoices(RailSegment startSegment, double startDistance, AssignedTarget target) {
+        List<PathSection> markerSections = target.pathSections();
         if (markerSections.isEmpty()) {
             return List.of();
         }
@@ -317,7 +329,7 @@ final class ScenarioTrainAiPlanning {
 
         double forwardLength = ScenarioRailPathing.sectionsLength(forwardSections);
         if (forwardLength > 1.0e-6) {
-            pathChoices.add(new MarkerPathChoice(platformMarker.endPoint(), List.copyOf(forwardSections), 0.0, forwardLength, forwardLength, true));
+            pathChoices.add(new MarkerPathChoice(target.endPoint(), List.copyOf(forwardSections), 0.0, forwardLength, forwardLength, true));
         }
 
         List<PathSection> backwardSections = new ArrayList<>();
@@ -332,7 +344,7 @@ final class ScenarioTrainAiPlanning {
 
         double backwardLength = ScenarioRailPathing.sectionsLength(backwardSections);
         if (backwardLength > 1.0e-6) {
-            pathChoices.add(new MarkerPathChoice(platformMarker.startPoint(), List.copyOf(backwardSections), 0.0, backwardLength, backwardLength, false));
+            pathChoices.add(new MarkerPathChoice(target.startPoint(), List.copyOf(backwardSections), 0.0, backwardLength, backwardLength, false));
         }
 
         return pathChoices;

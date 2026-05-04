@@ -19,8 +19,8 @@ final class ScenarioAssignedRouteStops {
             return List.of();
         }
 
-        List<UUID> routeIds = ScenarioTrainRouteRegistry.get(level).route(consistId);
-        if (routeIds.isEmpty()) {
+        List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries = ScenarioTrainRouteRegistry.get(level).taskEntries(consistId);
+        if (taskEntries.isEmpty()) {
             return List.of();
         }
 
@@ -35,26 +35,34 @@ final class ScenarioAssignedRouteStops {
         }
 
         List<AssignedStop> assignedStops = new ArrayList<>();
-        for (UUID routeId : routeIds) {
+        for (int taskEntryIndex = 0; taskEntryIndex < taskEntries.size(); taskEntryIndex++) {
+            ScenarioTrainRouteRegistry.TaskEntry taskEntry = taskEntries.get(taskEntryIndex);
+            if (taskEntry == null || taskEntry.type() != ScenarioTrainRouteRegistry.TaskType.ROUTE || taskEntry.routeId() == null) {
+                continue;
+            }
+
+            UUID routeId = taskEntry.routeId();
             ScenarioNetworkRegistry.RouteDefinition routeDefinition = routesById.get(routeId);
             if (routeDefinition == null) {
                 continue;
             }
 
+            boolean scheduledStart = true;
             for (Integer platformMarkerId : routeDefinition.platformMarkerIds()) {
                 PlatformMarker platformMarker = markersById.get(platformMarkerId);
                 if (platformMarker == null) {
                     continue;
                 }
 
-                assignedStops.add(new AssignedStop(routeDefinition.routeId(), routeDefinition.displayName(), platformMarker));
+                assignedStops.add(new AssignedStop(routeDefinition.routeId(), routeDefinition.displayName(), platformMarker, taskEntryIndex, scheduledStart, taskEntry.scheduledMinutes()));
+                scheduledStart = false;
             }
         }
 
         return List.copyOf(assignedStops);
     }
 
-    record AssignedStop(UUID routeId, String routeDisplayName, PlatformMarker platformMarker) {
+    record AssignedStop(UUID routeId, String routeDisplayName, PlatformMarker platformMarker, int taskEntryIndex, boolean scheduledStart, int scheduledMinutes) {
         int platformMarkerId() {
             return platformMarker.markerId();
         }

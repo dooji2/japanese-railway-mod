@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.scenario.ScenarioAssignedTrainTargets.AssignedTarget;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.train.TrainConsist;
@@ -27,47 +28,69 @@ public final class ScenarioTrainAiController {
     }
 
     public static boolean start(ServerLevel level, Vec3 searchCenter, UUID consistId) {
-        return start(level, searchCenter, consistId, null, 0, null);
+        return start(level, searchCenter, consistId, null, 0, null, null);
     }
 
     static boolean start(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, int globalTargetIndex) {
-        return start(level, searchCenter, consistId, preferredRearAnchor, globalTargetIndex, null);
+        return start(level, searchCenter, consistId, preferredRearAnchor, globalTargetIndex, null, null);
     }
 
-    private static boolean start(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, int globalTargetIndex, ScenarioTrainDriverRegistry.DriverRuntime restoredRuntime) {
+    static boolean start(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, int globalTargetIndex, ActiveRoute previousRoute) {
+        return start(level, searchCenter, consistId, preferredRearAnchor, globalTargetIndex, null, previousRoute);
+    }
+
+    private static boolean start(ServerLevel level, Vec3 searchCenter, UUID consistId, Boolean preferredRearAnchor, int globalTargetIndex, ScenarioTrainDriverRegistry.DriverRuntime restoredRuntime, ActiveRoute previousRoute) {
         if (level == null || searchCenter == null || consistId == null) {
             return false;
         }
 
         ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
-        if (!driverState.enabled()) {
+        if (!driverState.scheduleActive()) {
+            if (driverState.manualScheduleActive()) {
+                ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
+            }
             stop(level, consistId);
             return false;
         }
 
-        List<PlatformMarker> routeMarkers = ScenarioTrainAiRuntime.enabledRouteMarkers(level, consistId);
-        if (routeMarkers.isEmpty()) {
+        List<AssignedTarget> routeTargets = ScenarioTrainAiRuntime.enabledRouteTargets(level, consistId);
+        if (routeTargets.isEmpty()) {
+            if (driverState.manualScheduleActive()) {
+                ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
+            }
             stop(level, consistId);
             return false;
         }
 
-        int normalizedTargetIndex = normalizeTargetIndex(routeMarkers, driverState.loopRoute(), globalTargetIndex);
+        int requestedTargetIndex = normalizeRequestedTargetIndex(routeTargets, driverState.loopRoute(), globalTargetIndex);
+        int normalizedTargetIndex = normalizeTargetIndex(routeTargets, driverState.loopRoute(), requestedTargetIndex);
         if (normalizedTargetIndex < 0) {
+            if (driverState.manualScheduleActive()) {
+                ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
+            }
             stop(level, consistId);
             return false;
         }
 
-        PlatformMarker targetMarker = routeMarkers.get(normalizedTargetIndex);
-        PlannedRoute plannedRoute = ScenarioTrainAiPlanning.findBestRoute(level, searchCenter, consistId, preferredRearAnchor, targetMarker);
+        ScenarioTrainDriverRegistry.DriverRuntime persistedRuntime = restoredRuntime != null ? restoredRuntime : driverState.runtime();
+        AssignedTarget target = routeTargets.get(normalizedTargetIndex);
+        ScenarioTrainScheduleLogic.ScheduleContext scheduleContext = resolveScheduleContext(level, consistId, routeTargets, normalizedTargetIndex, persistedRuntime, previousRoute, driverState.loopRoute());
+        if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && System.currentTimeMillis() < scheduleContext.scheduledTaskStartTimeMillis()) {
+            UUID leadTrainId = previousRoute != null ? previousRoute.leadTrainId : (restoredRuntime != null ? restoredRuntime.leadTrainId() : findLeadTrainId(level, consistId));
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, preferredRearAnchor, searchCenter, normalizedTargetIndex, leadTrainId, scheduleContext);
+            return false;
+        }
+
+        PlannedRoute plannedRoute = ScenarioTrainAiPlanning.findBestRoute(level, searchCenter, consistId, preferredRearAnchor, target);
         if (plannedRoute == null) {
-            UUID leadTrainId = restoredRuntime != null ? restoredRuntime.leadTrainId() : findLeadTrainId(level, consistId);
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, preferredRearAnchor, searchCenter, normalizedTargetIndex, leadTrainId);
+            UUID leadTrainId = previousRoute != null ? previousRoute.leadTrainId : (restoredRuntime != null ? restoredRuntime.leadTrainId() : findLeadTrainId(level, consistId));
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, preferredRearAnchor, searchCenter, normalizedTargetIndex, leadTrainId, scheduleContext);
             return false;
         }
 
         List<ScenarioTrainInterlocking.AuthorityPlan> authorityPlans = ScenarioTrainInterlocking.buildAuthorityPlans(level, consistId, plannedRoute);
         if (authorityPlans.isEmpty()) {
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, normalizedTargetIndex, plannedRoute.leadTrain.getUUID());
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, normalizedTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
             return false;
         }
 
@@ -76,12 +99,12 @@ public final class ScenarioTrainAiController {
                 continue;
             }
 
-            if (ScenarioTrainAiPlanning.activateRoute(level, consistId, restoredRuntime, normalizedTargetIndex, plannedRoute, authorityPlan)) {
+            if (ScenarioTrainAiPlanning.activateRoute(level, consistId, restoredRuntime, normalizedTargetIndex, plannedRoute, authorityPlan, scheduleContext, driverState.enabled())) {
                 return true;
             }
         }
 
-        ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, normalizedTargetIndex, plannedRoute.leadTrain.getUUID());
+        ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, normalizedTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
         return false;
     }
 
@@ -95,7 +118,12 @@ public final class ScenarioTrainAiController {
             return false;
         }
 
-        if (!start(level, driverRuntime.searchCenter(), consistId, driverRuntime.useRearAnchor(), driverRuntime.globalTargetIndex(), driverRuntime)) {
+        Vec3 searchCenter = ScenarioTrainAiRuntime.resolveSearchCenter(level, consistId, driverRuntime.leadTrainId(), driverRuntime.searchCenter());
+        if (searchCenter == null) {
+            return false;
+        }
+
+        if (!start(level, searchCenter, consistId, driverRuntime.useRearAnchor(), driverRuntime.globalTargetIndex(), driverRuntime, null)) {
             return false;
         }
 
@@ -146,19 +174,32 @@ public final class ScenarioTrainAiController {
                 continue;
             }
 
-            List<PlatformMarker> routeMarkers = ScenarioTrainAiRuntime.enabledRouteMarkers(level, consistId);
-            if (routeMarkers.isEmpty()) {
+            Vec3 searchCenter = ScenarioTrainAiRuntime.resolveSearchCenter(level, consistId, driverRuntime.leadTrainId(), driverRuntime.searchCenter());
+            if (searchCenter == null) {
+                continue;
+            }
+
+            List<AssignedTarget> routeTargets = ScenarioTrainAiRuntime.enabledRouteTargets(level, consistId);
+            if (routeTargets.isEmpty()) {
                 stop(level, consistId);
                 continue;
             }
 
-            int normalizedTargetIndex = normalizeTargetIndex(routeMarkers, driverState.loopRoute(), driverRuntime.globalTargetIndex());
+            int requestedTargetIndex = normalizeRequestedTargetIndex(routeTargets, driverState.loopRoute(), driverRuntime.globalTargetIndex());
+            int normalizedTargetIndex = normalizeTargetIndex(routeTargets, driverState.loopRoute(), requestedTargetIndex);
             if (normalizedTargetIndex < 0) {
                 stop(level, consistId);
                 continue;
             }
 
-            PlannedRoute plannedRoute = ScenarioTrainAiPlanning.findBestRoute(level, driverRuntime.searchCenter(), consistId, driverRuntime.useRearAnchor(), routeMarkers.get(normalizedTargetIndex));
+            AssignedTarget target = routeTargets.get(normalizedTargetIndex);
+            ScenarioTrainScheduleLogic.ScheduleContext scheduleContext = resolveScheduleContext(level, consistId, routeTargets, normalizedTargetIndex, driverRuntime, null, driverState.loopRoute());
+            if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && System.currentTimeMillis() < scheduleContext.scheduledTaskStartTimeMillis()) {
+                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, driverRuntime.useRearAnchor(), searchCenter, normalizedTargetIndex, driverRuntime.leadTrainId(), scheduleContext);
+                continue;
+            }
+
+            PlannedRoute plannedRoute = ScenarioTrainAiPlanning.findBestRoute(level, searchCenter, consistId, driverRuntime.useRearAnchor(), target);
             if (plannedRoute == null) {
                 continue;
             }
@@ -177,7 +218,16 @@ public final class ScenarioTrainAiController {
 
         for (Map.Entry<UUID, ScenarioTrainInterlocking.AuthorityPlan> entry : chooseAuthoritiesToGrant(level, waitingConsistIds, currentLocationKeys, authorityPlansByConsist).entrySet()) {
             UUID consistId = entry.getKey();
-            ScenarioTrainAiPlanning.activateRoute(level, consistId, driverRuntimes.get(consistId), targetIndexes.get(consistId), plannedRoutes.get(consistId), entry.getValue());
+            ScenarioTrainAiPlanning.activateRoute(
+                    level,
+                    consistId,
+                    driverRuntimes.get(consistId),
+                    targetIndexes.get(consistId),
+                    plannedRoutes.get(consistId),
+                    entry.getValue(),
+                    resolveScheduleContext(level, consistId, ScenarioTrainAiRuntime.enabledRouteTargets(level, consistId), targetIndexes.get(consistId), driverRuntimes.get(consistId), null, driverRegistry.state(consistId).loopRoute()),
+                    driverRegistry.state(consistId).enabled()
+            );
         }
     }
 
@@ -198,12 +248,25 @@ public final class ScenarioTrainAiController {
 
         ScenarioTrainAiRuntime.routes(level).remove(consistId);
         ScenarioTrainInterlocking.releaseAuthority(level, consistId);
-        ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId);
+        ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, level.getGameTime()));
         dispatchWaiting(level);
     }
 
     public static boolean isRunning(Level level, UUID consistId) {
-        return level != null && consistId != null && ScenarioTrainAiRuntime.routes(level).containsKey(consistId);
+        if (level == null || consistId == null) {
+            return false;
+        }
+
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return ScenarioTrainAiRuntime.routes(level).containsKey(consistId);
+        }
+
+        return activeRoute(serverLevel, consistId) != null;
+    }
+
+    public static void clearAllState() {
+        ScenarioTrainAiRuntime.clear();
+        ScenarioTrainInterlocking.clear();
     }
 
     public static void stop(Level level, UUID consistId) {
@@ -405,6 +468,24 @@ public final class ScenarioTrainAiController {
         return null;
     }
 
+    private static ActiveRoute activeRoute(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return null;
+        }
+
+        ActiveRoute activeRoute = ScenarioTrainAiRuntime.routes(level).get(consistId);
+        if (activeRoute == null) {
+            return null;
+        }
+
+        if (isStaleActiveRoute(level, consistId, activeRoute)) {
+            discardStaleActiveRoute(level, consistId);
+            return null;
+        }
+
+        return activeRoute;
+    }
+
     private static void cleanupInactiveRoutes(ServerLevel level) {
         if (level == null) {
             return;
@@ -420,7 +501,7 @@ public final class ScenarioTrainAiController {
             }
 
             Entity entity = level.getEntity(activeRoute.leadTrainId);
-            if (!(entity instanceof TrainEntity train) || !ScenarioTrainDriverRegistry.get(level).state(entry.getKey()).enabled()) {
+            if (!(entity instanceof TrainEntity train) || !ScenarioTrainDriverRegistry.get(level).state(entry.getKey()).scheduleActive()) {
                 ScenarioTrainInterlocking.releaseAuthority(level, entry.getKey());
                 removedConsistIds.add(entry.getKey());
                 continue;
@@ -437,13 +518,43 @@ public final class ScenarioTrainAiController {
         }
     }
 
-    private static int normalizeTargetIndex(List<PlatformMarker> routeMarkers, boolean loopRoute, int globalTargetIndex) {
-        if (routeMarkers == null || routeMarkers.isEmpty()) {
+    private static boolean isStaleActiveRoute(ServerLevel level, UUID consistId, ActiveRoute activeRoute) {
+        if (level == null || consistId == null || activeRoute == null) {
+            return true;
+        }
+
+        if (!ScenarioTrainDriverRegistry.get(level).state(consistId).running()) {
+            return true;
+        }
+
+        Entity entity = level.getEntity(activeRoute.leadTrainId);
+        if (!(entity instanceof TrainEntity train)) {
+            return true;
+        }
+
+        return !consistId.equals(TrainConsistManager.getConsistId(train));
+    }
+
+    private static void discardStaleActiveRoute(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return;
+        }
+
+        if (ScenarioTrainAiRuntime.routes(level).remove(consistId) == null) {
+            return;
+        }
+
+        ScenarioTrainInterlocking.releaseAuthority(level, consistId);
+        ScenarioTrainAiRuntime.clearScriptState(level, consistId);
+    }
+
+    private static int normalizeTargetIndex(List<AssignedTarget> routeTargets, boolean loopRoute, int globalTargetIndex) {
+        if (routeTargets == null || routeTargets.isEmpty()) {
             return -1;
         }
 
         boolean wrappedToRouteStart = false;
-        if (globalTargetIndex >= routeMarkers.size()) {
+        if (globalTargetIndex >= routeTargets.size()) {
             if (!loopRoute) {
                 return -1;
             }
@@ -452,18 +563,17 @@ public final class ScenarioTrainAiController {
             wrappedToRouteStart = true;
         }
 
-        for (int checkedMarkers = 0; checkedMarkers < routeMarkers.size(); checkedMarkers++) {
-            PlatformMarker targetMarker = routeMarkers.get(globalTargetIndex);
-            int targetMarkerId = targetMarker.markerId();
-            boolean duplicatePrevious = globalTargetIndex > 0 && routeMarkers.get(globalTargetIndex - 1).markerId() == targetMarkerId;
-            boolean duplicateWrappedEnd = wrappedToRouteStart && loopRoute && routeMarkers.size() > 1 && routeMarkers.get(routeMarkers.size() - 1).markerId() == targetMarkerId;
+        for (int checkedTargets = 0; checkedTargets < routeTargets.size(); checkedTargets++) {
+            AssignedTarget target = routeTargets.get(globalTargetIndex);
+            boolean duplicatePrevious = globalTargetIndex > 0 && sameTarget(routeTargets.get(globalTargetIndex - 1), target);
+            boolean duplicateWrappedEnd = wrappedToRouteStart && loopRoute && routeTargets.size() > 1 && sameTarget(routeTargets.get(routeTargets.size() - 1), target);
             if (!duplicatePrevious && !duplicateWrappedEnd) {
                 return globalTargetIndex;
             }
 
             globalTargetIndex++;
             wrappedToRouteStart = false;
-            if (globalTargetIndex >= routeMarkers.size()) {
+            if (globalTargetIndex >= routeTargets.size()) {
                 if (!loopRoute) {
                     return -1;
                 }
@@ -473,6 +583,264 @@ public final class ScenarioTrainAiController {
         }
 
         return -1;
+    }
+
+    private static int normalizeRequestedTargetIndex(List<AssignedTarget> routeTargets, boolean loopRoute, int globalTargetIndex) {
+        if (routeTargets == null || routeTargets.isEmpty()) {
+            return -1;
+        }
+
+        if (globalTargetIndex < 0) {
+            return 0;
+        }
+
+        if (globalTargetIndex >= routeTargets.size()) {
+            return loopRoute ? 0 : -1;
+        }
+
+        return globalTargetIndex;
+    }
+
+    private static ScenarioTrainScheduleLogic.ScheduleContext resolveScheduleContext(
+            ServerLevel level,
+            UUID consistId,
+            List<AssignedTarget> routeTargets,
+            int targetIndex,
+            ScenarioTrainDriverRegistry.DriverRuntime runtime,
+            ActiveRoute previousRoute,
+            boolean loopRoute
+    ) {
+        if (level == null || consistId == null || routeTargets == null || targetIndex < 0 || targetIndex >= routeTargets.size()) {
+            return ScenarioTrainScheduleLogic.unscheduled();
+        }
+
+        AssignedTarget target = routeTargets.get(targetIndex);
+        if (target == null) {
+            return previousRoute != null ? carryScheduleContext(level, previousRoute) : carryScheduleContext(runtime);
+        }
+
+        if (!target.isPlatform() || !target.scheduledStart()) {
+            return previousRoute != null ? carryScheduleContext(level, previousRoute) : carryScheduleContext(runtime);
+        }
+
+        List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries = ScenarioTrainRouteRegistry.get(level).taskEntries(consistId);
+        if (target.taskEntryIndex() < 0 || target.taskEntryIndex() >= taskEntries.size()) {
+            return previousRoute != null ? carryScheduleContext(level, previousRoute) : carryScheduleContext(runtime);
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = taskEntries.get(target.taskEntryIndex());
+        if (taskEntry == null || !taskEntry.usesTimeField()) {
+            return previousRoute != null ? carryScheduleContext(level, previousRoute) : carryScheduleContext(runtime);
+        }
+
+        long nowMillis = System.currentTimeMillis();
+        if (previousRoute != null) {
+            if (loopRoute && targetIndex <= previousRoute.globalTargetIndex) {
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        target.taskEntryIndex(),
+                        nowMillis,
+                        0L,
+                        0L,
+                        nowMillis,
+                        taskEntry.scheduledMinutes(),
+                        true
+                );
+            }
+
+            if (previousRoute.relativeCycleScheduling && previousRoute.cycleAnchorTimeMillis > 0L) {
+                long scheduledStartTimeMillis = ScenarioTrainScheduleLogic.loopCycleScheduledStartTimeMillis(
+                        previousRoute.cycleAnchorTimeMillis,
+                        previousRoute.cycleAnchorScheduledMinutes,
+                        taskEntry.scheduledMinutes()
+                );
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        target.taskEntryIndex(),
+                        scheduledStartTimeMillis,
+                        0L,
+                        Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                        previousRoute.cycleAnchorTimeMillis,
+                        previousRoute.cycleAnchorScheduledMinutes,
+                        true
+                );
+            }
+
+            if (previousRoute.scheduledTaskStartTimeMillis <= 0L) {
+                long scheduledStartTimeMillis = ScenarioTrainScheduleLogic.initialScheduledStartTimeMillis(taskEntry, nowMillis);
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        target.taskEntryIndex(),
+                        scheduledStartTimeMillis,
+                        0L,
+                        Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                        scheduledStartTimeMillis,
+                        taskEntry.scheduledMinutes(),
+                        false
+                );
+            }
+
+            long previousDelayTicks = ScenarioTrainAiRuntime.currentDelayTicks(level, previousRoute, level.getGameTime());
+            if (previousRoute.scheduledTaskEntryIndex == target.taskEntryIndex()) {
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        target.taskEntryIndex(),
+                        previousRoute.scheduledTaskStartTimeMillis,
+                        nextPlannedElapsedBeforeTargetTicks(level, previousRoute),
+                        previousDelayTicks,
+                        previousRoute.cycleAnchorTimeMillis,
+                        previousRoute.cycleAnchorScheduledMinutes,
+                        false
+                );
+            }
+
+            long scheduledStartTimeMillis = ScenarioTrainScheduleLogic.nextScheduledStartTimeMillis(taskEntry, previousRoute.scheduledTaskStartTimeMillis);
+            if (ScenarioTrainScheduleLogic.isMajorDelay(previousDelayTicks)) {
+                scheduledStartTimeMillis = Math.max(nowMillis, scheduledStartTimeMillis);
+            }
+
+            return new ScenarioTrainScheduleLogic.ScheduleContext(
+                    target.taskEntryIndex(),
+                    scheduledStartTimeMillis,
+                    0L,
+                    Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                    previousRoute.cycleAnchorTimeMillis > 0L ? previousRoute.cycleAnchorTimeMillis : scheduledStartTimeMillis,
+                    previousRoute.cycleAnchorTimeMillis > 0L ? previousRoute.cycleAnchorScheduledMinutes : taskEntry.scheduledMinutes(),
+                    false
+                );
+        }
+
+        if (runtime != null) {
+            if (runtime.scheduledTaskStartTimeMillis() > 0L && runtime.scheduledTaskEntryIndex() == target.taskEntryIndex()) {
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        runtime.scheduledTaskEntryIndex(),
+                        runtime.scheduledTaskStartTimeMillis(),
+                        runtime.plannedElapsedBeforeTargetTicks(),
+                        runtime.delayTicks(),
+                        runtime.cycleAnchorTimeMillis(),
+                        runtime.cycleAnchorScheduledMinutes(),
+                        runtime.relativeCycleScheduling()
+                );
+            }
+
+            if (runtime.relativeCycleScheduling() && runtime.cycleAnchorTimeMillis() > 0L) {
+                long scheduledStartTimeMillis = ScenarioTrainScheduleLogic.loopCycleScheduledStartTimeMillis(
+                        runtime.cycleAnchorTimeMillis(),
+                        runtime.cycleAnchorScheduledMinutes(),
+                        taskEntry.scheduledMinutes()
+                );
+                return new ScenarioTrainScheduleLogic.ScheduleContext(
+                        target.taskEntryIndex(),
+                        scheduledStartTimeMillis,
+                        0L,
+                        Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                        runtime.cycleAnchorTimeMillis(),
+                        runtime.cycleAnchorScheduledMinutes(),
+                        true
+                );
+            }
+
+            long scheduledStartTimeMillis = runtime.scheduledTaskStartTimeMillis() > 0L
+                    ? ScenarioTrainScheduleLogic.nextScheduledStartTimeMillis(taskEntry, runtime.scheduledTaskStartTimeMillis())
+                    : ScenarioTrainScheduleLogic.initialScheduledStartTimeMillis(taskEntry, nowMillis);
+            if (ScenarioTrainScheduleLogic.isMajorDelay(runtime.delayTicks())) {
+                scheduledStartTimeMillis = Math.max(nowMillis, scheduledStartTimeMillis);
+            }
+
+            return new ScenarioTrainScheduleLogic.ScheduleContext(
+                    target.taskEntryIndex(),
+                    scheduledStartTimeMillis,
+                    0L,
+                    Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                    runtime.cycleAnchorTimeMillis() > 0L ? runtime.cycleAnchorTimeMillis() : scheduledStartTimeMillis,
+                    runtime.cycleAnchorTimeMillis() > 0L ? runtime.cycleAnchorScheduledMinutes() : taskEntry.scheduledMinutes(),
+                    false
+            );
+        }
+
+        long scheduledStartTimeMillis = ScenarioTrainScheduleLogic.initialScheduledStartTimeMillis(taskEntry, nowMillis);
+        return new ScenarioTrainScheduleLogic.ScheduleContext(
+                target.taskEntryIndex(),
+                scheduledStartTimeMillis,
+                0L,
+                Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
+                scheduledStartTimeMillis,
+                taskEntry.scheduledMinutes(),
+                false
+        );
+    }
+
+    private static ScenarioTrainScheduleLogic.ScheduleContext carryScheduleContext(ServerLevel level, ActiveRoute previousRoute) {
+        if (previousRoute == null || previousRoute.scheduledTaskStartTimeMillis <= 0L) {
+            return ScenarioTrainScheduleLogic.unscheduled();
+        }
+
+        long plannedElapsedBeforeTargetTicks = completedScheduledRoute(previousRoute)
+                ? nextPlannedElapsedBeforeTargetTicks(level, previousRoute)
+                : previousRoute.plannedElapsedBeforeTargetTicks;
+        return new ScenarioTrainScheduleLogic.ScheduleContext(
+                previousRoute.scheduledTaskEntryIndex,
+                previousRoute.scheduledTaskStartTimeMillis,
+                plannedElapsedBeforeTargetTicks,
+                ScenarioTrainAiRuntime.currentDelayTicks(level, previousRoute, level.getGameTime()),
+                previousRoute.cycleAnchorTimeMillis,
+                previousRoute.cycleAnchorScheduledMinutes,
+                previousRoute.relativeCycleScheduling
+        );
+    }
+
+    private static ScenarioTrainScheduleLogic.ScheduleContext carryScheduleContext(ScenarioTrainDriverRegistry.DriverRuntime runtime) {
+        if (runtime == null || runtime.scheduledTaskStartTimeMillis() <= 0L) {
+            return ScenarioTrainScheduleLogic.unscheduled();
+        }
+
+        return new ScenarioTrainScheduleLogic.ScheduleContext(
+                runtime.scheduledTaskEntryIndex(),
+                runtime.scheduledTaskStartTimeMillis(),
+                runtime.plannedElapsedBeforeTargetTicks(),
+                runtime.delayTicks(),
+                runtime.cycleAnchorTimeMillis(),
+                runtime.cycleAnchorScheduledMinutes(),
+                runtime.relativeCycleScheduling()
+        );
+    }
+
+    private static boolean completedScheduledRoute(ActiveRoute activeRoute) {
+        if (activeRoute == null || activeRoute.stops.isEmpty()) {
+            return false;
+        }
+
+        StopPlan stopPlan = activeRoute.stops.get(activeRoute.stops.size() - 1);
+        return stopPlan != null && stopPlan.isPlatform();
+    }
+
+    private static long nextPlannedElapsedBeforeTargetTicks(ServerLevel level, ActiveRoute previousRoute) {
+        if (level == null || previousRoute == null) {
+            return 0L;
+        }
+
+        Entity leadEntity = level.getEntity(previousRoute.leadTrainId);
+        if (!(leadEntity instanceof TrainEntity leadTrain)) {
+            return previousRoute.plannedElapsedBeforeTargetTicks;
+        }
+
+        long plannedElapsedTicks = previousRoute.plannedElapsedBeforeTargetTicks
+                + ScenarioTrainScheduleLogic.fullLegRunTicks(previousRoute.totalLength, ScenarioTrainScheduleLogic.scheduledCruiseKmh(leadTrain));
+        PlatformMarker platformMarker = null;
+        if (!previousRoute.stops.isEmpty()) {
+            StopPlan stopPlan = previousRoute.stops.get(previousRoute.stops.size() - 1);
+            if (stopPlan.isPlatform()) {
+                platformMarker = ScenarioTrainAiRuntime.platformMarkerById(level, stopPlan.markerId);
+            }
+        }
+        if (platformMarker != null) {
+            plannedElapsedTicks += ScenarioTrainScheduleLogic.scheduledDwellTicks(platformMarker);
+        }
+
+        return plannedElapsedTicks;
+    }
+
+    private static boolean sameTarget(AssignedTarget first, AssignedTarget second) {
+        return first != null
+                && second != null
+                && first.kind() == second.kind()
+                && first.markerId() == second.markerId();
     }
 
     private static boolean shouldUseInteriorLights(TrainEntity train, ServerLevel level, ActiveRoute activeRoute) {

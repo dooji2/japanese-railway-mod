@@ -28,6 +28,10 @@ public final class ScenarioTrainInterlocking {
     private ScenarioTrainInterlocking() {
     }
 
+    public static void clear() {
+        authoritiesByDimension.clear();
+    }
+
     public static boolean tryGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan) {
         if (level == null || authorityPlan == null || authorityPlan.consistId() == null) {
             return false;
@@ -174,7 +178,7 @@ public final class ScenarioTrainInterlocking {
         StopPlan stopPlan = plannedRoute.stops.get(0);
         double stopProgress = stopPlan.progress;
         double firstUsefulProgress = Math.max(0.5, ScenarioTrainAiRuntime.leadEndOffset(plannedRoute.leadTrain, plannedRoute.useRearAnchor) + 0.5);
-        List<AuthorityTarget> authorityTargets = authorityTargets(level, plannedRoute.sections, stopPlan.markerId, firstUsefulProgress, stopProgress);
+        List<AuthorityTarget> authorityTargets = authorityTargets(level, plannedRoute.sections, stopPlan.locationKey(), firstUsefulProgress, stopProgress);
         if (authorityTargets.isEmpty()) {
             return List.of();
         }
@@ -373,12 +377,12 @@ public final class ScenarioTrainInterlocking {
         return authoritiesByDimension.computeIfAbsent(level.dimension(), key -> new HashMap<>());
     }
 
-    private static List<AuthorityTarget> authorityTargets(ServerLevel level, List<RouteSection> routeSections, int targetMarkerId, double firstUsefulProgress, double scheduledStopProgress) {
+    private static List<AuthorityTarget> authorityTargets(ServerLevel level, List<RouteSection> routeSections, String finalDestinationKey, double firstUsefulProgress, double scheduledStopProgress) {
         List<AuthorityTarget> authorityTargets = new ArrayList<>();
         Set<String> seenLocationKeys = new HashSet<>();
 
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
-            if (platformMarker.markerId() == targetMarkerId) {
+            if (platformLocationKey(platformMarker.markerId()).equals(finalDestinationKey)) {
                 continue;
             }
 
@@ -386,10 +390,13 @@ public final class ScenarioTrainInterlocking {
         }
 
         for (ScenarioSidingMarkerRegistry.SidingMarker sidingMarker : ScenarioSidingMarkerRegistry.get(level).markers()) {
+            if (sidingLocationKey(sidingMarker.markerId()).equals(finalDestinationKey)) {
+                continue;
+            }
+
             addAuthorityTarget(authorityTargets, seenLocationKeys, sidingLocationKey(sidingMarker.markerId()), ScenarioRailPathing.midpoint(sidingMarker.pathSections()), routeSections, firstUsefulProgress, scheduledStopProgress);
         }
 
-        String finalDestinationKey = platformLocationKey(targetMarkerId);
         if (seenLocationKeys.add(finalDestinationKey) || authorityTargets.isEmpty()) {
             authorityTargets.add(new AuthorityTarget(finalDestinationKey, scheduledStopProgress));
         }

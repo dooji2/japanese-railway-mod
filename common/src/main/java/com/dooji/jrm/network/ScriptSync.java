@@ -129,11 +129,11 @@ public final class ScriptSync {
             return;
         }
 
-        Map<UUID, List<UUID>> routesByConsist = new HashMap<>();
+        Map<UUID, List<ScenarioTrainRouteRegistry.TaskEntry>> tasksByConsist = new HashMap<>();
         for (ScriptTrainSyncPayload.RouteState routeState : payload.routesByConsist()) {
-            routesByConsist.put(routeState.consistId(), routeState.routeIds());
+            tasksByConsist.put(routeState.consistId(), routeState.taskEntries());
         }
-        ScenarioTrainRouteRegistry.get(level).setRoutes(routesByConsist);
+        ScenarioTrainRouteRegistry.get(level).setTasks(tasksByConsist);
 
         Map<UUID, ScenarioTrainDriverRegistry.DriverState> driverStatesByConsist = new HashMap<>();
         for (ScriptTrainSyncPayload.DriverState driverState : payload.driverStatesByConsist()) {

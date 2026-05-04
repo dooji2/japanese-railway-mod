@@ -3,6 +3,7 @@ package com.dooji.jrm.network;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
+import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -77,6 +78,10 @@ public final class TrainControlHandlers {
         }
 
         TrainDoorSide doorSide = doorSideRaw == 0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+        if (!ScenarioTrainDriverController.allowRequiredScheduleDoorToggle(target, doorSide)) {
+            return;
+        }
+
         target.toggleDoor(doorSide);
     }
 

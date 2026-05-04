@@ -6,6 +6,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.door.TrainDoorSide;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -60,6 +61,10 @@ public final class ScenarioTrainDriverController {
             return false;
         }
 
+        if (ScenarioTrainAiController.isRunning(serverLevel, consistId)) {
+            return true;
+        }
+
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(serverLevel);
         ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
         if (!driverState.running()) {
@@ -77,6 +82,10 @@ public final class ScenarioTrainDriverController {
     public static boolean startNow(Level level, UUID consistId) {
         if (!(level instanceof ServerLevel serverLevel) || consistId == null) {
             return false;
+        }
+
+        if (ScenarioTrainAiController.isRunning(serverLevel, consistId)) {
+            return true;
         }
 
         ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(serverLevel).state(consistId);
@@ -97,6 +106,37 @@ public final class ScenarioTrainDriverController {
         return started || ScenarioTrainAiController.isRunning(serverLevel, consistId);
     }
 
+    public static boolean startSchedule(Level level, UUID consistId) {
+        if (!(level instanceof ServerLevel serverLevel) || consistId == null) {
+            return false;
+        }
+
+        ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(serverLevel);
+        driverRegistry.setManualScheduleActive(consistId, true);
+        clearAutomatedDrivers(serverLevel, consistId);
+
+        if (ScenarioTrainAiController.isRunning(serverLevel, consistId)) {
+            return true;
+        }
+
+        if (ScenarioTrainAiController.resume(serverLevel, consistId)) {
+            return true;
+        }
+
+        Vec3 searchCenter = findSearchCenter(serverLevel, consistId);
+        if (searchCenter == null) {
+            driverRegistry.setManualScheduleActive(consistId, false);
+            return false;
+        }
+
+        boolean started = ScenarioTrainAiController.start(serverLevel, searchCenter, consistId);
+        if (!started && driverRegistry.state(consistId).running()) {
+            ScenarioTrainAiController.dispatchWaiting(serverLevel);
+        }
+
+        return started || driverRegistry.state(consistId).running() || ScenarioTrainAiController.isRunning(serverLevel, consistId);
+    }
+
     public static void stop(Level level, UUID consistId) {
         if (level == null || consistId == null) {
             return;
@@ -110,12 +150,16 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
-        ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
-        if (!driverState.running() && !ScenarioTrainAiController.isRunning(level, consistId)) {
+        ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
+        ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
+        if (!driverState.manualScheduleActive() && !driverState.running() && !ScenarioTrainAiController.isRunning(level, consistId)) {
             return;
         }
 
         stop(level, consistId);
+        if (driverState.manualScheduleActive()) {
+            driverRegistry.setManualScheduleActive(consistId, false);
+        }
     }
 
     public static void tick(TrainEntity train) {
@@ -135,7 +179,7 @@ public final class ScenarioTrainDriverController {
 
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
         ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
-        if (!driverState.enabled()) {
+        if (!driverState.scheduleActive()) {
             if (ScenarioTrainAiController.isRunning(level, consistId)) {
                 stop(level, consistId);
             }
@@ -160,7 +204,12 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
-        ScenarioTrainAiController.tick(train);
+        if (driverState.manualScheduleActive()) {
+            ScenarioTrainManualDriving.tick(train);
+        } else {
+            ScenarioTrainAiController.tick(train);
+        }
+
         if (!ScenarioTrainAiController.isRunning(level, consistId)) {
             ScenarioTrainAiController.dispatchWaiting(serverLevel);
             if (!ScenarioTrainAiController.isRunning(level, consistId)) {
@@ -168,10 +217,56 @@ public final class ScenarioTrainDriverController {
             }
         }
 
-        TrainConsist consist = TrainConsistManager.getConsist(train);
-        if (consist == null || consist.isLead(train)) {
-            ensureTrainDriver(train);
+        if (!driverState.manualScheduleActive()) {
+            TrainConsist consist = TrainConsistManager.getConsist(train);
+            if (consist == null || consist.isLead(train)) {
+                ensureTrainDriver(train);
+            }
         }
+    }
+
+    public static boolean allowRequiredScheduleDoorToggle(TrainEntity train, TrainDoorSide doorSide) {
+        if (train == null || doorSide == TrainDoorSide.NONE || !(train.level() instanceof ServerLevel level)) {
+            return true;
+        }
+
+        UUID consistId = TrainConsistManager.getConsistId(train);
+        if (consistId == null) {
+            return true;
+        }
+
+        ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
+        ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
+        if (!driverState.manualScheduleActive() || driverRuntime == null) {
+            return true;
+        }
+
+        boolean requiredLeft = "left".equals(driverRuntime.platformDoorSide()) || "both".equals(driverRuntime.platformDoorSide());
+        boolean requiredRight = "right".equals(driverRuntime.platformDoorSide()) || "both".equals(driverRuntime.platformDoorSide());
+        boolean requiredDoor = switch (doorSide) {
+            case LEFT -> requiredLeft;
+            case RIGHT -> requiredRight;
+            case BOTH, NONE -> false;
+        };
+        if (!requiredDoor) {
+            return true;
+        }
+
+        boolean currentlyOpen = switch (doorSide) {
+            case LEFT -> train.isDoorLeftTargetOpen() || train.getDoorLeftProgress() > 1.0e-3f;
+            case RIGHT -> train.isDoorRightTargetOpen() || train.getDoorRightProgress() > 1.0e-3f;
+            case BOTH, NONE -> false;
+        };
+        if (driverRuntime.dwelling() && !driverRuntime.requiredPlatformDoorsOpened()) {
+            return !currentlyOpen;
+        }
+
+        boolean dwellWindowActive = driverRuntime.dwelling() && driverRuntime.dwellTicksRemaining() > 0L;
+        if (dwellWindowActive) {
+            return !currentlyOpen;
+        }
+
+        return currentlyOpen;
     }
 
     private static void ensureTrainDriver(TrainEntity leadTrain) {
@@ -202,6 +297,29 @@ public final class ScenarioTrainDriverController {
         }
 
         driver.startRiding(targetSeat, true);
+    }
+
+    private static void clearAutomatedDrivers(ServerLevel level, UUID consistId) {
+        if (level == null || consistId == null) {
+            return;
+        }
+
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof TrainDriverEntity driverEntity)) {
+                continue;
+            }
+
+            if (!(driverEntity.getVehicle() instanceof TrainSeatEntity seatEntity)) {
+                continue;
+            }
+
+            TrainEntity train = seatEntity.getTrain();
+            if (train == null || !consistId.equals(TrainConsistManager.getConsistId(train))) {
+                continue;
+            }
+
+            driverEntity.discard();
+        }
     }
 
     private static Vec3 findSearchCenter(ServerLevel level, UUID consistId) {

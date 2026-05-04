@@ -6,6 +6,7 @@ import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -15,7 +16,10 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -35,6 +39,7 @@ public final class ScenarioEditorPanelsRenderer {
     private static int pickerPage;
     private static int trainRoutePage;
     private static int trainAvailableRoutePage;
+    private static int trainDepotPickerTaskIndex = -1;
 
     private static ScenarioEditorScreen currentScreen;
     private static EditBox browseSearchBox;
@@ -44,6 +49,8 @@ public final class ScenarioEditorPanelsRenderer {
     private static EditBox trainServiceNameBox;
     private static EditBox trainServiceBackgroundColorBox;
     private static EditBox trainServiceTextColorBox;
+    private static final List<EditBox> trainRouteTimeBoxes = new ArrayList<>();
+    private static final Map<Integer, String> trainRouteTimeDrafts = new HashMap<>();
     private static UUID trainEditorConsistId;
     private static String trainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
     private static String trainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
@@ -88,6 +95,14 @@ public final class ScenarioEditorPanelsRenderer {
             trainServiceTextColor = value;
             applyTrainColor(value, false);
         });
+        trainRouteTimeBoxes.clear();
+        trainRouteTimeDrafts.clear();
+        for (int routeIndex = 0; routeIndex < ScenarioEditorPanelsUtil.trainRouteRows; routeIndex++) {
+            int visibleRouteIndex = routeIndex;
+            EditBox routeTimeBox = createBox(screen, font, 5, value -> updateVisibleTrainRouteTime(visibleRouteIndex, value));
+            routeTimeBox.setFilter(ScenarioEditorPanelsRenderer::isRouteTimeInput);
+            trainRouteTimeBoxes.add(routeTimeBox);
+        }
 
         browseSearchBox.setValue(browseSearch);
         nameBox.setValue(editName);
@@ -140,9 +155,10 @@ public final class ScenarioEditorPanelsRenderer {
             if (ScenarioEditorClient.selectedTrainConsistId() == null) {
                 ScenarioEditorPanelsUtil.renderTrains(guiGraphics, bottomY, localMouseX, localMouseY);
             } else {
-                trainRoutePage = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
-                trainAvailableRoutePage = Math.clamp(trainAvailableRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.trainRouteOptions().size(), 5) - 1);
-                ScenarioEditorPanelsUtil.renderTrainEditor(guiGraphics, bottomY, localMouseX, localMouseY, trainRoutePage, trainAvailableRoutePage);
+                trainRoutePage = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows) - 1);
+                int availableOptionCount = trainDepotPickerTaskIndex >= 0 ? ScenarioEditorPanelsUtil.trainDepotOptions().size() : ScenarioEditorPanelsUtil.trainAvailableTaskOptions().size();
+                trainAvailableRoutePage = Math.clamp(trainAvailableRoutePage, 0, ScenarioEditorPanelsUtil.pages(availableOptionCount, ScenarioEditorPanelsUtil.trainAvailableRouteRows) - 1);
+                ScenarioEditorPanelsUtil.renderTrainEditor(guiGraphics, bottomY, localMouseX, localMouseY, trainRoutePage, trainAvailableRoutePage, trainDepotPickerTaskIndex >= 0);
             }
             
             guiGraphics.pose().popPose();
@@ -206,6 +222,12 @@ public final class ScenarioEditorPanelsRenderer {
         if (trainServiceTextColorBox != null && trainServiceTextColorBox.visible) {
             trainServiceTextColorBox.render(guiGraphics, mouseX, mouseY, partialTick);
         }
+
+        for (EditBox routeTimeBox : trainRouteTimeBoxes) {
+            if (routeTimeBox != null && routeTimeBox.visible) {
+                routeTimeBox.render(guiGraphics, mouseX, mouseY, partialTick);
+            }
+        }
     }
 
     public static boolean mouseClicked(int mouseX, int mouseY, int button) {
@@ -225,6 +247,12 @@ public final class ScenarioEditorPanelsRenderer {
                 || hitVisibleBox(mouseX, mouseY, trainServiceTypeBox) || hitVisibleBox(mouseX, mouseY, trainServiceNameBox)
                 || hitVisibleBox(mouseX, mouseY, trainServiceBackgroundColorBox) || hitVisibleBox(mouseX, mouseY, trainServiceTextColorBox)) {
             return false;
+        }
+
+        for (EditBox routeTimeBox : trainRouteTimeBoxes) {
+            if (hitVisibleBox(mouseX, mouseY, routeTimeBox)) {
+                return false;
+            }
         }
 
         if (clickTabs(localMouseX, localMouseY, 0, 0)) {
@@ -323,6 +351,97 @@ public final class ScenarioEditorPanelsRenderer {
         return screen.addScenarioWidget(box);
     }
 
+    private static boolean isRouteTimeInput(String value) {
+        if (value == null || value.length() > 5) {
+            return false;
+        }
+
+        int colonCount = 0;
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (character >= '0' && character <= '9') {
+                continue;
+            }
+
+            if (character == ':' && index == 2) {
+                colonCount++;
+                if (colonCount <= 1) {
+                    continue;
+                }
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void updateVisibleTrainRouteTime(int visibleRouteIndex, String value) {
+        int taskIndex = visibleTrainTaskIndex(visibleRouteIndex);
+        if (taskIndex < 0) {
+            return;
+        }
+
+        trainRouteTimeDrafts.put(taskIndex, value == null ? "" : value);
+        if (isCompleteRouteTime(value)) {
+            ScenarioEditorClient.setSelectedTrainTaskTimeText(taskIndex, value);
+        }
+    }
+
+    private static void syncTrainRouteTimeBoxes() {
+        if (trainRouteTimeBoxes.isEmpty()) {
+            return;
+        }
+
+        List<ScenarioEditorPanelsUtil.TrainTaskOption> visibleRouteOptions = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.selectedTrainTaskOptions(), trainRoutePage, ScenarioEditorPanelsUtil.trainRouteRows);
+        for (int routeIndex = 0; routeIndex < trainRouteTimeBoxes.size(); routeIndex++) {
+            EditBox routeTimeBox = trainRouteTimeBoxes.get(routeIndex);
+            int taskIndex = visibleTrainTaskIndex(routeIndex);
+            String nextValue;
+            if (taskIndex >= 0 && routeIndex < visibleRouteOptions.size() && visibleRouteOptions.get(routeIndex).taskEntry().usesTimeField()) {
+                String persistedValue = visibleRouteOptions.get(routeIndex).detailText();
+                String draftValue = trainRouteTimeDrafts.get(taskIndex);
+                if (routeTimeBox.isFocused() && draftValue != null) {
+                    nextValue = draftValue;
+                } else {
+                    nextValue = persistedValue;
+                    trainRouteTimeDrafts.remove(taskIndex);
+                }
+            } else {
+                nextValue = "";
+            }
+
+            if (!Objects.equals(routeTimeBox.getValue(), nextValue)) {
+                routeTimeBox.setValue(nextValue);
+            }
+        }
+    }
+
+    private static int visibleTrainTaskIndex(int visibleRouteIndex) {
+        int pageCount = ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows);
+        int routeStartIndex = Math.clamp(trainRoutePage, 0, pageCount - 1) * ScenarioEditorPanelsUtil.trainRouteRows;
+        int taskIndex = routeStartIndex + visibleRouteIndex;
+        return taskIndex < ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size() ? taskIndex : -1;
+    }
+
+    private static boolean isCompleteRouteTime(String value) {
+        if (value == null || value.length() != 5 || value.charAt(2) != ':') {
+            return false;
+        }
+
+        int hourTens = Character.digit(value.charAt(0), 10);
+        int hourOnes = Character.digit(value.charAt(1), 10);
+        int minuteTens = Character.digit(value.charAt(3), 10);
+        int minuteOnes = Character.digit(value.charAt(4), 10);
+        if (hourTens < 0 || hourOnes < 0 || minuteTens < 0 || minuteOnes < 0) {
+            return false;
+        }
+
+        int hour = hourTens * 10 + hourOnes;
+        int minute = minuteTens * 10 + minuteOnes;
+        return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+    }
+
     private static void applyWidgetLayout() {
         if (currentScreen == null) {
             return;
@@ -336,7 +455,9 @@ public final class ScenarioEditorPanelsRenderer {
         boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.BROWSE;
         boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
         boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
-        boolean showTrainFields = activeTab == Tab.NETWORK && activeSection == Section.TRAINS && ScenarioEditorClient.selectedTrainConsistId() != null;
+        boolean showTrainFields = activeTab == Tab.NETWORK
+                && activeSection == Section.TRAINS
+                && ScenarioEditorClient.selectedTrainConsistId() != null;
 
         if (showBrowse) {
             show(browseSearchBox, left + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.padding, scale), bottomY + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.browseSearchY, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale), ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.searchHeight, scale), null);
@@ -362,23 +483,47 @@ public final class ScenarioEditorPanelsRenderer {
             int panelWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.screenWidth - ScenarioEditorPanelsUtil.padding * 2, scale);
             int columnsWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth * 3 + 20, scale);
             int columnsX = panelX + (panelWidth - columnsWidth) / 2;
+            int leftX = columnsX;
             int detailX = columnsX + ScenarioEditorPanelsUtil.scaled((ScenarioEditorPanelsUtil.sidebarWidth + 10) * 2, scale);
             int firstFieldY = panelY + ScenarioEditorPanelsUtil.scaled(48, scale);
             int secondFieldY = panelY + ScenarioEditorPanelsUtil.scaled(82, scale);
             int thirdFieldY = panelY + ScenarioEditorPanelsUtil.scaled(116, scale);
             int fourthFieldY = panelY + ScenarioEditorPanelsUtil.scaled(150, scale);
+            int routeListStartY = panelY + ScenarioEditorPanelsUtil.scaled(66, scale);
             int fieldWidth = ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.sidebarWidth, scale);
             int fieldHeight = ScenarioEditorPanelsUtil.scaled(20, scale);
             show(trainServiceTypeBox, detailX, firstFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_type").withStyle(ChatFormatting.GRAY));
             show(trainServiceNameBox, detailX, secondFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_name").withStyle(ChatFormatting.GRAY));
             show(trainServiceBackgroundColorBox, detailX, thirdFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_background").withStyle(ChatFormatting.GRAY));
             show(trainServiceTextColorBox, detailX, fourthFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_text_color").withStyle(ChatFormatting.GRAY));
+            List<ScenarioEditorPanelsUtil.TrainTaskOption> visibleRouteOptions = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.selectedTrainTaskOptions(), trainRoutePage, ScenarioEditorPanelsUtil.trainRouteRows);
+            for (int routeIndex = 0; routeIndex < trainRouteTimeBoxes.size(); routeIndex++) {
+                EditBox routeTimeBox = trainRouteTimeBoxes.get(routeIndex);
+                if (routeIndex >= visibleRouteOptions.size() || !visibleRouteOptions.get(routeIndex).taskEntry().usesTimeField()) {
+                    hide(routeTimeBox);
+                    continue;
+                }
+
+                show(
+                    routeTimeBox,
+                    leftX + ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.trainRouteTimeFieldInsetX, scale),
+                    routeListStartY + ScenarioEditorPanelsUtil.scaled(routeIndex * ScenarioEditorPanelsUtil.trainRouteRowHeight + ScenarioEditorPanelsUtil.trainRouteTimeFieldInsetY, scale),
+                    ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.trainRouteTimeFieldWidth, scale),
+                    ScenarioEditorPanelsUtil.scaled(ScenarioEditorPanelsUtil.trainRouteTimeFieldHeight, scale),
+                    Component.literal(ScenarioTrainRouteRegistry.defaultRouteTime()).withStyle(ChatFormatting.GRAY)
+                );
+            }
         } else {
             hide(trainServiceTypeBox);
             hide(trainServiceNameBox);
             hide(trainServiceBackgroundColorBox);
             hide(trainServiceTextColorBox);
+            for (EditBox routeTimeBox : trainRouteTimeBoxes) {
+                hide(routeTimeBox);
+            }
         }
+
+        syncTrainRouteTimeBoxes();
     }
 
     private static void show(EditBox box, int x, int y, int width, int height, Component hint) {
@@ -419,6 +564,12 @@ public final class ScenarioEditorPanelsRenderer {
 
         if (pickerSearchBox != null) {
             pickerSearchBox.setFocused(false);
+        }
+
+        for (EditBox routeTimeBox : trainRouteTimeBoxes) {
+            if (routeTimeBox != null) {
+                routeTimeBox.setFocused(false);
+            }
         }
 
         if (box != null) {
@@ -524,25 +675,31 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        List<ScenarioEditorPanelsUtil.TrainRouteOption> selectedRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.selectedTrainRouteOptions(), trainRoutePage, 5);
-        int routeStartIndex = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1) * 5;
+        List<ScenarioEditorPanelsUtil.TrainTaskOption> selectedRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.selectedTrainTaskOptions(), trainRoutePage, ScenarioEditorPanelsUtil.trainRouteRows);
+        int routeStartIndex = Math.clamp(trainRoutePage, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows) - 1) * ScenarioEditorPanelsUtil.trainRouteRows;
         for (int routeIndex = 0; routeIndex < selectedRoutes.size(); routeIndex++) {
-            int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
-            if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+            int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.trainRouteRowHeight;
+            if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.trainRouteRowHeight)) {
                 continue;
             }
 
             int actualIndex = routeStartIndex + routeIndex;
-            ScenarioEditorClient.setSelectedTrainRouteIndex(actualIndex);
-            if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 36 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26) {
-                ScenarioEditorClient.moveSelectedTrainRouteStopUp();
-            } else if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 16) {
-                ScenarioEditorClient.moveSelectedTrainRouteStopDown();
-            } else if (mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 14) {
-                ScenarioEditorClient.removeSelectedTrainRouteStop();
+            ScenarioEditorPanelsUtil.TrainTaskOption taskOption = selectedRoutes.get(routeIndex);
+            ScenarioTrainRouteRegistry.TaskEntry taskEntry = taskOption.taskEntry();
+            ScenarioEditorClient.setSelectedTrainTaskIndex(actualIndex);
+
+            if (!taskEntry.isFixedTerminal() && mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 36 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26) {
+                ScenarioEditorClient.moveSelectedTrainTaskUp();
+            } else if (!taskEntry.isFixedTerminal() && mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 26 && mouseX < leftX + ScenarioEditorPanelsUtil.sidebarWidth - 16) {
+                ScenarioEditorClient.moveSelectedTrainTaskDown();
+            } else if (!taskEntry.isFixedTerminal() && mouseX >= leftX + ScenarioEditorPanelsUtil.sidebarWidth - 14) {
+                ScenarioEditorClient.removeSelectedTrainTask();
+            } else if (taskEntry.usesDepotAssignment()) {
+                trainDepotPickerTaskIndex = actualIndex;
+                trainAvailableRoutePage = 0;
             }
 
-            trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainRouteIndex() / 5, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
+            trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainTaskIndex() / ScenarioEditorPanelsUtil.trainRouteRows, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows) - 1);
             return true;
         }
 
@@ -550,13 +707,26 @@ public final class ScenarioEditorPanelsRenderer {
             return true;
         }
 
-        List<ScenarioEditorPanelsUtil.TrainRouteOption> availableRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.trainRouteOptions(), trainAvailableRoutePage, 5);
-        for (int routeIndex = 0; routeIndex < availableRoutes.size(); routeIndex++) {
-            int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
-            if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
-                ScenarioEditorClient.addSelectedTrainRoute(availableRoutes.get(routeIndex).routeId());
-                trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainRouteIndex() / 5, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5) - 1);
-                return true;
+        if (trainDepotPickerTaskIndex >= 0) {
+            List<ScenarioEditorPanelsUtil.DepotOption> depotOptions = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.trainDepotOptions(), trainAvailableRoutePage, ScenarioEditorPanelsUtil.trainAvailableRouteRows);
+            for (int routeIndex = 0; routeIndex < depotOptions.size(); routeIndex++) {
+                int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
+                if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                    ScenarioEditorClient.setSelectedTrainTaskDepot(trainDepotPickerTaskIndex, depotOptions.get(routeIndex).markerId());
+                    ScenarioEditorClient.setSelectedTrainTaskIndex(trainDepotPickerTaskIndex);
+                    trainDepotPickerTaskIndex = -1;
+                    return true;
+                }
+            }
+        } else {
+            List<ScenarioEditorPanelsUtil.TrainAvailableTaskOption> availableRoutes = ScenarioEditorPanelsUtil.page(ScenarioEditorPanelsUtil.trainAvailableTaskOptions(), trainAvailableRoutePage, ScenarioEditorPanelsUtil.trainAvailableRouteRows);
+            for (int routeIndex = 0; routeIndex < availableRoutes.size(); routeIndex++) {
+                int y = listStartY + routeIndex * ScenarioEditorPanelsUtil.rowHeight;
+                if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightX, y, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+                    ScenarioEditorClient.addSelectedTrainTask(availableRoutes.get(routeIndex).taskEntry());
+                    trainRoutePage = Math.clamp(ScenarioEditorClient.selectedTrainTaskIndex() / ScenarioEditorPanelsUtil.trainRouteRows, 0, ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows) - 1);
+                    return true;
+                }
             }
         }
 
@@ -575,6 +745,7 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, backButtonX, buttonY, ScenarioEditorPanelsUtil.sidebarWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+            trainDepotPickerTaskIndex = -1;
             ScenarioEditorClient.clearSelectedTrain();
             trainRoutePage = 0;
             trainAvailableRoutePage = 0;
@@ -747,8 +918,11 @@ public final class ScenarioEditorPanelsRenderer {
 
     private static boolean clickTrainPager(int mouseX, int mouseY, int x, int y, TrainPagerTarget pagerTarget) {
         int count = switch (pagerTarget) {
-            case ROUTE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainRouteOptions().size(), 5);
-            case AVAILABLE_ROUTE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.trainRouteOptions().size(), 5);
+            case ROUTE -> ScenarioEditorPanelsUtil.pages(ScenarioEditorPanelsUtil.selectedTrainTaskOptions().size(), ScenarioEditorPanelsUtil.trainRouteRows);
+            case AVAILABLE_ROUTE -> ScenarioEditorPanelsUtil.pages(
+                    trainDepotPickerTaskIndex >= 0 ? ScenarioEditorPanelsUtil.trainDepotOptions().size() : ScenarioEditorPanelsUtil.trainAvailableTaskOptions().size(),
+                    ScenarioEditorPanelsUtil.trainAvailableRouteRows
+            );
         };
         if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
             switch (pagerTarget) {
@@ -809,6 +983,8 @@ public final class ScenarioEditorPanelsRenderer {
         UUID selectedTrainConsistId = ScenarioEditorClient.selectedTrainConsistId();
         if (selectedTrainConsistId == null) {
             trainEditorConsistId = null;
+            trainDepotPickerTaskIndex = -1;
+            trainRouteTimeDrafts.clear();
             return;
         }
 
@@ -817,6 +993,8 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         trainEditorConsistId = selectedTrainConsistId;
+        trainDepotPickerTaskIndex = -1;
+        trainRouteTimeDrafts.clear();
         trainServiceType = ScenarioEditorClient.selectedTrainServiceType();
         trainServiceName = ScenarioEditorClient.selectedTrainServiceName();
         trainServiceBackgroundColor = formatHexColor(ScenarioEditorClient.selectedTrainServiceBackgroundColor());
