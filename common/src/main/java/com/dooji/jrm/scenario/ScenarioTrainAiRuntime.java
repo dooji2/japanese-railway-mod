@@ -79,9 +79,9 @@ final class ScenarioTrainAiRuntime {
 
     static void applyImmediateNotch(TrainEntity train, int targetNotch) {
         int clampedTarget = Math.max(train.getEmergencyBrakeNotch(), Math.min(train.getMaxNotchForSounds(), targetNotch));
-        int delta = clampedTarget - train.getThrottleNotch();
+        int delta = clampedTarget - train.control().getThrottleNotch();
         if (delta != 0) {
-            train.addThrottleNotch(delta);
+            train.control().addThrottleNotch(delta);
         }
     }
 
@@ -109,7 +109,7 @@ final class ScenarioTrainAiRuntime {
     }
 
     static long dwellTicks(PlatformMarker platformMarker) {
-        return ScenarioTrainScheduleLogic.scheduledDwellTicks(platformMarker);
+        return ScenarioTrainScheduling.scheduledDwellTicks(platformMarker);
     }
 
     static long dwellTicks(ServerLevel level, StopPlan stopPlan) {
@@ -147,7 +147,7 @@ final class ScenarioTrainAiRuntime {
         return new ScenarioTrainAiController.RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, platformMarkerId, remainingDistance, false, 0L);
     }
 
-    static void savePendingRuntime(ServerLevel level, UUID consistId, Boolean preferredRearAnchor, Vec3 searchCenter, int globalTargetIndex, UUID leadTrainId, ScenarioTrainScheduleLogic.ScheduleContext scheduleContext) {
+    static void savePendingRuntime(ServerLevel level, UUID consistId, Boolean preferredRearAnchor, Vec3 searchCenter, int globalTargetIndex, UUID leadTrainId, ScenarioTrainScheduling.ScheduleContext scheduleContext) {
         if (level == null || consistId == null || searchCenter == null || leadTrainId == null) {
             return;
         }
@@ -244,8 +244,8 @@ final class ScenarioTrainAiRuntime {
 
     static void applyScriptState(ServerLevel level, UUID consistId, double remainingDistance, long dwellTicksRemaining) {
         for (TrainEntity train : trainsInConsist(level, consistId)) {
-            train.setScenarioRemainingDistance(remainingDistance);
-            train.setScenarioDwellTicksRemaining((int) Math.max(0L, Math.min(Integer.MAX_VALUE, dwellTicksRemaining)));
+            train.control().setScenarioRemainingDistance(remainingDistance);
+            train.control().setScenarioDwellTicksRemaining((int) Math.max(0L, Math.min(Integer.MAX_VALUE, dwellTicksRemaining)));
         }
     }
 
@@ -401,12 +401,12 @@ final class ScenarioTrainAiRuntime {
         return Math.max(0L, actualElapsedTicks - plannedElapsedTicks);
     }
 
-    static ScenarioTrainScheduleLogic.ScheduleContext scheduleContext(ServerLevel level, ActiveRoute activeRoute, long gameTime) {
+    static ScenarioTrainScheduling.ScheduleContext scheduleContext(ServerLevel level, ActiveRoute activeRoute, long gameTime) {
         if (activeRoute == null) {
-            return ScenarioTrainScheduleLogic.unscheduled();
+            return ScenarioTrainScheduling.unscheduled();
         }
 
-        return new ScenarioTrainScheduleLogic.ScheduleContext(
+        return new ScenarioTrainScheduling.ScheduleContext(
                 activeRoute.scheduledTaskEntryIndex,
                 activeRoute.scheduledTaskStartTimeMillis,
                 activeRoute.plannedElapsedBeforeTargetTicks,
@@ -418,13 +418,13 @@ final class ScenarioTrainAiRuntime {
     }
 
     private static long plannedElapsedInCurrentLegTicks(ServerLevel level, ActiveRoute activeRoute, TrainEntity leadTrain, long gameTime) {
-        long fullLegRunTicks = ScenarioTrainScheduleLogic.fullLegRunTicks(activeRoute.totalLength, ScenarioTrainScheduleLogic.scheduledCruiseKmh(leadTrain));
+        long fullLegRunTicks = ScenarioTrainScheduling.fullLegRunTicks(activeRoute.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain));
         if (activeRoute.dwellUntilTick > 0L || activeRoute.nextStopIndex > 0) {
             long plannedElapsedTicks = fullLegRunTicks;
             PlatformMarker platformMarker = currentDwellMarker(level, activeRoute);
             if (platformMarker != null) {
                 long dwellElapsedTicks = Math.max(0L, gameTime - activeRoute.dwellUntilTick);
-                plannedElapsedTicks += Math.min(ScenarioTrainScheduleLogic.scheduledDwellTicks(platformMarker), dwellElapsedTicks);
+                plannedElapsedTicks += Math.min(ScenarioTrainScheduling.scheduledDwellTicks(platformMarker), dwellElapsedTicks);
             }
 
             return plannedElapsedTicks;
@@ -468,7 +468,7 @@ final class ScenarioTrainAiRuntime {
         }
 
         for (TrainConsist.CarState car : consist.cars()) {
-            if (car.trainDefinition().hasPantograph()) {
+            if (car.definition().hasPantograph()) {
                 return car.train();
             }
         }

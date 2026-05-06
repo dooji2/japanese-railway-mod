@@ -10,7 +10,6 @@ import com.dooji.jrm.client.script.TrainScriptRegistry;
 import com.dooji.jrm.client.script.TrainScriptRuntime;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
-import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.script.TrainScriptTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -41,10 +40,8 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
 
         TrainEntity train = entity.getTrain();
         ResourceLocation trainType = entity.getTrainType();
-        TrainDefinition trainDefinition = entity.getDefinition();
         if (train != null) {
             trainType = train.getTrainType();
-            trainDefinition = train.getDefinition();
         }
 
         double railHeight = 0.0;
@@ -58,8 +55,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         if (model != null && model.bogie() != null) {
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, entity, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
-                    OverlayTexture.NO_OVERLAY, trainDefinition.bogieWidth(), trainDefinition.bogieHeight(), trainDefinition.bogieLength(),
-                    model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),
+                    OverlayTexture.NO_OVERLAY, model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),
                     scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
         }
 
@@ -73,8 +69,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay, double width, double height, double length,
-            boolean backfaceCulling, Map<String, ObjTransform> transforms, Map<String, Float> emissive,
+            MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, ObjTransform> transforms, Map<String, Float> emissive,
             Map<String, Integer> tints, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials) {
         poseStack.pushPose();
         ObjModel.Bounds bounds = model.bounds();

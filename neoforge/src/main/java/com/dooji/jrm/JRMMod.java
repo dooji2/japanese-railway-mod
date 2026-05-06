@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @Mod(Constants.MOD_ID)
 public class JRMMod {
     public JRMMod(IEventBus eventBus) {
-        CommonClass.init();
+        JRMCommon.init();
         JRMNeoForgeRegistries.init(eventBus);
         eventBus.addListener(JRMNetworking::register);
         eventBus.addListener(JRMMod::registerEntityAttributes);

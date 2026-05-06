@@ -2,6 +2,9 @@ package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.entity.TrainAtsState;
+import com.dooji.jrm.entity.TrainBrakeState;
+import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.train.simulation.BrakeMode;
@@ -17,6 +20,9 @@ import net.minecraft.util.Mth;
 
 public class TrainPersistence {
     public static void read(TrainEntity train, CompoundTag tag) {
+        TrainControlState control = train.control();
+        TrainBrakeState brakes = train.brakes();
+        TrainAtsState ats = train.ats();
         double brakePipeLength = Double.NaN;
         double brakePipeDiameter = Double.NaN;
         int brakePipeNodes = -1;
@@ -41,7 +47,7 @@ public class TrainPersistence {
         }
 
         if (tag.contains("ThrottleNotch")) {
-            train.setThrottleNotch(tag.getInt("ThrottleNotch"));
+            control.setThrottleNotch(tag.getInt("ThrottleNotch"));
         }
 
         if (tag.contains("RailHeight")) {
@@ -49,50 +55,50 @@ public class TrainPersistence {
         }
 
         if (tag.contains("ForwardSign")) {
-            train.setForwardSignLocal(tag.getInt("ForwardSign") >= 0 ? 1 : -1);
+            control.setForwardSignLocal(tag.getInt("ForwardSign") >= 0 ? 1 : -1);
         }
 
         if (tag.contains("DriveSign")) {
-            train.setDriveSignLocal(tag.getInt("DriveSign") >= 0 ? 1 : -1);
+            control.setDriveSignLocal(tag.getInt("DriveSign") >= 0 ? 1 : -1);
         } else {
-            train.setDriveSignLocal(train.getForwardSign());
+            control.setDriveSignLocal(control.getForwardSign());
         }
 
         if (tag.contains("Reverser")) {
-            train.setReverserLocal(Mth.clamp(tag.getInt("Reverser"), -1, 1));
-            train.data().set(TrainEntityDataKeys.dataReverser, train.getReverser());
+            control.setReverserLocal(Mth.clamp(tag.getInt("Reverser"), -1, 1));
+            train.data().set(TrainEntityDataKeys.dataReverser, control.getReverser());
         }
 
         if (tag.contains("DoorLeftTarget")) {
-            train.setDoorLeftTargetLocal(tag.getBoolean("DoorLeftTarget"));
-            train.syncDoorTargetsToData();
+            control.setDoorLeftTargetLocal(tag.getBoolean("DoorLeftTarget"));
+            control.syncDoorTargetsToData();
         }
 
         if (tag.contains("DoorRightTarget")) {
-            train.setDoorRightTargetLocal(tag.getBoolean("DoorRightTarget"));
-            train.syncDoorTargetsToData();
+            control.setDoorRightTargetLocal(tag.getBoolean("DoorRightTarget"));
+            control.syncDoorTargetsToData();
         }
 
         if (tag.contains("DoorLeftProgress")) {
-            train.setDoorLeftProgress(tag.getFloat("DoorLeftProgress"));
-            train.syncDoorProgressToData();
+            control.setDoorLeftProgress(tag.getFloat("DoorLeftProgress"));
+            control.syncDoorProgressToData();
         }
 
         if (tag.contains("DoorRightProgress")) {
-            train.setDoorRightProgress(tag.getFloat("DoorRightProgress"));
-            train.syncDoorProgressToData();
+            control.setDoorRightProgress(tag.getFloat("DoorRightProgress"));
+            control.syncDoorProgressToData();
         }
 
         if (tag.contains("BrakeCylinder")) {
-            train.setBrakeCylinderKpa(tag.getDouble("BrakeCylinder"));
+            brakes.setBrakeCylinderKpa(tag.getDouble("BrakeCylinder"));
         }
 
         if (tag.contains("MainReservoir")) {
-            train.setMainReservoirKpa(tag.getDouble("MainReservoir"));
+            brakes.setMainReservoirKpa(tag.getDouble("MainReservoir"));
         }
 
         if (tag.contains("CompressorActive")) {
-            train.setCompressorActive(tag.getBoolean("CompressorActive"));
+            brakes.setCompressorActive(tag.getBoolean("CompressorActive"));
         }
 
         if (tag.contains("TrainType")) {
@@ -121,15 +127,15 @@ public class TrainPersistence {
         }
 
         if (tag.contains("InteriorLightsOn")) {
-            train.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
+            control.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
         }
 
         if (tag.contains("PantographRaised")) {
-            train.setPantographRaised(tag.getBoolean("PantographRaised"));
+            control.setPantographRaised(tag.getBoolean("PantographRaised"));
         }
 
         if (tag.contains("PantographProgress")) {
-            train.setPantographProgress(tag.getFloat("PantographProgress"));
+            control.setPantographProgress(tag.getFloat("PantographProgress"));
         }
 
         if (tag.hasUUID("FrontBogie")) {
@@ -151,24 +157,24 @@ public class TrainPersistence {
         }
 
         if (tag.contains("BrakePipeKpa")) {
-            train.setBrakePipeKpa(tag.getDouble("BrakePipeKpa"));
+            brakes.setBrakePipeKpa(tag.getDouble("BrakePipeKpa"));
         }
 
         if (tag.contains("BrakePipeRefKpa")) {
-            train.setBrakePipeRefKpa(tag.getDouble("BrakePipeRefKpa"));
+            brakes.setBrakePipeRefKpa(tag.getDouble("BrakePipeRefKpa"));
         }
 
         if (tag.contains("BrakePipeDropRate")) {
-            train.setBrakePipeDropRateKpaPerSec(tag.getDouble("BrakePipeDropRate"));
+            brakes.setBrakePipeDropRateKpaPerSec(tag.getDouble("BrakePipeDropRate"));
         }
 
         if (tag.contains("BrakePipeNormalKpa")) {
-            train.setBrakePipeNormalKpa(tag.getDouble("BrakePipeNormalKpa"));
-            loadedBrakePipeNormalKpa = train.getBrakePipeNormalKpa();
+            brakes.setBrakePipeNormalKpa(tag.getDouble("BrakePipeNormalKpa"));
+            loadedBrakePipeNormalKpa = brakes.getBrakePipeNormalKpa();
         }
 
         if (tag.contains("BrakePipeLastKpa")) {
-            train.setLastBrakePipeKpa(tag.getDouble("BrakePipeLastKpa"));
+            brakes.setLastBrakePipeKpa(tag.getDouble("BrakePipeLastKpa"));
         }
 
         if (tag.contains("BrakePipeLength")) {
@@ -195,120 +201,120 @@ public class TrainPersistence {
             int mode = tag.getInt("BrakeCylinderMode");
             BrakeMode[] modes = BrakeMode.values();
             if (mode >= 0 && mode < modes.length) {
-                train.setBrakeCylinderMode(modes[mode]);
+                brakes.setBrakeCylinderMode(modes[mode]);
                 train.data().set(TrainEntityDataKeys.dataBcMode, (byte) mode);
             }
         }
 
         if (tag.contains("AtsState")) {
-            train.setAtsStateValue(tag.getInt("AtsState"));
-            train.data().set(TrainEntityDataKeys.dataAtsState, (byte) train.getAtsStateValue());
+            ats.setAtsStateValue(tag.getInt("AtsState"));
+            train.data().set(TrainEntityDataKeys.dataAtsState, (byte) ats.getAtsStateValue());
         }
 
         if (tag.contains("AtsEmergency")) {
-            train.setAtsEmergencyActiveFlag(tag.getBoolean("AtsEmergency"));
+            ats.setAtsEmergencyActiveFlag(tag.getBoolean("AtsEmergency"));
         }
 
         if (tag.contains("AtsOverspeedTicks")) {
-            train.setAtsOverspeedTicks(tag.getInt("AtsOverspeedTicks"));
+            ats.setAtsOverspeedTicks(tag.getInt("AtsOverspeedTicks"));
         }
 
         if (tag.contains("AtsAcknowledged")) {
-            train.setAtsAcknowledgedFlag(tag.getBoolean("AtsAcknowledged"));
+            ats.setAtsAcknowledgedFlag(tag.getBoolean("AtsAcknowledged"));
         }
 
         if (tag.contains("AtsResetRequested")) {
-            train.setAtsResetRequestedFlag(tag.getBoolean("AtsResetRequested"));
+            ats.setAtsResetRequestedFlag(tag.getBoolean("AtsResetRequested"));
         }
 
         if (tag.contains("AtsAckTicks")) {
-            train.setAtsAckTicksValue(tag.getInt("AtsAckTicks"));
-            train.data().set(TrainEntityDataKeys.dataAtsAckTicks, train.getAtsAckTicksValue());
+            ats.setAtsAckTicksValue(tag.getInt("AtsAckTicks"));
+            train.data().set(TrainEntityDataKeys.dataAtsAckTicks, ats.getAtsAckTicksValue());
         }
 
         if (tag.contains("CurrentSpeedLimit")) {
-            train.setCurrentSpeedLimit(tag.getInt("CurrentSpeedLimit"));
-            train.data().set(TrainEntityDataKeys.dataSpeedLimit, train.getCurrentSpeedLimitValue());
+            ats.setCurrentSpeedLimit(tag.getInt("CurrentSpeedLimit"));
+            train.data().set(TrainEntityDataKeys.dataSpeedLimit, ats.getCurrentSpeedLimitValue());
         }
 
         if (tag.contains("AtsServiceBrakeActive")) {
-            train.setAtsServiceBrakeActiveFlag(tag.getBoolean("AtsServiceBrakeActive"));
+            ats.setAtsServiceBrakeActiveFlag(tag.getBoolean("AtsServiceBrakeActive"));
         }
 
         if (tag.contains("AtsPrevValid")) {
-            train.setAtsPrevValid(tag.getBoolean("AtsPrevValid"));
+            ats.setAtsPrevValid(tag.getBoolean("AtsPrevValid"));
         }
 
         if (tag.contains("AtsPrevSegment", Tag.TAG_COMPOUND)) {
-            train.setAtsPrevSegment(loadSegment(tag.getCompound("AtsPrevSegment")));
+            ats.setAtsPrevSegment(loadSegment(tag.getCompound("AtsPrevSegment")));
         }
 
         if (tag.contains("AtsPrevRawDistance")) {
-            train.setAtsPrevRawDistance(tag.getDouble("AtsPrevRawDistance"));
+            ats.setAtsPrevRawDistance(tag.getDouble("AtsPrevRawDistance"));
         }
 
         if (tag.contains("AtsPrevNormDistance")) {
-            train.setAtsPrevNormDistance(tag.getDouble("AtsPrevNormDistance"));
+            ats.setAtsPrevNormDistance(tag.getDouble("AtsPrevNormDistance"));
         }
 
         if (tag.contains("AtsLastBeaconValid")) {
-            train.setAtsLastBeaconValid(tag.getBoolean("AtsLastBeaconValid"));
+            ats.setAtsLastBeaconValid(tag.getBoolean("AtsLastBeaconValid"));
         }
 
         if (tag.contains("AtsLastBeaconSegment", Tag.TAG_COMPOUND)) {
-            train.setAtsLastBeaconSegment(loadSegment(tag.getCompound("AtsLastBeaconSegment")));
+            ats.setAtsLastBeaconSegment(loadSegment(tag.getCompound("AtsLastBeaconSegment")));
         }
 
         if (tag.contains("AtsLastBeaconDistance")) {
-            train.setAtsLastBeaconDistance(tag.getDouble("AtsLastBeaconDistance"));
+            ats.setAtsLastBeaconDistance(tag.getDouble("AtsLastBeaconDistance"));
         }
 
         if (tag.contains("AtsPPatternActive")) {
-            train.setAtsPPatternActiveFlag(tag.getBoolean("AtsPPatternActive"));
+            ats.setAtsPPatternActiveFlag(tag.getBoolean("AtsPPatternActive"));
         }
 
         if (tag.contains("AtsPPatternDistance")) {
-            train.setAtsPPatternDistanceMValue(tag.getDouble("AtsPPatternDistance"));
+            ats.setAtsPPatternDistanceMValue(tag.getDouble("AtsPPatternDistance"));
         }
 
         if (tag.contains("AtsPPatternTargetSpeed")) {
-            train.setAtsPPatternTargetSpeedKmhValue(tag.getDouble("AtsPPatternTargetSpeed"));
+            ats.setAtsPPatternTargetSpeedKmhValue(tag.getDouble("AtsPPatternTargetSpeed"));
         }
 
         if (tag.contains("AtsPPatternSource")) {
-            train.setAtsPPatternSourceValue(tag.getInt("AtsPPatternSource"));
+            ats.setAtsPPatternSourceValue(tag.getInt("AtsPPatternSource"));
         }
 
         if (tag.contains("AtsPSpeedFilteredKmh")) {
-            train.setAtsPSpeedFilteredKmh(tag.getDouble("AtsPSpeedFilteredKmh"));
+            ats.setAtsPSpeedFilteredKmh(tag.getDouble("AtsPSpeedFilteredKmh"));
         }
 
         if (tag.contains("AtsPServiceOverspeedTicks")) {
-            train.setAtsPServiceOverspeedTicks(tag.getInt("AtsPServiceOverspeedTicks"));
+            ats.setAtsPServiceOverspeedTicks(tag.getInt("AtsPServiceOverspeedTicks"));
         }
 
         if (tag.contains("AtsPEmergencyOverspeedTicks")) {
-            train.setAtsPEmergencyOverspeedTicks(tag.getInt("AtsPEmergencyOverspeedTicks"));
+            ats.setAtsPEmergencyOverspeedTicks(tag.getInt("AtsPEmergencyOverspeedTicks"));
         }
 
         if (tag.contains("AtsPReleaseTicks")) {
-            train.setAtsPReleaseTicks(tag.getInt("AtsPReleaseTicks"));
+            ats.setAtsPReleaseTicks(tag.getInt("AtsPReleaseTicks"));
         }
 
         if (tag.contains("AtsPEmergencyReleaseTicks")) {
-            train.setAtsPEmergencyReleaseTicks(tag.getInt("AtsPEmergencyReleaseTicks"));
+            ats.setAtsPEmergencyReleaseTicks(tag.getInt("AtsPEmergencyReleaseTicks"));
         }
 
         if (tag.contains("AtsPWarningActive")) {
-            train.setAtsPWarningActiveFlag(tag.getBoolean("AtsPWarningActive"));
+            ats.setAtsPWarningActiveFlag(tag.getBoolean("AtsPWarningActive"));
         }
 
         if (tag.contains("LineCurrentA")) {
-            train.setLineCurrentA(tag.getDouble("LineCurrentA"));
+            control.setLineCurrentA(tag.getDouble("LineCurrentA"));
         }
 
         if (tag.contains("TractionCurrentA")) {
-            train.setTractionCurrentA(tag.getDouble("TractionCurrentA"));
+            control.setTractionCurrentA(tag.getDouble("TractionCurrentA"));
         }
 
         if (tag.contains("AtsPServicePatternSpeed")) {
@@ -320,22 +326,22 @@ public class TrainPersistence {
         }
 
         if (tag.contains("AtsPPatternTargetSpeed")) {
-            train.data().set(TrainEntityDataKeys.dataAtsPPatternTargetSpeed, (float) train.getAtsPPatternTargetSpeedKmhValue());
+            train.data().set(TrainEntityDataKeys.dataAtsPPatternTargetSpeed, (float) ats.getAtsPPatternTargetSpeedKmhValue());
         }
 
         if (tag.contains("AtsPPatternDistance")) {
-            train.data().set(TrainEntityDataKeys.dataAtsPPatternDistance, (float) train.getAtsPPatternDistanceMValue());
+            train.data().set(TrainEntityDataKeys.dataAtsPPatternDistance, (float) ats.getAtsPPatternDistanceMValue());
         }
 
         if (tag.contains("AtsPPatternSource")) {
-            train.data().set(TrainEntityDataKeys.dataAtsPPatternSource, (byte) train.getAtsPPatternSourceValue());
+            train.data().set(TrainEntityDataKeys.dataAtsPPatternSource, (byte) ats.getAtsPPatternSourceValue());
         }
 
-        train.data().set(TrainEntityDataKeys.dataAtsPServiceActive, train.isAtsServiceBrakeActiveFlag());
-        train.data().set(TrainEntityDataKeys.dataAtsPEmergencyActive, train.isAtsEmergencyActiveFlag());
-        train.data().set(TrainEntityDataKeys.dataPantographRaised, train.isPantographRaised());
-        train.data().set(TrainEntityDataKeys.dataPantographProgress, train.getPantographProgress());
-        train.data().set(TrainEntityDataKeys.dataLinePowered, train.isLinePowered());
+        train.data().set(TrainEntityDataKeys.dataAtsPServiceActive, ats.isAtsServiceBrakeActiveFlag());
+        train.data().set(TrainEntityDataKeys.dataAtsPEmergencyActive, ats.isAtsEmergencyActiveFlag());
+        train.data().set(TrainEntityDataKeys.dataPantographRaised, control.isPantographRaised());
+        train.data().set(TrainEntityDataKeys.dataPantographProgress, control.getPantographProgress());
+        train.data().set(TrainEntityDataKeys.dataLinePowered, control.isLinePowered());
 
         if (train.getAnchor() != null) {
             syncEntityDataFromLoadedState(train);
@@ -344,51 +350,56 @@ public class TrainPersistence {
             if (brakePipePressurePa != null) {
                 int nodes = brakePipeNodes > 0 ? brakePipeNodes : brakePipePressurePa.length;
                 if (nodes == brakePipePressurePa.length) {
-                    TrainDefinition trainDefinition = train.getDefinition();
-                    double length = Double.isFinite(brakePipeLength) ? brakePipeLength : trainDefinition.bodyLength();
+                    TrainDefinition def = train.getDefinition();
+                    double length = Double.isFinite(brakePipeLength) ? brakePipeLength : def.bodyLength();
                     double diameter = Double.isFinite(brakePipeDiameter) ? brakePipeDiameter : 0.032;
                     BrakePipeModel restored = BrakePipeModel.fromState(length, diameter, brakePipePressurePa, brakePipeVelocity);
                     if (restored != null) {
-                        train.setBrakePipe(restored);
-                        if (train.getBrakePipeNormalKpa() <= 0.0) {
-                            train.setBrakePipeNormalKpa(trainDefinition.pressure().brakePipeNormalKpa());
+                        brakes.setBrakePipe(restored);
+                        if (brakes.getBrakePipeNormalKpa() <= 0.0) {
+                            brakes.setBrakePipeNormalKpa(def.pressure().brakePipeNormalKpa());
                         }
                     }
                 }
             }
 
             if (Double.isFinite(loadedBrakePipeNormalKpa) && loadedBrakePipeNormalKpa > 0.0) {
-                train.setBrakePipeNormalKpa(loadedBrakePipeNormalKpa);
+                brakes.setBrakePipeNormalKpa(loadedBrakePipeNormalKpa);
             }
 
-            train.ensureDistances();
+            train.rail().ensureDistances();
 
             if (!train.level().isClientSide) {
-                train.updateFromBogies();
-                train.scheduleSeatSpawn();
+                train.rail().updateFromBogies();
+                train.seats().scheduleSpawn();
             }
         }
     }
 
     private static void syncEntityDataFromLoadedState(TrainEntity train) {
+        TrainControlState control = train.control();
+        TrainBrakeState brakes = train.brakes();
         train.data().set(TrainEntityDataKeys.dataSpeed, (float) train.getSpeed());
-        train.data().set(TrainEntityDataKeys.dataThrottle, train.getThrottleNotch());
-        train.data().set(TrainEntityDataKeys.dataBrakeCylinder, (float) train.getBrakeCylinderKpa());
-        train.data().set(TrainEntityDataKeys.dataCompressorActive, train.isCompressorActive());
-        train.data().set(TrainEntityDataKeys.dataReverser, train.getReverser());
-        train.syncDoorTargetsToData();
-        train.syncDoorProgressToData();
-        train.data().set(TrainEntityDataKeys.dataMainReservoir, (float) train.getMainReservoirKpa());
-        train.data().set(TrainEntityDataKeys.dataBrakePipe, (float) train.getBrakePipeKpa());
-        train.data().set(TrainEntityDataKeys.dataBrakePipeRef, (float) train.getBrakePipeRefKpa());
-        train.data().set(TrainEntityDataKeys.dataBrakePipeDropRate, (float) train.getBrakePipeDropRateKpaPerSec());
-        train.data().set(TrainEntityDataKeys.dataBcMode, (byte) train.getBrakeCylinderMode().ordinal());
-        train.data().set(TrainEntityDataKeys.dataPantographRaised, train.isPantographRaised());
-        train.data().set(TrainEntityDataKeys.dataPantographProgress, train.getPantographProgress());
-        train.data().set(TrainEntityDataKeys.dataLinePowered, train.isLinePowered());
+        train.data().set(TrainEntityDataKeys.dataThrottle, control.getThrottleNotch());
+        train.data().set(TrainEntityDataKeys.dataBrakeCylinder, (float) brakes.getBrakeCylinderKpa());
+        train.data().set(TrainEntityDataKeys.dataCompressorActive, brakes.isCompressorActive());
+        train.data().set(TrainEntityDataKeys.dataReverser, control.getReverser());
+        control.syncDoorTargetsToData();
+        control.syncDoorProgressToData();
+        train.data().set(TrainEntityDataKeys.dataMainReservoir, (float) brakes.getMainReservoirKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipe, (float) brakes.getBrakePipeKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipeRef, (float) brakes.getBrakePipeRefKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipeDropRate, (float) brakes.getBrakePipeDropRateKpaPerSec());
+        train.data().set(TrainEntityDataKeys.dataBcMode, (byte) brakes.getBrakeCylinderMode().ordinal());
+        train.data().set(TrainEntityDataKeys.dataPantographRaised, control.isPantographRaised());
+        train.data().set(TrainEntityDataKeys.dataPantographProgress, control.getPantographProgress());
+        train.data().set(TrainEntityDataKeys.dataLinePowered, control.isLinePowered());
     }
 
     public static void write(TrainEntity train, CompoundTag tag) {
+        TrainControlState control = train.control();
+        TrainBrakeState brakes = train.brakes();
+        TrainAtsState ats = train.ats();
         if (train.getAnchor() != null) {
             CompoundTag rail = new CompoundTag();
             train.getAnchor().save(rail);
@@ -407,19 +418,19 @@ public class TrainPersistence {
             tag.putDouble("Speed", train.getSpeed());
         }
 
-        if (train.getThrottleNotch() != 0) {
-            tag.putInt("ThrottleNotch", train.getThrottleNotch());
+        if (control.getThrottleNotch() != 0) {
+            tag.putInt("ThrottleNotch", control.getThrottleNotch());
         }
 
-        if (train.getBrakeCylinderKpa() > 0.0) {
-            tag.putDouble("BrakeCylinder", train.getBrakeCylinderKpa());
+        if (brakes.getBrakeCylinderKpa() > 0.0) {
+            tag.putDouble("BrakeCylinder", brakes.getBrakeCylinderKpa());
         }
 
-        if (train.getMainReservoirKpa() > 0.0) {
-            tag.putDouble("MainReservoir", train.getMainReservoirKpa());
+        if (brakes.getMainReservoirKpa() > 0.0) {
+            tag.putDouble("MainReservoir", brakes.getMainReservoirKpa());
         }
 
-        if (train.isCompressorActive()) {
+        if (brakes.isCompressorActive()) {
             tag.putBoolean("CompressorActive", true);
         }
 
@@ -427,32 +438,32 @@ public class TrainPersistence {
             tag.putDouble("RailHeight", train.getRailHeight());
         }
 
-        if (train.getForwardSign() != 1) {
-            tag.putInt("ForwardSign", train.getForwardSign());
+        if (control.getForwardSign() != 1) {
+            tag.putInt("ForwardSign", control.getForwardSign());
         }
 
-        if (train.getDriveSign() != train.getForwardSign()) {
-            tag.putInt("DriveSign", train.getDriveSign());
+        if (control.getDriveSign() != control.getForwardSign()) {
+            tag.putInt("DriveSign", control.getDriveSign());
         }
 
-        if (train.getReverser() != 0) {
-            tag.putInt("Reverser", train.getReverser());
+        if (control.getReverser() != 0) {
+            tag.putInt("Reverser", control.getReverser());
         }
 
-        if (train.isDoorLeftTargetOpen()) {
+        if (control.isDoorLeftTargetOpen()) {
             tag.putBoolean("DoorLeftTarget", true);
         }
 
-        if (train.isDoorRightTargetOpen()) {
+        if (control.isDoorRightTargetOpen()) {
             tag.putBoolean("DoorRightTarget", true);
         }
 
-        if (train.getDoorLeftProgress() > 0.0f) {
-            tag.putFloat("DoorLeftProgress", train.getDoorLeftProgress());
+        if (control.getDoorLeftProgress() > 0.0f) {
+            tag.putFloat("DoorLeftProgress", control.getDoorLeftProgress());
         }
 
-        if (train.getDoorRightProgress() > 0.0f) {
-            tag.putFloat("DoorRightProgress", train.getDoorRightProgress());
+        if (control.getDoorRightProgress() > 0.0f) {
+            tag.putFloat("DoorRightProgress", control.getDoorRightProgress());
         }
 
         if (train.getTrainType() != null) {
@@ -472,9 +483,9 @@ public class TrainPersistence {
             tag.put("RuntimeProfile", TrainRuntimeProfile.save(runtimeDefinition));
         }
 
-        tag.putBoolean("InteriorLightsOn", train.areInteriorLightsOn());
-        tag.putBoolean("PantographRaised", train.isPantographRaised());
-        tag.putFloat("PantographProgress", train.getPantographProgress());
+        tag.putBoolean("InteriorLightsOn", control.areInteriorLightsOn());
+        tag.putBoolean("PantographRaised", control.isPantographRaised());
+        tag.putFloat("PantographProgress", control.getPantographProgress());
 
         if (train.getFrontBogieUuid() != null) {
             tag.putUUID("FrontBogie", train.getFrontBogieUuid());
@@ -500,117 +511,117 @@ public class TrainPersistence {
             }
         }
 
-        if (train.getBrakePipeKpa() > 0.0) {
-            tag.putDouble("BrakePipeKpa", train.getBrakePipeKpa());
+        if (brakes.getBrakePipeKpa() > 0.0) {
+            tag.putDouble("BrakePipeKpa", brakes.getBrakePipeKpa());
         }
 
-        if (train.getBrakePipeRefKpa() > 0.0) {
-            tag.putDouble("BrakePipeRefKpa", train.getBrakePipeRefKpa());
+        if (brakes.getBrakePipeRefKpa() > 0.0) {
+            tag.putDouble("BrakePipeRefKpa", brakes.getBrakePipeRefKpa());
         }
 
-        if (train.getBrakePipeDropRateKpaPerSec() != 0.0) {
-            tag.putDouble("BrakePipeDropRate", train.getBrakePipeDropRateKpaPerSec());
+        if (brakes.getBrakePipeDropRateKpaPerSec() != 0.0) {
+            tag.putDouble("BrakePipeDropRate", brakes.getBrakePipeDropRateKpaPerSec());
         }
 
-        if (train.getBrakePipeNormalKpa() > 0.0) {
-            tag.putDouble("BrakePipeNormalKpa", train.getBrakePipeNormalKpa());
+        if (brakes.getBrakePipeNormalKpa() > 0.0) {
+            tag.putDouble("BrakePipeNormalKpa", brakes.getBrakePipeNormalKpa());
         }
 
-        if (Double.isFinite(train.getLastBrakePipeKpa())) {
-            tag.putDouble("BrakePipeLastKpa", train.getLastBrakePipeKpa());
+        if (Double.isFinite(brakes.getLastBrakePipeKpa())) {
+            tag.putDouble("BrakePipeLastKpa", brakes.getLastBrakePipeKpa());
         }
 
-        if (train.getBrakePipe() != null) {
-            tag.putDouble("BrakePipeLength", train.getBrakePipe().lengthMeters());
-            tag.putDouble("BrakePipeDiameter", train.getBrakePipe().diameterMeters());
-            tag.putInt("BrakePipeNodes", train.getBrakePipe().nodes());
-            tag.put("BrakePipePressurePa", writeDoubleList(train.getBrakePipe().pressurePaSnapshot()));
-            tag.put("BrakePipeVelocity", writeDoubleList(train.getBrakePipe().velocitySnapshot()));
+        if (brakes.getBrakePipe() != null) {
+            tag.putDouble("BrakePipeLength", brakes.getBrakePipe().lengthMeters());
+            tag.putDouble("BrakePipeDiameter", brakes.getBrakePipe().diameterMeters());
+            tag.putInt("BrakePipeNodes", brakes.getBrakePipe().nodes());
+            tag.put("BrakePipePressurePa", writeDoubleList(brakes.getBrakePipe().pressurePaSnapshot()));
+            tag.put("BrakePipeVelocity", writeDoubleList(brakes.getBrakePipe().velocitySnapshot()));
         }
 
-        if (train.getBrakeCylinderMode() != BrakeMode.RELEASE) {
-            tag.putInt("BrakeCylinderMode", train.getBrakeCylinderMode().ordinal());
+        if (brakes.getBrakeCylinderMode() != BrakeMode.RELEASE) {
+            tag.putInt("BrakeCylinderMode", brakes.getBrakeCylinderMode().ordinal());
         }
 
-        if (train.getAtsStateValue() != TrainEntity.atsStateNone) {
-            tag.putInt("AtsState", train.getAtsStateValue());
+        if (ats.getAtsStateValue() != TrainEntity.atsStateNone) {
+            tag.putInt("AtsState", ats.getAtsStateValue());
         }
 
-        if (train.isAtsEmergencyActiveFlag()) {
+        if (ats.isAtsEmergencyActiveFlag()) {
             tag.putBoolean("AtsEmergency", true);
         }
 
-        if (train.getAtsOverspeedTicks() != 0) {
-            tag.putInt("AtsOverspeedTicks", train.getAtsOverspeedTicks());
+        if (ats.getAtsOverspeedTicks() != 0) {
+            tag.putInt("AtsOverspeedTicks", ats.getAtsOverspeedTicks());
         }
 
-        if (train.isAtsAcknowledgedFlag()) {
+        if (ats.isAtsAcknowledgedFlag()) {
             tag.putBoolean("AtsAcknowledged", true);
         }
 
-        if (train.isAtsResetRequestedFlag()) {
+        if (ats.isAtsResetRequestedFlag()) {
             tag.putBoolean("AtsResetRequested", true);
         }
 
-        if (train.getAtsAckTicksValue() != 0) {
-            tag.putInt("AtsAckTicks", train.getAtsAckTicksValue());
+        if (ats.getAtsAckTicksValue() != 0) {
+            tag.putInt("AtsAckTicks", ats.getAtsAckTicksValue());
         }
 
-        if (train.getCurrentSpeedLimitValue() > 0) {
-            tag.putInt("CurrentSpeedLimit", train.getCurrentSpeedLimitValue());
+        if (ats.getCurrentSpeedLimitValue() > 0) {
+            tag.putInt("CurrentSpeedLimit", ats.getCurrentSpeedLimitValue());
         }
 
-        if (train.isAtsServiceBrakeActiveFlag()) {
+        if (ats.isAtsServiceBrakeActiveFlag()) {
             tag.putBoolean("AtsServiceBrakeActive", true);
         }
 
-        if (train.isAtsPrevValid()) {
+        if (ats.isAtsPrevValid()) {
             tag.putBoolean("AtsPrevValid", true);
-            CompoundTag prevSeg = saveSegment(train.getAtsPrevSegment());
+            CompoundTag prevSeg = saveSegment(ats.getAtsPrevSegment());
             if (prevSeg != null) {
                 tag.put("AtsPrevSegment", prevSeg);
             }
-            tag.putDouble("AtsPrevRawDistance", train.getAtsPrevRawDistance());
-            tag.putDouble("AtsPrevNormDistance", train.getAtsPrevNormDistance());
+            tag.putDouble("AtsPrevRawDistance", ats.getAtsPrevRawDistance());
+            tag.putDouble("AtsPrevNormDistance", ats.getAtsPrevNormDistance());
         }
 
-        if (train.isAtsLastBeaconValid()) {
+        if (ats.isAtsLastBeaconValid()) {
             tag.putBoolean("AtsLastBeaconValid", true);
-            CompoundTag lastSeg = saveSegment(train.getAtsLastBeaconSegment());
+            CompoundTag lastSeg = saveSegment(ats.getAtsLastBeaconSegment());
             if (lastSeg != null) {
                 tag.put("AtsLastBeaconSegment", lastSeg);
             }
-            tag.putDouble("AtsLastBeaconDistance", train.getAtsLastBeaconDistance());
+            tag.putDouble("AtsLastBeaconDistance", ats.getAtsLastBeaconDistance());
         }
 
-        if (train.isAtsPPatternActiveFlag()) {
+        if (ats.isAtsPPatternActiveFlag()) {
             tag.putBoolean("AtsPPatternActive", true);
-            tag.putDouble("AtsPPatternDistance", train.getAtsPPatternDistanceMValue());
-            tag.putDouble("AtsPPatternTargetSpeed", train.getAtsPPatternTargetSpeedKmhValue());
-            tag.putInt("AtsPPatternSource", train.getAtsPPatternSourceValue());
+            tag.putDouble("AtsPPatternDistance", ats.getAtsPPatternDistanceMValue());
+            tag.putDouble("AtsPPatternTargetSpeed", ats.getAtsPPatternTargetSpeedKmhValue());
+            tag.putInt("AtsPPatternSource", ats.getAtsPPatternSourceValue());
         }
 
-        if (Double.isFinite(train.getAtsPSpeedFilteredKmh()) && train.getAtsPSpeedFilteredKmh() != 0.0) {
-            tag.putDouble("AtsPSpeedFilteredKmh", train.getAtsPSpeedFilteredKmh());
+        if (Double.isFinite(ats.getAtsPSpeedFilteredKmh()) && ats.getAtsPSpeedFilteredKmh() != 0.0) {
+            tag.putDouble("AtsPSpeedFilteredKmh", ats.getAtsPSpeedFilteredKmh());
         }
 
-        if (train.getAtsPServiceOverspeedTicks() != 0) {
-            tag.putInt("AtsPServiceOverspeedTicks", train.getAtsPServiceOverspeedTicks());
+        if (ats.getAtsPServiceOverspeedTicks() != 0) {
+            tag.putInt("AtsPServiceOverspeedTicks", ats.getAtsPServiceOverspeedTicks());
         }
 
-        if (train.getAtsPEmergencyOverspeedTicks() != 0) {
-            tag.putInt("AtsPEmergencyOverspeedTicks", train.getAtsPEmergencyOverspeedTicks());
+        if (ats.getAtsPEmergencyOverspeedTicks() != 0) {
+            tag.putInt("AtsPEmergencyOverspeedTicks", ats.getAtsPEmergencyOverspeedTicks());
         }
 
-        if (train.getAtsPReleaseTicks() != 0) {
-            tag.putInt("AtsPReleaseTicks", train.getAtsPReleaseTicks());
+        if (ats.getAtsPReleaseTicks() != 0) {
+            tag.putInt("AtsPReleaseTicks", ats.getAtsPReleaseTicks());
         }
 
-        if (train.getAtsPEmergencyReleaseTicks() != 0) {
-            tag.putInt("AtsPEmergencyReleaseTicks", train.getAtsPEmergencyReleaseTicks());
+        if (ats.getAtsPEmergencyReleaseTicks() != 0) {
+            tag.putInt("AtsPEmergencyReleaseTicks", ats.getAtsPEmergencyReleaseTicks());
         }
 
-        if (train.isAtsPWarningActiveFlag()) {
+        if (ats.isAtsPWarningActiveFlag()) {
             tag.putBoolean("AtsPWarningActive", true);
         }
 
@@ -624,12 +635,12 @@ public class TrainPersistence {
             tag.putFloat("AtsPEmergencyPatternSpeed", emergencyPattern);
         }
 
-        if (train.getLineCurrentA() != 0.0) {
-            tag.putDouble("LineCurrentA", train.getLineCurrentA());
+        if (control.getLineCurrentA() != 0.0) {
+            tag.putDouble("LineCurrentA", control.getLineCurrentA());
         }
 
-        if (train.getTractionCurrentA() != 0.0) {
-            tag.putDouble("TractionCurrentA", train.getTractionCurrentA());
+        if (control.getTractionCurrentA() != 0.0) {
+            tag.putDouble("TractionCurrentA", control.getTractionCurrentA());
         }
     }
 

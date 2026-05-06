@@ -2,6 +2,9 @@ package com.dooji.jrm.client.sound;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainAtsState;
+import com.dooji.jrm.entity.TrainBrakeState;
+import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.train.TrainMotorEntry;
@@ -13,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -26,6 +30,9 @@ public class TrainSoundController {
     private static final double switchNodeRadius = 0.9;
 
     private final TrainEntity train;
+    private final TrainControlState control;
+    private final TrainBrakeState brakes;
+    private final TrainAtsState ats;
     private final TrainSoundProfile profile;
     private TrainLoopingSound runLoop;
     private TrainLoopingSound motorLoop;
@@ -58,14 +65,17 @@ public class TrainSoundController {
 
     public TrainSoundController(TrainEntity train, TrainSoundProfile profile) {
         this.train = train;
+        this.control = train.control();
+        this.brakes = train.brakes();
+        this.ats = train.ats();
         this.profile = profile;
         this.lastYaw = train.getYRot();
-        this.lastNotch = train.getThrottleNotch();
+        this.lastNotch = control.getThrottleNotch();
         this.lastBrakeNotch = this.lastNotch;
-        this.lastCompressorActive = train.isCompressorActive();
-        this.lastDoorLeftTarget = train.isDoorLeftTargetOpen();
-        this.lastDoorRightTarget = train.isDoorRightTargetOpen();
-        this.lastAtsState = train.getAtsState();
+        this.lastCompressorActive = brakes.isCompressorActive();
+        this.lastDoorLeftTarget = control.isDoorLeftTargetOpen();
+        this.lastDoorRightTarget = control.isDoorRightTargetOpen();
+        this.lastAtsState = ats.getAtsState();
     }
 
     public void tick(Minecraft client) {
@@ -142,7 +152,7 @@ public class TrainSoundController {
     }
 
     private void updateMotorLoop(Minecraft client, double speedKmh) {
-        if (!train.isMotorized() || !train.isLinePowered()) {
+        if (!train.getDefinition().motorized() || !control.isLinePowered()) {
             stopLoop(motorLoop);
             stopLoop(motorLoopP1);
             stopLoop(motorLoopP2);
@@ -158,14 +168,14 @@ public class TrainSoundController {
         }
 
         TrainMotorTable table = train.getDefinition().motorTable();
-        int notch = train.getThrottleNotch();
+        int notch = control.getThrottleNotch();
         if (table != null && !profile.motor().isEmpty() && (!table.p1().isEmpty() || !table.b1().isEmpty())) {
-            boolean power = notch > 0 && train.getReverser() != 0;
+            boolean power = notch > 0 && control.getReverser() != 0;
             boolean brake = notch < 0 && notch > train.getEmergencyBrakeNotch();
-            List<TrainMotorEntry> tableA = power ? table.p1() : (brake ? table.b1() : List.of());
-            List<TrainMotorEntry> tableB = power ? table.p2() : (brake ? table.b2() : List.of());
-            updateMotorTableLoop(client, tableA, profile.motor(), true, speedKmh, power || brake);
-            updateMotorTableLoop(client, tableB, profile.motor(), false, speedKmh, power || brake);
+            List<TrainMotorEntry> p1MotorTable = power ? table.p1() : (brake ? table.b1() : List.of());
+            List<TrainMotorEntry> p2MotorTable = power ? table.p2() : (brake ? table.b2() : List.of());
+            updateMotorTableLoop(client, p1MotorTable, profile.motor(), true, speedKmh, power || brake);
+            updateMotorTableLoop(client, p2MotorTable, profile.motor(), false, speedKmh, power || brake);
             stopLoop(motorLoop);
             motorLoop = null;
             lastMotorIndex = -1;
@@ -179,14 +189,14 @@ public class TrainSoundController {
         lastMotorP1Index = Integer.MIN_VALUE;
         lastMotorP2Index = Integer.MIN_VALUE;
         List<ResourceLocation> motorSounds = profile.motor();
-        if (motorSounds.isEmpty() || notch <= 0 || train.getReverser() == 0) {
+        if (motorSounds.isEmpty() || notch <= 0 || control.getReverser() == 0) {
             stopLoop(motorLoop);
             motorLoop = null;
             lastMotorIndex = -1;
             return;
         }
 
-        int index = Math.min(motorSounds.size() - 1, Math.max(0, train.getThrottleNotch() - 1));
+        int index = Math.min(motorSounds.size() - 1, Math.max(0, control.getThrottleNotch() - 1));
         if (index != lastMotorIndex) {
             stopLoop(motorLoop);
             motorLoop = startLoop(client, motorSounds.get(index));
@@ -194,20 +204,20 @@ public class TrainSoundController {
         }
 
         if (motorLoop != null) {
-            float volume = (float) Mth.clamp(train.getThrottleNotch() / 5.0, 0.2, 1.0);
+            float volume = (float) Mth.clamp(control.getThrottleNotch() / 5.0, 0.2, 1.0);
             float pitch = (float) (0.8 + Mth.clamp(speedKmh / 120.0, 0.0, 1.0) * 0.5);
             Vec3 source = sourceCenter();
             motorLoop.update(volume, pitch, source.x, source.y, source.z);
         }
     }
 
-    private void updateMotorTableLoop(Minecraft client, List<TrainMotorEntry> table, List<ResourceLocation> motorList, boolean primary, double speedKmh, boolean active) {
-        TrainLoopingSound loop = primary ? motorLoopP1 : motorLoopP2;
-        int lastIndex = primary ? lastMotorP1Index : lastMotorP2Index;
-        int lastSoundIndex = primary ? lastMotorP1SoundIndex : lastMotorP2SoundIndex;
+    private void updateMotorTableLoop(Minecraft client, List<TrainMotorEntry> table, List<ResourceLocation> motorList, boolean p1, double speedKmh, boolean active) {
+        TrainLoopingSound loop = p1 ? motorLoopP1 : motorLoopP2;
+        int lastIndex = p1 ? lastMotorP1Index : lastMotorP2Index;
+        int lastSoundIndex = p1 ? lastMotorP1SoundIndex : lastMotorP2SoundIndex;
         if (table.isEmpty() || !active) {
             stopLoop(loop);
-            if (primary) {
+            if (p1) {
                 motorLoopP1 = null;
                 lastMotorP1Index = Integer.MIN_VALUE;
                 lastMotorP1SoundIndex = Integer.MIN_VALUE;
@@ -225,7 +235,7 @@ public class TrainSoundController {
         int soundIndex = entry.soundIndex();
         if (soundIndex < 0 || soundIndex >= motorList.size()) {
             stopLoop(loop);
-            if (primary) {
+            if (p1) {
                 motorLoopP1 = null;
                 lastMotorP1Index = Integer.MIN_VALUE;
                 lastMotorP1SoundIndex = Integer.MIN_VALUE;
@@ -241,7 +251,7 @@ public class TrainSoundController {
         if (soundIndex != lastSoundIndex) {
             stopLoop(loop);
             loop = startLoop(client, motorList.get(soundIndex));
-            if (primary) {
+            if (p1) {
                 motorLoopP1 = loop;
                 lastMotorP1Index = tableIndex;
                 lastMotorP1SoundIndex = soundIndex;
@@ -251,7 +261,7 @@ public class TrainSoundController {
                 lastMotorP2SoundIndex = soundIndex;
             }
         } else if (tableIndex != lastIndex) {
-            if (primary) {
+            if (p1) {
                 lastMotorP1Index = tableIndex;
             } else {
                 lastMotorP2Index = tableIndex;
@@ -259,7 +269,7 @@ public class TrainSoundController {
         }
 
         if (loop != null) {
-            int notch = train.getThrottleNotch();
+            int notch = control.getThrottleNotch();
             double maxAccel;
             double motorAccel;
             if (notch > 0) {
@@ -298,7 +308,7 @@ public class TrainSoundController {
     }
 
     private void updateCompressor(Minecraft client) {
-        if (!train.hasCompressorCapability()) {
+        if (!train.getDefinition().hasCompressor()) {
             stopLoop(compressorLoop);
             compressorLoop = null;
             lastCompressorActive = false;
@@ -312,7 +322,7 @@ public class TrainSoundController {
             return;
         }
 
-        boolean active = train.isCompressorActive();
+        boolean active = brakes.isCompressorActive();
         if (active != lastCompressorActive) {
             if (active) {
                 ResourceLocation attackSoundId = mappedSound(compressorSounds, "attack");
@@ -387,13 +397,14 @@ public class TrainSoundController {
             switchRearTimer--;
         }
 
-        TrainBogieEntity front = findFrontBogie();
-        if (front != null) {
+        Level level = train.level();
+        int frontBogieEntityId = train.getFrontBogieEntityId();
+        if (level != null && frontBogieEntityId != -1 && level.getEntity(frontBogieEntityId) instanceof TrainBogieEntity front) {
             triggerSwitchForProbe(client, front.position(), true);
         }
 
-        TrainBogieEntity rear = findRearBogie();
-        if (rear != null) {
+        int rearBogieEntityId = train.getRearBogieEntityId();
+        if (level != null && rearBogieEntityId != -1 && level.getEntity(rearBogieEntityId) instanceof TrainBogieEntity rear) {
             triggerSwitchForProbe(client, rear.position(), false);
         }
     }
@@ -461,7 +472,7 @@ public class TrainSoundController {
         }
 
         double speedKmh = train.getSpeed() * 72.0;
-        int notch = train.getThrottleNotch();
+        int notch = control.getThrottleNotch();
         if (notch == lastBrakeNotch || speedKmh <= 2.0) {
             lastBrakeNotch = notch;
             return;
@@ -482,7 +493,7 @@ public class TrainSoundController {
     }
 
     private void updateControllerSounds(Minecraft client) {
-        int notch = train.getThrottleNotch();
+        int notch = control.getThrottleNotch();
         if (notch == lastNotch) {
             return;
         }
@@ -535,8 +546,8 @@ public class TrainSoundController {
             }
         }
 
-        boolean leftTarget = train.isDoorLeftTargetOpen();
-        boolean rightTarget = train.isDoorRightTargetOpen();
+        boolean leftTarget = control.isDoorLeftTargetOpen();
+        boolean rightTarget = control.isDoorRightTargetOpen();
         int delayTicks = (int) Math.round(train.getDefinition().doors().soundDelaySeconds() * 20.0);
         if (leftTarget != lastDoorLeftTarget) {
             doorLeftSoundOpen = leftTarget;
@@ -576,7 +587,7 @@ public class TrainSoundController {
             return;
         }
 
-        int state = train.getAtsState();
+        int state = ats.getAtsState();
         if (state == lastAtsState) {
             return;
         }
@@ -656,8 +667,9 @@ public class TrainSoundController {
     }
 
     private Vec3 sourceFrontAxle() {
-        TrainBogieEntity front = findFrontBogie();
-        if (front != null) {
+        Level level = train.level();
+        int frontBogieEntityId = train.getFrontBogieEntityId();
+        if (level != null && frontBogieEntityId != -1 && level.getEntity(frontBogieEntityId) instanceof TrainBogieEntity front) {
             return front.position();
         }
 
@@ -702,29 +714,4 @@ public class TrainSoundController {
         return soundsByAction.get(soundAction);
     }
 
-    private TrainBogieEntity findFrontBogie() {
-        int bogieEntityId = train.getFrontBogieEntityId();
-        if (bogieEntityId == -1 || train.level() == null) {
-            return null;
-        }
-
-        if (train.level().getEntity(bogieEntityId) instanceof TrainBogieEntity bogie) {
-            return bogie;
-        }
-
-        return null;
-    }
-
-    private TrainBogieEntity findRearBogie() {
-        int bogieEntityId = train.getRearBogieEntityId();
-        if (bogieEntityId == -1 || train.level() == null) {
-            return null;
-        }
-
-        if (train.level().getEntity(bogieEntityId) instanceof TrainBogieEntity bogie) {
-            return bogie;
-        }
-        
-        return null;
-    }
 }

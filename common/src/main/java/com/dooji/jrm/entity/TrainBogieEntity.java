@@ -3,9 +3,7 @@ package com.dooji.jrm.entity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
-import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMItems;
@@ -33,16 +31,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.BlockPos;
 
 import java.util.List;
 import java.util.UUID;
 
 public class TrainBogieEntity extends Entity {
-    private static final double clientReversalLogThreshold = 0.005;
-    private static final double clientMinLerpStepLimit = 1.5;
-    private static final double clientLerpStepLimitMultiplier = 1.5;
-    private static final int clientMaxRepeatedTargetPredictionTicks = 3;
     private static final EntityDataAccessor<Long> syncRailStart = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> syncRailEnd = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Float> syncRailDistance = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
@@ -56,7 +49,7 @@ public class TrainBogieEntity extends Entity {
     private RailTrace railTrace;
     private Vec3 lastTangent = Vec3.ZERO;
     private UUID trainId;
-    private ResourceLocation trainType = TrainRegistry.defaultId;
+    private ResourceLocation trainType = TrainRegistry.defaultTrainId;
     private double railHeight;
     private RailCursor cursor;
     private double railDirection = 1.0;
@@ -64,24 +57,6 @@ public class TrainBogieEntity extends Entity {
     private boolean isFront = true;
     private int currentSpeedLimit = 0;
     private boolean blocked;
-    private long lastClientLerpGameTime = Long.MIN_VALUE;
-    private long clientRailStart = Long.MIN_VALUE;
-    private long clientRailEnd = Long.MIN_VALUE;
-    private RailTrace clientRailTrace;
-    private boolean clientRailPoseInitialized;
-    private boolean clientRailPredictionAhead;
-    private long clientRailPredictionSourceStart = Long.MIN_VALUE;
-    private long clientRailPredictionSourceEnd = Long.MIN_VALUE;
-    private double clientLerpDistance;
-    private float lastClientSyncedRailDistance = Float.NaN;
-    private long lastClientSyncedRailStart = Long.MIN_VALUE;
-    private long lastClientSyncedRailEnd = Long.MIN_VALUE;
-    private int repeatedClientSyncedRailTicks;
-    private float lastClientAppliedYaw = Float.NaN;
-    private Vec3 lastClientAppliedTangent;
-    private double lastClientSyncedDelta = Double.NaN;
-    private double lastClientSyncedStepMagnitude = Double.NaN;
-    private double lastClientDistanceStep = Double.NaN;
     private long clientSeatSampledGameTime = Long.MIN_VALUE;
     private double clientSeatSampledXo;
     private double clientSeatSampledYo;
@@ -92,6 +67,7 @@ public class TrainBogieEntity extends Entity {
     private float clientSeatSampledYRotO;
     private float clientSeatSampledXRotO;
     private int cachedTrainEntityId = -1;
+    private final TrainBogieClientRailState clientRail = new TrainBogieClientRailState(this);
 
     public TrainBogieEntity(EntityType<? extends TrainBogieEntity> type, Level level) {
         super(type, level);
@@ -143,7 +119,7 @@ public class TrainBogieEntity extends Entity {
         if (tag.contains("RailTravelDirection")) {
             railTravelDirection = tag.getDouble("RailTravelDirection");
         } else {
-            railTravelDirection = railDirection >= 0.0 ? 1.0 : -1.0;
+            railTravelDirection = normalizeDirectionSign(railDirection);
         }
 
         if (tag.contains("SpeedLimit")) {
@@ -153,7 +129,7 @@ public class TrainBogieEntity extends Entity {
         if (railAnchor != null) {
             railSegment = railAnchor.railSegment();
             railTrace = null;
-            cursor = new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
+            cursor = createCursor(railAnchor);
             updateFromAnchor();
         }
     }
@@ -191,11 +167,19 @@ public class TrainBogieEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            updateClientRailLerp();
-            restoreClientSeatSampledOldPose();
+            tickClientBogie();
             return;
         }
 
+        tickServerBogie();
+    }
+
+    private void tickClientBogie() {
+        clientRail.tick();
+        restoreClientSeatSampledOldPose();
+    }
+
+    private void tickServerBogie() {
         if (railAnchor != null) {
             updateFromAnchor();
         }
@@ -203,8 +187,8 @@ public class TrainBogieEntity extends Entity {
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
-        TrainDefinition trainDefinition = getDefinition();
-        return EntityDimensions.scalable(trainDefinition.bogieWidth(), trainDefinition.bogieHeight());
+        TrainDefinition def = getDefinition();
+        return EntityDimensions.scalable(def.bogieWidth(), def.bogieHeight());
     }
 
     @Override
@@ -230,9 +214,13 @@ public class TrainBogieEntity extends Entity {
         }
 
         TrainEntity train = findTrain();
+        if (train == null) {
+            return InteractionResult.PASS;
+        }
+
         TrainSeatFacing seatFacing = getSeatFacingForBogie(train);
         if (player.getItemInHand(hand).is(JRMItems.wrench)) {
-            if (train == null || seatFacing == null) {
+            if (seatFacing == null) {
                 return InteractionResult.PASS;
             }
 
@@ -241,7 +229,7 @@ public class TrainBogieEntity extends Entity {
             return InteractionResult.CONSUME;
         }
 
-        if (train == null || seatFacing == null) {
+        if (seatFacing == null) {
             return InteractionResult.PASS;
         }
 
@@ -266,18 +254,8 @@ public class TrainBogieEntity extends Entity {
     }
 
     public void setAnchor(RailAnchor railAnchor, double travelDirection) {
-        this.railAnchor = railAnchor;
-        if (railAnchor != null) {
-            railSegment = railAnchor.railSegment();
-        } else {
-            railSegment = null;
-        }
-
-        railTrace = null;
-        railDirection = 1.0;
-        railTravelDirection = travelDirection < 0.0 ? -1.0 : 1.0;
-        cursor = railAnchor == null ? null : new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
-        updateFromAnchor();
+        RailSegment nextSegment = railAnchor == null ? null : railAnchor.railSegment();
+        applyRailState(railAnchor, nextSegment, travelDirection);
     }
 
     public RailAnchor getAnchor() {
@@ -308,13 +286,8 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
-        this.railSegment = railSegment;
-        railTrace = null;
-        railDirection = 1.0;
-        railTravelDirection = travelDirection < 0.0 ? -1.0 : 1.0;
-        railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distance);
-        cursor = new RailCursor(level(), railSegment, railAnchor.distanceAlong(), railDirection);
-        updateFromAnchor();
+        RailAnchor nextAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distance);
+        applyRailState(nextAnchor, railSegment, travelDirection);
     }
 
     public void setTrainId(UUID trainId) {
@@ -349,21 +322,23 @@ public class TrainBogieEntity extends Entity {
             return false;
         }
 
-        if (!this.level().isClientSide) {
-            Entity attacker = source.getEntity();
-            if (attacker instanceof Player) {
-                TrainEntity train = findTrain();
-                if (train != null) {
-                    train.hurt(source, amount);
-                } else {
-                    discard();
-                }
-
-                return true;
-            }
+        if (this.level().isClientSide) {
+            return false;
         }
 
-        return false;
+        Entity attacker = source.getEntity();
+        if (!(attacker instanceof Player)) {
+            return false;
+        }
+
+        TrainEntity train = findTrain();
+        if (train != null) {
+            train.hurt(source, amount);
+        } else {
+            discard();
+        }
+
+        return true;
     }
 
     private TrainEntity findTrain() {
@@ -371,39 +346,78 @@ public class TrainBogieEntity extends Entity {
             return null;
         }
 
-        if (cachedTrainEntityId != -1) {
-            Entity cached = level().getEntity(cachedTrainEntityId);
-            if (cached instanceof TrainEntity train && !train.isRemoved()) {
-                return train;
-            }
-
-            cachedTrainEntityId = -1;
+        TrainEntity cachedTrain = findCachedTrain();
+        if (cachedTrain != null) {
+            return cachedTrain;
         }
 
-        List<TrainEntity> candidates = this.level().getEntitiesOfClass(TrainEntity.class, getBoundingBox().inflate(96.0));
+        List<TrainEntity> candidates = findNearbyTrainCandidates();
         if (trainId != null) {
-            for (TrainEntity train : candidates) {
-                if (trainId.equals(train.getUUID())) {
-                    cachedTrainEntityId = train.getId();
-                    return train;
-                }
-            }
+            return findTrainByUuid(candidates);
+        }
 
+        return findTrainByBogieEntityId(candidates);
+    }
+
+    private void applyRailState(RailAnchor nextAnchor, RailSegment nextSegment, double travelDirection) {
+        railAnchor = nextAnchor;
+        railSegment = nextSegment;
+        railTrace = null;
+        railDirection = 1.0;
+        railTravelDirection = normalizeDirectionSign(travelDirection);
+        cursor = createCursor(nextAnchor);
+        updateFromAnchor();
+    }
+
+    private TrainEntity findCachedTrain() {
+        if (cachedTrainEntityId == -1) {
             return null;
         }
 
-        int selfId = getId();
+        Entity cached = level().getEntity(cachedTrainEntityId);
+        if (cached instanceof TrainEntity train && !train.isRemoved()) {
+            return train;
+        }
+
+        cachedTrainEntityId = -1;
+        return null;
+    }
+
+    private List<TrainEntity> findNearbyTrainCandidates() {
+        return level().getEntitiesOfClass(TrainEntity.class, getBoundingBox().inflate(96.0));
+    }
+
+    private TrainEntity findTrainByUuid(List<TrainEntity> candidates) {
         for (TrainEntity train : candidates) {
-            if (train.getFrontBogieEntityId() == selfId || train.getRearBogieEntityId() == selfId) {
-                cachedTrainEntityId = train.getId();
-                return train;
+            if (trainId.equals(train.getUUID())) {
+                return cacheTrain(train);
             }
         }
 
         return null;
     }
 
+    private TrainEntity findTrainByBogieEntityId(List<TrainEntity> candidates) {
+        int selfId = getId();
+        for (TrainEntity train : candidates) {
+            if (train.getFrontBogieEntityId() == selfId || train.getRearBogieEntityId() == selfId) {
+                return cacheTrain(train);
+            }
+        }
+
+        return null;
+    }
+
+    private TrainEntity cacheTrain(TrainEntity train) {
+        cachedTrainEntityId = train.getId();
+        return train;
+    }
+
     private TrainSeatFacing getSeatFacingForBogie(TrainEntity train) {
+        if (train == null) {
+            return null;
+        }
+
         if (getId() == train.getFrontBogieEntityId()) {
             return TrainSeatFacing.FRONT;
         }
@@ -416,8 +430,8 @@ public class TrainBogieEntity extends Entity {
     }
 
     private TrainSeatEntity findDriverSeat(TrainEntity train, TrainSeatFacing facing) {
-        TrainDefinition trainDefinition = train.getDefinition();
-        double range = Math.max(8.0, trainDefinition.bodyLength() * 0.75);
+        TrainDefinition def = train.getDefinition();
+        double range = Math.max(8.0, def.bodyLength() * 0.75);
         List<TrainSeatEntity> seats = level().getEntitiesOfClass(TrainSeatEntity.class, getBoundingBox().inflate(range));
         for (TrainSeatEntity seat : seats) {
             if (seat.getTrain() != train) {
@@ -471,14 +485,14 @@ public class TrainBogieEntity extends Entity {
         }
 
         if (cursor == null) {
-            cursor = new RailCursor(level(), railAnchor.railSegment(), railAnchor.distanceAlong(), railDirection);
+            cursor = createCursor(railAnchor);
         }
 
         cursor.move(distanceDelta);
         railDirection = cursor.direction();
         double signedStep = distanceDelta * railDirection;
         if (Math.abs(signedStep) > 1.0e-6) {
-            railTravelDirection = signedStep > 0.0 ? 1.0 : -1.0;
+            railTravelDirection = normalizeDirectionSign(signedStep);
         }
 
         blocked = cursor.isBlocked();
@@ -519,7 +533,7 @@ public class TrainBogieEntity extends Entity {
         }
 
         long gameTime = level().getGameTime();
-        if (lastClientLerpGameTime == gameTime) {
+        if (clientRail.wasUpdatedThisTick(gameTime)) {
             return;
         }
 
@@ -533,7 +547,7 @@ public class TrainBogieEntity extends Entity {
         clientSeatSampledYRotO = yRotO;
         clientSeatSampledXRotO = xRotO;
         clientSeatSampledGameTime = gameTime;
-        updateClientRailLerp();
+        clientRail.update();
     }
 
     private void restoreClientSeatSampledOldPose() {
@@ -570,12 +584,12 @@ public class TrainBogieEntity extends Entity {
         }
 
         TrainEntity train = findTrain();
-        boolean carFacesForward = train == null || train.getForwardSign() >= 0;
+        boolean carFacesForward = train == null || train.control().getForwardSign() >= 0;
         Vec3 renderTangent = carFacesForward ? sampleTangent : sampleTangent.scale(-1.0);
         lastTangent = movementTangent;
         syncRailForClient();
         syncTangentForClient(lastTangent);
-        updateFromVector(sample.position(), renderTangent, renderTangent);
+        updateFromVector(sample.position(), renderTangent);
     }
 
     private void syncTangentForClient(Vec3 tangent) {
@@ -604,244 +618,8 @@ public class TrainBogieEntity extends Entity {
         entityData.set(syncRailEnd, anchorSegment.endPos().asLong());
         entityData.set(syncRailDistance, (float) railAnchor.distanceAlong());
         TrainEntity train = findTrain();
-        boolean carFacesForward = train == null || train.getForwardSign() >= 0;
+        boolean carFacesForward = train == null || train.control().getForwardSign() >= 0;
         entityData.set(syncRailDirection, carFacesForward ? 1.0f : -1.0f);
-    }
-
-    private void updateClientRailLerp() {
-        long gameTime = level().getGameTime();
-        if (lastClientLerpGameTime == gameTime) {
-            return;
-        }
-
-        lastClientLerpGameTime = gameTime;
-        float syncedDistance = entityData.get(syncRailDistance);
-        if (syncedDistance < 0.0f) {
-            return;
-        }
-
-        long start = entityData.get(syncRailStart);
-        long end = entityData.get(syncRailEnd);
-        if (start == 0L && end == 0L) {
-            return;
-        }
-
-        boolean sameSyncedRailTarget = lastClientSyncedRailStart == start
-                && lastClientSyncedRailEnd == end
-                && !Float.isNaN(lastClientSyncedRailDistance)
-                && Math.abs(syncedDistance - lastClientSyncedRailDistance) <= 1.0e-6f;
-        if (sameSyncedRailTarget) {
-            repeatedClientSyncedRailTicks++;
-        } else {
-            repeatedClientSyncedRailTicks = 0;
-        }
-
-        if (clientRailPredictionAhead) {
-            if (clientRailStart == start && clientRailEnd == end) {
-                clientRailPredictionAhead = false;
-            } else if (clientRailPredictionSourceStart == start && clientRailPredictionSourceEnd == end) {
-                double clientStep = predictedClientRailStep();
-                if (Math.abs(clientStep) <= 1.0e-9 && !Double.isNaN(lastClientDistanceStep)) {
-                    clientStep = lastClientDistanceStep;
-                }
-
-                if (Math.abs(clientStep) > 1.0e-9) {
-                    clientStep = limitClientLerpStep(clientStep);
-                    advanceClientRailLocally(clientStep, start, end);
-                    applyClientDistanceSample();
-                    lastClientDistanceStep = clientStep;
-                    return;
-                }
-            } else {
-                clientRailPredictionAhead = false;
-            }
-        }
-
-        boolean segmentChanged = clientRailStart != start || clientRailEnd != end;
-        if (segmentChanged || clientRailTrace == null) {
-            RailSegment segment = RailSegmentIndex.createSegment(level(), BlockPos.of(start), BlockPos.of(end));
-            if (segment == null) {
-                return;
-            }
-
-            RailTrace newTrace = RailTrace.build(segment, RailTrace.sampleCount(segment));
-
-            if (!clientRailPoseInitialized) {
-                clientLerpDistance = syncedDistance;
-                clientRailTrace = newTrace;
-                clientRailStart = start;
-                clientRailEnd = end;
-                clientRailPredictionAhead = false;
-                clientRailPoseInitialized = true;
-                applyClientDistanceSample();
-                rememberClientSyncedRail(start, end, syncedDistance);
-                return;
-            }
-
-            if (segmentChanged) {
-                if (applyClientSegmentChange(segment, newTrace, start, end, syncedDistance)) {
-                    rememberClientSyncedRail(start, end, syncedDistance);
-                    return;
-                }
-
-                Vec3 physicalPos = position();
-                RailHit hit = newTrace.nearest(physicalPos);
-                clientLerpDistance = hit.bestDistanceAlong();
-                lastClientDistanceStep = Double.NaN;
-                lastClientSyncedDelta = Double.NaN;
-                clientRailPredictionAhead = false;
-            }
-
-            clientRailTrace = newTrace;
-            clientRailStart = start;
-            clientRailEnd = end;
-        }
-
-        double desiredClientStep = (syncedDistance - clientLerpDistance) / 3.0;
-        if (sameSyncedRailTarget && repeatedClientSyncedRailTicks <= clientMaxRepeatedTargetPredictionTicks) {
-            double predictedClientStep = predictedClientRailStep();
-            if (Math.abs(predictedClientStep) > 1.0e-9) {
-                desiredClientStep = predictedClientStep;
-            } else if (!Double.isNaN(lastClientDistanceStep)) {
-                desiredClientStep = lastClientDistanceStep;
-            }
-        }
-
-        double clientStep = limitClientLerpStep(desiredClientStep);
-        advanceClientRailLocally(clientStep, start, end);
-
-        if (!clientRailPredictionAhead
-                && clientRailStart == start && clientRailEnd == end
-                && Math.abs(clientLerpDistance - syncedDistance) < 0.001) {
-            clientLerpDistance = syncedDistance;
-        }
-
-        applyClientDistanceSample();
-        lastClientDistanceStep = clientStep;
-        rememberClientSyncedRail(start, end, syncedDistance);
-    }
-
-    private boolean applyClientSegmentChange(RailSegment nextSegment, RailTrace nextTrace, long nextStart, long nextEnd, double syncedDistance) {
-        if (clientRailTrace == null) {
-            return false;
-        }
-
-        RailSegment previousSegment = clientRailTrace.railSegment();
-        double previousLength = clientRailTrace.length();
-        double nextLength = nextTrace.length();
-        double previousBoundary = sharedBoundaryDistance(previousSegment, nextSegment, previousLength);
-        double nextBoundary = sharedBoundaryDistance(nextSegment, previousSegment, nextLength);
-        if (Double.isNaN(previousBoundary) || Double.isNaN(nextBoundary)) {
-            return false;
-        }
-
-        double previousClientDistance = clientLerpDistance;
-        double previousOffset = previousOffsetFromBoundary(previousClientDistance, previousBoundary, previousLength);
-        double targetOffset = nextOffsetFromBoundary(syncedDistance, nextBoundary, nextLength);
-        double nextOffset = previousOffset + limitClientLerpStep((targetOffset - previousOffset) / 3.0);
-        if (nextOffset < 0.0) {
-            clientLerpDistance = distanceOnPreviousSegment(nextOffset, previousBoundary, previousLength);
-            applyClientDistanceSample();
-            lastClientDistanceStep = clientLerpDistance - previousClientDistance;
-            return true;
-        }
-
-        clientRailTrace = nextTrace;
-        clientRailStart = nextStart;
-        clientRailEnd = nextEnd;
-        clientLerpDistance = distanceOnNextSegment(nextOffset, nextBoundary, nextLength);
-        applyClientDistanceSample();
-        lastClientDistanceStep = Double.NaN;
-        lastClientSyncedDelta = Double.NaN;
-        clientRailPredictionAhead = false;
-        return true;
-    }
-
-    private void advanceClientRailLocally(double distanceStep, long sourceStart, long sourceEnd) {
-        if (clientRailTrace == null || Math.abs(distanceStep) <= 1.0e-9) {
-            return;
-        }
-
-        RailSegment previousSegment = clientRailTrace.railSegment();
-        RailCursor predictionCursor = new RailCursor(level(), previousSegment, clientLerpDistance, 1.0);
-        predictionCursor.move(distanceStep);
-        RailSegment nextSegment = predictionCursor.segment();
-        if (nextSegment == null) {
-            clientLerpDistance += distanceStep;
-            return;
-        }
-
-        if (!nextSegment.equals(previousSegment)) {
-            clientRailTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
-            clientRailStart = nextSegment.startPos().asLong();
-            clientRailEnd = nextSegment.endPos().asLong();
-            clientRailPredictionAhead = clientRailStart != sourceStart || clientRailEnd != sourceEnd;
-            if (clientRailPredictionAhead) {
-                clientRailPredictionSourceStart = sourceStart;
-                clientRailPredictionSourceEnd = sourceEnd;
-            }
-        }
-
-        clientLerpDistance = predictionCursor.distanceAlong();
-    }
-
-    private void applyClientDistanceSample() {
-        if (clientRailTrace == null) {
-            return;
-        }
-
-        RailGeometry.RailSample sample = clientRailTrace.sampleAtDistance(clientLerpDistance);
-        Vec3 pos = sample.position();
-        Vec3 tangent = sample.tangent();
-        if (tangent.lengthSqr() < 1e-9) {
-            setPos(pos.x, pos.y, pos.z);
-            return;
-        }
-
-        boolean carFacesForward = entityData.get(syncRailDirection) >= 0.0f;
-        tangent = tangent.normalize();
-        if (!carFacesForward) {
-            tangent = tangent.scale(-1.0);
-        }
-        tangent = orientClientRenderTangent(tangent);
-
-        double tx = Math.abs(tangent.x) < 1e-4 ? 0.0 : tangent.x;
-        double tz = Math.abs(tangent.z) < 1e-4 ? 0.0 : tangent.z;
-        float rawYaw = (float) (-Math.atan2(tx, tz) * Mth.RAD_TO_DEG);
-        float yaw = continuousClientYaw(rawYaw);
-        float pitch = (float) (Math.atan2(tangent.y, Math.sqrt(tx * tx + tz * tz)) * Mth.RAD_TO_DEG);
-
-        setPos(pos.x, pos.y, pos.z);
-        setYRot(yaw);
-        setXRot(pitch);
-        lastClientAppliedYaw = yaw;
-        lastClientAppliedTangent = tangent;
-    }
-
-    private Vec3 orientClientRenderTangent(Vec3 sampledTangent) {
-        Vec3 movementTangent = lastClientAppliedTangent;
-        if (movementTangent == null) {
-            movementTangent = currentClientFacingTangent();
-        }
-
-        if (movementTangent != null && sampledTangent.dot(movementTangent) < 0.0) {
-            return sampledTangent.scale(-1.0);
-        }
-
-        return sampledTangent;
-    }
-
-    private Vec3 currentClientFacingTangent() {
-        float yawRadians = getYRot() * Mth.DEG_TO_RAD;
-        float pitchRadians = getXRot() * Mth.DEG_TO_RAD;
-        double horizontal = Math.cos(pitchRadians);
-        Vec3 tangent = new Vec3(-Math.sin(yawRadians) * horizontal, Math.sin(pitchRadians), Math.cos(yawRadians) * horizontal);
-        return tangent.lengthSqr() > 1.0e-9 ? tangent.normalize() : null;
-    }
-
-    private float continuousClientYaw(float rawYaw) {
-        float baseYaw = Float.isNaN(lastClientAppliedYaw) ? getYRot() : lastClientAppliedYaw;
-        return baseYaw + Mth.wrapDegrees(rawYaw - baseYaw);
     }
 
     public float getClientRenderYaw(float partialTicks) {
@@ -852,7 +630,35 @@ public class TrainBogieEntity extends Entity {
         return Mth.lerp(partialTicks, xRotO, getXRot());
     }
 
-    private void updateFromVector(Vec3 pos, Vec3 direction, Vec3 railDirection) {
+    long syncedRailStart() {
+        return entityData.get(syncRailStart);
+    }
+
+    long syncedRailEnd() {
+        return entityData.get(syncRailEnd);
+    }
+
+    float syncedRailDistance() {
+        return entityData.get(syncRailDistance);
+    }
+
+    float syncedRailDirection() {
+        return entityData.get(syncRailDirection);
+    }
+
+    private RailCursor createCursor(RailAnchor anchor) {
+        if (anchor == null) {
+            return null;
+        }
+
+        return new RailCursor(level(), anchor.railSegment(), anchor.distanceAlong(), railDirection);
+    }
+
+    private double normalizeDirectionSign(double direction) {
+        return direction < 0.0 ? -1.0 : 1.0;
+    }
+
+    private void updateFromVector(Vec3 pos, Vec3 direction) {
         double directionLength = direction.length();
         if (directionLength < 1e-6) {
             setPos(pos.x, pos.y, pos.z);
@@ -870,14 +676,14 @@ public class TrainBogieEntity extends Entity {
         }
 
         float yaw = (float) (-Math.atan2(normalizedX, normalizedZ) * Mth.RAD_TO_DEG);
-        Vec3 pitchDir = railDirection.lengthSqr() > 1e-9 ? railDirection : direction;
+        Vec3 pitchDir = direction;
         double pitchDirectionLength = pitchDir.length();
         double pitchX = pitchDir.x / pitchDirectionLength;
         double pitchY = pitchDir.y / pitchDirectionLength;
         double pitchZ = pitchDir.z / pitchDirectionLength;
 
         float railYaw = (float) (-Math.atan2(pitchX, pitchZ) * Mth.RAD_TO_DEG);
-        float pitch = (float) (Math.atan2(pitchY, Math.sqrt(pitchX * pitchX + pitchZ * pitchZ)) * Mth.RAD_TO_DEG);
+        float pitch = (float) (Math.atan2(pitchY, Math.hypot(pitchX, pitchZ)) * Mth.RAD_TO_DEG);
         float yawDelta = Mth.wrapDegrees(yaw - railYaw);
         if (Math.abs(yawDelta) > 45.0f) {
             pitch = -pitch;
@@ -902,93 +708,4 @@ public class TrainBogieEntity extends Entity {
         return railTrace;
     }
 
-    private void rememberClientSyncedRail(long start, long end, float syncedDistance) {
-        if (!Float.isNaN(lastClientSyncedRailDistance)
-                && lastClientSyncedRailStart == start
-                && lastClientSyncedRailEnd == end) {
-            lastClientSyncedDelta = syncedDistance - lastClientSyncedRailDistance;
-            double syncedStepMagnitude = Math.abs(lastClientSyncedDelta);
-            if (syncedStepMagnitude > clientReversalLogThreshold) {
-                lastClientSyncedStepMagnitude = syncedStepMagnitude;
-            }
-        } else {
-            lastClientSyncedDelta = Double.NaN;
-        }
-
-        lastClientSyncedRailStart = start;
-        lastClientSyncedRailEnd = end;
-        lastClientSyncedRailDistance = syncedDistance;
-    }
-
-    private double limitClientLerpStep(double desiredStep) {
-        return Mth.clamp(desiredStep, -maxClientLerpStep(), maxClientLerpStep());
-    }
-
-    private double predictedClientRailStep() {
-        TrainEntity train = findTrain();
-        double stepMagnitude = train == null ? 0.0 : Math.abs(train.getSpeed());
-        if (stepMagnitude <= clientReversalLogThreshold && !Double.isNaN(lastClientSyncedStepMagnitude)) {
-            stepMagnitude = lastClientSyncedStepMagnitude;
-        }
-
-        if (stepMagnitude <= clientReversalLogThreshold && !Double.isNaN(lastClientDistanceStep)) {
-            stepMagnitude = Math.abs(lastClientDistanceStep);
-        }
-
-        if (stepMagnitude <= clientReversalLogThreshold) {
-            return 0.0;
-        }
-
-        double direction = 1.0;
-        if (!Double.isNaN(lastClientSyncedDelta) && Math.abs(lastClientSyncedDelta) > clientReversalLogThreshold) {
-            direction = Math.signum(lastClientSyncedDelta);
-        } else if (!Double.isNaN(lastClientDistanceStep) && Math.abs(lastClientDistanceStep) > clientReversalLogThreshold) {
-            direction = Math.signum(lastClientDistanceStep);
-        }
-
-        return direction * stepMagnitude;
-    }
-
-    private double maxClientLerpStep() {
-        double observedStep = Double.isNaN(lastClientSyncedStepMagnitude) ? 0.0 : lastClientSyncedStepMagnitude;
-        if (!Double.isNaN(lastClientDistanceStep)) {
-            observedStep = Math.max(observedStep, Math.abs(lastClientDistanceStep));
-        }
-
-        return Math.max(clientMinLerpStepLimit, observedStep * clientLerpStepLimitMultiplier);
-    }
-
-    private static double sharedBoundaryDistance(RailSegment segment, RailSegment otherSegment, double segmentLength) {
-        if (sharesEndpoint(segment.startPos(), otherSegment)) {
-            return 0.0;
-        }
-
-        if (sharesEndpoint(segment.endPos(), otherSegment)) {
-            return segmentLength;
-        }
-
-        return Double.NaN;
-    }
-
-    private static boolean sharesEndpoint(BlockPos pos, RailSegment segment) {
-        return pos.distManhattan(segment.startPos()) <= 1 || pos.distManhattan(segment.endPos()) <= 1;
-    }
-
-    private static double previousOffsetFromBoundary(double distance, double boundary, double traceLength) {
-        return boundary >= traceLength * 0.5 ? distance - boundary : -distance;
-    }
-
-    private static double nextOffsetFromBoundary(double distance, double boundary, double traceLength) {
-        return boundary <= traceLength * 0.5 ? distance : traceLength - distance;
-    }
-
-    private static double distanceOnPreviousSegment(double offset, double boundary, double traceLength) {
-        double distance = boundary >= traceLength * 0.5 ? boundary + offset : -offset;
-        return Mth.clamp(distance, 0.0, traceLength);
-    }
-
-    private static double distanceOnNextSegment(double offset, double boundary, double traceLength) {
-        double distance = boundary <= traceLength * 0.5 ? offset : boundary - offset;
-        return Mth.clamp(distance, 0.0, traceLength);
-    }
 }

@@ -27,7 +27,7 @@
       "bogieModelLength": 3.64,
       "bogieModelWidth": 1.80214,
       "bogieModelHeight": 1.07432,
-      "bogieHeight": 1.07432,
+      "bogieOffsetY": 1.07432,
       "backfaceCulling": true,
       "maxSpeedKmh": 100.0,
       "accelerationKmhPerSec": 2.0,
@@ -80,7 +80,7 @@
         }
       ],
       "doors": {
-        "doorWidth": 0.65,
+        "slideDistance": 0.65,
         "speedSeconds": 1.0,
         "soundDelaySeconds": 0.0,
         "openDelaySeconds": 2.0,

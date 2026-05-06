@@ -61,15 +61,15 @@ public class TrainItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        TrainDefinition trainDefinition = TrainRegistry.getDefault();
+        TrainDefinition def = TrainRegistry.getDefault();
         RailSegment railSegment = railHit.railSegment();
         RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
         double segmentLength = railTrace.length();
         double centerDistanceAlong = railHit.bestDistanceAlong();
         RailGeometry.RailSample centerSample = railTrace.sampleAtDistance(centerDistanceAlong);
         int directionSign = resolveForwardSign(centerSample.tangent(), lookDirection);
-        double frontOffset = trainDefinition.resolvedFrontOffset();
-        double rearOffset = trainDefinition.resolvedRearOffset();
+        double frontOffset = def.resolvedFrontOffset();
+        double rearOffset = def.resolvedRearOffset();
         double frontDistanceAlong = centerDistanceAlong + frontOffset * directionSign;
         double rearDistanceAlong = centerDistanceAlong + rearOffset * directionSign;
         double minDistanceAlong = Math.min(frontDistanceAlong, rearDistanceAlong);
@@ -83,14 +83,14 @@ public class TrainItem extends Item {
         Vec3 rearPos = railTrace.pointAtDistance(rearDistanceAlong);
 
         double railHeight = RailNodeBlockEntity.getSegmentRailHeight(level, railSegment);
-        double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + trainDefinition.bogieOffsetY();
-        double halfWidth = trainDefinition.bodyWidth() * 0.5;
+        double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + def.bogieOffsetY();
+        double halfWidth = def.bodyWidth() * 0.5;
 
         double minX = Math.min(frontPos.x, rearPos.x) - halfWidth;
         double minY = bodyBaseY;
         double minZ = Math.min(frontPos.z, rearPos.z) - halfWidth;
         double maxX = Math.max(frontPos.x, rearPos.x) + halfWidth;
-        double maxY = bodyBaseY + trainDefinition.bodyHeight();
+        double maxY = bodyBaseY + def.bodyHeight();
         double maxZ = Math.max(frontPos.z, rearPos.z) + halfWidth;
 
         AABB aabb = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
@@ -109,21 +109,21 @@ public class TrainItem extends Item {
         RailAnchor railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), centerDistanceAlong);
         TrainEntity train = new TrainEntity(JRMEntities.train, level);
 
-        train.setRuntimeDefinition(trainDefinition);
-        train.setTrainType(trainDefinition.id());
-        train.setCouplerOffsets(trainDefinition.couplerFrontOffset(), trainDefinition.couplerRearOffset());
-        train.setForwardSign(directionSign);
+        train.setRuntimeDefinition(def);
+        train.setTrainType(def.id());
+        train.setCouplerOffsets(def.couplerFrontOffset(), def.couplerRearOffset());
+        train.control().setForwardSign(directionSign);
         train.setRailHeight(railHeight);
         train.setAnchor(railAnchor);
-        train.initializePlacement(railTrace, frontDistanceAlong, rearDistanceAlong);
+        train.rail().initializePlacement(railTrace, frontDistanceAlong, rearDistanceAlong);
 
-        if (!train.spawnBogies()) {
+        if (!train.rail().spawnBogies()) {
             return InteractionResult.FAIL;
         }
 
         boolean added = level.addFreshEntity(train);
         if (!added) {
-            train.discardBogies();
+            train.rail().discardBogies();
             return InteractionResult.FAIL;
         }
 

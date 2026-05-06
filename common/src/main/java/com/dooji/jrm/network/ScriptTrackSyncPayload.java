@@ -4,7 +4,6 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,26 +20,26 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
             (buffer, payload) -> {
                 buffer.writeVarInt(payload.signalMarkers().size());
                 for (RailSignalRegistry.SignalMarkerState signalMarker : payload.signalMarkers()) {
-                    writeBlockPos(buffer, signalMarker.startPos());
-                    writeBlockPos(buffer, signalMarker.endPos());
+                    buffer.writeBlockPos(signalMarker.startPos());
+                    buffer.writeBlockPos(signalMarker.endPos());
                     buffer.writeDouble(signalMarker.distance());
                     buffer.writeBoolean(signalMarker.forward());
-                    writeBlockPos(buffer, signalMarker.signPos());
+                    buffer.writeBlockPos(signalMarker.signPos());
                 }
 
                 buffer.writeVarInt(payload.speedLimitMarkers().size());
                 for (RailSegmentRegistry.SpeedLimitMarkerState speedLimitMarker : payload.speedLimitMarkers()) {
-                    writeBlockPos(buffer, speedLimitMarker.startPos());
-                    writeBlockPos(buffer, speedLimitMarker.endPos());
+                    buffer.writeBlockPos(speedLimitMarker.startPos());
+                    buffer.writeBlockPos(speedLimitMarker.endPos());
                     buffer.writeDouble(speedLimitMarker.distance());
                     buffer.writeVarInt(speedLimitMarker.speedLimit());
                     buffer.writeVarInt(speedLimitMarker.direction());
-                    writeBlockPos(buffer, speedLimitMarker.signPos());
+                    buffer.writeBlockPos(speedLimitMarker.signPos());
                 }
 
                 buffer.writeVarInt(payload.junctionStates().size());
                 for (RailNetworkRegistry.JunctionState junctionState : payload.junctionStates()) {
-                    writeBlockPos(buffer, junctionState.nodePos());
+                    buffer.writeBlockPos(junctionState.nodePos());
                     buffer.writeVarInt(junctionState.facing().get3DDataValue());
                     buffer.writeBoolean(junctionState.divergingSelected());
                 }
@@ -50,11 +49,11 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                 List<RailSignalRegistry.SignalMarkerState> signalMarkers = new ArrayList<>(signalMarkerCount);
                 for (int signalMarkerIndex = 0; signalMarkerIndex < signalMarkerCount; signalMarkerIndex++) {
                     signalMarkers.add(new RailSignalRegistry.SignalMarkerState(
-                            readBlockPos(buffer),
-                            readBlockPos(buffer),
+                            buffer.readBlockPos(),
+                            buffer.readBlockPos(),
                             buffer.readDouble(),
                             buffer.readBoolean(),
-                            readBlockPos(buffer)
+                            buffer.readBlockPos()
                     ));
                 }
 
@@ -62,12 +61,12 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                 List<RailSegmentRegistry.SpeedLimitMarkerState> speedLimitMarkers = new ArrayList<>(speedLimitMarkerCount);
                 for (int speedLimitMarkerIndex = 0; speedLimitMarkerIndex < speedLimitMarkerCount; speedLimitMarkerIndex++) {
                     speedLimitMarkers.add(new RailSegmentRegistry.SpeedLimitMarkerState(
-                            readBlockPos(buffer),
-                            readBlockPos(buffer),
+                            buffer.readBlockPos(),
+                            buffer.readBlockPos(),
                             buffer.readDouble(),
                             buffer.readVarInt(),
                             buffer.readVarInt(),
-                            readBlockPos(buffer)
+                            buffer.readBlockPos()
                     ));
                 }
 
@@ -75,7 +74,7 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                 List<RailNetworkRegistry.JunctionState> junctionStates = new ArrayList<>(junctionStateCount);
                 for (int junctionStateIndex = 0; junctionStateIndex < junctionStateCount; junctionStateIndex++) {
                     junctionStates.add(new RailNetworkRegistry.JunctionState(
-                            readBlockPos(buffer),
+                            buffer.readBlockPos(),
                             Direction.from3DDataValue(buffer.readVarInt()),
                             buffer.readBoolean()
                     ));
@@ -91,14 +90,6 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                 RailSegmentRegistry.get(level).markerStates(),
                 RailNetworkRegistry.get(level).allJunctions()
         );
-    }
-
-    private static void writeBlockPos(RegistryFriendlyByteBuf buffer, BlockPos blockPos) {
-        buffer.writeLong(blockPos.asLong());
-    }
-
-    private static BlockPos readBlockPos(RegistryFriendlyByteBuf buffer) {
-        return BlockPos.of(buffer.readLong());
     }
 
     @Override

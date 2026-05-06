@@ -2,7 +2,7 @@ package com.dooji.jrm;
 
 import com.dooji.jrm.train.TrainRegistry;
 
-public class CommonClass {
+public class JRMCommon {
     public static void init() {
         TrainRegistry.bootstrap();
     }

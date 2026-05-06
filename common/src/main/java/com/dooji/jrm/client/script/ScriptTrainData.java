@@ -2,6 +2,9 @@ package com.dooji.jrm.client.script;
 
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainAtsState;
+import com.dooji.jrm.entity.TrainBrakeState;
+import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
@@ -114,14 +117,15 @@ final class ScriptTrainData {
 
         double speed = train.getSpeed();
         double speedKmh = speed * 72.0;
-        int reverser = train.getReverser();
+        TrainControlState control = train.control();
+        int reverser = control.getReverser();
 
         vars.put("speed", speed);
         vars.put("speed_kmh", speedKmh);
         vars.put("reverser", (double) reverser);
-        vars.put("line_powered", train.isLinePowered() ? 1.0 : 0.0);
+        vars.put("line_powered", control.isLinePowered() ? 1.0 : 0.0);
 
-        int directionSign = train.getDriveSign() >= 0 ? 1 : -1;
+        int directionSign = control.getDriveSign() >= 0 ? 1 : -1;
         RailAnchor frontAnchor = null;
 
         TrainBogieEntity frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
@@ -167,17 +171,17 @@ final class ScriptTrainData {
         vars.put("direction", (double) directionSign);
         vars.put("movement_dir", (double) directionSign);
 
-        float doorLeft = Mth.lerp(partialTicks, train.getDoorLeftProgressO(), train.getDoorLeftProgress());
-        float doorRight = Mth.lerp(partialTicks, train.getDoorRightProgressO(), train.getDoorRightProgress());
+        float doorLeft = Mth.lerp(partialTicks, control.getDoorLeftProgressO(), control.getDoorLeftProgress());
+        float doorRight = Mth.lerp(partialTicks, control.getDoorRightProgressO(), control.getDoorRightProgress());
 
         vars.put("door_left", (double) smoothstep(doorLeft));
         vars.put("door_right", (double) smoothstep(doorRight));
-        vars.put("door_left_target", train.isDoorLeftTargetOpen() ? 1.0 : 0.0);
-        vars.put("door_right_target", train.isDoorRightTargetOpen() ? 1.0 : 0.0);
+        vars.put("door_left_target", control.isDoorLeftTargetOpen() ? 1.0 : 0.0);
+        vars.put("door_right_target", control.isDoorRightTargetOpen() ? 1.0 : 0.0);
 
-        TrainDefinition trainDefinition = train.getDefinition();
-        if (trainDefinition != null && trainDefinition.id() != null) {
-            stringVars.put("model_id", trainDefinition.id().toString());
+        TrainDefinition def = train.getDefinition();
+        if (def != null && def.id() != null) {
+            stringVars.put("model_id", def.id().toString());
         }
 
         TrainConsist consist = TrainConsistManager.getConsist(train);
@@ -186,11 +190,11 @@ final class ScriptTrainData {
             vars.put("lead_index", (double) Math.max(consist.indexOf(train), 0));
         }
 
-        if (trainDefinition != null && trainDefinition.doors() != null && !trainDefinition.doors().isEmpty()) {
+        if (def != null && def.doors() != null && !def.doors().isEmpty()) {
             int leftDoorCount = 0;
             int rightDoorCount = 0;
             Map<String, ObjModel.Bounds> bounds = model.partBounds();
-            for (TrainDoorPart part : trainDefinition.doors().parts()) {
+            for (TrainDoorPart part : def.doors().parts()) {
                 if (part.isEmpty()) {
                     continue;
                 }
@@ -267,9 +271,9 @@ final class ScriptTrainData {
         ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
         if (driverRuntime != null) {
             vars.put("global_target_index", (double) driverRuntime.globalTargetIndex());
-            vars.put("dwell_ticks_remaining", (double) train.getScenarioDwellTicksRemaining());
+            vars.put("dwell_ticks_remaining", (double) control.getScenarioDwellTicksRemaining());
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
-            vars.put("remaining_distance", train.getScenarioRemainingDistance());
+            vars.put("remaining_distance", control.getScenarioRemainingDistance());
             vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
             stringVars.put("target_platform_side", normalizePlatformSide(driverRuntime.platformDoorSide()));
         }
@@ -360,6 +364,9 @@ final class ScriptTrainData {
             return null;
         }
 
+        TrainControlState control = train.control();
+        TrainAtsState ats = train.ats();
+        TrainBrakeState brakes = train.brakes();
         return switch (name) {
             case "speed_kmh" -> train.getSpeed() * 72.0;
             case "time_sec" -> getVar("time_sec");
@@ -369,38 +376,38 @@ final class ScriptTrainData {
             case "position_y" -> train.getY();
             case "position_z" -> train.getZ();
             case "yaw_deg" -> train.getYRot();
-            case "reverser" -> (double) train.getReverser();
-            case "throttle_notch" -> (double) train.getThrottleNotch();
+            case "reverser" -> (double) control.getReverser();
+            case "throttle_notch" -> (double) control.getThrottleNotch();
             case "max_notch" -> (double) train.getMaxNotchForSounds();
             case "max_brake_notch" -> (double) train.getMaxBrakeNotch();
             case "emergency_brake_notch" -> (double) train.getEmergencyBrakeNotch();
-            case "current_speed_limit" -> (double) train.getCurrentSpeedLimit();
-            case "ats_state" -> (double) train.getAtsState();
-            case "ats_p_pattern_target_speed_kmh" -> train.getAtsPPatternTargetSpeedKmh();
-            case "ats_p_pattern_distance_m" -> train.getAtsPPatternDistanceM();
-            case "ats_p_service_pattern_speed_kmh" -> train.getAtsPServicePatternSpeedKmh();
-            case "ats_p_emergency_pattern_speed_kmh" -> train.getAtsPEmergencyPatternSpeedKmh();
-            case "ats_p_pattern_source" -> (double) train.getAtsPPatternSource();
-            case "ats_p_service_active" -> scriptBool(train.isAtsPServiceBrakeActive());
-            case "ats_p_emergency_active" -> scriptBool(train.isAtsPEmergencyActive());
-            case "ats_acknowledge_remaining_sec" -> train.getAtsAcknowledgeRemainingSec();
-            case "brake_cylinder_kpa" -> train.getBrakeCylinderKpa();
-            case "main_reservoir_kpa" -> train.getMainReservoirKpa();
-            case "brake_pipe_kpa" -> train.getBrakePipeKpa();
-            case "brake_pipe_ref_kpa" -> train.getBrakePipeRefKpa();
-            case "line_current_a" -> train.getLineCurrentA();
-            case "brake_cylinder_mode" -> (double) train.getBrakeCylinderMode().ordinal();
-            case "compressor_active" -> scriptBool(train.isCompressorActive());
-            case "line_powered" -> scriptBool(train.isLinePowered());
+            case "current_speed_limit" -> (double) ats.getCurrentSpeedLimit();
+            case "ats_state" -> (double) ats.getAtsState();
+            case "ats_p_pattern_target_speed_kmh" -> ats.getAtsPPatternTargetSpeedKmh();
+            case "ats_p_pattern_distance_m" -> ats.getAtsPPatternDistanceM();
+            case "ats_p_service_pattern_speed_kmh" -> ats.getAtsPServicePatternSpeedKmh();
+            case "ats_p_emergency_pattern_speed_kmh" -> ats.getAtsPEmergencyPatternSpeedKmh();
+            case "ats_p_pattern_source" -> (double) ats.getAtsPPatternSource();
+            case "ats_p_service_active" -> scriptBool(ats.isAtsPServiceBrakeActive());
+            case "ats_p_emergency_active" -> scriptBool(ats.isAtsPEmergencyActive());
+            case "ats_acknowledge_remaining_sec" -> ats.getAtsAcknowledgeRemainingSec();
+            case "brake_cylinder_kpa" -> brakes.getBrakeCylinderKpa();
+            case "main_reservoir_kpa" -> brakes.getMainReservoirKpa();
+            case "brake_pipe_kpa" -> brakes.getBrakePipeKpa();
+            case "brake_pipe_ref_kpa" -> brakes.getBrakePipeRefKpa();
+            case "line_current_a" -> control.getLineCurrentA();
+            case "brake_cylinder_mode" -> (double) brakes.getBrakeCylinderMode().ordinal();
+            case "compressor_active" -> scriptBool(brakes.isCompressorActive());
+            case "line_powered" -> scriptBool(control.isLinePowered());
             case "door_left" -> getVar("door_left");
             case "door_right" -> getVar("door_right");
-            case "door_left_target" -> scriptBool(train.isDoorLeftTargetOpen());
-            case "door_right_target" -> scriptBool(train.isDoorRightTargetOpen());
+            case "door_left_target" -> scriptBool(control.isDoorLeftTargetOpen());
+            case "door_right_target" -> scriptBool(control.isDoorRightTargetOpen());
             case "door_count_left" -> getVar("door_count_left");
             case "door_count_right" -> getVar("door_count_right");
             case "car_count" -> getVar("car_count");
             case "lead_index" -> getVar("lead_index");
-            case "pantograph_raised" -> scriptBool(train.isPantographRaised());
+            case "pantograph_raised" -> scriptBool(control.isPantographRaised());
             case "driver_enabled" -> getVar("driver_enabled");
             case "driver_running" -> getVar("driver_running");
             case "loop_route" -> getVar("loop_route");
@@ -577,10 +584,12 @@ final class ScriptTrainData {
     static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
         RailSegment railSegment = railAnchor.railSegment();
         double rawDistance = railAnchor.distanceAlong();
-        boolean increasingRawDistance = train.getDriveSign() >= 0;
-        boolean sameSegmentAsPrevious = train.isAtsPrevValid() && railSegment.startPos().equals(train.getAtsPrevSegment().startPos()) && railSegment.endPos().equals(train.getAtsPrevSegment().endPos());
-        if (sameSegmentAsPrevious && Math.abs(rawDistance - train.getAtsPrevRawDistance()) > 1.0e-4) {
-            increasingRawDistance = rawDistance >= train.getAtsPrevRawDistance();
+        TrainControlState control = train.control();
+        TrainAtsState ats = train.ats();
+        boolean increasingRawDistance = control.getDriveSign() >= 0;
+        boolean sameSegmentAsPrevious = ats.isAtsPrevValid() && railSegment.startPos().equals(ats.getAtsPrevSegment().startPos()) && railSegment.endPos().equals(ats.getAtsPrevSegment().endPos());
+        if (sameSegmentAsPrevious && Math.abs(rawDistance - ats.getAtsPrevRawDistance()) > 1.0e-4) {
+            increasingRawDistance = rawDistance >= ats.getAtsPrevRawDistance();
         }
 
         return increasingRawDistance;

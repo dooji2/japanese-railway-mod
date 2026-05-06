@@ -33,13 +33,13 @@ public final class RailSegmentRenderCache {
     }
 
     private static class CachedRailPiece implements AutoCloseable {
-        private final List<RenderCacheCommon.CachedDraw> draws;
+        private final List<RenderCacheBuffers.CachedDraw> draws;
         private final double x;
         private final double y;
         private final double z;
         private final AABB cullingBounds;
 
-        private CachedRailPiece(List<RenderCacheCommon.CachedDraw> draws, double x, double y, double z, double cullPadding) {
+        private CachedRailPiece(List<RenderCacheBuffers.CachedDraw> draws, double x, double y, double z, double cullPadding) {
             this.draws = draws;
             this.x = x;
             this.y = y;
@@ -67,7 +67,7 @@ public final class RailSegmentRenderCache {
 
         @Override
         public void close() {
-            RenderCacheCommon.closeDraws(draws);
+            RenderCacheBuffers.closeDraws(draws);
         }
     }
 
@@ -113,7 +113,7 @@ public final class RailSegmentRenderCache {
         }
     }
 
-    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheCommon.DrawCollector drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks) {
+    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheBuffers.DrawQueue drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks) {
         if (level == null || railSegment == null || railModel == null || railModel.model() == null) {
             return false;
         }
@@ -159,7 +159,7 @@ public final class RailSegmentRenderCache {
                 int pieceLight = LevelRenderer.getLightColor(level, lightPos);
                 lightSamplePositions[pieceIndex] = lightPos;
                 lightValues[pieceIndex] = pieceLight;
-                RenderCacheCommon.CaptureBufferSource capture = new RenderCacheCommon.CaptureBufferSource();
+                RenderCacheBuffers.CaptureBufferSource capture = new RenderCacheBuffers.CaptureBufferSource();
 
                 cachedPoseStack.pushPose();
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -172,7 +172,7 @@ public final class RailSegmentRenderCache {
                 railModel.model().render(cachedPoseStack, capture, pieceLight, packedOverlay);
                 cachedPoseStack.popPose();
 
-                List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
+                List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
                 if (!draws.isEmpty()) {
                     railPieces.add(new CachedRailPiece(draws, position.x, position.y, position.z, cullPadding));
                 }
@@ -201,7 +201,7 @@ public final class RailSegmentRenderCache {
                 continue;
             }
 
-            for (RenderCacheCommon.CachedDraw draw : railPiece.draws) {
+            for (RenderCacheBuffers.CachedDraw draw : railPiece.draws) {
                 drawCollector.add(draw, railPiece.x - cameraPosition.x, railPiece.y - cameraPosition.y, railPiece.z - cameraPosition.z);
             }
         }

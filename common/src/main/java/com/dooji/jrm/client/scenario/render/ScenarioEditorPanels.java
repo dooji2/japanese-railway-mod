@@ -25,7 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-final class ScenarioEditorPanelsUtil {
+final class ScenarioEditorPanels {
     static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/scenario_screen_base.png");
     static final ResourceLocation defaultTexture = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     static final int textureWidth = 600;
@@ -42,9 +42,9 @@ final class ScenarioEditorPanelsUtil {
     static final int sidebarWidth = 123;
     static final int searchHeight = 20;
     static final int rowHeight = 17;
-    static final int trainRouteRows = 3;
-    static final int trainRouteRowHeight = 27;
-    static final int trainAvailableRouteRows = 5;
+    static final int trainTaskRows = 3;
+    static final int trainTaskRowHeight = 27;
+    static final int trainAvailableRows = 5;
     static final int trainRouteTimeFieldHeight = 12;
     static final int trainRouteTimeFieldWidth = 46;
     static final int trainRouteTimeFieldInsetX = 4;
@@ -101,7 +101,7 @@ final class ScenarioEditorPanelsUtil {
 
     static final int mapHeight = bottomHeight - padding * 2;
 
-    private ScenarioEditorPanelsUtil() {
+    private ScenarioEditorPanels() {
     }
 
     static void renderBase(GuiGraphics guiGraphics) {
@@ -135,7 +135,7 @@ final class ScenarioEditorPanelsUtil {
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 
-    static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, int routePage, int availableRoutePage, boolean depotPickerMode) {
+    static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, int taskPage, int availablePage, boolean depotPickerMode) {
         Font font = Minecraft.getInstance().font;
         int panelX = padding;
         int panelY = top + padding;
@@ -152,8 +152,8 @@ final class ScenarioEditorPanelsUtil {
         int detailLabelThreeY = panelY + 106;
         int detailLabelFourY = panelY + 140;
         int listStartY = panelY + 66;
-        int routeRows = trainRouteRows;
-        int availableRouteRows = trainAvailableRouteRows;
+        int taskRows = trainTaskRows;
+        int availableRows = trainAvailableRows;
         int pagerY = panelY + 153;
         int buttonGap = 10;
         int buttonsWidth = sidebarWidth * 3 + buttonGap * 2;
@@ -174,47 +174,47 @@ final class ScenarioEditorPanelsUtil {
         guiGraphics.drawString(font, translate("screen.jrm.scenario_editor.train_service_text_color"), detailX + 2, detailLabelFourY, 0xFFAAAAAA, true);
 
         drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.route_queue"), leftX + sidebarWidth / 2, panelY + 44, 0xFFFFFFFF);
-        List<TrainTaskOption> selectedRoutes = selectedTrainTaskOptions();
-        List<TrainTaskOption> routePageOptions = page(selectedRoutes, routePage, routeRows);
-        for (int routeIndex = 0; routeIndex < routePageOptions.size(); routeIndex++) {
-            TrainTaskOption routeOption = routePageOptions.get(routeIndex);
-            int y = listStartY + routeIndex * trainRouteRowHeight;
-            boolean hovered = hover(mouseX, mouseY, leftX, y, sidebarWidth, trainRouteRowHeight);
-            int actualIndex = Math.clamp(routePage, 0, pages(selectedRoutes.size(), routeRows) - 1) * routeRows + routeIndex;
+        List<TrainTask> tasks = trainTasks();
+        List<TrainTask> shownTasks = page(tasks, taskPage, taskRows);
+        for (int taskIndex = 0; taskIndex < shownTasks.size(); taskIndex++) {
+            TrainTask task = shownTasks.get(taskIndex);
+            int y = listStartY + taskIndex * trainTaskRowHeight;
+            boolean hovered = hover(mouseX, mouseY, leftX, y, sidebarWidth, trainTaskRowHeight);
+            int actualIndex = Math.clamp(taskPage, 0, pages(tasks.size(), taskRows) - 1) * taskRows + taskIndex;
             boolean selected = actualIndex == ScenarioEditorClient.selectedTrainTaskIndex();
-            drawTrainRouteRow(guiGraphics, leftX, y, hovered || selected);
-            int titleWidth = routeOption.taskEntry().usesTimeField() ? sidebarWidth - 38 : sidebarWidth - 8;
-            guiGraphics.drawString(font, fit(routeOption.displayName(), titleWidth), leftX + 4, y + 4, 0xFFFFFFFF, true);
-            if (routeOption.taskEntry().usesDepotAssignment()) {
-                guiGraphics.drawString(font, fit(routeOption.detailText(), sidebarWidth - 8), leftX + 4, y + 16, 0xFFFFFFFF, true);
+            drawTrainTaskRow(guiGraphics, leftX, y, hovered || selected);
+            int titleWidth = task.taskEntry().usesTimeField() ? sidebarWidth - 38 : sidebarWidth - 8;
+            guiGraphics.drawString(font, fit(task.displayName(), titleWidth), leftX + 4, y + 4, 0xFFFFFFFF, true);
+            if (task.taskEntry().usesDepotAssignment()) {
+                guiGraphics.drawString(font, fit(task.detailText(), sidebarWidth - 8), leftX + 4, y + 16, 0xFFFFFFFF, true);
             }
 
-            if (hovered && !routeOption.taskEntry().isFixedTerminal()) {
+            if (hovered && !task.taskEntry().isFixedTerminal()) {
                 guiGraphics.drawString(font, "\u2191", leftX + sidebarWidth - 31, y + 5, 0xFFFFFFFF, true);
                 guiGraphics.drawString(font, "\u2193", leftX + sidebarWidth - 21, y + 5, 0xFFFFFFFF, true);
                 guiGraphics.drawString(font, "x", leftX + sidebarWidth - 11, y + 5, 0xFFFFFFFF, true);
             }
         }
 
-        renderPager(guiGraphics, leftX, pagerY, routePage, pages(selectedRoutes.size(), routeRows), mouseX, mouseY);
+        renderPager(guiGraphics, leftX, pagerY, taskPage, pages(tasks.size(), taskRows), mouseX, mouseY);
 
         drawCenteredBold(guiGraphics, font, translate(depotPickerMode ? "screen.jrm.scenario_editor.available_depots" : "screen.jrm.scenario_editor.available_tasks"), rightX + sidebarWidth / 2, panelY + 44, 0xFFFFFFFF);
-        List<String> availableRoutePageLabels = depotPickerMode
-                ? page(trainDepotOptions(), availableRoutePage, availableRouteRows).stream().map(DepotOption::displayName).toList()
-                : page(trainAvailableTaskOptions(), availableRoutePage, availableRouteRows).stream().map(TrainAvailableTaskOption::displayName).toList();
-        int availableCount = depotPickerMode ? trainDepotOptions().size() : trainAvailableTaskOptions().size();
-        for (int routeIndex = 0; routeIndex < availableRoutePageLabels.size(); routeIndex++) {
-            String routeLabel = availableRoutePageLabels.get(routeIndex);
-            int y = listStartY + routeIndex * rowHeight;
+        List<String> labels = depotPickerMode
+                ? page(depots(), availablePage, availableRows).stream().map(Depot::displayName).toList()
+                : page(availableTrainTasks(), availablePage, availableRows).stream().map(AvailableTrainTask::displayName).toList();
+        int availableCount = depotPickerMode ? depots().size() : availableTrainTasks().size();
+        for (int i = 0; i < labels.size(); i++) {
+            String label = labels.get(i);
+            int y = listStartY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, rightX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, rightX, y, hovered);
-            guiGraphics.drawString(font, fit(routeLabel, sidebarWidth - 20), rightX + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(label, sidebarWidth - 20), rightX + 4, y + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "+", rightX + sidebarWidth - 12, y + 5, 0xFFFFFFFF, true);
             }
         }
 
-        renderPager(guiGraphics, rightX, pagerY, availableRoutePage, pages(availableCount, availableRouteRows), mouseX, mouseY);
+        renderPager(guiGraphics, rightX, pagerY, availablePage, pages(availableCount, availableRows), mouseX, mouseY);
         renderActionButton(guiGraphics, startButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, startButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.start"));
         renderActionButton(guiGraphics, saveButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, saveButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.save"));
         renderActionButton(guiGraphics, backButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, backButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
@@ -424,35 +424,35 @@ final class ScenarioEditorPanelsUtil {
         return stationsSection ? selectedRows : routeSelectedRows;
     }
 
-    static List<TrainAvailableTaskOption> trainAvailableTaskOptions() {
-        List<TrainAvailableTaskOption> options = new ArrayList<>();
+    static List<AvailableTrainTask> availableTrainTasks() {
+        List<AvailableTrainTask> options = new ArrayList<>();
         routes().stream()
                 .sorted(Comparator.comparing(RouteDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
-                .forEach(route -> options.add(new TrainAvailableTaskOption(
+                .forEach(route -> options.add(new AvailableTrainTask(
                         ScenarioTrainRouteRegistry.TaskEntry.route(route.routeId(), ScenarioTrainRouteRegistry.defaultRouteTime()),
                         route.displayName()
                 )));
-        options.add(new TrainAvailableTaskOption(
+        options.add(new AvailableTrainTask(
                 ScenarioTrainRouteRegistry.TaskEntry.goToDepot(null),
                 translate("screen.jrm.scenario_editor.task_go_to_siding")
         ));
         return List.copyOf(options);
     }
 
-    static List<TrainTaskOption> selectedTrainTaskOptions() {
-        List<TrainTaskOption> options = new ArrayList<>();
+    static List<TrainTask> trainTasks() {
+        List<TrainTask> options = new ArrayList<>();
         for (ScenarioTrainRouteRegistry.TaskEntry taskEntry : ScenarioEditorClient.selectedTrainTaskEntries()) {
             switch (taskEntry.type()) {
-                case ROUTE -> options.add(new TrainTaskOption(taskEntry, trainRouteName(taskEntry.routeId()), taskEntry.normalizedTimeText()));
-                case GO_TO_DEPOT -> options.add(new TrainTaskOption(taskEntry, translate("screen.jrm.scenario_editor.task_go_to_siding"), depotAssignmentLabel(taskEntry.sidingMarkerId())));
-                case RETURN_TO_DEPOT -> options.add(new TrainTaskOption(taskEntry, translate("screen.jrm.scenario_editor.task_return_to_depot"), depotAssignmentLabel(taskEntry.sidingMarkerId())));
+                case ROUTE -> options.add(new TrainTask(taskEntry, trainRouteName(taskEntry.routeId()), taskEntry.normalizedTimeText()));
+                case GO_TO_DEPOT -> options.add(new TrainTask(taskEntry, translate("screen.jrm.scenario_editor.task_go_to_siding"), depotAssignmentLabel(taskEntry.sidingMarkerId())));
+                case RETURN_TO_DEPOT -> options.add(new TrainTask(taskEntry, translate("screen.jrm.scenario_editor.task_return_to_depot"), depotAssignmentLabel(taskEntry.sidingMarkerId())));
             }
         }
 
         return options;
     }
 
-    static List<DepotOption> trainDepotOptions() {
+    static List<Depot> depots() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) {
             return List.of();
@@ -460,7 +460,7 @@ final class ScenarioEditorPanelsUtil {
 
         return ScenarioSidingMarkerRegistry.get(client.level).markers().stream()
                 .sorted(Comparator.comparing(ScenarioSidingMarkerRegistry.SidingMarker::displayName, String.CASE_INSENSITIVE_ORDER))
-                .map(marker -> new DepotOption(marker.markerId(), marker.displayName()))
+                .map(marker -> new Depot(marker.markerId(), marker.displayName()))
                 .toList();
     }
 
@@ -479,9 +479,9 @@ final class ScenarioEditorPanelsUtil {
             return translate("screen.jrm.scenario_editor.task_no_siding_selected");
         }
 
-        for (DepotOption depotOption : trainDepotOptions()) {
-            if (depotOption.markerId() == markerId) {
-                return depotOption.displayName();
+        for (Depot depot : depots()) {
+            if (depot.markerId() == markerId) {
+                return depot.displayName();
             }
         }
 
@@ -552,8 +552,8 @@ final class ScenarioEditorPanelsUtil {
         drawNine(guiGraphics, x, y, sidebarWidth, rowHeight, 323, hovered ? 91 : 76, 74, 15, 2);
     }
 
-    static void drawTrainRouteRow(GuiGraphics guiGraphics, int x, int y, boolean hovered) {
-        drawNine(guiGraphics, x, y, sidebarWidth, trainRouteRowHeight, 323, hovered ? 91 : 76, 74, 15, 2);
+    static void drawTrainTaskRow(GuiGraphics guiGraphics, int x, int y, boolean hovered) {
+        drawNine(guiGraphics, x, y, sidebarWidth, trainTaskRowHeight, 323, hovered ? 91 : 76, 74, 15, 2);
     }
 
     static void renderMap(GuiGraphics guiGraphics, int x, int y, int width, int height) {
@@ -624,7 +624,7 @@ final class ScenarioEditorPanelsUtil {
 
     record BrowseEntry(UUID id, String name) {}
     record Draft(String name, List<Integer> markerIds) {}
-    record TrainTaskOption(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName, String detailText) {}
-    record TrainAvailableTaskOption(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName) {}
-    record DepotOption(int markerId, String displayName) {}
+    record TrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName, String detailText) {}
+    record AvailableTrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName) {}
+    record Depot(int markerId, String displayName) {}
 }

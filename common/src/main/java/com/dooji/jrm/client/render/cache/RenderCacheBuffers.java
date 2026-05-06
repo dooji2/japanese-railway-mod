@@ -18,7 +18,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public class RenderCacheCommon {
+public final class RenderCacheBuffers {
+    private RenderCacheBuffers() {
+    }
+
     public static class CachedDraw {
         private final RenderType renderType;
         private final VertexBuffer vertexBuffer;
@@ -67,7 +70,7 @@ public class RenderCacheCommon {
                     if (meshData == null) {
                         continue;
                     }
-                    
+
                     VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     vertexBuffer.bind();
                     vertexBuffer.upload(meshData);
@@ -76,7 +79,7 @@ public class RenderCacheCommon {
 
                 VertexBuffer.unbind();
                 return draws;
-            } catch (Throwable throwable) {
+            } catch (Throwable ignored) {
                 closeDraws(draws);
                 VertexBuffer.unbind();
                 return List.of();
@@ -95,7 +98,7 @@ public class RenderCacheCommon {
         }
     }
 
-    public static class DrawCollector {
+    public static class DrawQueue {
         private final List<QueuedDraw> queuedDraws = new ArrayList<>();
 
         public void add(CachedDraw draw, double x, double y, double z) {
@@ -129,7 +132,7 @@ public class RenderCacheCommon {
                     vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), projectionMatrix, shader);
                     modelView.popMatrix();
                 }
-                
+
                 renderType.clearRenderState();
             }
 

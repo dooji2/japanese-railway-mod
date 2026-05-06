@@ -76,7 +76,7 @@ public class TrainDriverEntity extends PathfinderMob {
             return;
         }
 
-        TrainSeatFacing preferredFacing = train.getReverser() < 0 ? TrainSeatFacing.BACK : TrainSeatFacing.FRONT;
+        TrainSeatFacing preferredFacing = train.control().getReverser() < 0 ? TrainSeatFacing.BACK : TrainSeatFacing.FRONT;
         if (seat.getSeatFacing() != preferredFacing) {
             discard();
         }

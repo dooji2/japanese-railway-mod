@@ -200,9 +200,9 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         int red = (color >> 16) & 0xFF;
         int green = (color >> 8) & 0xFF;
         int blue = color & 0xFF;
-        red = (int) Math.max(0, Math.min(255, red * 0.2));
-        green = (int) Math.max(0, Math.min(255, green * 0.2));
-        blue = (int) Math.max(0, Math.min(255, blue * 0.2));
+        red = Mth.clamp((int) (red * 0.2f), 0, 255);
+        green = Mth.clamp((int) (green * 0.2f), 0, 255);
+        blue = Mth.clamp((int) (blue * 0.2f), 0, 255);
         return (red << 16) | (green << 8) | blue;
     }
 

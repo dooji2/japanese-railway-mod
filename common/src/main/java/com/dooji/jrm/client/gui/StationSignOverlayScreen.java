@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.gui;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.network.StationSignOverlayPayload;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.platform.Services;
@@ -15,7 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public class StationSignOverlayScreen extends AbstractOverlayPickerScreen<StationSignOverlayMenu> {
-    private static final ResourceLocation signPlateTexture = ResourceLocation.fromNamespaceAndPath("jrm", "models/obj/sign_1/textures/plate.png");
+    private static final ResourceLocation signPlateTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "models/obj/sign_1/textures/plate.png");
 
     public StationSignOverlayScreen(StationSignOverlayMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);

@@ -2,17 +2,19 @@ package com.dooji.jrm.train.door;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.entity.TrainControlState;
 
 public class TrainDoorSystem {
     public static void tickDoors(TrainEntity train) {
-        train.setDoorLeftProgressO(train.getDoorLeftProgress());
-        train.setDoorRightProgressO(train.getDoorRightProgress());
+        TrainControlState control = train.control();
+        control.setDoorLeftProgressO(control.getDoorLeftProgress());
+        control.setDoorRightProgressO(control.getDoorRightProgress());
 
         if (train.level().isClientSide) {
-            train.setDoorLeftTargetLocal(train.data().get(TrainEntityDataKeys.dataDoorLeftTarget));
-            train.setDoorRightTargetLocal(train.data().get(TrainEntityDataKeys.dataDoorRightTarget));
-            train.setDoorLeftProgress(train.data().get(TrainEntityDataKeys.dataDoorLeftProgress));
-            train.setDoorRightProgress(train.data().get(TrainEntityDataKeys.dataDoorRightProgress));
+            control.setDoorLeftTargetLocal(train.data().get(TrainEntityDataKeys.dataDoorLeftTarget));
+            control.setDoorRightTargetLocal(train.data().get(TrainEntityDataKeys.dataDoorRightTarget));
+            control.setDoorLeftProgress(train.data().get(TrainEntityDataKeys.dataDoorLeftProgress));
+            control.setDoorRightProgress(train.data().get(TrainEntityDataKeys.dataDoorRightProgress));
             return;
         }
 
@@ -21,30 +23,30 @@ public class TrainDoorSystem {
         double openDelaySeconds = config != null ? config.openDelaySeconds() : 0.0;
         double closeDelaySeconds = config != null ? config.closeDelaySeconds() : 0.0;
 
-        if (!train.isLinePowered()) {
-            train.syncDoorProgressToData();
+        if (!control.isLinePowered()) {
+            control.syncDoorProgressToData();
             return;
         }
 
-        if (train.isDoorLeftTargetOpen() != train.isDoorLeftTargetPreviousOpen()) {
-            train.setDoorLeftDelayTicks((int) Math.round((train.isDoorLeftTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
-            train.setDoorLeftTargetPreviousOpen(train.isDoorLeftTargetOpen());
+        if (control.isDoorLeftTargetOpen() != control.isDoorLeftTargetPreviousOpen()) {
+            control.setDoorLeftDelayTicks((int) Math.round((control.isDoorLeftTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
+            control.setDoorLeftTargetPreviousOpen(control.isDoorLeftTargetOpen());
         }
 
-        if (train.isDoorRightTargetOpen() != train.isDoorRightTargetPreviousOpen()) {
-            train.setDoorRightDelayTicks((int) Math.round((train.isDoorRightTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
-            train.setDoorRightTargetPreviousOpen(train.isDoorRightTargetOpen());
+        if (control.isDoorRightTargetOpen() != control.isDoorRightTargetPreviousOpen()) {
+            control.setDoorRightDelayTicks((int) Math.round((control.isDoorRightTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
+            control.setDoorRightTargetPreviousOpen(control.isDoorRightTargetOpen());
         }
 
-        train.decrementDoorLeftDelayTicks();
-        train.decrementDoorRightDelayTicks();
+        control.decrementDoorLeftDelayTicks();
+        control.decrementDoorRightDelayTicks();
 
-        float leftStep = resolveDoorStep(speedSeconds, train.getDoorLeftDelayTicks());
-        float rightStep = resolveDoorStep(speedSeconds, train.getDoorRightDelayTicks());
-        train.setDoorLeftProgress(moveToward(train.getDoorLeftProgress(), train.isDoorLeftTargetOpen() ? 1.0f : 0.0f, leftStep));
-        train.setDoorRightProgress(moveToward(train.getDoorRightProgress(), train.isDoorRightTargetOpen() ? 1.0f : 0.0f, rightStep));
+        float leftStep = resolveDoorStep(speedSeconds, control.getDoorLeftDelayTicks());
+        float rightStep = resolveDoorStep(speedSeconds, control.getDoorRightDelayTicks());
+        control.setDoorLeftProgress(moveToward(control.getDoorLeftProgress(), control.isDoorLeftTargetOpen() ? 1.0f : 0.0f, leftStep));
+        control.setDoorRightProgress(moveToward(control.getDoorRightProgress(), control.isDoorRightTargetOpen() ? 1.0f : 0.0f, rightStep));
 
-        train.syncDoorProgressToData();
+        control.syncDoorProgressToData();
     }
 
     private static float resolveDoorStep(double speedSeconds, int delayTicks) {

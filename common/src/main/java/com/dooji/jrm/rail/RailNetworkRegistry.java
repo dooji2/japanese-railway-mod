@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.network.ScriptSync;
@@ -30,7 +31,7 @@ import java.util.Set;
 public final class RailNetworkRegistry extends SavedData {
     private static final String dataName = "jrm_rail_network";
     private static final Map<ResourceKey<Level>, RailNetworkRegistry> clientRegistryByDimension = new HashMap<>();
-    private static final ResourceLocation defaultModelId = ResourceLocation.fromNamespaceAndPath("jrm", "default");
+    private static final ResourceLocation defaultModelId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "default");
 
     private final Map<Long, SegmentData> segmentDataByKey = new HashMap<>();
     private final Map<BlockPos, Set<Long>> segmentKeysByNode = new HashMap<>();

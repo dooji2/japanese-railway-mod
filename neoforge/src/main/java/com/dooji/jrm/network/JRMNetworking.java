@@ -62,7 +62,7 @@ public final class JRMNetworking {
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
         registrar.playToServer(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSubscription);
         registrar.playToServer(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersRequest);
-        registrar.playToServer(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersCreate);
+        registrar.playToServer(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerCreate);
         registrar.playToServer(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdate);
         registrar.playToServer(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDelete);
         registrar.playToServer(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkRequest);
@@ -82,7 +82,7 @@ public final class JRMNetworking {
         registrar.playToServer(RailwayPidsOverlayPayload.TYPE, RailwayPidsOverlayPayload.STREAM_CODEC, JRMNetworking::handleRailwayPidsOverlay);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
-        registrar.playToClient(ScenarioMarkersCreatePayload.TYPE, ScenarioMarkersCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersCreateClient);
+        registrar.playToClient(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerCreateClient);
         registrar.playToClient(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersSyncClient);
         registrar.playToClient(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdateClient);
         registrar.playToClient(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDeleteClient);
@@ -259,6 +259,7 @@ public final class JRMNetworking {
                         return;
                     }
 
+                    TrainDefinition previousDefinition = train.getDefinition();
                     CompoundTag runtimeProfile = payload.runtimeProfile();
                     if (runtimeProfile != null) {
                         TrainDefinition fallbackDefinition = TrainRegistry.get(payload.modelId());
@@ -272,7 +273,7 @@ public final class JRMNetworking {
                         train.clearRuntimeDefinition();
                     }
 
-                    train.setTrainType(payload.modelId());
+                    train.setTrainType(payload.modelId(), previousDefinition);
                     train.setCouplerOffsets(payload.couplerFrontOffset(), payload.couplerRearOffset());
                 }
             }
@@ -299,7 +300,7 @@ public final class JRMNetworking {
         });
     }
 
-    private static void handleScenarioMarkersCreate(ScenarioMarkersCreatePayload payload, IPayloadContext context) {
+    private static void handleScenarioMarkerCreate(ScenarioMarkerCreatePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
             ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null
@@ -317,7 +318,7 @@ public final class JRMNetworking {
                 if (existingLinkMarker != null || existingPlatformDoorMarker != null) {
                     PacketDistributor.sendToPlayer(target, new ScenarioMarkerUpdatePayload(createdMarker));
                 } else {
-                    PacketDistributor.sendToPlayer(target, new ScenarioMarkersCreatePayload(createdMarker));
+                    PacketDistributor.sendToPlayer(target, new ScenarioMarkerCreatePayload(createdMarker));
                 }
             }
         });
@@ -560,7 +561,7 @@ public final class JRMNetworking {
         });
     }
 
-    private static void handleScenarioMarkersCreateClient(ScenarioMarkersCreatePayload payload, IPayloadContext context) {
+    private static void handleScenarioMarkerCreateClient(ScenarioMarkerCreatePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             ScenarioMarkerClient.addSyncedMarker(payload.marker());
             ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());

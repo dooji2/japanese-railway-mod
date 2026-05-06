@@ -19,6 +19,7 @@ import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -31,6 +32,55 @@ import java.util.List;
 
 public final class JRMNetworking {
     private JRMNetworking() {
+    }
+
+    public static void registerPayloadTypes() {
+        PayloadTypeRegistry.playC2S().register(TrainThrottlePayload.TYPE, TrainThrottlePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainHornPayload.TYPE, TrainHornPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainReverserPayload.TYPE, TrainReverserPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainDoorPayload.TYPE, TrainDoorPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainPantographPayload.TYPE, TrainPantographPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainAtsAckPayload.TYPE, TrainAtsAckPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioMapSubscriptionPayload.TYPE, ScenarioMapSubscriptionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SaveScenarioStationPayload.TYPE, SaveScenarioStationPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioSelectTrainPayload.TYPE, ScenarioSelectTrainPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailwayPidsConfigPayload.TYPE, RailwayPidsConfigPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailwayPidsOverlayPayload.TYPE, RailwayPidsOverlayPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC);
     }
 
     public static void register() {
@@ -49,7 +99,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
         ServerPlayNetworking.registerGlobalReceiver(RailSegmentsSubscriptionPayload.TYPE, JRMNetworking::handleRailSegmentsSubscription);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkersRequestPayload.TYPE, JRMNetworking::handleScenarioMarkersRequest);
-        ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, JRMNetworking::handleScenarioMarkersCreate);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, JRMNetworking::handleScenarioMarkerCreate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioMarkerUpdate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioMarkerDelete);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioNetworkRequestPayload.TYPE, JRMNetworking::handleScenarioNetworkRequest);
@@ -188,6 +238,7 @@ public final class JRMNetworking {
                         return;
                     }
 
+                    TrainDefinition previousDefinition = train.getDefinition();
                     CompoundTag runtimeProfile = payload.runtimeProfile();
                     if (runtimeProfile != null) {
                         TrainDefinition fallbackDefinition = TrainRegistry.get(payload.modelId());
@@ -201,7 +252,7 @@ public final class JRMNetworking {
                         train.clearRuntimeDefinition();
                     }
 
-                    train.setTrainType(payload.modelId());
+                    train.setTrainType(payload.modelId(), previousDefinition);
                     train.setCouplerOffsets(payload.couplerFrontOffset(), payload.couplerRearOffset());
                 }
             }
@@ -219,7 +270,7 @@ public final class JRMNetworking {
         });
     }
 
-    private static void handleScenarioMarkersCreate(ScenarioMarkersCreatePayload payload, ServerPlayNetworking.Context context) {
+    private static void handleScenarioMarkerCreate(ScenarioMarkerCreatePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
             ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null
@@ -237,7 +288,7 @@ public final class JRMNetworking {
                 if (existingLinkMarker != null || existingPlatformDoorMarker != null) {
                     ServerPlayNetworking.send(target, new ScenarioMarkerUpdatePayload(createdMarker));
                 } else {
-                    ServerPlayNetworking.send(target, new ScenarioMarkersCreatePayload(createdMarker));
+                    ServerPlayNetworking.send(target, new ScenarioMarkerCreatePayload(createdMarker));
                 }
             }
         });

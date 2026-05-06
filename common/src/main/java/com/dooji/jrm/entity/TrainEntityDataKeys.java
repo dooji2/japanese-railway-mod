@@ -85,7 +85,7 @@ public class TrainEntityDataKeys {
         builder.define(dataPantographRaised, false);
         builder.define(dataPantographProgress, 0.0f);
         builder.define(dataLinePowered, false);
-        builder.define(dataTrainType, TrainRegistry.defaultId.toString());
+        builder.define(dataTrainType, TrainRegistry.defaultTrainId.toString());
         builder.define(dataBodyRoll, 0.0f);
         builder.define(dataBodyPitch, 0.0f);
         builder.define(dataBodyHeave, 0.0f);

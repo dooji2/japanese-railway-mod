@@ -103,28 +103,11 @@ public class TrainSeatEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            Vec3 positionBefore = position();
-            if (!updateFromBogiesClient() && !updateFromTrainClient()) {
-                runLerp();
-            }
-
-            Vec3 positionAfter = position();
-            setDeltaMovement(positionAfter.subtract(positionBefore));
+            tickClientSeat();
             return;
         }
 
-        TrainEntity train = getTrain();
-        if (train == null) {
-            missingTrainTicks++;
-            if (missingTrainTicks >= maxMissingTicks) {
-                discard();
-            }
-
-            return;
-        }
-
-        missingTrainTicks = 0;
-        updateFromTrain(train);
+        tickServerSeat();
     }
 
     @Override
@@ -166,7 +149,7 @@ public class TrainSeatEntity extends Entity {
     }
 
     public void setTrain(TrainEntity train) {
-        cachedTrain = train;
+        cacheTrain(train);
         trainUuid = train.getUUID();
         this.entityData.set(trainEntityId, train.getId());
         updateFromTrain(train);
@@ -177,31 +160,12 @@ public class TrainSeatEntity extends Entity {
             return cachedTrain;
         }
 
-        int trainEntityIdValue = this.entityData.get(trainEntityId);
-        if (trainEntityIdValue != -1) {
-            Entity entity = level().getEntity(trainEntityIdValue);
-            if (entity instanceof TrainEntity train) {
-                cachedTrain = train;
-                return train;
-            }
+        TrainEntity train = findTrainByEntityId();
+        if (train != null) {
+            return train;
         }
 
-        if (trainUuid == null) {
-            return null;
-        }
-
-        Vec3 pos = position();
-        AABB aabb = new AABB(pos.x - trainLookupRange, pos.y - trainLookupRange, pos.z - trainLookupRange, pos.x + trainLookupRange, pos.y + trainLookupRange, pos.z + trainLookupRange);
-        List<TrainEntity> trains = level().getEntitiesOfClass(TrainEntity.class, aabb);
-        for (TrainEntity train : trains) {
-            if (trainUuid.equals(train.getUUID())) {
-                cachedTrain = train;
-                this.entityData.set(trainEntityId, train.getId());
-                return train;
-            }
-        }
-
-        return null;
+        return findTrainByUuid();
     }
 
     public void setSeatDefinition(TrainSeatDefinition seat) {
@@ -237,23 +201,79 @@ public class TrainSeatEntity extends Entity {
         return getSyncedOffset();
     }
 
+    private void tickClientSeat() {
+        Vec3 positionBefore = position();
+        TrainEntity train = getTrain();
+        if (train != null) {
+            if (!updateFromBogiesClient(train)) {
+                updateFromTrain(train);
+            }
+        } else {
+            runLerp();
+        }
+
+        setDeltaMovement(position().subtract(positionBefore));
+    }
+
+    private void tickServerSeat() {
+        TrainEntity train = getTrain();
+        if (train == null) {
+            missingTrainTicks++;
+            if (missingTrainTicks >= maxMissingTicks) {
+                discard();
+            }
+
+            return;
+        }
+
+        missingTrainTicks = 0;
+        updateFromTrain(train);
+    }
+
+    private TrainEntity findTrainByEntityId() {
+        int trainEntityIdValue = this.entityData.get(trainEntityId);
+        if (trainEntityIdValue == -1) {
+            return null;
+        }
+
+        Entity entity = level().getEntity(trainEntityIdValue);
+        if (entity instanceof TrainEntity train) {
+            return cacheTrain(train);
+        }
+
+        return null;
+    }
+
+    private TrainEntity findTrainByUuid() {
+        if (trainUuid == null) {
+            return null;
+        }
+
+        Vec3 pos = position();
+        AABB aabb = new AABB(pos.x - trainLookupRange, pos.y - trainLookupRange, pos.z - trainLookupRange, pos.x + trainLookupRange, pos.y + trainLookupRange, pos.z + trainLookupRange);
+        List<TrainEntity> trains = level().getEntitiesOfClass(TrainEntity.class, aabb);
+        for (TrainEntity train : trains) {
+            if (trainUuid.equals(train.getUUID())) {
+                cacheTrain(train);
+                this.entityData.set(trainEntityId, train.getId());
+                return train;
+            }
+        }
+
+        return null;
+    }
+
+    private TrainEntity cacheTrain(TrainEntity train) {
+        cachedTrain = train;
+        return train;
+    }
+
     private void updateFromTrain(TrainEntity train) {
         applySeatPoseFromTrain(train, train.position(), train.getYRot(), train.getXRot());
     }
 
-    private boolean updateFromTrainClient() {
-        TrainEntity train = getTrain();
-        if (train == null) {
-            return false;
-        }
-
-        applySeatPoseFromTrain(train, train.position(), train.getYRot(), train.getXRot());
-        return true;
-    }
-
-    private boolean updateFromBogiesClient() {
-        TrainEntity train = getTrain();
-        if (train == null || train.level() == null) {
+    private boolean updateFromBogiesClient(TrainEntity train) {
+        if (train.level() == null) {
             return false;
         }
 
@@ -283,13 +303,13 @@ public class TrainSeatEntity extends Entity {
         
         direction = direction.normalize();
         float yaw = (float) (-Math.atan2(direction.x, direction.z) * Mth.RAD_TO_DEG);
-        float pitch = (float) (Math.atan2(direction.y, Math.sqrt(direction.x * direction.x + direction.z * direction.z)) * Mth.RAD_TO_DEG);
+        float pitch = (float) (Math.atan2(direction.y, direction.horizontalDistance()) * Mth.RAD_TO_DEG);
         applySeatPoseFromTrain(train, center, yaw, pitch);
         return true;
     }
 
     private void applySeatPoseFromTrain(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees) {
-        TrainDefinition trainDefinition = train.getDefinition();
+        TrainDefinition def = train.getDefinition();
 
         float roll = train.getBodyRoll(1.0f);
         float extraPitch = train.getBodyPitch(1.0f);
@@ -297,10 +317,10 @@ public class TrainSeatEntity extends Entity {
         float sway = train.getBodySway(1.0f);
         float huntYaw = train.getBodyHuntYaw(1.0f);
 
-        double pivotY = trainDefinition.suspensionPivotY();
-        double pivotZ = trainDefinition.suspensionPivotZ();
+        double pivotY = def.suspensionPivotY();
+        double pivotZ = def.suspensionPivotZ();
 
-        double bodyBaseY = train.getRailHeight() + trainDefinition.bogieOffsetY();
+        double bodyBaseY = train.getRailHeight() + def.bogieOffsetY();
         Vec3 localSeatOffset = getSyncedOffset();
         Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
         Vec3 relToPivot = localSeatOffset.subtract(pivot);
@@ -333,7 +353,7 @@ public class TrainSeatEntity extends Entity {
         double yx = pitched.x * Math.cos(yawRad) + pitched.z * Math.sin(yawRad);
         double yy = pitched.y;
         double yz = -pitched.x * Math.sin(yawRad) + pitched.z * Math.cos(yawRad);
-        
+
         return new Vec3(yx, yy, yz);
     }
 

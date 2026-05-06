@@ -20,8 +20,8 @@ import java.util.List;
 
 public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> {
     private static final int screenWidth = 255;
-    private static final int screenHeight = ScenarioEditorPanelsUtil.bottomHeight;
-    private static final int listWidth = ScenarioEditorPanelsUtil.sidebarWidth;
+    private static final int screenHeight = ScenarioEditorPanels.bottomHeight;
+    private static final int listWidth = ScenarioEditorPanels.sidebarWidth;
     private static final int leftRows = 6;
     private static final int rightRows = 8;
     private static final int titleY = 7;
@@ -54,10 +54,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     protected void init() {
         super.init();
 
-        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
-        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
+        int leftListX = leftPos + ScenarioEditorPanels.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanels.columnGap;
 
-        watchedSearchBox = addRenderableWidget(new EditBox(font, leftListX, topPos + searchY, listWidth, ScenarioEditorPanelsUtil.searchHeight, Component.empty()));
+        watchedSearchBox = addRenderableWidget(new EditBox(font, leftListX, topPos + searchY, listWidth, ScenarioEditorPanels.searchHeight, Component.empty()));
         watchedSearchBox.setMaxLength(64);
         watchedSearchBox.setValue(watchedSearch);
         watchedSearchBox.setResponder(value -> {
@@ -66,7 +66,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         });
         watchedSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
 
-        availableSearchBox = addRenderableWidget(new EditBox(font, rightListX, topPos + searchY, listWidth, ScenarioEditorPanelsUtil.searchHeight, Component.empty()));
+        availableSearchBox = addRenderableWidget(new EditBox(font, rightListX, topPos + searchY, listWidth, ScenarioEditorPanels.searchHeight, Component.empty()));
         availableSearchBox.setMaxLength(64);
         availableSearchBox.setValue(availableSearch);
         availableSearchBox.setResponder(value -> {
@@ -132,43 +132,43 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
 
     @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
-        ScenarioEditorPanelsUtil.drawNine(guiGraphics, leftPos, topPos, screenWidth, screenHeight, 0, 0, 291, 141, 5);
+        ScenarioEditorPanels.drawNine(guiGraphics, leftPos, topPos, screenWidth, screenHeight, 0, 0, 291, 141, 5);
 
-        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
-        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
+        int leftListX = leftPos + ScenarioEditorPanels.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanels.columnGap;
         List<PlatformOption> watchedOptions = filteredWatchedOptions();
         List<PlatformOption> availableOptions = filteredAvailableOptions();
-        List<PlatformOption> visibleWatchedOptions = ScenarioEditorPanelsUtil.page(watchedOptions, watchedPage, leftRows);
-        List<PlatformOption> visibleAvailableOptions = ScenarioEditorPanelsUtil.page(availableOptions, availablePage, rightRows);
+        List<PlatformOption> visibleWatchedOptions = ScenarioEditorPanels.page(watchedOptions, watchedPage, leftRows);
+        List<PlatformOption> visibleAvailableOptions = ScenarioEditorPanels.page(availableOptions, availablePage, rightRows);
 
-        ScenarioEditorPanelsUtil.drawCenteredBold(guiGraphics, font, ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.watched_platforms"), leftListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
-        ScenarioEditorPanelsUtil.drawCenteredBold(guiGraphics, font, ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.available_platforms"), rightListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
+        ScenarioEditorPanels.drawCenteredBold(guiGraphics, font, ScenarioEditorPanels.translate("screen.jrm.railway_pids.watched_platforms"), leftListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
+        ScenarioEditorPanels.drawCenteredBold(guiGraphics, font, ScenarioEditorPanels.translate("screen.jrm.railway_pids.available_platforms"), rightListX + listWidth / 2, topPos + titleY, 0xFFFFFFFF);
 
         for (int rowIndex = 0; rowIndex < visibleWatchedOptions.size(); rowIndex++) {
-            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
-            boolean hovered = ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight);
-            ScenarioEditorPanelsUtil.drawListRow(guiGraphics, leftListX, rowY, hovered);
-            guiGraphics.drawString(font, ScenarioEditorPanelsUtil.fit(ScenarioPlatformMarkerClient.platformLabel(visibleWatchedOptions.get(rowIndex)), listWidth - 20), leftListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
+            boolean hovered = ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, rowY, listWidth, ScenarioEditorPanels.rowHeight);
+            ScenarioEditorPanels.drawListRow(guiGraphics, leftListX, rowY, hovered);
+            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleWatchedOptions.get(rowIndex)), listWidth - 20), leftListX + 4, rowY + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "x", leftListX + listWidth - 11, rowY + 5, 0xFFFFFFFF, true);
             }
         }
 
         for (int rowIndex = 0; rowIndex < visibleAvailableOptions.size(); rowIndex++) {
-            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
-            boolean hovered = ScenarioEditorPanelsUtil.hover(mouseX, mouseY, rightListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight);
-            ScenarioEditorPanelsUtil.drawListRow(guiGraphics, rightListX, rowY, hovered);
-            guiGraphics.drawString(font, ScenarioEditorPanelsUtil.fit(ScenarioPlatformMarkerClient.platformLabel(visibleAvailableOptions.get(rowIndex)), listWidth - 20), rightListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
+            boolean hovered = ScenarioEditorPanels.hover(mouseX, mouseY, rightListX, rowY, listWidth, ScenarioEditorPanels.rowHeight);
+            ScenarioEditorPanels.drawListRow(guiGraphics, rightListX, rowY, hovered);
+            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleAvailableOptions.get(rowIndex)), listWidth - 20), rightListX + 4, rowY + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "+", rightListX + listWidth - 12, rowY + 5, 0xFFFFFFFF, true);
             }
         }
 
-        ScenarioEditorPanelsUtil.renderPager(guiGraphics, leftListX, topPos + leftPagerY, watchedPage, ScenarioEditorPanelsUtil.pages(watchedOptions.size(), leftRows), mouseX, mouseY);
-        ScenarioEditorPanelsUtil.renderPager(guiGraphics, rightListX, topPos + rightPagerY, availablePage, ScenarioEditorPanelsUtil.pages(availableOptions.size(), rightRows), mouseX, mouseY);
-        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.overlays"));
-        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.save"));
-        ScenarioEditorPanelsUtil.renderActionButton(guiGraphics, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.hover(mouseX, mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight), ScenarioEditorPanelsUtil.translate("screen.jrm.railway_pids.close"));
+        ScenarioEditorPanels.renderPager(guiGraphics, leftListX, topPos + leftPagerY, watchedPage, ScenarioEditorPanels.pages(watchedOptions.size(), leftRows), mouseX, mouseY);
+        ScenarioEditorPanels.renderPager(guiGraphics, rightListX, topPos + rightPagerY, availablePage, ScenarioEditorPanels.pages(availableOptions.size(), rightRows), mouseX, mouseY);
+        ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.overlays"));
+        ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.save"));
+        ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + closeY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.close"));
     }
 
     @Override
@@ -183,14 +183,14 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             return true;
         }
 
-        int leftListX = leftPos + ScenarioEditorPanelsUtil.padding;
-        int rightListX = leftListX + listWidth + ScenarioEditorPanelsUtil.columnGap;
-        List<PlatformOption> watchedOptions = ScenarioEditorPanelsUtil.page(filteredWatchedOptions(), watchedPage, leftRows);
-        List<PlatformOption> availableOptions = ScenarioEditorPanelsUtil.page(filteredAvailableOptions(), availablePage, rightRows);
+        int leftListX = leftPos + ScenarioEditorPanels.padding;
+        int rightListX = leftListX + listWidth + ScenarioEditorPanels.columnGap;
+        List<PlatformOption> watchedOptions = ScenarioEditorPanels.page(filteredWatchedOptions(), watchedPage, leftRows);
+        List<PlatformOption> availableOptions = ScenarioEditorPanels.page(filteredAvailableOptions(), availablePage, rightRows);
 
         for (int rowIndex = 0; rowIndex < watchedOptions.size(); rowIndex++) {
-            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
-            if (!ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
+            if (!ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, rowY, listWidth, ScenarioEditorPanels.rowHeight)) {
                 continue;
             }
 
@@ -201,8 +201,8 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         }
 
         for (int rowIndex = 0; rowIndex < availableOptions.size(); rowIndex++) {
-            int rowY = topPos + listY + rowIndex * ScenarioEditorPanelsUtil.rowHeight;
-            if (!ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, rightListX, rowY, listWidth, ScenarioEditorPanelsUtil.rowHeight)) {
+            int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
+            if (!ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, rightListX, rowY, listWidth, ScenarioEditorPanels.rowHeight)) {
                 continue;
             }
 
@@ -223,7 +223,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             return true;
         }
 
-        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+        if (ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
             if (minecraft != null && minecraft.player != null) {
                 minecraft.setScreen(new RailwayPidsOverlayScreen(menu, minecraft.player.getInventory(), Component.translatable("screen.jrm.railway_pids_overlay.title")));
             }
@@ -231,12 +231,12 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             return true;
         }
 
-        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+        if (ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
             Services.PLATFORM.sendToServer(new RailwayPidsConfigPayload(menu.getBlockPos(), List.copyOf(watchedPlatformIds)));
             return true;
         }
 
-        if (ScenarioEditorPanelsUtil.hover((int) mouseX, (int) mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanelsUtil.actionButtonHeight)) {
+        if (ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
             onClose();
             return true;
         }
@@ -245,8 +245,8 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     }
 
     private boolean clickPager(int mouseX, int mouseY, int x, int y, boolean watched) {
-        int pageCount = watched ? ScenarioEditorPanelsUtil.pages(filteredWatchedOptions().size(), leftRows) : ScenarioEditorPanelsUtil.pages(filteredAvailableOptions().size(), rightRows);
-        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+        int pageCount = watched ? ScenarioEditorPanels.pages(filteredWatchedOptions().size(), leftRows) : ScenarioEditorPanels.pages(filteredAvailableOptions().size(), rightRows);
+        if (ScenarioEditorPanels.hover(mouseX, mouseY, x, y, ScenarioEditorPanels.pagerButtonWidth, ScenarioEditorPanels.pagerButtonHeight)) {
             if (watched) {
                 watchedPage = Math.max(0, watchedPage - 1);
             } else {
@@ -256,7 +256,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             return true;
         }
 
-        if (ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + listWidth - ScenarioEditorPanelsUtil.pagerButtonWidth, y, ScenarioEditorPanelsUtil.pagerButtonWidth, ScenarioEditorPanelsUtil.pagerButtonHeight)) {
+        if (ScenarioEditorPanels.hover(mouseX, mouseY, x + listWidth - ScenarioEditorPanels.pagerButtonWidth, y, ScenarioEditorPanels.pagerButtonWidth, ScenarioEditorPanels.pagerButtonHeight)) {
             if (watched) {
                 watchedPage = Math.min(pageCount - 1, watchedPage + 1);
             } else {
@@ -322,7 +322,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     }
 
     private void clampPages() {
-        watchedPage = Math.clamp(watchedPage, 0, ScenarioEditorPanelsUtil.pages(filteredWatchedOptions().size(), leftRows) - 1);
-        availablePage = Math.clamp(availablePage, 0, ScenarioEditorPanelsUtil.pages(filteredAvailableOptions().size(), rightRows) - 1);
+        watchedPage = Math.clamp(watchedPage, 0, ScenarioEditorPanels.pages(filteredWatchedOptions().size(), leftRows) - 1);
+        availablePage = Math.clamp(availablePage, 0, ScenarioEditorPanels.pages(filteredAvailableOptions().size(), rightRows) - 1);
     }
 }

@@ -23,10 +23,10 @@ public class ObjBlockRenderCache {
     private static int reloadVersion = 0;
 
     private static class StaticCacheEntry implements AutoCloseable {
-        private final List<RenderCacheCommon.CachedDraw> draws;
+        private final List<RenderCacheBuffers.CachedDraw> draws;
         private long lastUsedNanos;
 
-        private StaticCacheEntry(List<RenderCacheCommon.CachedDraw> draws, long lastUsedNanos) {
+        private StaticCacheEntry(List<RenderCacheBuffers.CachedDraw> draws, long lastUsedNanos) {
             this.draws = draws;
             this.lastUsedNanos = lastUsedNanos;
         }
@@ -37,7 +37,7 @@ public class ObjBlockRenderCache {
 
         @Override
         public void close() {
-            RenderCacheCommon.closeDraws(draws);
+            RenderCacheBuffers.closeDraws(draws);
         }
     }
 
@@ -78,7 +78,7 @@ public class ObjBlockRenderCache {
         }
 
         cacheEntry.touch(nowNanos);
-        drawCached(cacheEntry, poseStack);
+        RenderCacheBuffers.drawCached(cacheEntry.draws, poseStack);
         pruneStaticCache(nowNanos);
         return true;
     }
@@ -89,7 +89,7 @@ public class ObjBlockRenderCache {
             Map<String, Integer> emissive, long nowNanos
     ) {
         PoseStack capturePose = new PoseStack();
-        RenderCacheCommon.CaptureBufferSource capture = new RenderCacheCommon.CaptureBufferSource();
+        RenderCacheBuffers.CaptureBufferSource capture = new RenderCacheBuffers.CaptureBufferSource();
 
         capturePose.translate(offsetX, offsetY, offsetZ);
         capturePose.scale((float) scale, (float) scale, (float) scale);
@@ -108,16 +108,12 @@ public class ObjBlockRenderCache {
                     .build());
         }
 
-        List<RenderCacheCommon.CachedDraw> draws = capture.bakeDraws();
+        List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
         if (draws.isEmpty()) {
             return null;
         }
 
         return new StaticCacheEntry(draws, nowNanos);
-    }
-
-    private static void drawCached(StaticCacheEntry entry, PoseStack poseStack) {
-        RenderCacheCommon.drawCached(entry.draws, poseStack);
     }
 
     private static void pruneStaticCache(long nowNanos) {

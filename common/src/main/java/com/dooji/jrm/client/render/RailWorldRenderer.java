@@ -3,7 +3,7 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
-import com.dooji.jrm.client.render.cache.RenderCacheCommon;
+import com.dooji.jrm.client.render.cache.RenderCacheBuffers;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
@@ -12,7 +12,7 @@ import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
-import com.dooji.jrm.util.JRMMathUtil;
+import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -91,7 +91,7 @@ public final class RailWorldRenderer {
             subscriptionDimension = level.dimension();
         }
 
-        RenderCacheCommon.DrawCollector drawCollector = new RenderCacheCommon.DrawCollector();
+        RenderCacheBuffers.DrawQueue drawCollector = new RenderCacheBuffers.DrawQueue();
         Frustum frustum = new Frustum(new Matrix4f(RenderSystem.getModelViewMatrix()), new Matrix4f(RenderSystem.getProjectionMatrix()));
         frustum.prepare(cameraPosition.x, cameraPosition.y, cameraPosition.z);
         for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
@@ -127,8 +127,8 @@ public final class RailWorldRenderer {
 
                 BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
                 Vec3 tangent = sample.tangent();
-                float yaw = JRMMathUtil.getYawFromVector(tangent);
-                float pitch = JRMMathUtil.getPitchFromVector(tangent);
+                float yaw = JRMMath.getYawFromVector(tangent);
+                float pitch = JRMMath.getPitchFromVector(tangent);
                 int packedLight = LevelRenderer.getLightColor(level, lightPos);
 
                 poseStack.pushPose();

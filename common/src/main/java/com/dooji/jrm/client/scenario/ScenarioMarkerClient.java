@@ -2,7 +2,7 @@ package com.dooji.jrm.client.scenario;
 
 import com.dooji.jrm.client.gui.ScenarioMarkerNameScreen;
 import com.dooji.jrm.client.model.RailModelRegistry;
-import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
+import com.dooji.jrm.network.ScenarioMarkerCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
 import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
 import com.dooji.jrm.platform.Services;
@@ -334,7 +334,7 @@ public final class ScenarioMarkerClient {
                     0,
                     ""
             );
-            Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
+            Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
         }
 
         clearPreview();
@@ -360,7 +360,7 @@ public final class ScenarioMarkerClient {
                 currentPlatformDoorPreview.platformMarkerId(),
                 currentPlatformDoorPreview.side().name()
         );
-        Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
+        Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
     }
 
     private static void handleLinkMarkerClick(Level level, RailHit railHit) {
@@ -390,7 +390,7 @@ public final class ScenarioMarkerClient {
                 0,
                 ""
         );
-        Services.PLATFORM.sendToServer(new ScenarioMarkersCreatePayload(marker));
+        Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
         clearPreview();
     }
 

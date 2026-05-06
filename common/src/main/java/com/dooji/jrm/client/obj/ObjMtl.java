@@ -3,11 +3,13 @@ package com.dooji.jrm.client.obj;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -21,7 +23,7 @@ public class ObjMtl {
         }
 
         try (InputStream stream = resource.open()) {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(stream));
+            BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
             String currentMaterialName = null;
             int currentColor = 0xFFFFFF;
             String baseDirectory = directoryOf(mtlId.getPath());
@@ -75,26 +77,14 @@ public class ObjMtl {
     }
 
     private static int parseColor(String redToken, String greenToken, String blueToken) {
-        float red = clampColor(Float.parseFloat(redToken));
-        float green = clampColor(Float.parseFloat(greenToken));
-        float blue = clampColor(Float.parseFloat(blueToken));
+        float red = Mth.clamp(Float.parseFloat(redToken), 0.0f, 1.0f);
+        float green = Mth.clamp(Float.parseFloat(greenToken), 0.0f, 1.0f);
+        float blue = Mth.clamp(Float.parseFloat(blueToken), 0.0f, 1.0f);
 
         int redByte = (int) (red * 255.0f + 0.5f);
         int greenByte = (int) (green * 255.0f + 0.5f);
         int blueByte = (int) (blue * 255.0f + 0.5f);
         return (redByte << 16) | (greenByte << 8) | blueByte;
-    }
-
-    private static float clampColor(float value) {
-        if (value < 0.0f) {
-            return 0.0f;
-        }
-
-        if (value > 1.0f) {
-            return 1.0f;
-        }
-
-        return value;
     }
 
     private static String directoryOf(String path) {

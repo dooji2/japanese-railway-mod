@@ -23,23 +23,23 @@ public class TrainDrivingHud {
             return;
         }
 
-        int notch = train.getThrottleNotch();
-        int reverser = train.getReverser();
+        int notch = train.control().getThrottleNotch();
+        int reverser = train.control().getReverser();
 
         double speedKmh = train.getSpeed() * 72.0;
-        double accelKmhPerSec = train.getCurrentAccelKmhPerSec();
+        double accelKmhPerSec = train.control().getCurrentAccelKmhPerSec();
 
-        int speedLimit = train.getCurrentSpeedLimit();
-        int atsState = train.getAtsState();
+        int speedLimit = train.ats().getCurrentSpeedLimit();
+        int atsState = train.ats().getAtsState();
 
-        double brakePipeKpa = train.getBrakePipeKpa();
-        double brakePipeRefKpa = train.getBrakePipeRefKpa();
-        double brakePipeDropRate = train.getBrakePipeDropRateKpaPerSec();
-        double brakeCylinderKpa = train.getBrakeCylinderKpa();
-        double mainReservoirKpa = train.getMainReservoirKpa();
-        double lineCurrentA = train.getLineCurrentA();
+        double brakePipeKpa = train.brakes().getBrakePipeKpa();
+        double brakePipeRefKpa = train.brakes().getBrakePipeRefKpa();
+        double brakePipeDropRate = train.brakes().getBrakePipeDropRateKpaPerSec();
+        double brakeCylinderKpa = train.brakes().getBrakeCylinderKpa();
+        double mainReservoirKpa = train.brakes().getMainReservoirKpa();
+        double lineCurrentA = train.control().getLineCurrentA();
 
-        String brakeCylinderModeName = train.getBrakeCylinderMode().name();
+        String brakeCylinderModeName = train.brakes().getBrakeCylinderMode().name();
 
         String speedText = String.format(Locale.ROOT, "Speed: %.1f km/h", speedKmh);
         String throttleText = "Throttle: " + (notch > 0 ? "+" : "") + notch;

@@ -1,6 +1,7 @@
 package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainControlState;
 
 public final class TrainPowerSystem {
     private static final float pantographContactProgress = 1.0f;
@@ -9,11 +10,12 @@ public final class TrainPowerSystem {
     }
 
     public static void updateSolo(TrainEntity train, int notch, double deltaTimeSeconds) {
-        TrainDefinition trainDefinition = train.getDefinition();
-        boolean linePowered = hasPantographContact(train, trainDefinition);
-        train.setLinePowered(linePowered);
-        double targetCurrentA = linePowered ? commandedCurrentTargetA(trainDefinition, notch, train.getReverser(), trainDefinition.carMassKg(), trainDefinition.carMassKg()) : 0.0;
-        train.setTractionCurrentA(rampCurrentA(trainDefinition, train.getTractionCurrentA(), targetCurrentA, deltaTimeSeconds));
+        TrainDefinition def = train.getDefinition();
+        TrainControlState control = train.control();
+        boolean linePowered = hasPantographContact(train, def);
+        control.setLinePowered(linePowered);
+        double targetCurrentA = linePowered ? commandedCurrentTargetA(def, notch, control.getReverser(), def.carMassKg(), def.carMassKg()) : 0.0;
+        control.setTractionCurrentA(rampCurrentA(def, control.getTractionCurrentA(), targetCurrentA, deltaTimeSeconds));
     }
 
     public static void updateConsist(TrainConsist consist, TrainEntity lead, int notch, double deltaTimeSeconds) {
@@ -23,9 +25,9 @@ public final class TrainPowerSystem {
 
         double availableSourceCurrentA = 0.0;
         for (TrainConsist.CarState car : consist.mutableCars()) {
-            boolean collecting = hasPantographContact(car.train(), car.trainDefinition());
+            boolean collecting = hasPantographContact(car.train(), car.definition());
             if (collecting) {
-                availableSourceCurrentA += Math.max(0.0, car.trainDefinition().collectorCurrentLimitA());
+                availableSourceCurrentA += Math.max(0.0, car.definition().collectorCurrentLimitA());
             }
         }
 
@@ -36,7 +38,7 @@ public final class TrainPowerSystem {
         for (int carIndex = 0; carIndex < consist.mutableCars().size(); carIndex++) {
             TrainConsist.CarState car = consist.mutableCars().get(carIndex);
             car.setLinePowered(linePowered);
-            double targetCurrentA = linePowered ? commandedCurrentTargetA(car.trainDefinition(), notch, lead.getReverser(), car.massKg(), car.massKg()) : 0.0;
+            double targetCurrentA = linePowered ? commandedCurrentTargetA(car.definition(), notch, lead.control().getReverser(), car.massKg(), car.massKg()) : 0.0;
             commandedTargetsA[carIndex] = targetCurrentA;
             totalCommandedCurrentA += targetCurrentA;
         }
@@ -45,33 +47,33 @@ public final class TrainPowerSystem {
         for (int carIndex = 0; carIndex < consist.mutableCars().size(); carIndex++) {
             TrainConsist.CarState car = consist.mutableCars().get(carIndex);
             double suppliedTargetA = commandedTargetsA[carIndex] * scale;
-            car.setTractionCurrentA(rampCurrentA(car.trainDefinition(), car.tractionCurrentA(), suppliedTargetA, deltaTimeSeconds));
+            car.setTractionCurrentA(rampCurrentA(car.definition(), car.tractionCurrentA(), suppliedTargetA, deltaTimeSeconds));
         }
     }
 
-    private static double commandedCurrentTargetA(TrainDefinition trainDefinition, int notch, int reverser, double emptyMassKg, double actualMassKg) {
-        if (!trainDefinition.motorized() || notch <= 0 || reverser == 0) {
+    private static double commandedCurrentTargetA(TrainDefinition def, int notch, int reverser, double emptyMassKg, double actualMassKg) {
+        if (!def.motorized() || notch <= 0 || reverser == 0) {
             return 0.0;
         }
 
-        TrainElectricConfig trainElectricConfig = trainDefinition.electric();
-        if (trainElectricConfig == null || !trainElectricConfig.isValid()) {
+        TrainElectricConfig electric = def.electric();
+        if (electric == null || !electric.isValid()) {
             return 0.0;
         }
 
-        return Math.max(0.0, trainElectricConfig.targetCurrentA(notch, trainDefinition.powerNotches(), emptyMassKg, actualMassKg));
+        return Math.max(0.0, electric.targetCurrentA(notch, def.powerNotches(), emptyMassKg, actualMassKg));
     }
 
-    private static double rampCurrentA(TrainDefinition trainDefinition, double currentA, double targetA, double deltaTimeSeconds) {
-        TrainElectricConfig trainElectricConfig = trainDefinition.electric();
-        if (trainElectricConfig == null || !trainElectricConfig.isValid()) {
+    private static double rampCurrentA(TrainDefinition def, double currentA, double targetA, double deltaTimeSeconds) {
+        TrainElectricConfig electric = def.electric();
+        if (electric == null || !electric.isValid()) {
             return 0.0;
         }
 
-        return Math.max(0.0, trainElectricConfig.rampCurrentA(currentA, targetA, deltaTimeSeconds));
+        return Math.max(0.0, electric.rampCurrentA(currentA, targetA, deltaTimeSeconds));
     }
 
-    private static boolean hasPantographContact(TrainEntity train, TrainDefinition trainDefinition) {
-        return trainDefinition.hasPantograph() && train.getPantographProgress() >= pantographContactProgress;
+    private static boolean hasPantographContact(TrainEntity train, TrainDefinition def) {
+        return def.hasPantograph() && train.control().getPantographProgress() >= pantographContactProgress;
     }
 }

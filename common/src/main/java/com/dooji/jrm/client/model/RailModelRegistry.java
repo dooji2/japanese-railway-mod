@@ -3,7 +3,7 @@ package com.dooji.jrm.client.model;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
-import com.dooji.jrm.util.JRMResourceUtil;
+import com.dooji.jrm.util.JRMResources;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
@@ -14,6 +14,7 @@ import net.minecraft.util.GsonHelper;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +58,7 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
         options.clear();
         Map<ResourceLocation, Resource> resources = resourceManager.listResources("tracks", path -> path.getPath().endsWith("default.json"));
         for (Map.Entry<ResourceLocation, Resource> entry : resources.entrySet()) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(entry.getValue().open()))) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(entry.getValue().open(), StandardCharsets.UTF_8))) {
                 JsonObject root = GsonHelper.parse(reader);
                 JsonObject types = root.has("track_types") ? GsonHelper.getAsJsonObject(root, "track_types") : new JsonObject();
                 for (Map.Entry<String, JsonElement> typeEntry : types.entrySet()) {
@@ -70,8 +71,8 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                     JsonObject modelObj = GsonHelper.getAsJsonObject(type, "model");
                     String objRaw = GsonHelper.getAsString(modelObj, "modelFile");
                     String mtlRaw = GsonHelper.getAsString(modelObj, "mtlPath");
-                    ResourceLocation objPath = parsePath(objRaw);
-                    ResourceLocation mtlPath = parsePath(mtlRaw);
+                    ResourceLocation objPath = JRMResources.parsePath(objRaw);
+                    ResourceLocation mtlPath = JRMResources.parsePath(mtlRaw);
                     ModelTransform transform = ModelTransform.fromJson(modelObj.has("transform") ? GsonHelper.getAsJsonObject(modelObj, "transform") : null);
                     ObjModel model = ObjModel.load(resourceManager, objPath, mtlPath);
                     if (model == null) {
@@ -82,12 +83,12 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                     double pieceLength = GsonHelper.getAsDouble(type, "pieceLength", 1.0);
                     double railHeight = GsonHelper.getAsDouble(type, "railHeight", 0.0);
                     double componentHeight = GsonHelper.getAsDouble(type, "componentHeight", 0.0);
-                    ResourceLocation railModelId = parseId(typeId);
+                    ResourceLocation railModelId = JRMResources.parseId(typeId);
 
                     JsonObject uiObject = GsonHelper.getAsJsonObject(type, "ui");
-                    ResourceLocation icon = parsePath(GsonHelper.getAsString(uiObject, "icon"));
-                    ResourceLocation details = parsePath(GsonHelper.getAsString(uiObject, "details"));
-                    ResourceLocation descriptionText = parsePath(GsonHelper.getAsString(uiObject, "descriptionText"));
+                    ResourceLocation icon = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "icon"));
+                    ResourceLocation details = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "details"));
+                    ResourceLocation descriptionText = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "descriptionText"));
 
                     models.put(railModelId, new RailModel(model, transform, pieceLength, railHeight, componentHeight));
                     options.put(railModelId, new RailModelOption(railModelId, icon, details, descriptionText));
@@ -96,14 +97,6 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                 Constants.LOGGER.warn("Failed to load rail models from {}", entry.getKey(), e);
             }
         }
-    }
-
-    private static ResourceLocation parsePath(String value) {
-        return JRMResourceUtil.parsePath(value);
-    }
-
-    private static ResourceLocation parseId(String value) {
-        return JRMResourceUtil.parseId(value);
     }
 
     public static List<RailModelOption> listOptions() {

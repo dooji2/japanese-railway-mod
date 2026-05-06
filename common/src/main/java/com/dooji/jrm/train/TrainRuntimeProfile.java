@@ -20,67 +20,67 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class TrainRuntimeProfile {
-    public static CompoundTag save(TrainDefinition trainDefinition) {
+    public static CompoundTag save(TrainDefinition train) {
         CompoundTag tag = new CompoundTag();
-        tag.putString("Id", trainDefinition.id().toString());
-        tag.putDouble("BogieSpacing", trainDefinition.bogieSpacing());
-        tag.putDouble("FrontBogieOffset", trainDefinition.frontBogieOffset());
-        tag.putDouble("RearBogieOffset", trainDefinition.rearBogieOffset());
-        tag.putFloat("BodyLength", trainDefinition.bodyLength());
-        tag.putFloat("BodyWidth", trainDefinition.bodyWidth());
-        tag.putFloat("BodyHeight", trainDefinition.bodyHeight());
-        tag.putFloat("BogieLength", trainDefinition.bogieLength());
-        tag.putFloat("BogieWidth", trainDefinition.bogieWidth());
-        tag.putFloat("BogieHeight", trainDefinition.bogieHeight());
-        tag.putFloat("BogieOffsetY", trainDefinition.bogieOffsetY());
-        tag.putFloat("RailOffset", trainDefinition.railOffset());
-        tag.putDouble("MaxSpeedKmh", trainDefinition.maxSpeedKmh());
-        tag.putDouble("AccelerationKmhPerSec", trainDefinition.accelerationKmhPerSec());
-        tag.putDouble("Mass", trainDefinition.mass());
-        tag.putDouble("ServiceBrakeDecelKmhPerSec", trainDefinition.serviceBrakeDecelKmhPerSec());
-        tag.putDouble("EmergencyBrakeDecelKmhPerSec", trainDefinition.emergencyBrakeDecelKmhPerSec());
-        tag.putInt("PowerNotches", trainDefinition.powerNotches());
-        tag.putInt("BrakeNotches", trainDefinition.brakeNotches());
-        tag.putDouble("RollingResistance", trainDefinition.rollingResistance());
-        tag.putDouble("AeroDrag", trainDefinition.aeroDrag());
-        tag.put("Pressure", savePressure(trainDefinition.pressure()));
-        tag.put("MotorTable", saveMotorTable(trainDefinition.motorTable()));
-        tag.put("AccelCurves", saveAccelCurves(trainDefinition.accelCurves()));
-        tag.put("Doors", saveDoors(trainDefinition.doors()));
-        tag.put("Seats", saveSeats(trainDefinition.seats()));
-        tag.putDouble("CarLengthMeters", trainDefinition.carLengthMeters());
-        tag.putDouble("CarMassKg", trainDefinition.carMassKg());
-        tag.putDouble("CouplerFrontOffset", trainDefinition.couplerFrontOffset());
-        tag.putDouble("CouplerRearOffset", trainDefinition.couplerRearOffset());
-        tag.putDouble("BrakeForcePerKpaN", trainDefinition.brakeForcePerKpaN());
-        tag.putDouble("BrakeEfficiency", trainDefinition.brakeEfficiency());
-        tag.putDouble("MaxBrakeForcePerCarN", trainDefinition.maxBrakeForcePerCarN());
-        tag.putDouble("BcVolumeM3", trainDefinition.bcVolumeM3());
-        tag.putDouble("MrVolumeM3", trainDefinition.mrVolumeM3());
-        tag.putDouble("ApplyPortAreaM2", trainDefinition.applyPortAreaM2());
-        tag.putDouble("ReleasePortAreaM2", trainDefinition.releasePortAreaM2());
-        tag.putDouble("EmergencyPortAreaM2", trainDefinition.emergencyPortAreaM2());
-        tag.putDouble("DischargeCoeff", trainDefinition.dischargeCoeff());
-        tag.putDouble("EmergencyBpDropRateKpaPerS", trainDefinition.emergencyBpDropRateKpaPerS());
-        tag.putDouble("EmergencyBpAbsoluteKpa", trainDefinition.emergencyBpAbsoluteKpa());
-        tag.putDouble("LapDeadbandKpa", trainDefinition.lapDeadbandKpa());
-        tag.putString("AtsType", trainDefinition.atsType().name());
-        tag.put("Suspension", saveSuspension(trainDefinition.suspension()));
+        tag.putString("Id", train.id().toString());
+        tag.putDouble("BogieSpacing", train.bogieSpacing());
+        tag.putDouble("FrontBogieOffset", train.frontBogieOffset());
+        tag.putDouble("RearBogieOffset", train.rearBogieOffset());
+        tag.putFloat("BodyLength", train.bodyLength());
+        tag.putFloat("BodyWidth", train.bodyWidth());
+        tag.putFloat("BodyHeight", train.bodyHeight());
+        tag.putFloat("BogieLength", train.bogieLength());
+        tag.putFloat("BogieWidth", train.bogieWidth());
+        tag.putFloat("BogieHeight", train.bogieHeight());
+        tag.putFloat("BogieOffsetY", train.bogieOffsetY());
+        tag.putFloat("RailOffset", train.railOffset());
+        tag.putDouble("MaxSpeedKmh", train.maxSpeedKmh());
+        tag.putDouble("AccelerationKmhPerSec", train.accelerationKmhPerSec());
+        tag.putDouble("Mass", train.mass());
+        tag.putDouble("ServiceBrakeDecelKmhPerSec", train.serviceBrakeDecelKmhPerSec());
+        tag.putDouble("EmergencyBrakeDecelKmhPerSec", train.emergencyBrakeDecelKmhPerSec());
+        tag.putInt("PowerNotches", train.powerNotches());
+        tag.putInt("BrakeNotches", train.brakeNotches());
+        tag.putDouble("RollingResistance", train.rollingResistance());
+        tag.putDouble("AeroDrag", train.aeroDrag());
+        tag.put("Pressure", savePressure(train.pressure()));
+        tag.put("MotorTable", saveMotorTable(train.motorTable()));
+        tag.put("AccelCurves", saveAccelCurves(train.accelCurves()));
+        tag.put("Doors", saveDoors(train.doors()));
+        tag.put("Seats", saveSeats(train.seats()));
+        tag.putDouble("CarLengthMeters", train.carLengthMeters());
+        tag.putDouble("CarMassKg", train.carMassKg());
+        tag.putDouble("CouplerFrontOffset", train.couplerFrontOffset());
+        tag.putDouble("CouplerRearOffset", train.couplerRearOffset());
+        tag.putDouble("BrakeForcePerKpaN", train.brakeForcePerKpaN());
+        tag.putDouble("BrakeEfficiency", train.brakeEfficiency());
+        tag.putDouble("MaxBrakeForcePerCarN", train.maxBrakeForcePerCarN());
+        tag.putDouble("BcVolumeM3", train.bcVolumeM3());
+        tag.putDouble("MrVolumeM3", train.mrVolumeM3());
+        tag.putDouble("ApplyPortAreaM2", train.applyPortAreaM2());
+        tag.putDouble("ReleasePortAreaM2", train.releasePortAreaM2());
+        tag.putDouble("EmergencyPortAreaM2", train.emergencyPortAreaM2());
+        tag.putDouble("DischargeCoeff", train.dischargeCoeff());
+        tag.putDouble("EmergencyBpDropRateKpaPerS", train.emergencyBpDropRateKpaPerS());
+        tag.putDouble("EmergencyBpAbsoluteKpa", train.emergencyBpAbsoluteKpa());
+        tag.putDouble("LapDeadbandKpa", train.lapDeadbandKpa());
+        tag.putString("AtsType", train.atsType().name());
+        tag.put("Suspension", saveSuspension(train.suspension()));
 
-        if (trainDefinition.atsPConfig() != null) {
-            tag.put("AtsPConfig", saveAtsPConfig(trainDefinition.atsPConfig()));
+        if (train.atsPConfig() != null) {
+            tag.put("AtsPConfig", saveAtsPConfig(train.atsPConfig()));
         }
 
-        if (trainDefinition.electric() != null) {
-            tag.put("Electric", saveElectric(trainDefinition.electric()));
+        if (train.electric() != null) {
+            tag.put("Electric", saveElectric(train.electric()));
         }
 
-        tag.putBoolean("Motorized", trainDefinition.motorized());
-        tag.putBoolean("HasPantograph", trainDefinition.hasPantograph());
-        tag.putDouble("CollectorCurrentLimitA", trainDefinition.collectorCurrentLimitA());
-        tag.putBoolean("HasCompressor", trainDefinition.hasCompressor());
-        tag.putDouble("SuspensionPivotY", trainDefinition.suspensionPivotY());
-        tag.putDouble("SuspensionPivotZ", trainDefinition.suspensionPivotZ());
+        tag.putBoolean("Motorized", train.motorized());
+        tag.putBoolean("HasPantograph", train.hasPantograph());
+        tag.putDouble("CollectorCurrentLimitA", train.collectorCurrentLimitA());
+        tag.putBoolean("HasCompressor", train.hasCompressor());
+        tag.putDouble("SuspensionPivotY", train.suspensionPivotY());
+        tag.putDouble("SuspensionPivotZ", train.suspensionPivotZ());
 
         return tag;
     }

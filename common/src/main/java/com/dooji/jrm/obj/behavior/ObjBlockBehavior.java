@@ -14,6 +14,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 public interface ObjBlockBehavior {
+    ObjBlockBehavior EMPTY = new ObjBlockBehavior() {};
+
     default void initialize(ObjModelBlockEntity blockEntity, ObjModelBlock block) {
     }
 

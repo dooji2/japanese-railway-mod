@@ -1,5 +1,7 @@
 {
   "block.jrm.rail_node": "Rail Arrow",
+  "block.jrm.ats_s": "ATS-S Beacon",
+  "block.jrm.railroad_crossing": "Railroad Crossing",
   "block.jrm.sign_1": "Station Sign (Stand)",
   "block.jrm.railway_pids_1980": "Railway PIDS (1980s)",
   "block.jrm.speed_limit_sign_directional": "Speed Limit Sign (Directional)",

@@ -25,7 +25,7 @@ final class ScenarioTrainAiPlanning {
     private ScenarioTrainAiPlanning() {
     }
 
-    static boolean activateRoute(ServerLevel level, UUID consistId, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime, int globalTargetIndex, PlannedRoute plannedRoute, ScenarioTrainInterlocking.AuthorityPlan authorityPlan, ScenarioTrainScheduleLogic.ScheduleContext scheduleContext, boolean automaticDriving) {
+    static boolean activateRoute(ServerLevel level, UUID consistId, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime, int globalTargetIndex, PlannedRoute plannedRoute, ScenarioTrainInterlocking.AuthorityPlan authorityPlan, ScenarioTrainScheduling.ScheduleContext scheduleContext, boolean automaticDriving) {
         if (level == null || consistId == null || plannedRoute == null || authorityPlan == null) {
             return false;
         }
@@ -37,7 +37,7 @@ final class ScenarioTrainAiPlanning {
         int desiredReverser = plannedRoute.useRearAnchor ? -1 : 1;
         int desiredDriveSign = routeDepartureDriveSign(plannedRoute);
         if (desiredDriveSign != 0) {
-            int routeReverser = desiredDriveSign * plannedRoute.leadTrain.getForwardSign();
+            int routeReverser = desiredDriveSign * plannedRoute.leadTrain.control().getForwardSign();
             desiredReverser = routeReverser >= 0 ? 1 : -1;
         }
 
@@ -135,7 +135,8 @@ final class ScenarioTrainAiPlanning {
 
         double routeScore = plannedRoute.totalLength;
         int desiredDriveSign = routeDepartureDriveSign(plannedRoute);
-        int cabForwardDriveSign = plannedRoute.useRearAnchor ? -plannedRoute.leadTrain.getForwardSign() : plannedRoute.leadTrain.getForwardSign();
+        int forwardSign = plannedRoute.leadTrain.control().getForwardSign();
+        int cabForwardDriveSign = plannedRoute.useRearAnchor ? -forwardSign : forwardSign;
         if (desiredDriveSign != 0 && desiredDriveSign != cabForwardDriveSign) {
             routeScore += 1000000.0;
         }
@@ -182,7 +183,7 @@ final class ScenarioTrainAiPlanning {
             return 0;
         }
 
-        return plannedRoute.leadTrain.driveSignTowardPoint(operatingEnd, lookaheadPoint);
+        return plannedRoute.leadTrain.rail().driveSignTowardPoint(operatingEnd, lookaheadPoint);
     }
 
     private static Vec3 routePositionAtProgress(List<RouteSection> sections, double routeProgress) {

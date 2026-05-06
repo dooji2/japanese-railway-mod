@@ -1,5 +1,7 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.entity.TrainAtsState;
+import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
@@ -42,8 +44,8 @@ final class ScenarioTrainAiDriving {
         if (!ScenarioTrainInterlocking.hasAuthority(level, consistId)) {
             train.setSpeed(0.0);
             ScenarioTrainAiRuntime.applyImmediateNotch(train, dwellHoldNotch(train));
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             ScenarioTrainAiRuntime.routes(level).remove(consistId);
             ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
             ScenarioTrainAiController.dispatchWaiting(level);
@@ -54,8 +56,8 @@ final class ScenarioTrainAiDriving {
             return;
         }
 
-        ScenarioTrainAiController.updatePowerAndLights(train, level, activeRoute);
-        ScenarioTrainAiController.handleSafetySystems(train);
+        ScenarioTrainAiRouting.updatePowerAndLights(train, level, activeRoute);
+        ScenarioTrainAiRouting.handleSafetySystems(train);
 
         activeRoute.searchCenter = ScenarioTrainAiRuntime.anchorPosition(anchor);
         double speedMs = Math.abs(train.getSpeed() * 20.0);
@@ -84,8 +86,8 @@ final class ScenarioTrainAiDriving {
 
             train.setSpeed(0.0);
             ScenarioTrainAiRuntime.applyImmediateNotch(train, dwellHoldNotch(train));
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             ScenarioTrainAiRuntime.routes(level).remove(consistId);
             ScenarioTrainInterlocking.releaseAuthority(level, consistId);
             ScenarioTrainDriverRegistry.DriverRuntime pendingRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
@@ -103,8 +105,8 @@ final class ScenarioTrainAiDriving {
         if (activeRoute.authorityLimitProgress + 1.0e-6 < stopPlan.progress && hasReachedStop(authorityRemainingDistance, speedMs)) {
             train.setSpeed(0.0);
             ScenarioTrainAiRuntime.applyImmediateNotch(train, dwellHoldNotch(train));
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             ScenarioTrainAiRuntime.routes(level).remove(consistId);
             ScenarioTrainInterlocking.releaseAuthority(level, consistId);
             ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
@@ -118,14 +120,14 @@ final class ScenarioTrainAiDriving {
             ScenarioTrainAiRuntime.applyImmediateNotch(train, dwellHoldNotch(train));
             activeRoute.finalStopRecoveryActive = false;
             activeRoute.nextStopIndex++;
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             activeRoute.dwellUntilTick = gameTime;
             activeRoute.doorsOpenTick = gameTime + ScenarioTrainAiRuntime.platformDoorDelayTicks;
             long delayTicks = ScenarioTrainAiRuntime.currentDelayTicks(level, activeRoute, gameTime);
             PlatformMarker platformMarker = stopPlan.isPlatform() ? ScenarioTrainAiRuntime.platformMarkerById(level, stopPlan.markerId) : null;
             long dwellTicks = platformMarker != null
-                    ? ScenarioTrainScheduleLogic.trimmedDwellTicks(platformMarker, delayTicks)
+                    ? ScenarioTrainScheduling.trimmedDwellTicks(platformMarker, delayTicks)
                     : ScenarioTrainAiRuntime.dwellTicks(level, stopPlan);
             activeRoute.doorsCloseTick = activeRoute.doorsOpenTick + dwellTicks;
             activeRoute.departAfterCloseTick = 0L;
@@ -133,8 +135,8 @@ final class ScenarioTrainAiDriving {
             return;
         }
 
-        train.setDoorLeftTarget(false);
-        train.setDoorRightTarget(false);
+        train.control().setDoorLeftTarget(false);
+        train.control().setDoorRightTarget(false);
         applyDrivingCommand(train, remainingDistance, activeRoute, gameTime);
         ScenarioTrainAiRuntime.saveRuntime(level, consistId, activeRoute, gameTime);
     }
@@ -244,7 +246,7 @@ final class ScenarioTrainAiDriving {
         StopApproachPlan stopApproachPlan = buildStopApproachPlan(train, remainingDistance, activeRoute, speedMs, delayTicks);
         double targetSpeedMs = stopApproachPlan.targetSpeedMs();
         double speedError = targetSpeedMs - speedMs;
-        int currentNotch = train.getThrottleNotch();
+        int currentNotch = train.control().getThrottleNotch();
         int targetNotch;
         boolean approachPhase = remainingDistance <= Math.max(12.0, stopApproachPlan.serviceBrakeDistanceM() + 4.0);
         boolean lostCause = remainingDistance < -1.5 || (remainingDistance < 8.0 && speedMs > 3.0) || (speedMs > 8.0 && stopApproachPlan.requiredDecelMs2() > stopApproachPlan.emergencyDecelMs2() * 1.35);
@@ -344,7 +346,7 @@ final class ScenarioTrainAiDriving {
             }
         }
 
-        return train != null && train.getDriveSign() >= 0;
+        return train != null && train.control().getDriveSign() >= 0;
     }
 
     private static Boolean signalDirectionForSection(RouteSection section, RailAnchor anchor) {
@@ -446,24 +448,25 @@ final class ScenarioTrainAiDriving {
             return 0.0;
         }
 
-        if (train.isAtsEmergencyActiveFlag() || train.getAtsStateValue() == TrainEntity.atsStateEmergency || train.getAtsStateValue() == TrainEntity.atsStatePEmergency) {
+        TrainAtsState ats = train.ats();
+        if (ats.isAtsEmergencyActiveFlag() || ats.getAtsStateValue() == TrainEntity.atsStateEmergency || ats.getAtsStateValue() == TrainEntity.atsStatePEmergency) {
             return 0.0;
         }
 
         boolean recovering = delayTicks > 0L;
-        double targetKmh = ScenarioTrainScheduleLogic.cruiseKmh(train, recovering);
+        double targetKmh = ScenarioTrainScheduling.cruiseKmh(train, recovering);
 
-        double servicePatternKmh = train.getAtsPServicePatternSpeedKmh();
-        if (train.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh > 0.0) {
+        double servicePatternKmh = ats.getAtsPServicePatternSpeedKmh();
+        if (ats.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh > 0.0) {
             targetKmh = Math.min(targetKmh, Math.max(0.0, servicePatternKmh - 1.0));
         }
 
-        double emergencyPatternKmh = train.getAtsPEmergencyPatternSpeedKmh();
-        if (train.isAtsPPatternActiveFlag() && Double.isFinite(emergencyPatternKmh) && emergencyPatternKmh > 0.0) {
+        double emergencyPatternKmh = ats.getAtsPEmergencyPatternSpeedKmh();
+        if (ats.isAtsPPatternActiveFlag() && Double.isFinite(emergencyPatternKmh) && emergencyPatternKmh > 0.0) {
             targetKmh = Math.min(targetKmh, Math.max(0.0, emergencyPatternKmh - 3.0));
         }
 
-        if (train.isAtsServiceBrakeActiveFlag() || train.getAtsStateValue() == TrainEntity.atsStateWarning || train.getAtsStateValue() == TrainEntity.atsStatePWarning || train.getAtsStateValue() == TrainEntity.atsStatePService) {
+        if (ats.isAtsServiceBrakeActiveFlag() || ats.getAtsStateValue() == TrainEntity.atsStateWarning || ats.getAtsStateValue() == TrainEntity.atsStatePWarning || ats.getAtsStateValue() == TrainEntity.atsStatePService) {
             targetKmh = Math.min(targetKmh, Math.max(0.0, Math.abs(train.getSpeed() * 72.0) - 2.0));
         }
 
@@ -496,14 +499,14 @@ final class ScenarioTrainAiDriving {
             activeRoute.doorsOpenTick = 0L;
             activeRoute.doorsCloseTick = 0L;
             activeRoute.departAfterCloseTick = 0L;
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             return false;
         }
 
         if (activeRoute.departAfterCloseTick > 0L) {
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             if (!doorsFullyClosed(train)) {
                 return true;
             }
@@ -520,8 +523,8 @@ final class ScenarioTrainAiDriving {
         }
 
         if (gameTime >= activeRoute.doorsCloseTick) {
-            train.setDoorLeftTarget(false);
-            train.setDoorRightTarget(false);
+            train.control().setDoorLeftTarget(false);
+            train.control().setDoorRightTarget(false);
             if (doorsFullyClosed(train)) {
                 activeRoute.departAfterCloseTick = gameTime + ScenarioTrainAiRuntime.platformDoorDelayTicks;
             }
@@ -534,19 +537,20 @@ final class ScenarioTrainAiDriving {
             return true;
         }
 
-        train.setDoorLeftTarget(false);
-        train.setDoorRightTarget(false);
+        train.control().setDoorLeftTarget(false);
+        train.control().setDoorRightTarget(false);
         return true;
     }
 
     private static boolean doorsFullyClosed(TrainEntity train) {
-        return !train.isDoorLeftTargetOpen() && !train.isDoorRightTargetOpen() && train.getDoorLeftProgress() <= 1.0e-3f && train.getDoorRightProgress() <= 1.0e-3f;
+        TrainControlState control = train.control();
+        return !control.isDoorLeftTargetOpen() && !control.isDoorRightTargetOpen() && control.getDoorLeftProgress() <= 1.0e-3f && control.getDoorRightProgress() <= 1.0e-3f;
     }
 
     private static void applyPlatformDoors(ServerLevel level, TrainEntity train, PlatformMarker platformMarker) {
         TrainDoorSide doorSide = resolvePlatformDoorSide(level, train, platformMarker);
-        train.setDoorLeftTarget(doorSide == TrainDoorSide.LEFT || doorSide == TrainDoorSide.BOTH);
-        train.setDoorRightTarget(doorSide == TrainDoorSide.RIGHT || doorSide == TrainDoorSide.BOTH);
+        train.control().setDoorLeftTarget(doorSide == TrainDoorSide.LEFT || doorSide == TrainDoorSide.BOTH);
+        train.control().setDoorRightTarget(doorSide == TrainDoorSide.RIGHT || doorSide == TrainDoorSide.BOTH);
     }
 
     private static TrainDoorSide resolveDoorSideFromRailSide(TrainEntity train, SegmentPoint segmentPoint, StopAreaSide stopAreaSide) {
@@ -577,7 +581,7 @@ final class ScenarioTrainAiDriving {
 
     private static void applyTargetNotch(TrainEntity train, int targetNotch, ActiveRoute activeRoute, long gameTime) {
         int clampedTarget = Math.max(train.getEmergencyBrakeNotch(), Math.min(train.getMaxNotchForSounds(), targetNotch));
-        int currentNotch = train.getThrottleNotch();
+        int currentNotch = train.control().getThrottleNotch();
         if (currentNotch == clampedTarget) {
             activeRoute.lastTargetNotch = clampedTarget;
             return;
@@ -587,7 +591,7 @@ final class ScenarioTrainAiDriving {
             return;
         }
 
-        train.addThrottleNotch(Integer.compare(clampedTarget, currentNotch));
+        train.control().addThrottleNotch(Integer.compare(clampedTarget, currentNotch));
         activeRoute.lastTargetNotch = clampedTarget;
         activeRoute.nextControlTick = gameTime + ScenarioTrainAiRuntime.controlStepTicks;
     }

@@ -115,7 +115,7 @@ public class TrainDatParser {
         double trailerMass = valueAtIndex(car, 2, 0.0);
         int trailerCars = (int) Math.round(valueAtIndex(car, 3, 0.0));
 
-        TrainPressureConfig pressureConfig = new TrainPressureConfig(valueAtIndex(pressure, 0, 500.0), valueAtIndex(pressure, 1, 500.0), valueAtIndex(pressure, 2, 690.0), valueAtIndex(pressure, 3, 780.0), valueAtIndex(pressure, 4, 490.0));
+        TrainPressureConfig pressureCfg = new TrainPressureConfig(valueAtIndex(pressure, 0, 500.0), valueAtIndex(pressure, 1, 500.0), valueAtIndex(pressure, 2, 690.0), valueAtIndex(pressure, 3, 780.0), valueAtIndex(pressure, 4, 490.0));
         TrainMotorTable motorTable = new TrainMotorTable(
                 List.copyOf(motorPowerPrimary),
                 List.copyOf(motorPowerSecondary),
@@ -126,7 +126,7 @@ public class TrainDatParser {
         return new TrainDatDefinition(
                 version, List.copyOf(accelCurves), serviceDecel, rolling,
                 aero, powerNotches, brakeNotches, motorMass,
-                motorCars, trailerMass, trailerCars, pressureConfig,
+                motorCars, trailerMass, trailerCars, pressureCfg,
                 motorTable
         );
     }

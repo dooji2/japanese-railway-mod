@@ -159,30 +159,30 @@ public class BrakePipeModel {
         return Arrays.copyOf(velocityMetersPerSecondByNode, velocityMetersPerSecondByNode.length);
     }
 
-    public void applyState(double[] pressurePascalsByNodeIn, double[] velocityMetersPerSecondByNodeIn) {
-        if (pressurePascalsByNodeIn == null || pressurePascalsByNodeIn.length != nodeCount) {
+    public void applyState(double[] pressurePa, double[] velocityMps) {
+        if (pressurePa == null || pressurePa.length != nodeCount) {
             return;
         }
 
         for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++) {
-            pressurePascalsByNode[nodeIndex] = Math.max(100.0, pressurePascalsByNodeIn[nodeIndex]);
+            pressurePascalsByNode[nodeIndex] = Math.max(100.0, pressurePa[nodeIndex]);
         }
 
-        if (velocityMetersPerSecondByNodeIn != null && velocityMetersPerSecondByNodeIn.length == nodeCount) {
-            System.arraycopy(velocityMetersPerSecondByNodeIn, 0, velocityMetersPerSecondByNode, 0, nodeCount);
+        if (velocityMps != null && velocityMps.length == nodeCount) {
+            System.arraycopy(velocityMps, 0, velocityMetersPerSecondByNode, 0, nodeCount);
         } else {
             Arrays.fill(velocityMetersPerSecondByNode, 0.0);
         }
     }
 
-    public static BrakePipeModel fromState(double lengthMeters, double diameterMeters, double[] pressurePascalsByNodeIn, double[] velocityMetersPerSecondByNodeIn) {
-        if (pressurePascalsByNodeIn == null || pressurePascalsByNodeIn.length < 3) {
+    public static BrakePipeModel fromState(double lengthMeters, double diameterMeters, double[] pressurePa, double[] velocityMps) {
+        if (pressurePa == null || pressurePa.length < 3) {
             return null;
         }
 
-        double initialKpa = pressurePascalsByNodeIn[0] / 1000.0;
-        BrakePipeModel model = new BrakePipeModel(lengthMeters, diameterMeters, pressurePascalsByNodeIn.length, initialKpa);
-        model.applyState(pressurePascalsByNodeIn, velocityMetersPerSecondByNodeIn);
+        double initialKpa = pressurePa[0] / 1000.0;
+        BrakePipeModel model = new BrakePipeModel(lengthMeters, diameterMeters, pressurePa.length, initialKpa);
+        model.applyState(pressurePa, velocityMps);
         return model;
     }
 }

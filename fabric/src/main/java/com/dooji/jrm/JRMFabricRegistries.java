@@ -106,7 +106,7 @@ public class JRMFabricRegistries {
                 .sized(1.4f, 1.1f)
                 .clientTrackingRange(64)
                 .updateInterval(1)
-                .build(resourceId("train").toString());
+                .build(null);
         JRMEntities.setTrain(trainType);
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train"), trainType);
 
@@ -114,7 +114,7 @@ public class JRMFabricRegistries {
                 .sized(0.9f, 0.6f)
                 .clientTrackingRange(64)
                 .updateInterval(1)
-                .build(resourceId("train_bogie").toString());
+                .build(null);
         JRMEntities.setTrainBogie(bogieType);
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_bogie"), bogieType);
 
@@ -122,7 +122,7 @@ public class JRMFabricRegistries {
                 .sized(0.6f, 0.9f)
                 .clientTrackingRange(64)
                 .updateInterval(1)
-                .build(resourceId("train_seat").toString());
+                .build(null);
         JRMEntities.setTrainSeat(seatType);
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_seat"), seatType);
 
@@ -130,7 +130,7 @@ public class JRMFabricRegistries {
                 .sized(0.6f, 1.8f)
                 .clientTrackingRange(64)
                 .updateInterval(1)
-                .build(resourceId("train_driver").toString());
+                .build(null);
         JRMEntities.setTrainDriver(driverType);
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_driver"), driverType);
         FabricDefaultAttributeRegistry.register(driverType, TrainDriverEntity.createAttributes());

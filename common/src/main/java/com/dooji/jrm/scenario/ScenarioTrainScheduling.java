@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
-final class ScenarioTrainScheduleLogic {
+final class ScenarioTrainScheduling {
     static final double normalCruiseFactor = 0.85;
     static final double recoveryCruiseFactor = 1.00;
     static final long minimumSafeDwellTicks = 20L * 20L;
@@ -17,7 +17,7 @@ final class ScenarioTrainScheduleLogic {
     static final long activeLegPenaltyTicks = 160L;
     static final long majorDelayThresholdTicks = 10L * 60L * 20L;
 
-    private ScenarioTrainScheduleLogic() {
+    private ScenarioTrainScheduling() {
     }
 
     static double scheduledCruiseKmh(TrainEntity train) {
@@ -31,7 +31,7 @@ final class ScenarioTrainScheduleLogic {
         }
 
         double maxSpeedKmh = Math.max(1.0, train.getDefinition().maxSpeedKmh());
-        int currentSpeedLimit = train.getCurrentSpeedLimit();
+        int currentSpeedLimit = train.ats().getCurrentSpeedLimit();
         double lineLimitKmh = currentSpeedLimit > 0
                 ? Math.min(maxSpeedKmh, currentSpeedLimit)
                 : Math.min(maxSpeedKmh, ScenarioTrainAiRuntime.unlimitedCruiseSpeedKmh);

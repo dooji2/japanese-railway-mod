@@ -11,14 +11,14 @@ public record ModelTransform(Vec3 offset, Vec3 rotation, Vec3 scale) {
         return new ModelTransform(Vec3.ZERO, Vec3.ZERO, new Vec3(1.0, 1.0, 1.0));
     }
 
-    public static ModelTransform fromJson(JsonObject jsonObject) {
-        if (jsonObject == null) {
+    public static ModelTransform fromJson(JsonObject json) {
+        if (json == null) {
             return identity();
         }
 
-        Vec3 offset = readVec3(jsonObject.get("offset"), Vec3.ZERO);
-        Vec3 rotation = readVec3(jsonObject.get("rotation"), Vec3.ZERO);
-        Vec3 scale = readVec3(jsonObject.get("scale"), new Vec3(1.0, 1.0, 1.0));
+        Vec3 offset = readVec3(json.get("offset"), Vec3.ZERO);
+        Vec3 rotation = readVec3(json.get("rotation"), Vec3.ZERO);
+        Vec3 scale = readVec3(json.get("scale"), new Vec3(1.0, 1.0, 1.0));
         return new ModelTransform(offset, rotation, scale);
     }
 
@@ -30,10 +30,10 @@ public record ModelTransform(Vec3 offset, Vec3 rotation, Vec3 scale) {
         if (element.isJsonArray()) {
             JsonArray array = element.getAsJsonArray();
             if (array.size() >= 3) {
-                double offsetX = array.get(0).getAsDouble();
-                double offsetY = array.get(1).getAsDouble();
-                double offsetZ = array.get(2).getAsDouble();
-                return new Vec3(offsetX, offsetY, offsetZ);
+                double x = array.get(0).getAsDouble();
+                double y = array.get(1).getAsDouble();
+                double z = array.get(2).getAsDouble();
+                return new Vec3(x, y, z);
             }
 
             return fallback;
@@ -41,12 +41,12 @@ public record ModelTransform(Vec3 offset, Vec3 rotation, Vec3 scale) {
 
         if (element.isJsonObject()) {
             JsonObject vectorObject = element.getAsJsonObject();
-            double offsetX = GsonHelper.getAsDouble(vectorObject, "x", fallback.x);
-            double offsetY = GsonHelper.getAsDouble(vectorObject, "y", fallback.y);
-            double offsetZ = GsonHelper.getAsDouble(vectorObject, "z", fallback.z);
-            return new Vec3(offsetX, offsetY, offsetZ);
+            double x = GsonHelper.getAsDouble(vectorObject, "x", fallback.x);
+            double y = GsonHelper.getAsDouble(vectorObject, "y", fallback.y);
+            double z = GsonHelper.getAsDouble(vectorObject, "z", fallback.z);
+            return new Vec3(x, y, z);
         }
-        
+
         return fallback;
     }
 }

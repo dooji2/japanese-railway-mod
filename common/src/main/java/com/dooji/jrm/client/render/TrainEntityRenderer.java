@@ -16,7 +16,7 @@ import com.dooji.jrm.train.door.TrainDoorConfig;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
 import com.dooji.jrm.train.script.TrainScriptTarget;
-import com.dooji.jrm.util.JRMMathUtil;
+import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
@@ -63,8 +63,8 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             }
 
             direction = direction.normalize();
-            bodyYaw = JRMMathUtil.getYawFromVector(direction);
-            bodyPitch = JRMMathUtil.getPitchFromVector(direction);
+            bodyYaw = JRMMath.getYawFromVector(direction);
+            bodyPitch = JRMMath.getPitchFromVector(direction);
 
             Vec3 entityInterpolatedPos = entity.getPosition(partialTicks);
             bodyPos = center.subtract(entityInterpolatedPos);
@@ -82,14 +82,14 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         }
 
-        TrainDefinition trainDefinition = entity.getDefinition();
+        TrainDefinition def = entity.getDefinition();
         double railHeight = 0.0;
         RailModelRegistry.RailModel railModel = RailModelRegistry.getDefault();
         if (railModel != null) {
             railHeight = railModel.railHeight();
         }
 
-        poseStack.translate(0.0, railHeight + trainDefinition.bogieOffsetY(), 0.0);
+        poseStack.translate(0.0, railHeight + def.bogieOffsetY(), 0.0);
 
         float heave = entity.getBodyHeave(partialTicks);
         float roll = entity.getBodyRoll(partialTicks);
@@ -97,8 +97,8 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         float sway = entity.getBodySway(partialTicks);
         float huntYaw = entity.getBodyHuntYaw(partialTicks);
 
-        double pivotY = trainDefinition.suspensionPivotY();
-        double pivotZ = trainDefinition.suspensionPivotZ();
+        double pivotY = def.suspensionPivotY();
+        double pivotZ = def.suspensionPivotZ();
 
         poseStack.translate(sway, heave, pivotZ);
         poseStack.translate(0.0, pivotY, 0.0);
@@ -111,18 +111,17 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(entity.getTrainType());
         if (model != null && model.body() != null) {
-            Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, trainDefinition, model.body(), partialTicks);
+            Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, def, model.body(), partialTicks);
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(), model.backfaceCulling(), doorOffsets, null,
+                    model.backfaceCulling(), doorOffsets, null,
                     null, model.additiveMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
             if (model.underTrain() != null) {
                 renderModel(model.underTrain(), model.underTrainTransform(), poseStack, buffer, packedLight,
-                        OverlayTexture.NO_OVERLAY, trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(),
-                        model.backfaceCulling(), null, null, null, model.additiveMaterials(), scriptResult.hiddenParts(), null, null, null, scriptResult.materialTextures(), scriptResult.screenMaterials(), model.body().bounds());
+                        OverlayTexture.NO_OVERLAY, model.backfaceCulling(), null, null, null, model.additiveMaterials(), scriptResult.hiddenParts(), null, null, null, scriptResult.materialTextures(), scriptResult.screenMaterials(), model.body().bounds());
             }
 
-            renderInteriorLights(entity, trainDefinition, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult);
+            renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult);
         }
 
         poseStack.popPose();
@@ -147,18 +146,16 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay, double width, double height, double length,
-            boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
+            MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> hiddenParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
             Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials) {
-        renderModel(model, transform, poseStack, buffer, packedLight, packedOverlay, width, height, length,
+        renderModel(model, transform, poseStack, buffer, packedLight, packedOverlay,
                 backfaceCulling, offsets, includeParts, includeMaterials, additiveMaterials, hiddenParts, transforms, emissive, tints, materialTextures, screenMaterials, null);
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay, double width, double height, double length,
-            boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
+            MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> hiddenParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
             Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials, ObjModel.Bounds referenceBounds) {
@@ -210,14 +207,14 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         poseStack.popPose();
     }
 
-    private static Map<String, Vec3> buildDoorOffsets(TrainEntity entity, TrainDefinition trainDefinition, ObjModel model, float partialTicks) {
-        TrainDoorConfig doors = trainDefinition.doors();
+    private static Map<String, Vec3> buildDoorOffsets(TrainEntity entity, TrainDefinition def, ObjModel model, float partialTicks) {
+        TrainDoorConfig doors = def.doors();
         if (doors == null || doors.isEmpty()) {
             return Map.of();
         }
 
-        float left = Mth.lerp(partialTicks, entity.getDoorLeftProgressO(), entity.getDoorLeftProgress());
-        float right = Mth.lerp(partialTicks, entity.getDoorRightProgressO(), entity.getDoorRightProgress());
+        float left = Mth.lerp(partialTicks, entity.control().getDoorLeftProgressO(), entity.control().getDoorLeftProgress());
+        float right = Mth.lerp(partialTicks, entity.control().getDoorRightProgressO(), entity.control().getDoorRightProgress());
         left = smoothstep(left);
         right = smoothstep(right);
         if (left <= 0.0f && right <= 0.0f) {
@@ -287,14 +284,14 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         return offsets.isEmpty() ? Map.of() : offsets;
     }
 
-    private static void renderInteriorLights(TrainEntity entity, TrainDefinition trainDefinition, ObjModel model,
+    private static void renderInteriorLights(TrainEntity entity, TrainDefinition def, ObjModel model,
             ModelTransform transform, PoseStack poseStack, MultiBufferSource buffer, boolean backfaceCulling,
             Map<String, Vec3> offsets, TrainScriptRuntime.ScriptResult scripts) {
-        if (!entity.areInteriorLightsOn()) {
+        if (!entity.control().areInteriorLightsOn()) {
             return;
         }
 
-        Set<String> interior = resolveInteriorMaterials(model, trainDefinition);
+        Set<String> interior = resolveInteriorMaterials(model, def);
         if (!interior.isEmpty() && scripts != null && !scripts.screenMaterials().isEmpty()) {
             Set<String> filteredInterior = new LinkedHashSet<>(interior);
             filteredInterior.removeAll(scripts.screenMaterials());
@@ -305,18 +302,18 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         }
 
         renderModel(model, transform, poseStack, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                trainDefinition.bodyWidth(), trainDefinition.bodyHeight(), trainDefinition.bodyLength(), backfaceCulling, offsets, null, interior,
+                backfaceCulling, offsets, null, interior,
                 Set.of(), Set.of(), scripts.transforms(), scripts.emissive(), scripts.emissiveColors(), scripts.materialTextures(), scripts.screenMaterials());
     }
 
-    private static Set<String> resolveInteriorMaterials(ObjModel model, TrainDefinition trainDefinition) {
-        if (model == null || trainDefinition == null || trainDefinition.interiorLights().isEmpty()) {
+    private static Set<String> resolveInteriorMaterials(ObjModel model, TrainDefinition def) {
+        if (model == null || def == null || def.interiorLights().isEmpty()) {
             return Set.of();
         }
 
         Map<String, List<String>> materialMeshes = model.materialMeshes();
         Set<String> resolved = new LinkedHashSet<>();
-        for (String name : trainDefinition.interiorLights()) {
+        for (String name : def.interiorLights()) {
             String prefix = interiorPrefix(name);
             if (materialMeshes.containsKey(prefix)) {
                 resolved.add(prefix);

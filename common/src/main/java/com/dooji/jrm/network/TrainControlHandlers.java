@@ -34,7 +34,7 @@ public final class TrainControlHandlers {
             return;
         }
 
-        target.addThrottleNotch(throttleDelta);
+        target.control().addThrottleNotch(throttleDelta);
     }
 
     public static void applyReverser(ServerPlayer player, int reverserDirection) {
@@ -63,11 +63,11 @@ public final class TrainControlHandlers {
 
         int targetDirection = mappedDirection;
         if (target != train) {
-            int desiredDriveSign = train.getForwardSign() * mappedDirection;
-            targetDirection = desiredDriveSign * target.getForwardSign();
+            int desiredDriveSign = train.control().getForwardSign() * mappedDirection;
+            targetDirection = desiredDriveSign * target.control().getForwardSign();
         }
 
-        target.setReverser(targetDirection);
+        target.control().setReverser(targetDirection);
     }
 
     public static void applyDoor(ServerPlayer player, byte doorSideRaw) {
@@ -82,7 +82,7 @@ public final class TrainControlHandlers {
             return;
         }
 
-        target.toggleDoor(doorSide);
+        target.control().toggleDoor(doorSide);
     }
 
     public static void acknowledgeAts(ServerPlayer player) {
@@ -92,7 +92,7 @@ public final class TrainControlHandlers {
             return;
         }
 
-        target.acknowledgeAts();
+        target.ats().acknowledge();
     }
 
     public static void toggleInteriorLights(ServerPlayer player) {
@@ -102,7 +102,7 @@ public final class TrainControlHandlers {
             return;
         }
 
-        target.toggleInteriorLights();
+        target.control().toggleInteriorLights();
     }
 
     public static void togglePantograph(ServerPlayer player) {
@@ -112,7 +112,7 @@ public final class TrainControlHandlers {
             return;
         }
 
-        target.togglePantograph();
+        target.control().togglePantograph();
     }
 
     public static void takeLead(ServerPlayer player) {
@@ -193,7 +193,7 @@ public final class TrainControlHandlers {
         }
 
         for (TrainConsist.CarState car : consist.cars()) {
-            if (car.trainDefinition().hasPantograph()) {
+            if (car.definition().hasPantograph()) {
                 return car.train();
             }
         }

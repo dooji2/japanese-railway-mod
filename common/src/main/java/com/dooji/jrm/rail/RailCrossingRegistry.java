@@ -342,8 +342,8 @@ public final class RailCrossingRegistry extends SavedData {
         RailCrossingRegistry registry = new RailCrossingRegistry();
         ListTag markerList = tag.getList("Markers", Tag.TAG_COMPOUND);
 
-        Map<BlockPos, Set<SegmentKey>> tempKeysByCrossing = new HashMap<>();
-        Map<BlockPos, List<CrossingEntry>> tempEntriesByCrossing = new HashMap<>();
+        Map<BlockPos, Set<SegmentKey>> keysByCrossing = new HashMap<>();
+        Map<BlockPos, List<CrossingEntry>> entriesByCrossing = new HashMap<>();
 
         for (int i = 0; i < markerList.size(); i++) {
             CompoundTag markerTag = markerList.getCompound(i);
@@ -357,16 +357,16 @@ public final class RailCrossingRegistry extends SavedData {
             CrossingMarker marker = new CrossingMarker(distance, crossingPos);
 
             registry.markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>()).add(marker);
-            tempKeysByCrossing.computeIfAbsent(crossingPos, key -> new HashSet<>()).add(segmentKey);
-            tempEntriesByCrossing.computeIfAbsent(crossingPos, key -> new ArrayList<>()).add(new CrossingEntry(segmentKey, distance));
+            keysByCrossing.computeIfAbsent(crossingPos, key -> new HashSet<>()).add(segmentKey);
+            entriesByCrossing.computeIfAbsent(crossingPos, key -> new ArrayList<>()).add(new CrossingEntry(segmentKey, distance));
         }
 
         for (List<CrossingMarker> markers : registry.markersBySegment.values()) {
             markers.sort(Comparator.naturalOrder());
         }
 
-        registry.segmentKeysByCrossingPos.putAll(tempKeysByCrossing);
-        registry.entriesByCrossingPos.putAll(tempEntriesByCrossing);
+        registry.segmentKeysByCrossingPos.putAll(keysByCrossing);
+        registry.entriesByCrossingPos.putAll(entriesByCrossing);
         return registry;
     }
 

@@ -12,7 +12,7 @@ import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioMapDynamicPayload;
 import com.dooji.jrm.network.ScenarioMarkerDeletePayload;
 import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
-import com.dooji.jrm.network.ScenarioMarkersCreatePayload;
+import com.dooji.jrm.network.ScenarioMarkerCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersSyncPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
 import com.dooji.jrm.network.ScriptSync;
@@ -36,7 +36,7 @@ public final class JRMClientNetworking {
                         TrainSoundManager.playHorn(context.player().level(), payload.trainId());
                     }
                 }));
-        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkersCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
             ScenarioMarkerClient.addSyncedMarker(payload.marker());
             ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());
         }));

@@ -1,6 +1,5 @@
 package com.dooji.jrm.obj;
 
-import com.dooji.jrm.obj.behavior.NoBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -84,7 +83,7 @@ public class ObjModelBlock extends Block implements EntityBlock {
     }
 
     public ObjBlockBehavior createBehavior() {
-        return new NoBehavior();
+        return ObjBlockBehavior.EMPTY;
     }
 
     @Override

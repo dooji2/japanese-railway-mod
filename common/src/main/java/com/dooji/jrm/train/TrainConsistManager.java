@@ -269,7 +269,7 @@ public class TrainConsistManager {
             return;
         }
 
-        lead.shiftAlongRail(travelDelta);
+        lead.rail().shiftAlongRail(travelDelta);
         for (int i = 1; i < cars.size(); i++) {
             TrainConsist.CarState previousCar = cars.get(i - 1);
             TrainConsist.CarState currentCar = cars.get(i);
@@ -339,15 +339,15 @@ public class TrainConsistManager {
             return false;
         }
 
-        pendingCars.sort((firstPendingCar, secondPendingCar) -> {
-            int firstIndex = firstPendingCar.index < 0 ? Integer.MAX_VALUE : firstPendingCar.index;
-            int secondIndex = secondPendingCar.index < 0 ? Integer.MAX_VALUE : secondPendingCar.index;
+        pendingCars.sort((firstCar, secondCar) -> {
+            int firstIndex = firstCar.index < 0 ? Integer.MAX_VALUE : firstCar.index;
+            int secondIndex = secondCar.index < 0 ? Integer.MAX_VALUE : secondCar.index;
             int compareIndex = Integer.compare(firstIndex, secondIndex);
             if (compareIndex != 0) {
                 return compareIndex;
             }
 
-            return firstPendingCar.train.getUUID().compareTo(secondPendingCar.train.getUUID());
+            return firstCar.train.getUUID().compareTo(secondCar.train.getUUID());
         });
 
         List<TrainConsist.Entry> orderedEntries = new ArrayList<>(pendingCars.size());
@@ -445,8 +445,7 @@ public class TrainConsistManager {
                 break;
             }
 
-            // TODO idk if i should clamp or just put in the exact new values lol, clamping this way seems to help a bit??
-            currentTrain.shiftAlongRailProjected(Mth.clamp(correction, -0.25, 0.25), currentCar.consistFrontEnd(), couplerAxis);
+            currentTrain.rail().shiftAlongRailProjected(Mth.clamp(correction, -0.25, 0.25), currentCar.consistFrontEnd(), couplerAxis);
         }
     }
 

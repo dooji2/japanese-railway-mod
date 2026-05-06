@@ -108,7 +108,7 @@ final class ScenarioTrainManualDriving {
         PlatformMarker platformMarker = stopPlan.isPlatform() ? ScenarioTrainAiRuntime.platformMarkerById(level, stopPlan.markerId) : null;
         long delayTicks = ScenarioTrainAiRuntime.currentDelayTicks(level, activeRoute, gameTime);
         long dwellTicks = platformMarker != null
-                ? ScenarioTrainScheduleLogic.trimmedDwellTicks(platformMarker, delayTicks)
+                ? ScenarioTrainScheduling.trimmedDwellTicks(platformMarker, delayTicks)
                 : ScenarioTrainAiRuntime.dwellTicks(level, stopPlan);
         activeRoute.departAfterCloseTick = 0L;
         TrainDoorSide requiredDoorSide = platformMarker != null ? ScenarioTrainAiDriving.resolvePlatformDoorSide(level, train, platformMarker) : TrainDoorSide.NONE;
@@ -142,7 +142,7 @@ final class ScenarioTrainManualDriving {
 
         if (activeRoute.doorsCloseTick <= 0L) {
             long delayTicks = ScenarioTrainAiRuntime.currentDelayTicks(level, activeRoute, gameTime);
-            long dwellTicks = ScenarioTrainScheduleLogic.trimmedDwellTicks(platformMarker, delayTicks);
+            long dwellTicks = ScenarioTrainScheduling.trimmedDwellTicks(platformMarker, delayTicks);
             activeRoute.doorsOpenTick = gameTime;
             activeRoute.doorsCloseTick = gameTime + dwellTicks;
         }
@@ -187,8 +187,8 @@ final class ScenarioTrainManualDriving {
 
     private static boolean doorOpen(TrainEntity train, TrainDoorSide doorSide) {
         return switch (doorSide) {
-            case LEFT -> train.isDoorLeftTargetOpen() || train.getDoorLeftProgress() > 1.0e-3f;
-            case RIGHT -> train.isDoorRightTargetOpen() || train.getDoorRightProgress() > 1.0e-3f;
+            case LEFT -> train.control().isDoorLeftTargetOpen() || train.control().getDoorLeftProgress() > 1.0e-3f;
+            case RIGHT -> train.control().isDoorRightTargetOpen() || train.control().getDoorRightProgress() > 1.0e-3f;
             case BOTH -> doorOpen(train, TrainDoorSide.LEFT) || doorOpen(train, TrainDoorSide.RIGHT);
             case NONE -> false;
         };

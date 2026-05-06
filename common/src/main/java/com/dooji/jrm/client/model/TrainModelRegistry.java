@@ -28,7 +28,7 @@ import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
 import com.dooji.jrm.train.script.TrainScriptTarget;
-import com.dooji.jrm.util.JRMResourceUtil;
+import com.dooji.jrm.util.JRMResources;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -41,6 +41,7 @@ import net.minecraft.util.GsonHelper;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -61,7 +62,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             return model;
         }
 
-        return models.get(TrainRegistry.defaultId);
+        return models.get(TrainRegistry.defaultTrainId);
     }
 
     public String getName() {
@@ -84,98 +85,98 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         TrainScriptRegistry.clear();
         TrainRegistry.bootstrap();
         Map<ResourceLocation, Resource> resources = manager.listResources("trains", path -> path.getPath().endsWith("train.json"));
-        for (Map.Entry<ResourceLocation, Resource> entry : resources.entrySet()) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(entry.getValue().open()))) {
+        for (Map.Entry<ResourceLocation, Resource> file : resources.entrySet()) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getValue().open(), StandardCharsets.UTF_8))) {
                 JsonObject root = GsonHelper.parse(reader);
                 JsonArray trains = root.has("trains") ? GsonHelper.getAsJsonArray(root, "trains") : new JsonArray();
-                for (JsonElement element : trains) {
-                    if (!element.isJsonObject()) {
+                for (JsonElement el : trains) {
+                    if (!el.isJsonObject()) {
                         continue;
                     }
 
-                    JsonObject trainObject = element.getAsJsonObject();
-                    String trainIdRaw = GsonHelper.getAsString(trainObject, "id", "");
-                    if (trainIdRaw.isEmpty()) {
+                    JsonObject train = el.getAsJsonObject();
+                    String idRaw = GsonHelper.getAsString(train, "id", "");
+                    if (idRaw.isEmpty()) {
                         continue;
                     }
 
-                    ResourceLocation trainModelId = parseId(trainIdRaw);
-                    JsonObject uiObject = GsonHelper.getAsJsonObject(trainObject, "ui");
-                    ResourceLocation icon = parsePath(GsonHelper.getAsString(uiObject, "icon"));
-                    ResourceLocation details = parsePath(GsonHelper.getAsString(uiObject, "details"));
-                    ResourceLocation descriptionText = parsePath(GsonHelper.getAsString(uiObject, "descriptionText"));
-                    JsonObject modelObject = GsonHelper.getAsJsonObject(trainObject, "model");
-                    ResourceLocation bodyModelPath = parsePath(GsonHelper.getAsString(modelObject, "obj"));
-                    ResourceLocation bodyMaterialPath = parsePath(GsonHelper.getAsString(modelObject, "mtl"));
-                    ModelTransform bodyTransform = ModelTransform.fromJson(modelObject.has("transform") ? GsonHelper.getAsJsonObject(modelObject, "transform") : null);
+                    ResourceLocation trainId = JRMResources.parseId(idRaw);
+                    JsonObject ui = GsonHelper.getAsJsonObject(train, "ui");
+                    ResourceLocation icon = JRMResources.parsePath(GsonHelper.getAsString(ui, "icon"));
+                    ResourceLocation details = JRMResources.parsePath(GsonHelper.getAsString(ui, "details"));
+                    ResourceLocation descriptionText = JRMResources.parsePath(GsonHelper.getAsString(ui, "descriptionText"));
+                    JsonObject bodyModel = GsonHelper.getAsJsonObject(train, "model");
+                    ResourceLocation bodyModelPath = JRMResources.parsePath(GsonHelper.getAsString(bodyModel, "obj"));
+                    ResourceLocation bodyMaterialPath = JRMResources.parsePath(GsonHelper.getAsString(bodyModel, "mtl"));
+                    ModelTransform bodyTransform = ModelTransform.fromJson(bodyModel.has("transform") ? GsonHelper.getAsJsonObject(bodyModel, "transform") : null);
                     ObjModel body = ObjModel.load(manager, bodyModelPath, bodyMaterialPath);
                     if (body == null) {
-                        Constants.LOGGER.warn("Train model {} missing body OBJ", trainModelId);
+                        Constants.LOGGER.warn("Train model {} missing body OBJ", trainId);
                         continue;
                     }
 
                     ObjModel bogie = null;
                     ModelTransform bogieTransform = ModelTransform.identity();
-                    JsonObject bogieModelObject = trainObject.has("bogieModel") ? GsonHelper.getAsJsonObject(trainObject, "bogieModel") : null;
-                    if (bogieModelObject != null) {
-                        ResourceLocation bogieModelPath = parsePath(GsonHelper.getAsString(bogieModelObject, "obj"));
-                        ResourceLocation bogieMaterialPath = parsePath(GsonHelper.getAsString(bogieModelObject, "mtl"));
-                        bogieTransform = ModelTransform.fromJson(bogieModelObject.has("transform") ? GsonHelper.getAsJsonObject(bogieModelObject, "transform") : null);
+                    JsonObject bogieModel = train.has("bogieModel") ? GsonHelper.getAsJsonObject(train, "bogieModel") : null;
+                    if (bogieModel != null) {
+                        ResourceLocation bogieModelPath = JRMResources.parsePath(GsonHelper.getAsString(bogieModel, "obj"));
+                        ResourceLocation bogieMaterialPath = JRMResources.parsePath(GsonHelper.getAsString(bogieModel, "mtl"));
+                        bogieTransform = ModelTransform.fromJson(bogieModel.has("transform") ? GsonHelper.getAsJsonObject(bogieModel, "transform") : null);
                         bogie = ObjModel.load(manager, bogieModelPath, bogieMaterialPath);
                     }
 
                     ObjModel underTrain = null;
                     ModelTransform underTrainTransform = ModelTransform.identity();
-                    JsonObject underTrainModelObject = trainObject.has("underTrainModel") ? GsonHelper.getAsJsonObject(trainObject, "underTrainModel") : null;
-                    if (underTrainModelObject != null) {
-                        ResourceLocation underTrainModelPath = parsePath(GsonHelper.getAsString(underTrainModelObject, "obj"));
-                        ResourceLocation underTrainMaterialPath = parsePath(GsonHelper.getAsString(underTrainModelObject, "mtl"));
-                        underTrainTransform = ModelTransform.fromJson(underTrainModelObject.has("transform") ? GsonHelper.getAsJsonObject(underTrainModelObject, "transform") : null);
+                    JsonObject underTrainModel = train.has("underTrainModel") ? GsonHelper.getAsJsonObject(train, "underTrainModel") : null;
+                    if (underTrainModel != null) {
+                        ResourceLocation underTrainModelPath = JRMResources.parsePath(GsonHelper.getAsString(underTrainModel, "obj"));
+                        ResourceLocation underTrainMaterialPath = JRMResources.parsePath(GsonHelper.getAsString(underTrainModel, "mtl"));
+                        underTrainTransform = ModelTransform.fromJson(underTrainModel.has("transform") ? GsonHelper.getAsJsonObject(underTrainModel, "transform") : null);
                         underTrain = ObjModel.load(manager, underTrainModelPath, underTrainMaterialPath);
                     }
 
-                    boolean backfaceCulling = GsonHelper.getAsBoolean(trainObject, "backfaceCulling", false);
-                    Set<String> additiveMaterials = parseBlendMaterials(trainObject, "additive");
-                    models.put(trainModelId, new TrainModel(body, bogie, bodyTransform, bogieTransform, underTrain, underTrainTransform, backfaceCulling, additiveMaterials));
-                    options.put(trainModelId, new TrainModelOption(trainModelId, icon, details, descriptionText));
+                    boolean backfaceCulling = GsonHelper.getAsBoolean(train, "backfaceCulling", false);
+                    Set<String> additiveMaterials = parseBlendMaterials(train, "additive");
+                    models.put(trainId, new TrainModel(body, bogie, bodyTransform, bogieTransform, underTrain, underTrainTransform, backfaceCulling, additiveMaterials));
+                    options.put(trainId, new TrainModelOption(trainId, icon, details, descriptionText));
 
                     TrainDefinition fallback = TrainRegistry.getDefault();
-                    double length = GsonHelper.getAsDouble(trainObject, "length", fallback.bodyLength());
-                    double width = GsonHelper.getAsDouble(trainObject, "width", fallback.bodyWidth());
-                    double height = GsonHelper.getAsDouble(trainObject, "height", fallback.bodyHeight());
-                    double bogieWidth = trainObject.has("bogieModelWidth") ? GsonHelper.getAsDouble(trainObject, "bogieModelWidth") : (trainObject.has("bogieWidth") ? GsonHelper.getAsDouble(trainObject, "bogieWidth") : fallback.bogieWidth());
+                    double length = GsonHelper.getAsDouble(train, "length", fallback.bodyLength());
+                    double width = GsonHelper.getAsDouble(train, "width", fallback.bodyWidth());
+                    double height = GsonHelper.getAsDouble(train, "height", fallback.bodyHeight());
+                    double bogieWidth = train.has("bogieModelWidth") ? GsonHelper.getAsDouble(train, "bogieModelWidth") : fallback.bogieWidth();
                     if (!Double.isFinite(bogieWidth) || bogieWidth <= 0.0) {
                         bogieWidth = fallback.bogieWidth();
                     }
 
-                    double bogieHeight = trainObject.has("bogieModelHeight") ? GsonHelper.getAsDouble(trainObject, "bogieModelHeight") : fallback.bogieHeight();
+                    double bogieHeight = train.has("bogieModelHeight") ? GsonHelper.getAsDouble(train, "bogieModelHeight") : fallback.bogieHeight();
                     if (!Double.isFinite(bogieHeight) || bogieHeight <= 0.0) {
                         bogieHeight = fallback.bogieHeight();
                     }
 
-                    double bogieLength = trainObject.has("bogieModelLength") ? GsonHelper.getAsDouble(trainObject, "bogieModelLength") : (trainObject.has("bogieLength") ? GsonHelper.getAsDouble(trainObject, "bogieLength") : fallback.bogieLength());
+                    double bogieLength = train.has("bogieModelLength") ? GsonHelper.getAsDouble(train, "bogieModelLength") : fallback.bogieLength();
                     if (!Double.isFinite(bogieLength) || bogieLength <= 0.0) {
                         bogieLength = fallback.bogieLength();
                     }
 
-                    double bogieOffsetY = trainObject.has("bogieOffsetY") ? GsonHelper.getAsDouble(trainObject, "bogieOffsetY") : (trainObject.has("bogieHeight") ? GsonHelper.getAsDouble(trainObject, "bogieHeight") : fallback.bogieOffsetY());
+                    double bogieOffsetY = train.has("bogieOffsetY") ? GsonHelper.getAsDouble(train, "bogieOffsetY") : fallback.bogieOffsetY();
                     if (!Double.isFinite(bogieOffsetY)) {
                         bogieOffsetY = fallback.bogieOffsetY();
                     }
 
                     double frontInset = fallback.frontBogieOffset();
                     double rearInset = fallback.rearBogieOffset();
-                    if (trainObject.has("bogies") && trainObject.get("bogies").isJsonArray()) {
-                        JsonArray bogies = trainObject.getAsJsonArray("bogies");
+                    if (train.has("bogies") && train.get("bogies").isJsonArray()) {
+                        JsonArray bogies = train.getAsJsonArray("bogies");
                         for (int i = 0; i < bogies.size(); i++) {
                             JsonElement bogieEl = bogies.get(i);
                             if (!bogieEl.isJsonObject()) {
                                 continue;
                             }
 
-                            JsonObject bogieJson = bogieEl.getAsJsonObject();
-                            String bogieId = GsonHelper.getAsString(bogieJson, "id", "");
-                            double offset = GsonHelper.getAsDouble(bogieJson, "offset", 0.0);
+                            JsonObject bogiePos = bogieEl.getAsJsonObject();
+                            String bogieId = GsonHelper.getAsString(bogiePos, "id", "");
+                            double offset = GsonHelper.getAsDouble(bogiePos, "offset", 0.0);
                             if (offset < 0.0) {
                                 offset = Math.abs(offset);
                             }
@@ -193,18 +194,18 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         bogieSpacing = fallback.bogieSpacing();
                     }
 
-                    double maxSpeedKmh = trainObject.has("maxSpeedKmh") ? GsonHelper.getAsDouble(trainObject, "maxSpeedKmh") : fallback.maxSpeedKmh();
-                    double accelKmhPerSec = trainObject.has("accelerationKmhPerSec") ? GsonHelper.getAsDouble(trainObject, "accelerationKmhPerSec") : fallback.accelerationKmhPerSec();
+                    double maxSpeedKmh = train.has("maxSpeedKmh") ? GsonHelper.getAsDouble(train, "maxSpeedKmh") : fallback.maxSpeedKmh();
+                    double accelKmhPerSec = train.has("accelerationKmhPerSec") ? GsonHelper.getAsDouble(train, "accelerationKmhPerSec") : fallback.accelerationKmhPerSec();
                     ResourceLocation soundConfigPath = null;
-                    if (trainObject.has("soundCfg")) {
-                        soundConfigPath = parsePath(GsonHelper.getAsString(trainObject, "soundCfg"));
+                    if (train.has("soundCfg")) {
+                        soundConfigPath = JRMResources.parsePath(GsonHelper.getAsString(train, "soundCfg"));
                     } else if (fallback.soundConfig() != null) {
                         soundConfigPath = fallback.soundConfig();
                     }
 
                     ResourceLocation trainDatPath = null;
-                    if (trainObject.has("trainDat")) {
-                        trainDatPath = parsePath(GsonHelper.getAsString(trainObject, "trainDat"));
+                    if (train.has("trainDat")) {
+                        trainDatPath = JRMResources.parsePath(GsonHelper.getAsString(train, "trainDat"));
                     }
 
                     if (trainDatPath == null) {
@@ -219,50 +220,48 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         }
                     }
 
-                    TrainDatDefinition trainDatDefinition = TrainDatParser.load(manager, trainDatPath).orElse(null);
+                    TrainDatDefinition trainDat = TrainDatParser.load(manager, trainDatPath).orElse(null);
 
-                    double mass = resolveMass(trainObject, trainDatDefinition, fallback);
+                    double mass = resolveMass(train, trainDat, fallback);
 
                     double serviceBrake = fallback.serviceBrakeDecelKmhPerSec();
-                    if (trainDatDefinition != null && trainDatDefinition.serviceDecelKmhPerSec() > 0.0) {
-                        serviceBrake = trainDatDefinition.serviceDecelKmhPerSec();
-                    } else if (trainObject.has("serviceBrakeDecelKmhPerSec")) {
-                        serviceBrake = GsonHelper.getAsDouble(trainObject, "serviceBrakeDecelKmhPerSec");
-                    } else if (trainObject.has("brakeDecelKmhPerSec")) {
-                        serviceBrake = GsonHelper.getAsDouble(trainObject, "brakeDecelKmhPerSec");
+                    if (trainDat != null && trainDat.serviceDecelKmhPerSec() > 0.0) {
+                        serviceBrake = trainDat.serviceDecelKmhPerSec();
+                    } else if (train.has("serviceBrakeDecelKmhPerSec")) {
+                        serviceBrake = GsonHelper.getAsDouble(train, "serviceBrakeDecelKmhPerSec");
                     }
 
-                    double emergencyBrake = trainObject.has("emergencyBrakeDecelKmhPerSec") ? GsonHelper.getAsDouble(trainObject, "emergencyBrakeDecelKmhPerSec") : fallback.emergencyBrakeDecelKmhPerSec();
+                    double emergencyBrake = train.has("emergencyBrakeDecelKmhPerSec") ? GsonHelper.getAsDouble(train, "emergencyBrakeDecelKmhPerSec") : fallback.emergencyBrakeDecelKmhPerSec();
                     if (emergencyBrake <= 0.0) {
                         emergencyBrake = serviceBrake;
                     }
 
-                    int powerNotches = trainObject.has("powerNotches") ? GsonHelper.getAsInt(trainObject, "powerNotches") : (trainDatDefinition != null && trainDatDefinition.powerNotches() > 0 ? trainDatDefinition.powerNotches() : fallback.powerNotches());
+                    int powerNotches = train.has("powerNotches") ? GsonHelper.getAsInt(train, "powerNotches") : (trainDat != null && trainDat.powerNotches() > 0 ? trainDat.powerNotches() : fallback.powerNotches());
                     if (powerNotches <= 0) {
                         powerNotches = fallback.powerNotches();
                     }
 
-                    int brakeNotches = trainObject.has("brakeNotches") ? GsonHelper.getAsInt(trainObject, "brakeNotches") : (trainDatDefinition != null && trainDatDefinition.brakeNotches() > 0 ? trainDatDefinition.brakeNotches() : fallback.brakeNotches());
+                    int brakeNotches = train.has("brakeNotches") ? GsonHelper.getAsInt(train, "brakeNotches") : (trainDat != null && trainDat.brakeNotches() > 0 ? trainDat.brakeNotches() : fallback.brakeNotches());
                     if (brakeNotches <= 0) {
                         brakeNotches = fallback.brakeNotches();
                     }
 
-                    double rollingResistance = trainDatDefinition != null ? trainDatDefinition.rollingResistance() : (trainObject.has("rollingResistance") ? GsonHelper.getAsDouble(trainObject, "rollingResistance") : fallback.rollingResistance());
-                    double aeroDrag = trainDatDefinition != null ? trainDatDefinition.aeroDrag() : (trainObject.has("aeroDrag") ? GsonHelper.getAsDouble(trainObject, "aeroDrag") : fallback.aeroDrag());
-                    TrainPressureConfig pressure = parsePressure(trainObject, trainDatDefinition != null ? trainDatDefinition.pressure() : fallback.pressure());
-                    TrainMotorTable motorTable = parseMotorTable(trainObject, trainDatDefinition != null ? trainDatDefinition.motorTable() : fallback.motorTable());
-                    List<TrainAccelCurve> accelCurves = parseAccelCurves(trainObject, trainDatDefinition != null && !trainDatDefinition.accelCurves().isEmpty() ? trainDatDefinition.accelCurves() : fallback.accelCurves());
-                    TrainSuspensionConfig suspension = parseSuspension(trainObject, fallback.suspension());
-                    List<TrainSeatDefinition> seats = parseSeats(trainObject);
-                    TrainDoorConfig doors = parseDoors(trainObject, body);
-                    List<String> interiorLights = parseInteriorLights(trainObject, body);
-                    List<TrainScriptDefinition> scripts = parseScripts(trainObject, entry.getKey());
-                    double carLengthMeters = trainObject.has("carLength_m") ? GsonHelper.getAsDouble(trainObject, "carLength_m") : length;
-                    double carMassKg = trainObject.has("carMass_kg") ? GsonHelper.getAsDouble(trainObject, "carMass_kg") : mass * 1000.0;
+                    double rollingResistance = trainDat != null ? trainDat.rollingResistance() : (train.has("rollingResistance") ? GsonHelper.getAsDouble(train, "rollingResistance") : fallback.rollingResistance());
+                    double aeroDrag = trainDat != null ? trainDat.aeroDrag() : (train.has("aeroDrag") ? GsonHelper.getAsDouble(train, "aeroDrag") : fallback.aeroDrag());
+                    TrainPressureConfig pressure = parsePressure(train, trainDat != null ? trainDat.pressure() : fallback.pressure());
+                    TrainMotorTable motorTable = parseMotorTable(train, trainDat != null ? trainDat.motorTable() : fallback.motorTable());
+                    List<TrainAccelCurve> accelCurves = parseAccelCurves(train, trainDat != null && !trainDat.accelCurves().isEmpty() ? trainDat.accelCurves() : fallback.accelCurves());
+                    TrainSuspensionConfig suspension = parseSuspension(train, fallback.suspension());
+                    List<TrainSeatDefinition> seats = parseSeats(train);
+                    TrainDoorConfig doors = parseDoors(train, body);
+                    List<String> interiorLights = parseInteriorLights(train, body);
+                    List<TrainScriptDefinition> scripts = parseScripts(train, file.getKey());
+                    double carLengthMeters = train.has("carLength_m") ? GsonHelper.getAsDouble(train, "carLength_m") : length;
+                    double carMassKg = train.has("carMass_kg") ? GsonHelper.getAsDouble(train, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;
                     double couplerRear = -10.02;
-                    if (trainObject.has("couplers") && trainObject.get("couplers").isJsonObject()) {
-                        JsonObject couplers = trainObject.getAsJsonObject("couplers");
+                    if (train.has("couplers") && train.get("couplers").isJsonObject()) {
+                        JsonObject couplers = train.getAsJsonObject("couplers");
                         if (couplers.has("front")) {
                             couplerFront = GsonHelper.getAsDouble(couplers, "front", couplerFront);
                         }
@@ -272,28 +271,28 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         }
                     }
 
-                    double brakeForcePerKpaN = trainObject.has("brakeForcePerKpa_N") ? GsonHelper.getAsDouble(trainObject, "brakeForcePerKpa_N") : 0.0;
-                    double brakeEfficiency = trainObject.has("brakeEfficiency") ? GsonHelper.getAsDouble(trainObject, "brakeEfficiency") : 1.0;
-                    double maxBrakeForcePerCarN = trainObject.has("maxBrakeForcePerCar_N") ? GsonHelper.getAsDouble(trainObject, "maxBrakeForcePerCar_N") : 0.0;
+                    double brakeForcePerKpaN = train.has("brakeForcePerKpa_N") ? GsonHelper.getAsDouble(train, "brakeForcePerKpa_N") : 0.0;
+                    double brakeEfficiency = train.has("brakeEfficiency") ? GsonHelper.getAsDouble(train, "brakeEfficiency") : 1.0;
+                    double maxBrakeForcePerCarN = train.has("maxBrakeForcePerCar_N") ? GsonHelper.getAsDouble(train, "maxBrakeForcePerCar_N") : 0.0;
 
-                    double bcVolumeM3 = trainObject.has("bcVolume_m3") ? GsonHelper.getAsDouble(trainObject, "bcVolume_m3") : fallback.bcVolumeM3();
-                    double mrVolumeM3 = trainObject.has("mrVolume_m3") ? GsonHelper.getAsDouble(trainObject, "mrVolume_m3") : fallback.mrVolumeM3();
-                    double applyPortAreaM2 = trainObject.has("applyPortArea_m2") ? GsonHelper.getAsDouble(trainObject, "applyPortArea_m2") : fallback.applyPortAreaM2();
-                    double releasePortAreaM2 = trainObject.has("releasePortArea_m2") ? GsonHelper.getAsDouble(trainObject, "releasePortArea_m2") : fallback.releasePortAreaM2();
-                    double emergencyPortAreaM2 = trainObject.has("emergencyPortArea_m2") ? GsonHelper.getAsDouble(trainObject, "emergencyPortArea_m2") : fallback.emergencyPortAreaM2();
-                    double dischargeCoeff = trainObject.has("dischargeCoeff") ? GsonHelper.getAsDouble(trainObject, "dischargeCoeff") : fallback.dischargeCoeff();
-                    double emergencyBpDropRateKpaPerS = trainObject.has("emergencyBpDropRateKpaPerS") ? GsonHelper.getAsDouble(trainObject, "emergencyBpDropRateKpaPerS") : fallback.emergencyBpDropRateKpaPerS();
-                    double emergencyBpAbsoluteKpa = trainObject.has("emergencyBpAbsoluteKpa") ? GsonHelper.getAsDouble(trainObject, "emergencyBpAbsoluteKpa") : fallback.emergencyBpAbsoluteKpa();
-                    double lapDeadbandKpa = trainObject.has("lapDeadbandKpa") ? GsonHelper.getAsDouble(trainObject, "lapDeadbandKpa") : fallback.lapDeadbandKpa();
+                    double bcVolumeM3 = train.has("bcVolume_m3") ? GsonHelper.getAsDouble(train, "bcVolume_m3") : fallback.bcVolumeM3();
+                    double mrVolumeM3 = train.has("mrVolume_m3") ? GsonHelper.getAsDouble(train, "mrVolume_m3") : fallback.mrVolumeM3();
+                    double applyPortAreaM2 = train.has("applyPortArea_m2") ? GsonHelper.getAsDouble(train, "applyPortArea_m2") : fallback.applyPortAreaM2();
+                    double releasePortAreaM2 = train.has("releasePortArea_m2") ? GsonHelper.getAsDouble(train, "releasePortArea_m2") : fallback.releasePortAreaM2();
+                    double emergencyPortAreaM2 = train.has("emergencyPortArea_m2") ? GsonHelper.getAsDouble(train, "emergencyPortArea_m2") : fallback.emergencyPortAreaM2();
+                    double dischargeCoeff = train.has("dischargeCoeff") ? GsonHelper.getAsDouble(train, "dischargeCoeff") : fallback.dischargeCoeff();
+                    double emergencyBpDropRateKpaPerS = train.has("emergencyBpDropRateKpaPerS") ? GsonHelper.getAsDouble(train, "emergencyBpDropRateKpaPerS") : fallback.emergencyBpDropRateKpaPerS();
+                    double emergencyBpAbsoluteKpa = train.has("emergencyBpAbsoluteKpa") ? GsonHelper.getAsDouble(train, "emergencyBpAbsoluteKpa") : fallback.emergencyBpAbsoluteKpa();
+                    double lapDeadbandKpa = train.has("lapDeadbandKpa") ? GsonHelper.getAsDouble(train, "lapDeadbandKpa") : fallback.lapDeadbandKpa();
                     TrainAtsType atsType = fallback.atsType();
-                    if (trainObject.has("atsType")) {
-                        String atsTypeName = GsonHelper.getAsString(trainObject, "atsType", atsType.name());
-                        atsType = TrainAtsType.fromString(atsTypeName);
+                    if (train.has("atsType")) {
+                        String atsName = GsonHelper.getAsString(train, "atsType", atsType.name());
+                        atsType = TrainAtsType.fromString(atsName);
                     }
 
                     TrainAtsPConfig atsPConfig = fallback.atsPConfig();
-                    if (trainObject.has("atsP") && trainObject.get("atsP").isJsonObject()) {
-                        JsonObject atsP = trainObject.getAsJsonObject("atsP");
+                    if (train.has("atsP") && train.get("atsP").isJsonObject()) {
+                        JsonObject atsP = train.getAsJsonObject("atsP");
                         double serviceDecelKmhPerSec = GsonHelper.getAsDouble(atsP, "serviceDecelKmhPerSec", fallback.serviceBrakeDecelKmhPerSec());
                         double emergencyDecelKmhPerSec = GsonHelper.getAsDouble(atsP, "emergencyDecelKmhPerSec", fallback.emergencyBrakeDecelKmhPerSec());
                         double patternMarginM = GsonHelper.getAsDouble(atsP, "patternMarginM", atsPConfig != null ? atsPConfig.patternMarginM() : 30.0);
@@ -317,28 +316,28 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         );
                     }
 
-                    TrainElectricConfig trainElectricConfig = fallback.electric();
-                    if (trainObject.has("electric") && trainObject.get("electric").isJsonObject()) {
-                        JsonObject electricObject = trainObject.getAsJsonObject("electric");
-                        double lineVoltageV = GsonHelper.getAsDouble(electricObject, "lineVoltage_V", trainElectricConfig != null ? trainElectricConfig.lineVoltageV() : 1500.0);
-                        double motorRatedPowerKw = GsonHelper.getAsDouble(electricObject, "motorRatedPower_kW", trainElectricConfig != null ? trainElectricConfig.motorRatedPowerKw() : 0.0);
-                        double motorRatedCurrentA = GsonHelper.getAsDouble(electricObject, "motorRatedCurrent_A", trainElectricConfig != null ? trainElectricConfig.motorRatedCurrentA() : 0.0);
-                        double motorRatedSpeedRpm = GsonHelper.getAsDouble(electricObject, "motorRatedSpeed_rpm", trainElectricConfig != null ? trainElectricConfig.motorRatedSpeedRpm() : 0.0);
-                        double gearRatio = GsonHelper.getAsDouble(electricObject, "gearRatio", trainElectricConfig != null ? trainElectricConfig.gearRatio() : 5.6);
-                        double wheelRadiusM = GsonHelper.getAsDouble(electricObject, "wheelRadius_m", trainElectricConfig != null ? trainElectricConfig.wheelRadiusM() : 0.43);
-                        int motorCount = GsonHelper.getAsInt(electricObject, "motorCount", trainElectricConfig != null ? trainElectricConfig.motorCount() : 4);
-                        double currentLimitA = GsonHelper.getAsDouble(electricObject, "currentLimit_A", trainElectricConfig != null ? trainElectricConfig.currentLimitA() : 0.0);
-                        double currentLimitEmptyA = GsonHelper.getAsDouble(electricObject, "currentLimitEmpty_A", trainElectricConfig != null ? trainElectricConfig.currentLimitEmptyA() : 0.0);
-                        double currentLimitFullA = GsonHelper.getAsDouble(electricObject, "currentLimitFull_A", trainElectricConfig != null ? trainElectricConfig.currentLimitFullA() : 0.0);
-                        double fullLoadMassKg = GsonHelper.getAsDouble(electricObject, "fullLoadMass_kg", trainElectricConfig != null ? trainElectricConfig.fullLoadMassKg() : 0.0);
-                        double efficiency = GsonHelper.getAsDouble(electricObject, "efficiency", trainElectricConfig != null ? trainElectricConfig.efficiency() : 0.9);
-                        List<Double> notchCurrentA = trainElectricConfig != null ? trainElectricConfig.notchCurrentA() : List.of();
-                        if (electricObject.has("notchCurrent_A") && electricObject.get("notchCurrent_A").isJsonArray()) {
-                            JsonArray notchCurrentArray = electricObject.getAsJsonArray("notchCurrent_A");
+                    TrainElectricConfig electric = fallback.electric();
+                    if (train.has("electric") && train.get("electric").isJsonObject()) {
+                        JsonObject electricData = train.getAsJsonObject("electric");
+                        double lineVoltageV = GsonHelper.getAsDouble(electricData, "lineVoltage_V", electric != null ? electric.lineVoltageV() : 1500.0);
+                        double motorRatedPowerKw = GsonHelper.getAsDouble(electricData, "motorRatedPower_kW", electric != null ? electric.motorRatedPowerKw() : 0.0);
+                        double motorRatedCurrentA = GsonHelper.getAsDouble(electricData, "motorRatedCurrent_A", electric != null ? electric.motorRatedCurrentA() : 0.0);
+                        double motorRatedSpeedRpm = GsonHelper.getAsDouble(electricData, "motorRatedSpeed_rpm", electric != null ? electric.motorRatedSpeedRpm() : 0.0);
+                        double gearRatio = GsonHelper.getAsDouble(electricData, "gearRatio", electric != null ? electric.gearRatio() : 5.6);
+                        double wheelRadiusM = GsonHelper.getAsDouble(electricData, "wheelRadius_m", electric != null ? electric.wheelRadiusM() : 0.43);
+                        int motorCount = GsonHelper.getAsInt(electricData, "motorCount", electric != null ? electric.motorCount() : 4);
+                        double currentLimitA = GsonHelper.getAsDouble(electricData, "currentLimit_A", electric != null ? electric.currentLimitA() : 0.0);
+                        double currentLimitEmptyA = GsonHelper.getAsDouble(electricData, "currentLimitEmpty_A", electric != null ? electric.currentLimitEmptyA() : 0.0);
+                        double currentLimitFullA = GsonHelper.getAsDouble(electricData, "currentLimitFull_A", electric != null ? electric.currentLimitFullA() : 0.0);
+                        double fullLoadMassKg = GsonHelper.getAsDouble(electricData, "fullLoadMass_kg", electric != null ? electric.fullLoadMassKg() : 0.0);
+                        double efficiency = GsonHelper.getAsDouble(electricData, "efficiency", electric != null ? electric.efficiency() : 0.9);
+                        List<Double> notchCurrentA = electric != null ? electric.notchCurrentA() : List.of();
+                        if (electricData.has("notchCurrent_A") && electricData.get("notchCurrent_A").isJsonArray()) {
+                            JsonArray notchCurrent = electricData.getAsJsonArray("notchCurrent_A");
                             List<Double> values = new ArrayList<>();
-                            for (JsonElement notchElement : notchCurrentArray) {
-                                if (notchElement != null && notchElement.isJsonPrimitive()) {
-                                    double value = notchElement.getAsDouble();
+                            for (JsonElement notchEl : notchCurrent) {
+                                if (notchEl != null && notchEl.isJsonPrimitive()) {
+                                    double value = notchEl.getAsDouble();
                                     if (Double.isFinite(value) && value >= 0.0) {
                                         values.add(value);
                                     }
@@ -348,9 +347,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             notchCurrentA = values;
                         }
 
-                        double currentRiseRateAps = GsonHelper.getAsDouble(electricObject, "currentRiseRate_Aps", trainElectricConfig != null ? trainElectricConfig.currentRiseRateAps() : 0.0);
-                        double currentFallRateAps = GsonHelper.getAsDouble(electricObject, "currentFallRate_Aps", trainElectricConfig != null ? trainElectricConfig.currentFallRateAps() : 0.0);
-                        trainElectricConfig = new TrainElectricConfig(
+                        double currentRiseRateAps = GsonHelper.getAsDouble(electricData, "currentRiseRate_Aps", electric != null ? electric.currentRiseRateAps() : 0.0);
+                        double currentFallRateAps = GsonHelper.getAsDouble(electricData, "currentFallRate_Aps", electric != null ? electric.currentFallRateAps() : 0.0);
+                        electric = new TrainElectricConfig(
                                 lineVoltageV, motorRatedPowerKw, motorRatedCurrentA, motorRatedSpeedRpm,
                                 gearRatio, wheelRadiusM, motorCount, currentLimitA,
                                 currentLimitEmptyA, currentLimitFullA, fullLoadMassKg, efficiency,
@@ -358,13 +357,13 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         );
                     }
 
-                    boolean motorized = GsonHelper.getAsBoolean(trainObject, "motorized", trainElectricConfig != null && trainElectricConfig.isValid());
-                    boolean hasPantograph = GsonHelper.getAsBoolean(trainObject, "hasPantograph", motorized);
-                    double collectorCurrentLimitA = GsonHelper.getAsDouble(trainObject, "collectorCurrentLimit_A", hasPantograph && trainElectricConfig != null ? trainElectricConfig.currentLimitA(carMassKg, carMassKg) : 0.0);
-                    boolean hasCompressor = GsonHelper.getAsBoolean(trainObject, "hasCompressor", motorized);
+                    boolean motorized = GsonHelper.getAsBoolean(train, "motorized", electric != null && electric.isValid());
+                    boolean hasPantograph = GsonHelper.getAsBoolean(train, "hasPantograph", motorized);
+                    double collectorCurrentLimitA = GsonHelper.getAsDouble(train, "collectorCurrentLimit_A", hasPantograph && electric != null ? electric.currentLimitA(carMassKg, carMassKg) : 0.0);
+                    boolean hasCompressor = GsonHelper.getAsBoolean(train, "hasCompressor", motorized);
 
-                    TrainDefinition trainDefinition = new TrainDefinition(
-                            trainModelId, bogieSpacing, frontInset, rearInset,
+                    TrainDefinition definition = new TrainDefinition(
+                            trainId, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
                             (float) bogieWidth, (float) bogieHeight, (float) bogieOffsetY, fallback.railOffset(),
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
@@ -376,28 +375,20 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             brakeEfficiency, maxBrakeForcePerCarN, bcVolumeM3,
                             mrVolumeM3, applyPortAreaM2, releasePortAreaM2, emergencyPortAreaM2,
                             dischargeCoeff, emergencyBpDropRateKpaPerS, emergencyBpAbsoluteKpa, lapDeadbandKpa,
-                            atsType, atsPConfig, trainElectricConfig,
+                            atsType, atsPConfig, electric,
                             motorized, hasPantograph, collectorCurrentLimitA, hasCompressor,
                             suspension,
                             fallback.suspensionPivotY(), fallback.suspensionPivotZ()
                     );
 
-                    TrainRegistry.register(trainModelId, trainDefinition);
-                    TrainSoundRegistry.load(manager, trainModelId, soundConfigPath);
-                    TrainScriptRegistry.load(manager, trainModelId, scripts);
+                    TrainRegistry.register(trainId, definition);
+                    TrainSoundRegistry.load(manager, trainId, soundConfigPath);
+                    TrainScriptRegistry.load(manager, trainId, scripts);
                 }
             } catch (Exception exception) {
-                Constants.LOGGER.warn("Failed to load train models from {}", entry.getKey(), exception);
+                Constants.LOGGER.warn("Failed to load train models from {}", file.getKey(), exception);
             }
         }
-    }
-
-    private static ResourceLocation parsePath(String value) {
-        return JRMResourceUtil.parsePath(value);
-    }
-
-    private static ResourceLocation parseId(String value) {
-        return JRMResourceUtil.parseId(value);
     }
 
     private static List<TrainSeatDefinition> parseSeats(JsonObject train) {
@@ -477,18 +468,17 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return value;
     }
 
-    private static double resolveMass(JsonObject train, TrainDatDefinition trainDatDefinition, TrainDefinition fallback) {
+    private static double resolveMass(JsonObject train, TrainDatDefinition trainDat, TrainDefinition fallback) {
         if (train.has("mass")) {
             return GsonHelper.getAsDouble(train, "mass", fallback.mass());
         }
 
         boolean hasCarComposition = train.has("motorCarMass_t") || train.has("motorCars")
-                || train.has("trailerCarMass_t") || train.has("trailerCars")
-                || train.has("motorCarMass") || train.has("trailerCarMass");
+                || train.has("trailerCarMass_t") || train.has("trailerCars");
         if (hasCarComposition) {
-            double motorCarMass = train.has("motorCarMass_t") ? GsonHelper.getAsDouble(train, "motorCarMass_t", 0.0) : GsonHelper.getAsDouble(train, "motorCarMass", 0.0);
+            double motorCarMass = GsonHelper.getAsDouble(train, "motorCarMass_t", 0.0);
             int motorCars = GsonHelper.getAsInt(train, "motorCars", 0);
-            double trailerCarMass = train.has("trailerCarMass_t") ? GsonHelper.getAsDouble(train, "trailerCarMass_t", 0.0) : GsonHelper.getAsDouble(train, "trailerCarMass", 0.0);
+            double trailerCarMass = GsonHelper.getAsDouble(train, "trailerCarMass_t", 0.0);
             int trailerCars = GsonHelper.getAsInt(train, "trailerCars", 0);
             double computedMass = motorCarMass * Math.max(0, motorCars) + trailerCarMass * Math.max(0, trailerCars);
             if (computedMass > 0.0) {
@@ -496,8 +486,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             }
         }
 
-        if (trainDatDefinition != null && trainDatDefinition.totalMass() > 0.0) {
-            return trainDatDefinition.totalMass();
+        if (trainDat != null && trainDat.totalMass() > 0.0) {
+            return trainDat.totalMass();
         }
 
         return fallback.mass();
@@ -615,16 +605,12 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         double slideDistance = 0.0;
         if (doors.has("slideDistance")) {
             slideDistance = GsonHelper.getAsDouble(doors, "slideDistance");
-        } else if (doors.has("doorWidth")) {
-            slideDistance = GsonHelper.getAsDouble(doors, "doorWidth");
-        } else if (doors.has("doorSlideDistance")) {
-            slideDistance = GsonHelper.getAsDouble(doors, "doorSlideDistance");
         }
 
-        double speedSeconds = doors.has("speedSeconds") ? GsonHelper.getAsDouble(doors, "speedSeconds") : (doors.has("speed") ? GsonHelper.getAsDouble(doors, "speed") : 0.0);
-        double soundDelaySeconds = doors.has("soundDelaySeconds") ? GsonHelper.getAsDouble(doors, "soundDelaySeconds") : (doors.has("soundDelay") ? GsonHelper.getAsDouble(doors, "soundDelay") : 0.0);
-        double openDelaySeconds = doors.has("openDelaySeconds") ? GsonHelper.getAsDouble(doors, "openDelaySeconds") : (doors.has("openDelay") ? GsonHelper.getAsDouble(doors, "openDelay") : 0.0);
-        double closeDelaySeconds = doors.has("closeDelaySeconds") ? GsonHelper.getAsDouble(doors, "closeDelaySeconds") : (doors.has("closeDelay") ? GsonHelper.getAsDouble(doors, "closeDelay") : 0.0);
+        double speedSeconds = GsonHelper.getAsDouble(doors, "speedSeconds", 0.0);
+        double soundDelaySeconds = GsonHelper.getAsDouble(doors, "soundDelaySeconds", 0.0);
+        double openDelaySeconds = GsonHelper.getAsDouble(doors, "openDelaySeconds", 0.0);
+        double closeDelaySeconds = GsonHelper.getAsDouble(doors, "closeDelaySeconds", 0.0);
         if (!doors.has("parts") || !doors.get("parts").isJsonArray()) {
             return new TrainDoorConfig(slideDistance, speedSeconds, soundDelaySeconds, openDelaySeconds, closeDelaySeconds, List.of());
         }
@@ -723,7 +709,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return resolved.isEmpty() ? List.of() : List.copyOf(resolved);
     }
 
-    private static List<TrainScriptDefinition> parseScripts(JsonObject train, ResourceLocation trainJsonPath) {
+    private static List<TrainScriptDefinition> parseScripts(JsonObject train, ResourceLocation trainFile) {
         if (!train.has("scripts") || !train.get("scripts").isJsonArray()) {
             return List.of();
         }
@@ -733,7 +719,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             return List.of();
         }
 
-        String folder = trainJsonPath.getPath();
+        String folder = trainFile.getPath();
         int lastSlashIndex = folder.lastIndexOf('/');
         folder = lastSlashIndex > 0 ? folder.substring(0, lastSlashIndex) : folder;
         List<TrainScriptDefinition> parsed = new ArrayList<>();
@@ -742,43 +728,39 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                 continue;
             }
 
-            JsonObject scriptObject = element.getAsJsonObject();
-            String fileRaw = GsonHelper.getAsString(scriptObject, "file", "");
+            JsonObject script = element.getAsJsonObject();
+            String fileRaw = GsonHelper.getAsString(script, "file", "");
             if (fileRaw.isEmpty()) {
                 continue;
             }
 
-            String scriptId = GsonHelper.getAsString(scriptObject, "id", "");
-            String targetRaw = GsonHelper.getAsString(scriptObject, "target", "body");
+            String scriptId = GsonHelper.getAsString(script, "id", "");
+            String targetRaw = GsonHelper.getAsString(script, "target", "body");
             TrainScriptTarget target = TrainScriptTarget.fromString(targetRaw);
-            ResourceLocation scriptPath = parseScriptPath(fileRaw, trainJsonPath.getNamespace(), folder);
+            ResourceLocation scriptPath = JRMResources.parseScriptPath(fileRaw, trainFile.getNamespace(), folder);
             parsed.add(new TrainScriptDefinition(scriptId, scriptPath, target));
         }
         
         return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
     }
 
-    private static ResourceLocation parseScriptPath(String value, String namespace, String baseFolder) {
-        return JRMResourceUtil.parseScriptPath(value, namespace, baseFolder);
-    }
-
-    private static Set<String> parseBlendMaterials(JsonObject trainObject, String blendMode) {
-        if (!trainObject.has("blend") || !trainObject.get("blend").isJsonObject()) {
+    private static Set<String> parseBlendMaterials(JsonObject train, String blendSection) {
+        if (!train.has("blend") || !train.get("blend").isJsonObject()) {
             return Set.of();
         }
 
-        JsonObject blendObject = trainObject.getAsJsonObject("blend");
-        if (!blendObject.has(blendMode) || !blendObject.get(blendMode).isJsonArray()) {
+        JsonObject blendObject = train.getAsJsonObject("blend");
+        if (!blendObject.has(blendSection) || !blendObject.get(blendSection).isJsonArray()) {
             return Set.of();
         }
 
-        JsonArray materialsArray = blendObject.getAsJsonArray(blendMode);
-        if (materialsArray.isEmpty()) {
+        JsonArray materialList = blendObject.getAsJsonArray(blendSection);
+        if (materialList.isEmpty()) {
             return Set.of();
         }
 
         Set<String> materials = new LinkedHashSet<>();
-        for (JsonElement materialElement : materialsArray) {
+        for (JsonElement materialElement : materialList) {
             if (materialElement == null || !materialElement.isJsonPrimitive()) {
                 continue;
             }

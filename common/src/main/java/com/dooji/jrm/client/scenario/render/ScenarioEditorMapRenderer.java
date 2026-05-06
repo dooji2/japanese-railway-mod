@@ -174,7 +174,7 @@ public final class ScenarioEditorMapRenderer {
     }
 
     static boolean mouseClicked(int mouseX, int mouseY, int button, int x, int y, int width, int height) {
-        if (button != 0 || !ScenarioEditorPanelsUtil.hover(mouseX, mouseY, x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2))) {
+        if (button != 0 || !ScenarioEditorPanels.hover(mouseX, mouseY, x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2))) {
             return false;
         }
 
@@ -215,7 +215,7 @@ public final class ScenarioEditorMapRenderer {
         int innerY = y + 1;
         int innerWidth = Math.max(0, width - 2);
         int innerHeight = Math.max(0, height - 2);
-        if (!ScenarioEditorPanelsUtil.hover(mouseX, mouseY, innerX, innerY, innerWidth, innerHeight) || scrollY == 0.0) {
+        if (!ScenarioEditorPanels.hover(mouseX, mouseY, innerX, innerY, innerWidth, innerHeight) || scrollY == 0.0) {
             return false;
         }
 
@@ -656,7 +656,7 @@ public final class ScenarioEditorMapRenderer {
             double progress = (double) step / steps;
             int drawX = (int) Math.round(x1 + (x2 - x1) * progress);
             int drawY = (int) Math.round(y1 + (y2 - y1) * progress);
-            if (!ScenarioEditorPanelsUtil.hover(drawX, drawY, clipX, clipY, clipWidth, clipHeight)) {
+            if (!ScenarioEditorPanels.hover(drawX, drawY, clipX, clipY, clipWidth, clipHeight)) {
                 continue;
             }
 

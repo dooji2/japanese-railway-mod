@@ -12,6 +12,7 @@ import org.joml.Vector3f;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,7 +52,7 @@ public class ObjModel {
 
     public static ObjModel load(ResourceManager resourceManager, ResourceLocation objId, ResourceLocation mtlId) {
         try (InputStream stream = resourceManager.getResource(objId).orElseThrow().open()) {
-            BufferedReader reader = new BufferedReader(new InputStreamReader(stream));
+            BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
 
             List<Vec3> loadedPositions = new ArrayList<>();
             List<Vec2> loadedUvs = new ArrayList<>();

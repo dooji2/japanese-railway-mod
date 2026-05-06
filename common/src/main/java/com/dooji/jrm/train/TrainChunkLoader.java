@@ -74,11 +74,12 @@ public final class TrainChunkLoader {
     }
 
     private static boolean shouldForce(TrainEntity train) {
+        var control = train.control();
         UUID consistId = TrainConsistManager.getConsistId(train);
         return Math.abs(train.getSpeed()) > 1.0e-4
-                || train.getThrottleNotch() != 0
-                || doorAnimating(train.getDoorLeftProgress(), train.isDoorLeftTargetOpen())
-                || doorAnimating(train.getDoorRightProgress(), train.isDoorRightTargetOpen())
+                || control.getThrottleNotch() != 0
+                || doorAnimating(control.getDoorLeftProgress(), control.isDoorLeftTargetOpen())
+                || doorAnimating(control.getDoorRightProgress(), control.isDoorRightTargetOpen())
                 || consistId != null && ScenarioTrainAiController.isRunning(train.level(), consistId);
     }
 

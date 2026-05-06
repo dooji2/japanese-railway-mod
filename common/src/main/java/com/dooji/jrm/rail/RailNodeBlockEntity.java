@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -17,7 +18,7 @@ import java.util.List;
 public class RailNodeBlockEntity extends BlockEntity {
     private BlockPos linkPosA;
     private BlockPos linkPosB;
-    private static final ResourceLocation defaultId = ResourceLocation.fromNamespaceAndPath("jrm", "default");
+    private static final ResourceLocation defaultId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "default");
     private ResourceLocation linkModelIdA = defaultId;
     private ResourceLocation linkModelIdB = defaultId;
     private double linkRailHeightA = RailConfig.defaultRailHeight();

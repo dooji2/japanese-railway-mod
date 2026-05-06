@@ -115,7 +115,7 @@ public class JRMNeoForgeRegistries {
                         .sized(1.4f, 1.1f)
                         .clientTrackingRange(64)
                         .updateInterval(1)
-                        .build(resourceId("train").toString());
+                        .build(null);
                 JRMEntities.setTrain(type);
                 return type;
             });
@@ -126,7 +126,7 @@ public class JRMNeoForgeRegistries {
                         .sized(0.9f, 0.6f)
                         .clientTrackingRange(64)
                         .updateInterval(1)
-                        .build(resourceId("train_bogie").toString());
+                        .build(null);
                 JRMEntities.setTrainBogie(type);
                 return type;
             });
@@ -137,7 +137,7 @@ public class JRMNeoForgeRegistries {
                         .sized(0.6f, 0.9f)
                         .clientTrackingRange(64)
                         .updateInterval(1)
-                        .build(resourceId("train_seat").toString());
+                        .build(null);
                 JRMEntities.setTrainSeat(type);
                 return type;
             });
@@ -148,7 +148,7 @@ public class JRMNeoForgeRegistries {
                         .sized(0.6f, 1.8f)
                         .clientTrackingRange(64)
                         .updateInterval(1)
-                        .build(resourceId("train_driver").toString());
+                        .build(null);
                 JRMEntities.setTrainDriver(type);
                 return type;
             });

@@ -3,7 +3,6 @@ package com.dooji.jrm.obj;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.obj.behavior.CrossingBehavior;
-import com.dooji.jrm.obj.behavior.NoBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.rail.RailAnchor;
@@ -75,7 +74,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         modelId = null;
-        behavior = new NoBehavior();
+        behavior = ObjBlockBehavior.EMPTY;
     }
 
     public ResourceLocation getModelId() {

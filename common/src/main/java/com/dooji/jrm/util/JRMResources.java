@@ -3,7 +3,7 @@ package com.dooji.jrm.util;
 import com.dooji.jrm.Constants;
 import net.minecraft.resources.ResourceLocation;
 
-public class JRMResourceUtil {
+public class JRMResources {
     public static ResourceLocation parsePath(String raw) {
         return parseInDefaultNamespace(raw);
     }

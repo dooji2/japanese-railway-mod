@@ -42,9 +42,15 @@ public class ObjBlockModelRegistry implements ResourceManagerReloadListener {
 
             String folderPath = resourcePath.substring(0, lastSlashIndex);
             if (resourcePath.endsWith(".obj")) {
-                objByFolder.put(folderPath, resourceLocation);
+                ResourceLocation existingObj = objByFolder.put(folderPath, resourceLocation);
+                if (existingObj != null && !existingObj.equals(resourceLocation)) {
+                    Constants.LOGGER.warn("OBJ model folder {} has multiple OBJ files: {} and {}", folderPath, existingObj, resourceLocation);
+                }
             } else if (resourcePath.endsWith(".mtl")) {
-                mtlByFolder.put(folderPath, resourceLocation);
+                ResourceLocation existingMtl = mtlByFolder.put(folderPath, resourceLocation);
+                if (existingMtl != null && !existingMtl.equals(resourceLocation)) {
+                    Constants.LOGGER.warn("OBJ model folder {} has multiple MTL files: {} and {}", folderPath, existingMtl, resourceLocation);
+                }
             }
         }
 

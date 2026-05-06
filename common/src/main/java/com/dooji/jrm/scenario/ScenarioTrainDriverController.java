@@ -253,8 +253,8 @@ public final class ScenarioTrainDriverController {
         }
 
         boolean currentlyOpen = switch (doorSide) {
-            case LEFT -> train.isDoorLeftTargetOpen() || train.getDoorLeftProgress() > 1.0e-3f;
-            case RIGHT -> train.isDoorRightTargetOpen() || train.getDoorRightProgress() > 1.0e-3f;
+            case LEFT -> train.control().isDoorLeftTargetOpen() || train.control().getDoorLeftProgress() > 1.0e-3f;
+            case RIGHT -> train.control().isDoorRightTargetOpen() || train.control().getDoorRightProgress() > 1.0e-3f;
             case BOTH, NONE -> false;
         };
         if (driverRuntime.dwelling() && !driverRuntime.requiredPlatformDoorsOpened()) {
@@ -274,8 +274,8 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
-        TrainSeatFacing preferredFacing = leadTrain.getReverser() < 0 ? TrainSeatFacing.BACK : TrainSeatFacing.FRONT;
-        TrainSeatEntity targetSeat = leadTrain.findDriverSeat(preferredFacing);
+        TrainSeatFacing preferredFacing = leadTrain.control().getReverser() < 0 ? TrainSeatFacing.BACK : TrainSeatFacing.FRONT;
+        TrainSeatEntity targetSeat = leadTrain.seats().findDriverSeat(preferredFacing);
         if (targetSeat == null) {
             return;
         }
@@ -328,7 +328,6 @@ public final class ScenarioTrainDriverController {
             return leadTrain.position();
         }
 
-        // TODO this is a bit insane but..
         for (Entity entity : level.getAllEntities()) {
             if (!(entity instanceof TrainEntity train)) {
                 continue;
