@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "jrm:item/speed_limit_sign_directional"
+  }
+}

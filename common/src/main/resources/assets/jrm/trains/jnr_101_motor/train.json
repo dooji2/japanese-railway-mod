@@ -36,7 +36,6 @@
       "serviceBrakeDecelKmhPerSec": 3.0,
       "emergencyBrakeDecelKmhPerSec": 3.5,
       "soundCfg": "trains/jnr_101_motor/sound.cfg",
-      "solidTex": true,
       "blend": {
         "additive": [
           "mat_tex_007.001"
