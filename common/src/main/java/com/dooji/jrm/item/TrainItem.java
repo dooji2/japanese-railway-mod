@@ -83,7 +83,7 @@ public class TrainItem extends Item {
         Vec3 rearPos = railTrace.pointAtDistance(rearDistanceAlong);
 
         double railHeight = RailNodeBlockEntity.getSegmentRailHeight(level, railSegment);
-        double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + def.bogieOffsetY();
+        double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + def.trackHeightOffset();
         double halfWidth = def.bodyWidth() * 0.5;
 
         double minX = Math.min(frontPos.x, rearPos.x) - halfWidth;

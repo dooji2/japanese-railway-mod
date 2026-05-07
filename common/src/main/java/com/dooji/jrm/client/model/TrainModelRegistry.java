@@ -125,19 +125,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         bogie = ObjModel.load(manager, bogieModelPath, bogieMaterialPath);
                     }
 
-                    ObjModel underTrain = null;
-                    ModelTransform underTrainTransform = ModelTransform.identity();
-                    JsonObject underTrainModel = train.has("underTrainModel") ? GsonHelper.getAsJsonObject(train, "underTrainModel") : null;
-                    if (underTrainModel != null) {
-                        ResourceLocation underTrainModelPath = JRMResources.parsePath(GsonHelper.getAsString(underTrainModel, "obj"));
-                        ResourceLocation underTrainMaterialPath = JRMResources.parsePath(GsonHelper.getAsString(underTrainModel, "mtl"));
-                        underTrainTransform = ModelTransform.fromJson(underTrainModel.has("transform") ? GsonHelper.getAsJsonObject(underTrainModel, "transform") : null);
-                        underTrain = ObjModel.load(manager, underTrainModelPath, underTrainMaterialPath);
-                    }
-
                     boolean backfaceCulling = GsonHelper.getAsBoolean(train, "backfaceCulling", false);
                     Set<String> additiveMaterials = parseBlendMaterials(train, "additive");
-                    models.put(trainId, new TrainModel(body, bogie, bodyTransform, bogieTransform, underTrain, underTrainTransform, backfaceCulling, additiveMaterials));
+                    models.put(trainId, new TrainModel(body, bogie, bodyTransform, bogieTransform, backfaceCulling, additiveMaterials));
                     options.put(trainId, new TrainModelOption(trainId, icon, details, descriptionText));
 
                     TrainDefinition fallback = TrainRegistry.getDefault();
@@ -159,9 +149,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         bogieLength = fallback.bogieLength();
                     }
 
-                    double bogieOffsetY = train.has("bogieOffsetY") ? GsonHelper.getAsDouble(train, "bogieOffsetY") : fallback.bogieOffsetY();
-                    if (!Double.isFinite(bogieOffsetY)) {
-                        bogieOffsetY = fallback.bogieOffsetY();
+                    double trackHeightOffset = GsonHelper.getAsDouble(train, "trackHeightOffset", fallback.trackHeightOffset());
+                    if (!Double.isFinite(trackHeightOffset)) {
+                        trackHeightOffset = fallback.trackHeightOffset();
                     }
 
                     double frontInset = fallback.frontBogieOffset();
@@ -365,7 +355,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     TrainDefinition definition = new TrainDefinition(
                             trainId, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
-                            (float) bogieWidth, (float) bogieHeight, (float) bogieOffsetY, fallback.railOffset(),
+                            (float) bogieWidth, (float) bogieHeight, (float) trackHeightOffset, fallback.railOffset(),
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
                             emergencyBrake, powerNotches, brakeNotches, rollingResistance,
                             aeroDrag, pressure,
@@ -774,6 +764,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return materials.isEmpty() ? Set.of() : Collections.unmodifiableSet(materials);
     }
 
-    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, ObjModel underTrain, ModelTransform underTrainTransform, boolean backfaceCulling, Set<String> additiveMaterials) {}
+    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, boolean backfaceCulling, Set<String> additiveMaterials) {}
     public record TrainModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
 }

@@ -12,7 +12,7 @@ import java.util.List;
 public record TrainDefinition(
         ResourceLocation id, double bogieSpacing, double frontBogieOffset, double rearBogieOffset,
         float bodyLength, float bodyWidth, float bodyHeight, float bogieLength,
-        float bogieWidth, float bogieHeight, float bogieOffsetY, float railOffset,
+        float bogieWidth, float bogieHeight, float trackHeightOffset, float railOffset,
         double maxSpeedKmh, double accelerationKmhPerSec, double mass, double serviceBrakeDecelKmhPerSec,
         double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, double rollingResistance,
         double aeroDrag, TrainPressureConfig pressure,
@@ -56,8 +56,8 @@ public record TrainDefinition(
             scripts = List.of();
         }
 
-        if (!Float.isFinite(bogieOffsetY)) {
-            bogieOffsetY = bogieHeight;
+        if (!Float.isFinite(trackHeightOffset)) {
+            trackHeightOffset = bogieHeight;
         }
 
         if (!Double.isFinite(carLengthMeters) || carLengthMeters <= 0.0) {

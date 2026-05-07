@@ -9,6 +9,7 @@ import com.dooji.jrm.train.simulation.OrificeFlow;
 import com.dooji.jrm.train.simulation.PneumaticReservoir;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.simulation.TrainPhysics;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
@@ -353,9 +354,17 @@ public class TrainConsist {
         controlLead = train;
     }
 
-    public void updatePhysics(TrainEntity lead, int notch, double deltaTimeSeconds) {
+    public boolean updatePhysics(TrainEntity lead, int notch, double deltaTimeSeconds) {
         if (cars.isEmpty()) {
-            return;
+            return false;
+        }
+
+        if (ServerTrainScriptRegistry.tick(lead, deltaTimeSeconds)) {
+            for (CarState car : cars) {
+                car.train.setSpeed(lead.getSpeed());
+            }
+
+            return true;
         }
 
         ensureBrakePipe(lead.getDefinition());
@@ -379,6 +388,7 @@ public class TrainConsist {
         int speedAxisSign = leadControl.getDriveSign() * leadControl.getForwardSign();
         double gradeForce = TrainPhysics.computeGradeForce(totalMassKg, lead.getRailDirection()) * speedAxisSign;
         double netForce = tractiveForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
+
         double nextSpeedMs;
 
         if (shouldHoldAtZero(speedMs, tractiveForce, gradeForce, brakeForceMag)) {
@@ -395,6 +405,7 @@ public class TrainConsist {
         nextSpeedMs = Mth.clamp(nextSpeedMs, -maxSpeedMs, maxSpeedMs);
         lead.setSpeed(nextSpeedMs / 20.0);
         applyStatesToEntities();
+        return false;
     }
 
     public void applyStatesToEntities() {

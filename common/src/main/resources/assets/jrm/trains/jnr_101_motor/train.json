@@ -13,10 +13,6 @@
         "obj": "trains/jnr_101_motor/jr_101_motor.obj",
         "mtl": "trains/jnr_101_motor/jr_101_motor.mtl"
       },
-      "underTrainModel": {
-        "obj": "trains/jnr_101_motor/under.obj",
-        "mtl": "trains/jnr_101_motor/under.mtl"
-      },
       "bogieModel": {
         "obj": "trains/jnr_101_motor/bogie.obj",
         "mtl": "trains/jnr_101_motor/bogie.mtl"
@@ -27,7 +23,7 @@
       "bogieModelLength": 3.64,
       "bogieModelWidth": 1.80214,
       "bogieModelHeight": 1.07432,
-      "bogieOffsetY": 1.07432,
+      "trackHeightOffset": 0.32432,
       "backfaceCulling": true,
       "maxSpeedKmh": 100.0,
       "accelerationKmhPerSec": 2.0,
@@ -177,245 +173,245 @@
           "type": "driver",
           "direction": "front",
           "x": 0.5,
-          "y": 0.1,
+          "y": 0.85,
           "z": 9.0
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -5.9729
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -5.3729
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -4.7729
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -4.1729
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -3.5729
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -1.2029
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -0.6029
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -0.0029
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 0.5971
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 1.1971
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 3.5571
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 4.1571
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 4.7571
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 5.3571
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 5.9571
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -8.5271
         },
         {
           "type": "passenger",
           "direction": "right",
           "x": -0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -9.1271
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -5.9729
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -5.3729
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -4.7729
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -4.1729
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -3.5729
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -1.2029
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -0.6029
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -0.0029
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 0.5971
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 1.1971
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 3.5571
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 4.1571
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 4.7571
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 5.3571
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": 5.9571
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -8.5271
         },
         {
           "type": "passenger",
           "direction": "left",
           "x": 0.99,
-          "y": 0.1,
+          "y": 0.85,
           "z": -9.1271
         }
       ]

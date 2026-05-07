@@ -7,9 +7,11 @@ import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -21,11 +23,13 @@ public class JRMMod {
         JRMNeoForgeRegistries.init(eventBus);
         eventBus.addListener(JRMNetworking::register);
         eventBus.addListener(JRMMod::registerEntityAttributes);
+        NeoForge.EVENT_BUS.addListener(JRMMod::registerReloadListeners);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailSegmentsPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioMapPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             ScenarioTrainAiController.clearAllState();
             TrainConsistManager.clear();
+            ServerTrainScriptRegistry.clear();
         });
     }
 
@@ -33,5 +37,9 @@ public class JRMMod {
         if (JRMEntities.trainDriver != null) {
             event.put(JRMEntities.trainDriver, TrainDriverEntity.createAttributes().build());
         }
+    }
+
+    private static void registerReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(ServerTrainScriptRegistry.instance);
     }
 }

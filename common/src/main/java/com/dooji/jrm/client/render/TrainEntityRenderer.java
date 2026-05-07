@@ -89,7 +89,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             railHeight = railModel.railHeight();
         }
 
-        poseStack.translate(0.0, railHeight + def.bogieOffsetY(), 0.0);
+        poseStack.translate(0.0, railHeight + def.trackHeightOffset(), 0.0);
 
         float heave = entity.getBodyHeave(partialTicks);
         float roll = entity.getBodyRoll(partialTicks);
@@ -116,10 +116,6 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     model.backfaceCulling(), doorOffsets, null,
                     null, model.additiveMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
-            if (model.underTrain() != null) {
-                renderModel(model.underTrain(), model.underTrainTransform(), poseStack, buffer, packedLight,
-                        OverlayTexture.NO_OVERLAY, model.backfaceCulling(), null, null, null, model.additiveMaterials(), scriptResult.hiddenParts(), null, null, null, scriptResult.materialTextures(), scriptResult.screenMaterials(), model.body().bounds());
-            }
 
             renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult);
         }

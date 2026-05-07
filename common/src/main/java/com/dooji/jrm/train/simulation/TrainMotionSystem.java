@@ -8,6 +8,7 @@ import com.dooji.jrm.entity.TrainBrakeState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -16,6 +17,11 @@ public class TrainMotionSystem {
     private static final double stopHoldSpeedMs = 0.15;
 
     public static void updateSpeed(TrainEntity train) {
+        if (ServerTrainScriptRegistry.tick(train, tickSeconds)) {
+            syncMotionData(train);
+            return;
+        }
+
         TrainControlState control = train.control();
         TrainBrakeState brakes = train.brakes();
         int notch = resolveCommandNotch(train);
@@ -26,6 +32,7 @@ public class TrainMotionSystem {
 
         TrainDefinition def = train.getDefinition();
         double netForce = TrainPhysics.computeNetForce(def, speedMs, brakes.getBrakeCylinderKpa(), notch, massKg, brakes.getMass(), control.getReverser(), train.getRailDirection(), control.getTractionCurrentA(), train.getEmergencyBrakeNotch(), control.getDriveSign(), control.getForwardSign());
+
         double tractiveForceAtStop = TrainPhysics.computeTractionForce(def, notch, 0.0, massKg, brakes.getMass(), control.getReverser(), train.getRailDirection(), control.getTractionCurrentA());
         int speedAxisSign = control.getDriveSign() * control.getForwardSign();
         double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection()) * speedAxisSign;
@@ -64,7 +71,11 @@ public class TrainMotionSystem {
     public static void updateSpeedWithConsist(TrainEntity train, TrainConsist consist) {
         TrainControlState control = train.control();
         int notch = resolveCommandNotch(train);
-        consist.updatePhysics(train, notch, tickSeconds);
+        if (consist.updatePhysics(train, notch, tickSeconds)) {
+            syncMotionData(train);
+            return;
+        }
+
         double totalMassKg = Math.max(1.0, consist.totalMassKg());
         double motorAccelKmhPerSec = notch > 0 && control.getReverser() != 0 ? (consist.lastTractiveForceN() / totalMassKg) * 3.6 : 0.0;
         control.setMotorAccelKmhPerSec(motorAccelKmhPerSec);
@@ -92,6 +103,10 @@ public class TrainMotionSystem {
         TrainBrakeState brakes = train.brakes();
         train.data().set(TrainEntityDataKeys.dataSpeed, (float) train.getSpeed());
         train.data().set(TrainEntityDataKeys.dataBrakeCylinder, (float) brakes.getBrakeCylinderKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipe, (float) brakes.getBrakePipeKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipeRef, (float) brakes.getBrakePipeRefKpa());
+        train.data().set(TrainEntityDataKeys.dataBrakePipeDropRate, (float) brakes.getBrakePipeDropRateKpaPerSec());
+        train.data().set(TrainEntityDataKeys.dataMainReservoir, (float) brakes.getMainReservoirKpa());
         train.data().set(TrainEntityDataKeys.dataCompressorActive, brakes.isCompressorActive());
     }
 

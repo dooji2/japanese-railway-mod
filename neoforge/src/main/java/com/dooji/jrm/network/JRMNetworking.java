@@ -6,6 +6,7 @@ import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.render.RailWorldRenderer;
+import com.dooji.jrm.client.script.ScriptTrainData;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
@@ -24,6 +25,8 @@ import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
+import com.dooji.jrm.train.script.TrainScriptEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
@@ -55,6 +58,7 @@ public final class JRMNetworking {
         registrar.playToServer(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC, JRMNetworking::handleInteriorLights);
         registrar.playToServer(TrainPantographPayload.TYPE, TrainPantographPayload.STREAM_CODEC, JRMNetworking::handlePantograph);
         registrar.playToServer(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC, JRMNetworking::handleTakeLead);
+        registrar.playToServer(TrainPartInteractPayload.TYPE, TrainPartInteractPayload.STREAM_CODEC, JRMNetworking::handleTrainPartInteract);
         registrar.playToServer(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC, JRMNetworking::handleSpeedLimit);
         registrar.playToServer(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleSpeedSignOverlay);
         registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
@@ -127,6 +131,10 @@ public final class JRMNetworking {
         sendToServer(new TrainTakeLeadPayload());
     }
 
+    public static void sendTrainPartInteract(int trainEntityId, String part, String action, double hitX, double hitY, double hitZ, double delta) {
+        sendToServer(new TrainPartInteractPayload(trainEntityId, part, action, hitX, hitY, hitZ, delta));
+    }
+
     private static void sendToServer(CustomPacketPayload payload) {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() == null) {
@@ -174,6 +182,16 @@ public final class JRMNetworking {
     private static void handleTakeLead(TrainTakeLeadPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> TrainControlHandlers.takeLead(player));
+    }
+
+    private static void handleTrainPartInteract(TrainPartInteractPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (entity instanceof TrainEntity train && player.distanceToSqr(train) <= 100.0) {
+                ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
+            }
+        });
     }
 
     private static void handleSpeedLimit(SpeedLimitSignPayload payload, IPayloadContext context) {
@@ -621,6 +639,7 @@ public final class JRMNetworking {
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().level != null) {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
+                ScriptTrainData.applyScriptVars(payload.scriptVarsByTrain());
             }
         });
     }

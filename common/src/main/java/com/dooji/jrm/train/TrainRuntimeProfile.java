@@ -32,7 +32,7 @@ public class TrainRuntimeProfile {
         tag.putFloat("BogieLength", train.bogieLength());
         tag.putFloat("BogieWidth", train.bogieWidth());
         tag.putFloat("BogieHeight", train.bogieHeight());
-        tag.putFloat("BogieOffsetY", train.bogieOffsetY());
+        tag.putFloat("TrackHeightOffset", train.trackHeightOffset());
         tag.putFloat("RailOffset", train.railOffset());
         tag.putDouble("MaxSpeedKmh", train.maxSpeedKmh());
         tag.putDouble("AccelerationKmhPerSec", train.accelerationKmhPerSec());
@@ -135,7 +135,7 @@ public class TrainRuntimeProfile {
                 readFloat(tag, "BogieLength", fallback.bogieLength()),
                 readFloat(tag, "BogieWidth", fallback.bogieWidth()),
                 readFloat(tag, "BogieHeight", fallback.bogieHeight()),
-                readFloat(tag, "BogieOffsetY", fallback.bogieOffsetY()),
+                readFloat(tag, "TrackHeightOffset", fallback.trackHeightOffset()),
                 readFloat(tag, "RailOffset", fallback.railOffset()),
                 readDouble(tag, "MaxSpeedKmh", fallback.maxSpeedKmh()),
                 readDouble(tag, "AccelerationKmhPerSec", fallback.accelerationKmhPerSec()),

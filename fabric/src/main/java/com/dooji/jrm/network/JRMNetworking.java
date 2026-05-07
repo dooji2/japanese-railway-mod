@@ -18,6 +18,8 @@ import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
+import com.dooji.jrm.train.script.TrainScriptEvent;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -46,6 +48,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(TrainAtsAckPayload.TYPE, TrainAtsAckPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainPartInteractPayload.TYPE, TrainPartInteractPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
@@ -92,6 +95,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(TrainInteriorLightsPayload.TYPE, JRMNetworking::handleInteriorLights);
         ServerPlayNetworking.registerGlobalReceiver(TrainPantographPayload.TYPE, JRMNetworking::handlePantograph);
         ServerPlayNetworking.registerGlobalReceiver(TrainTakeLeadPayload.TYPE, JRMNetworking::handleTakeLead);
+        ServerPlayNetworking.registerGlobalReceiver(TrainPartInteractPayload.TYPE, JRMNetworking::handleTrainPartInteract);
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
         ServerPlayNetworking.registerGlobalReceiver(SpeedSignOverlayPayload.TYPE, JRMNetworking::handleSpeedSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(StationSignOverlayPayload.TYPE, JRMNetworking::handleStationSignOverlay);
@@ -157,6 +161,16 @@ public final class JRMNetworking {
     private static void handleTakeLead(TrainTakeLeadPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
         context.server().execute(() -> TrainControlHandlers.takeLead(player));
+    }
+
+    private static void handleTrainPartInteract(TrainPartInteractPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (entity instanceof TrainEntity train && player.distanceToSqr(train) <= 100.0) {
+                ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
+            }
+        });
     }
 
     private static void handleSpeedLimit(SpeedLimitSignPayload payload, ServerPlayNetworking.Context context) {
@@ -552,6 +566,10 @@ public final class JRMNetworking {
 
     public static void sendTakeLead() {
         sendToServer(new TrainTakeLeadPayload());
+    }
+
+    public static void sendTrainPartInteract(int trainEntityId, String part, String action, double hitX, double hitY, double hitZ, double delta) {
+        sendToServer(new TrainPartInteractPayload(trainEntityId, part, action, hitX, hitY, hitZ, delta));
     }
 
     private static void sendToServer(CustomPacketPayload payload) {

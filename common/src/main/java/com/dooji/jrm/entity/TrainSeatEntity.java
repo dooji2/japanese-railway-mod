@@ -320,7 +320,7 @@ public class TrainSeatEntity extends Entity {
         double pivotY = def.suspensionPivotY();
         double pivotZ = def.suspensionPivotZ();
 
-        double bodyBaseY = train.getRailHeight() + def.bogieOffsetY();
+        double bodyBaseY = train.getRailHeight() + def.trackHeightOffset();
         Vec3 localSeatOffset = getSyncedOffset();
         Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
         Vec3 relToPivot = localSeatOffset.subtract(pivot);

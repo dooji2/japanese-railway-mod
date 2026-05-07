@@ -6,6 +6,7 @@ import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainBrakeState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
@@ -30,8 +31,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-final class ScriptTrainData {
+public final class ScriptTrainData {
     private static final WeakHashMap<TrainEntity, Map<String, ScriptState>> statesByTrain = new WeakHashMap<>();
+    private static final Map<UUID, Map<String, ScriptTrainSyncPayload.ScriptVar>> scriptVarsByTrain = new HashMap<>();
 
     private final TrainEntity train;
     private final TrainBogieEntity bogie;
@@ -114,6 +116,7 @@ final class ScriptTrainData {
         }
 
         ScriptClientSync.ensureSynced(train.level());
+        applyScriptVars();
 
         double speed = train.getSpeed();
         double speedKmh = speed * 72.0;
@@ -446,8 +449,50 @@ final class ScriptTrainData {
             case "next_platform" -> stringVars.getOrDefault("next_platform", "");
             case "destination_station_name" -> stringVars.getOrDefault("destination_station_name", "");
             case "destination_platform" -> stringVars.getOrDefault("destination_platform", "");
-            default -> null;
+            default -> scriptValue(name);
         };
+    }
+
+    public static void applyScriptVars(List<ScriptTrainSyncPayload.ScriptVarState> states) {
+        scriptVarsByTrain.clear();
+        for (ScriptTrainSyncPayload.ScriptVarState state : states) {
+            Map<String, ScriptTrainSyncPayload.ScriptVar> vars = new HashMap<>();
+            for (ScriptTrainSyncPayload.ScriptVar var : state.vars()) {
+                vars.put(var.name(), var);
+            }
+
+            scriptVarsByTrain.put(state.trainId(), vars);
+        }
+    }
+
+    private void applyScriptVars() {
+        Map<String, ScriptTrainSyncPayload.ScriptVar> synced = scriptVarsByTrain.get(train.getUUID());
+        if (synced == null || synced.isEmpty()) {
+            return;
+        }
+
+        for (Map.Entry<String, ScriptTrainSyncPayload.ScriptVar> entry : synced.entrySet()) {
+            ScriptTrainSyncPayload.ScriptVar value = entry.getValue();
+            if (value.type() == ScriptTrainSyncPayload.ScriptVar.STRING) {
+                stringVars.put(entry.getKey(), value.text());
+            } else {
+                vars.put(entry.getKey(), value.number());
+            }
+        }
+    }
+
+    private Object scriptValue(String name) {
+        Map<String, ScriptTrainSyncPayload.ScriptVar> synced = scriptVarsByTrain.get(train.getUUID());
+        if (synced == null) {
+            return null;
+        }
+
+        ScriptTrainSyncPayload.ScriptVar value = synced.get(name);
+        if (value == null) {
+            return null;
+        }
+
+        return value.type() == ScriptTrainSyncPayload.ScriptVar.STRING ? value.text() : value.number();
     }
 
     private double getVar(String name) {
