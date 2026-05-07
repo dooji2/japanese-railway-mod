@@ -498,6 +498,10 @@ public class TrainEntity extends Entity {
         return bodyMotion.longAccel(partialTicks);
     }
 
+    public float getLatAccel(float partialTicks) {
+        return bodyMotion.latAccel(partialTicks);
+    }
+
     public float getLongJerk(float partialTicks) {
         return bodyMotion.longJerk(partialTicks);
     }

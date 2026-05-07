@@ -27,6 +27,8 @@ final class TrainBodyMotionState {
     private float bodyHuntYawNow;
     private float longAccelPrev;
     private float longAccelNow;
+    private float latAccelPrev;
+    private float latAccelNow;
     private float longJerkPrev;
     private float longJerkNow;
 
@@ -42,7 +44,7 @@ final class TrainBodyMotionState {
         lastCurvaturePerMeter = 0.0;
         lastSlopeRadians = 0.0;
         suspension.reset();
-        syncToData(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+        syncToData(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     }
 
     void capturePreviousClientState() {
@@ -52,6 +54,7 @@ final class TrainBodyMotionState {
         bodySwayPrev = bodySwayNow;
         bodyHuntYawPrev = bodyHuntYawNow;
         longAccelPrev = longAccelNow;
+        latAccelPrev = latAccelNow;
         longJerkPrev = longJerkNow;
     }
 
@@ -62,6 +65,7 @@ final class TrainBodyMotionState {
         bodySwayNow = train.getEntityData().get(TrainEntityDataKeys.dataBodySway);
         bodyHuntYawNow = train.getEntityData().get(TrainEntityDataKeys.dataBodyHuntYaw);
         longAccelNow = train.getEntityData().get(TrainEntityDataKeys.dataLongAccel);
+        latAccelNow = train.getEntityData().get(TrainEntityDataKeys.dataLatAccel);
         longJerkNow = train.getEntityData().get(TrainEntityDataKeys.dataLongJerk);
     }
 
@@ -146,6 +150,7 @@ final class TrainBodyMotionState {
                     (float) suspension.getSwayDisplacement(),
                     (float) suspension.getHuntYawDisplacement(),
                     (float) accelMetersPerSecondSquared,
+                    (float) lateralAccel,
                     (float) currentJerkMs3
             );
         }
@@ -207,17 +212,26 @@ final class TrainBodyMotionState {
         return Mth.lerp(partialTicks, longJerkPrev, longJerkNow);
     }
 
+    float latAccel(float partialTicks) {
+        if (train.level() == null || !train.level().isClientSide) {
+            return train.getEntityData().get(TrainEntityDataKeys.dataLatAccel);
+        }
+
+        return Mth.lerp(partialTicks, latAccelPrev, latAccelNow);
+    }
+
     double accelMs2() {
         return lastAccelMs2;
     }
 
-    private void syncToData(float roll, float pitch, float heave, float sway, float huntYaw, float longAccel, float longJerk) {
+    private void syncToData(float roll, float pitch, float heave, float sway, float huntYaw, float longAccel, float latAccel, float longJerk) {
         train.getEntityData().set(TrainEntityDataKeys.dataBodyRoll, roll);
         train.getEntityData().set(TrainEntityDataKeys.dataBodyPitch, pitch);
         train.getEntityData().set(TrainEntityDataKeys.dataBodyHeave, heave);
         train.getEntityData().set(TrainEntityDataKeys.dataBodySway, sway);
         train.getEntityData().set(TrainEntityDataKeys.dataBodyHuntYaw, huntYaw);
         train.getEntityData().set(TrainEntityDataKeys.dataLongAccel, longAccel);
+        train.getEntityData().set(TrainEntityDataKeys.dataLatAccel, latAccel);
         train.getEntityData().set(TrainEntityDataKeys.dataLongJerk, longJerk);
     }
 }

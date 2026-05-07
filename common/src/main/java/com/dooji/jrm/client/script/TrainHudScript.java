@@ -11,6 +11,7 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.Scriptable;
 
+import java.awt.geom.AffineTransform;
 import java.awt.RenderingHints;
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +37,7 @@ public class TrainHudScript {
         double guiScale = client.getWindow().getGuiScale();
 
         ScriptDrawSurface surface = ScriptDrawSurface.get("hud:" + train.getId(), "hud", width, height);
+        surface.rawGraphics().setTransform(new AffineTransform());
         surface.clear();
         surface.rawGraphics().setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         surface.rawGraphics().setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -64,7 +66,7 @@ public class TrainHudScript {
         }
 
         surface.upload();
-        guiGraphics.blit(surface.texture(), 0, 0, 0, 0, width, height, width, height);
+        guiGraphics.blit(surface.texture(), 0, 0, width, height, 0, 0, width, height, width, height);
         return true;
     }
 }

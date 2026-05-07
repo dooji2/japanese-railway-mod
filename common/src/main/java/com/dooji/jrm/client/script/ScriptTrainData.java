@@ -385,6 +385,8 @@ public final class ScriptTrainData {
         TrainBrakeState brakes = train.brakes();
         return switch (name) {
             case "speed_kmh" -> train.getSpeed() * 72.0;
+            case "long_g" -> (double) train.getLongAccel(1.0f) / 9.80665;
+            case "lat_g" -> (double) train.getLatAccel(1.0f) / 9.80665;
             case "time_sec" -> getVar("time_sec");
             case "system_time_sec" -> getVar("system_time_sec");
             case "distance" -> getVar("distance");
