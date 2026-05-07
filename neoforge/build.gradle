@@ -44,6 +44,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
     implementation group: 'org.mozilla', name: 'rhino-all', version: '1.9.0'
+    jarJar group: 'org.mozilla', name: 'rhino-all', version: '[1.9.0,1.10.0)'
 }
 
 // Implement mcgradleconventions loader attribute
