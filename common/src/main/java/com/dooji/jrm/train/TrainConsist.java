@@ -415,8 +415,12 @@ public class TrainConsist {
         boolean doorLeft = leadControl != null && leadControl.isDoorLeftTargetOpen();
         boolean doorRight = leadControl != null && leadControl.isDoorRightTargetOpen();
         boolean lights = leadControl != null && leadControl.areInteriorLightsOn() && leadControl.isLinePowered();
+        boolean headLights = leadControl != null && leadControl.areHeadLightsOn();
+        boolean tailLights = leadControl != null && leadControl.areTailLightsOn();
+        boolean forward = leadControl == null || leadControl.getReverser() >= 0;
         Vec3 leadDir = lead != null ? lead.getRailDirection() : new Vec3(0.0, 0.0, 1.0);
-        for (CarState car : cars) {
+        for (int carIndex = 0; carIndex < cars.size(); carIndex++) {
+            CarState car = cars.get(carIndex);
             car.train.setSpeed(speed);
             car.train.brakes().applyConsistBrakeState(car);
             double lineCurrent = car.lineCurrentA;
@@ -433,8 +437,47 @@ public class TrainConsist {
                 carControl.setDoorLeftTarget(invertDoors ? doorRight : doorLeft);
                 carControl.setDoorRightTarget(invertDoors ? doorLeft : doorRight);
                 carControl.setInteriorLightsOn(lights && car.linePowered);
+                carControl.setHeadLightsOn(headLights);
+                carControl.setTailLightsOn(tailLights);
+                applyLightFaces(carControl, car, carIndex, forward, headLights, tailLights);
             }
         }
+    }
+
+    private void applyLightFaces(TrainControlState control, CarState car, int carIndex, boolean forward, boolean headLights, boolean tailLights) {
+        boolean powered = car.linePowered;
+        boolean consistFront = carIndex == 0;
+        boolean consistRear = carIndex == cars.size() - 1;
+        boolean consistFrontHead = powered && headLights && forward;
+        boolean consistRearHead = powered && headLights && !forward;
+        boolean consistFrontTail = powered && tailLights && !forward;
+        boolean consistRearTail = powered && tailLights && forward;
+        boolean frontHead = false;
+        boolean rearHead = false;
+        boolean frontTail = false;
+        boolean rearTail = false;
+
+        if (consistFront) {
+            if (car.inverted()) {
+                rearHead |= consistFrontHead;
+                rearTail |= consistFrontTail;
+            } else {
+                frontHead |= consistFrontHead;
+                frontTail |= consistFrontTail;
+            }
+        }
+
+        if (consistRear) {
+            if (car.inverted()) {
+                frontHead |= consistRearHead;
+                frontTail |= consistRearTail;
+            } else {
+                rearHead |= consistRearHead;
+                rearTail |= consistRearTail;
+            }
+        }
+
+        control.setLightFaces(frontHead, rearHead, frontTail, rearTail);
     }
 
     private void rebuildGeometry() {

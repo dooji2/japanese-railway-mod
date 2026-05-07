@@ -47,6 +47,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainAtsAckPayload.TYPE, TrainAtsAckPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainHeadTailLightsPayload.TYPE, TrainHeadTailLightsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainPartInteractPayload.TYPE, TrainPartInteractPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
@@ -93,6 +94,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(TrainDoorPayload.TYPE, JRMNetworking::handleDoor);
         ServerPlayNetworking.registerGlobalReceiver(TrainAtsAckPayload.TYPE, JRMNetworking::handleAtsAck);
         ServerPlayNetworking.registerGlobalReceiver(TrainInteriorLightsPayload.TYPE, JRMNetworking::handleInteriorLights);
+        ServerPlayNetworking.registerGlobalReceiver(TrainHeadTailLightsPayload.TYPE, JRMNetworking::handleHeadTailLights);
         ServerPlayNetworking.registerGlobalReceiver(TrainPantographPayload.TYPE, JRMNetworking::handlePantograph);
         ServerPlayNetworking.registerGlobalReceiver(TrainTakeLeadPayload.TYPE, JRMNetworking::handleTakeLead);
         ServerPlayNetworking.registerGlobalReceiver(TrainPartInteractPayload.TYPE, JRMNetworking::handleTrainPartInteract);
@@ -151,6 +153,11 @@ public final class JRMNetworking {
     private static void handleInteriorLights(TrainInteriorLightsPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
         context.server().execute(() -> TrainControlHandlers.toggleInteriorLights(player));
+    }
+
+    private static void handleHeadTailLights(TrainHeadTailLightsPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> TrainControlHandlers.toggleHeadTailLights(player));
     }
 
     private static void handlePantograph(TrainPantographPayload payload, ServerPlayNetworking.Context context) {
@@ -558,6 +565,10 @@ public final class JRMNetworking {
 
     public static void sendInteriorLightsToggle() {
         sendToServer(new TrainInteriorLightsPayload());
+    }
+
+    public static void sendHeadTailLightsToggle() {
+        sendToServer(new TrainHeadTailLightsPayload());
     }
 
     public static void sendPantographToggle() {

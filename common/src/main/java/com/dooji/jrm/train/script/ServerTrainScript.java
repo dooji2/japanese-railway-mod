@@ -118,6 +118,8 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "doorLeftTarget", train.control().isDoorLeftTargetOpen());
         ScriptableObject.putProperty(object, "doorRightTarget", train.control().isDoorRightTargetOpen());
         ScriptableObject.putProperty(object, "interiorLights", train.control().areInteriorLightsOn());
+        ScriptableObject.putProperty(object, "headLights", train.control().areHeadLightsOn());
+        ScriptableObject.putProperty(object, "tailLights", train.control().areTailLightsOn());
         ScriptableObject.putProperty(object, "railX", railDir.x);
         ScriptableObject.putProperty(object, "railY", railDir.y);
         ScriptableObject.putProperty(object, "railZ", railDir.z);
@@ -231,6 +233,16 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Boolean interiorLights = bool(object, "interiorLights");
         if (interiorLights != null) {
             train.control().setInteriorLightsOn(interiorLights);
+        }
+
+        Boolean headLights = bool(object, "headLights");
+        if (headLights != null) {
+            train.control().setHeadLightsOn(headLights);
+        }
+
+        Boolean tailLights = bool(object, "tailLights");
+        if (tailLights != null) {
+            train.control().setTailLightsOn(tailLights);
         }
     }
 

@@ -72,6 +72,16 @@ public final class ScriptTrainData {
         vars.put("movement_dir", 0.0);
         vars.put("movement_distance", 0.0);
         vars.put("line_powered", 0.0);
+        vars.put("head_lights_on", 0.0);
+        vars.put("tail_lights_on", 0.0);
+        vars.put("head_lights", 0.0);
+        vars.put("tail_lights", 0.0);
+        vars.put("front_head_lights", 0.0);
+        vars.put("rear_head_lights", 0.0);
+        vars.put("front_tail_lights", 0.0);
+        vars.put("rear_tail_lights", 0.0);
+        vars.put("consist_front", 0.0);
+        vars.put("consist_rear", 0.0);
         vars.put("driver_enabled", 0.0);
         vars.put("driver_running", 0.0);
         vars.put("loop_route", 0.0);
@@ -127,6 +137,8 @@ public final class ScriptTrainData {
         vars.put("speed_kmh", speedKmh);
         vars.put("reverser", (double) reverser);
         vars.put("line_powered", control.isLinePowered() ? 1.0 : 0.0);
+        vars.put("head_lights_on", scriptBool(control.areHeadLightsOn()));
+        vars.put("tail_lights_on", scriptBool(control.areTailLightsOn()));
 
         int directionSign = control.getDriveSign() >= 0 ? 1 : -1;
         RailAnchor frontAnchor = null;
@@ -192,6 +204,7 @@ public final class ScriptTrainData {
             vars.put("car_count", (double) consist.cars().size());
             vars.put("lead_index", (double) Math.max(consist.indexOf(train), 0));
         }
+        applyLightVars(control, consist);
 
         if (def != null && def.doors() != null && !def.doors().isEmpty()) {
             int leftDoorCount = 0;
@@ -402,6 +415,16 @@ public final class ScriptTrainData {
             case "brake_cylinder_mode" -> (double) brakes.getBrakeCylinderMode().ordinal();
             case "compressor_active" -> scriptBool(brakes.isCompressorActive());
             case "line_powered" -> scriptBool(control.isLinePowered());
+            case "head_lights_on" -> scriptBool(control.areHeadLightsOn());
+            case "tail_lights_on" -> scriptBool(control.areTailLightsOn());
+            case "head_lights" -> getVar("head_lights");
+            case "tail_lights" -> getVar("tail_lights");
+            case "front_head_lights" -> getVar("front_head_lights");
+            case "rear_head_lights" -> getVar("rear_head_lights");
+            case "front_tail_lights" -> getVar("front_tail_lights");
+            case "rear_tail_lights" -> getVar("rear_tail_lights");
+            case "consist_front" -> getVar("consist_front");
+            case "consist_rear" -> getVar("consist_rear");
             case "door_left" -> getVar("door_left");
             case "door_right" -> getVar("door_right");
             case "door_left_target" -> scriptBool(control.isDoorLeftTargetOpen());
@@ -497,6 +520,23 @@ public final class ScriptTrainData {
 
     private double getVar(String name) {
         return vars.getOrDefault(name, 0.0);
+    }
+
+    private void applyLightVars(TrainControlState control, TrainConsist consist) {
+        boolean frontHead = control.frontHeadLights();
+        boolean rearHead = control.rearHeadLights();
+        boolean frontTail = control.frontTailLights();
+        boolean rearTail = control.rearTailLights();
+        boolean consistFront = consist == null || consist.indexOf(train) == 0;
+        boolean consistRear = consist == null || consist.indexOf(train) == consist.cars().size() - 1;
+        vars.put("front_head_lights", scriptBool(frontHead));
+        vars.put("rear_head_lights", scriptBool(rearHead));
+        vars.put("front_tail_lights", scriptBool(frontTail));
+        vars.put("rear_tail_lights", scriptBool(rearTail));
+        vars.put("head_lights", scriptBool(frontHead || rearHead));
+        vars.put("tail_lights", scriptBool(frontTail || rearTail));
+        vars.put("consist_front", scriptBool(consistFront));
+        vars.put("consist_rear", scriptBool(consistRear));
     }
 
     ScriptPathData pathData(double behindDistanceM, double aheadDistanceM) {

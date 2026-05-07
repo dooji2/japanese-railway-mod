@@ -35,6 +35,12 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Boolean> dataAtsPServiceActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataAtsPEmergencyActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataInteriorLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataHeadLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataFrontHeadLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataRearHeadLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataFrontTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataRearTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataPantographRaised = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Float> dataPantographProgress = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Boolean> dataLinePowered = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
@@ -82,6 +88,12 @@ public class TrainEntityDataKeys {
         builder.define(dataAtsPServiceActive, false);
         builder.define(dataAtsPEmergencyActive, false);
         builder.define(dataInteriorLights, false);
+        builder.define(dataHeadLights, false);
+        builder.define(dataTailLights, false);
+        builder.define(dataFrontHeadLights, false);
+        builder.define(dataRearHeadLights, false);
+        builder.define(dataFrontTailLights, false);
+        builder.define(dataRearTailLights, false);
         builder.define(dataPantographRaised, false);
         builder.define(dataPantographProgress, 0.0f);
         builder.define(dataLinePowered, false);

@@ -27,6 +27,8 @@ public final class TrainControlState {
     private double motorAccelKmhPerSec;
 
     private boolean interiorLightsOn;
+    private boolean headLightsOn;
+    private boolean tailLightsOn;
     private boolean pantographRaised;
     private float pantographProgress;
     private boolean pantographInitialized;
@@ -237,6 +239,57 @@ public final class TrainControlState {
     public void setInteriorLightsOn(boolean enabled) {
         interiorLightsOn = enabled;
         train.data().set(TrainEntityDataKeys.dataInteriorLights, interiorLightsOn);
+    }
+
+    public boolean areHeadLightsOn() {
+        return train.data().get(TrainEntityDataKeys.dataHeadLights);
+    }
+
+    public boolean areTailLightsOn() {
+        return train.data().get(TrainEntityDataKeys.dataTailLights);
+    }
+
+    public void toggleHeadTailLights() {
+        if (!isLinePowered()) {
+            return;
+        }
+
+        boolean enabled = !(headLightsOn && tailLightsOn);
+        setHeadLightsOn(enabled);
+        setTailLightsOn(enabled);
+    }
+
+    public void setHeadLightsOn(boolean enabled) {
+        headLightsOn = enabled;
+        train.data().set(TrainEntityDataKeys.dataHeadLights, headLightsOn);
+    }
+
+    public void setTailLightsOn(boolean enabled) {
+        tailLightsOn = enabled;
+        train.data().set(TrainEntityDataKeys.dataTailLights, tailLightsOn);
+    }
+
+    public boolean frontHeadLights() {
+        return train.data().get(TrainEntityDataKeys.dataFrontHeadLights);
+    }
+
+    public boolean rearHeadLights() {
+        return train.data().get(TrainEntityDataKeys.dataRearHeadLights);
+    }
+
+    public boolean frontTailLights() {
+        return train.data().get(TrainEntityDataKeys.dataFrontTailLights);
+    }
+
+    public boolean rearTailLights() {
+        return train.data().get(TrainEntityDataKeys.dataRearTailLights);
+    }
+
+    public void setLightFaces(boolean frontHead, boolean rearHead, boolean frontTail, boolean rearTail) {
+        train.data().set(TrainEntityDataKeys.dataFrontHeadLights, frontHead);
+        train.data().set(TrainEntityDataKeys.dataRearHeadLights, rearHead);
+        train.data().set(TrainEntityDataKeys.dataFrontTailLights, frontTail);
+        train.data().set(TrainEntityDataKeys.dataRearTailLights, rearTail);
     }
 
     public boolean isPantographRaised() {

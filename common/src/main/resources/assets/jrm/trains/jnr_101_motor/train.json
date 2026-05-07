@@ -34,7 +34,8 @@
       "soundCfg": "trains/jnr_101_motor/sound.cfg",
       "blend": {
         "additive": [
-          "mat_tex_007.001"
+          "mat_tex_007.001",
+          "mat_tex_007.002"
         ]
       },
       "interiorLights": [

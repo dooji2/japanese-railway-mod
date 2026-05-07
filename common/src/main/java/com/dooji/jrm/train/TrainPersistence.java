@@ -130,6 +130,14 @@ public class TrainPersistence {
             control.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
         }
 
+        if (tag.contains("HeadLightsOn")) {
+            control.setHeadLightsOn(tag.getBoolean("HeadLightsOn"));
+        }
+
+        if (tag.contains("TailLightsOn")) {
+            control.setTailLightsOn(tag.getBoolean("TailLightsOn"));
+        }
+
         if (tag.contains("PantographRaised")) {
             control.setPantographRaised(tag.getBoolean("PantographRaised"));
         }
@@ -484,6 +492,8 @@ public class TrainPersistence {
         }
 
         tag.putBoolean("InteriorLightsOn", control.areInteriorLightsOn());
+        tag.putBoolean("HeadLightsOn", control.areHeadLightsOn());
+        tag.putBoolean("TailLightsOn", control.areTailLightsOn());
         tag.putBoolean("PantographRaised", control.isPantographRaised());
         tag.putFloat("PantographProgress", control.getPantographProgress());
 

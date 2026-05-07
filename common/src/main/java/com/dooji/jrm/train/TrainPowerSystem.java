@@ -14,6 +14,13 @@ public final class TrainPowerSystem {
         TrainControlState control = train.control();
         boolean linePowered = hasPantographContact(train, def);
         control.setLinePowered(linePowered);
+        boolean forward = control.getReverser() >= 0;
+        control.setLightFaces(
+                linePowered && control.areHeadLightsOn() && forward,
+                linePowered && control.areHeadLightsOn() && !forward,
+                linePowered && control.areTailLightsOn() && !forward,
+                linePowered && control.areTailLightsOn() && forward
+        );
         double targetCurrentA = linePowered ? commandedCurrentTargetA(def, notch, control.getReverser(), def.carMassKg(), def.carMassKg()) : 0.0;
         control.setTractionCurrentA(rampCurrentA(def, control.getTractionCurrentA(), targetCurrentA, deltaTimeSeconds));
     }

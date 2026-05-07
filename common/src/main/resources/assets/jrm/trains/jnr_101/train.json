@@ -34,6 +34,7 @@
       "soundCfg": "trains/jnr_101/sound.cfg",
       "blend": {
         "additive": [
+          "mat_tex_007.001",
           "mat_tex_007.002"
         ]
       },

@@ -20,6 +20,7 @@ public class TrainDriverInput {
     private static KeyMapping doorRight;
     private static KeyMapping atsAck;
     private static KeyMapping interiorLights;
+    private static KeyMapping headTailLights;
     private static KeyMapping pantograph;
     private static KeyMapping takeLead;
 
@@ -34,6 +35,7 @@ public class TrainDriverInput {
         doorRight = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_door_right", GLFW.GLFW_KEY_V, category));
         atsAck = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_ats_ack", GLFW.GLFW_KEY_C, category));
         interiorLights = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_interior_lights", GLFW.GLFW_KEY_K, category));
+        headTailLights = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_head_tail_lights", GLFW.GLFW_KEY_L, category));
         pantograph = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_pantograph", GLFW.GLFW_KEY_J, category));
         takeLead = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category));
         ClientTickEvents.END_CLIENT_TICK.register(TrainDriverInput::onClientTick);
@@ -94,6 +96,10 @@ public class TrainDriverInput {
 
         if (interiorLights != null && interiorLights.consumeClick()) {
             JRMNetworking.sendInteriorLightsToggle();
+        }
+
+        if (headTailLights != null && headTailLights.consumeClick()) {
+            JRMNetworking.sendHeadTailLightsToggle();
         }
 
         if (pantograph != null && pantograph.consumeClick()) {

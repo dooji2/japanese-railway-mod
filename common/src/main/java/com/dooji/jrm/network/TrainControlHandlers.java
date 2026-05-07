@@ -105,6 +105,16 @@ public final class TrainControlHandlers {
         target.control().toggleInteriorLights();
     }
 
+    public static void toggleHeadTailLights(ServerPlayer player) {
+        TrainEntity train = resolveDriverTrain(player);
+        TrainEntity target = resolveCommandTrain(train);
+        if (target == null) {
+            return;
+        }
+
+        target.control().toggleHeadTailLights();
+    }
+
     public static void togglePantograph(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
         TrainEntity target = resolvePantographTrain(train);
