@@ -83,6 +83,42 @@ public final class RailBeaconRegistry extends SavedData {
         return markers == null ? List.of() : List.copyOf(markers);
     }
 
+    public List<BeaconMarkerState> markerStates() {
+        List<BeaconMarkerState> markerStates = new ArrayList<>();
+        for (Map.Entry<SegmentKey, List<BeaconMarker>> entry : markersBySegment.entrySet()) {
+            for (BeaconMarker marker : entry.getValue()) {
+                markerStates.add(new BeaconMarkerState(
+                        entry.getKey().startPos(),
+                        entry.getKey().endPos(),
+                        marker.distance(),
+                        marker.blockPos()
+                ));
+            }
+        }
+
+        return List.copyOf(markerStates);
+    }
+
+    public void setMarkerStates(List<BeaconMarkerState> markerStates) {
+        markersBySegment.clear();
+        segmentKeyByBeaconPos.clear();
+        markerByBeaconPos.clear();
+
+        for (BeaconMarkerState markerState : markerStates) {
+            SegmentKey segmentKey = SegmentKey.from(markerState.startPos(), markerState.endPos());
+            BeaconMarker marker = new BeaconMarker(markerState.distance(), markerState.blockPos());
+            markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>()).add(marker);
+            segmentKeyByBeaconPos.put(marker.blockPos(), segmentKey);
+            markerByBeaconPos.put(marker.blockPos(), marker);
+        }
+
+        for (List<BeaconMarker> markers : markersBySegment.values()) {
+            markers.sort(Comparator.naturalOrder());
+        }
+
+        setDirty();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag markerList = new ListTag();
@@ -137,4 +173,6 @@ public final class RailBeaconRegistry extends SavedData {
             return Double.compare(distance, other.distance);
         }
     }
+
+    public record BeaconMarkerState(BlockPos startPos, BlockPos endPos, double distance, BlockPos blockPos) {}
 }

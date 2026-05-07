@@ -277,6 +277,10 @@ public class TrainBogieEntity extends Entity {
         return railDirection;
     }
 
+    public double getRailTravelDirection() {
+        return railTravelDirection;
+    }
+
     public void setRail(RailSegment railSegment, double distance) {
         setRail(railSegment, distance, 1.0);
     }

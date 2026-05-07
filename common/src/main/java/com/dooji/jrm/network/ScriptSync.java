@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.MarkerType;
@@ -150,6 +151,7 @@ public final class ScriptSync {
 
         RailSignalRegistry.get(level).setMarkerStates(payload.signalMarkers());
         RailSegmentRegistry.get(level).setMarkerStates(payload.speedLimitMarkers());
+        RailBeaconRegistry.get(level).setMarkerStates(payload.beaconMarkers());
         RailNetworkRegistry.get(level).setJunctionStates(payload.junctionStates());
     }
 

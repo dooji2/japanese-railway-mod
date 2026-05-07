@@ -19,6 +19,11 @@ public final class RailGraph {
     }
 
     public static List<RailSegment> getConnections(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
+        List<RailSegment> indexedConnections = getConnectionsNearbyFromIndex(level, nodePos, ignoredSegment);
+        if (!indexedConnections.isEmpty()) {
+            return indexedConnections;
+        }
+
         List<RailSegment> connections = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
@@ -62,42 +67,43 @@ public final class RailGraph {
         return connections;
     }
 
-    private static List<RailSegment> getConnectionsFromIndex(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
-        List<RailSegment> railSegments = RailSegmentIndex.get(level).getSegments(level, nodePos);
-        if (railSegments.isEmpty()) {
-            return railSegments;
+    private static List<RailSegment> getConnectionsNearbyFromIndex(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
+        if (level == null || nodePos == null) {
+            return List.of();
         }
 
-        if (ignoredSegment == null) {
-            return new ArrayList<>(railSegments);
-        }
-
-        List<RailSegment> filtered = new ArrayList<>(railSegments.size());
-        for (RailSegment railSegment : railSegments) {
-            if (!sameSegment(railSegment, ignoredSegment)) {
-                filtered.add(railSegment);
-            }
-        }
-
-        return filtered;
-    }
-
-    private static List<RailSegment> getConnectionsExact(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
         List<RailSegment> connections = new ArrayList<>();
-        BlockEntity blockEntity = level.getBlockEntity(nodePos);
-        if (!(blockEntity instanceof RailNodeBlockEntity railNode)) {
-            return connections;
-        }
+        Set<Long> seen = new HashSet<>();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int radius = junctionSearchRadius;
+        for (int x = nodePos.getX() - radius; x <= nodePos.getX() + radius; x++) {
+            for (int y = nodePos.getY() - radius; y <= nodePos.getY() + radius; y++) {
+                for (int z = nodePos.getZ() - radius; z <= nodePos.getZ() + radius; z++) {
+                    cursor.set(x, y, z);
+                    if (cursor.distManhattan(nodePos) > junctionSearchRadius) {
+                        continue;
+                    }
 
-        for (BlockPos linkPos : railNode.getLinkPositions()) {
-            RailSegment railSegment = buildSegment(level, nodePos, linkPos);
-            if (railSegment == null) {
-                continue;
+                    for (RailSegment railSegment : RailSegmentIndex.get(level).getSegments(level, cursor)) {
+                        if (ignoredSegment != null && sameSegment(railSegment, ignoredSegment)) {
+                            continue;
+                        }
+
+                        boolean nodeCloseToJunction = railSegment.startPos().distManhattan(nodePos) <= junctionSearchRadius
+                                || railSegment.endPos().distManhattan(nodePos) <= junctionSearchRadius;
+                        if (!nodeCloseToJunction) {
+                            continue;
+                        }
+
+                        long key = segmentKey(railSegment.startPos(), railSegment.endPos());
+                        if (!seen.add(key)) {
+                            continue;
+                        }
+
+                        connections.add(railSegment);
+                    }
+                }
             }
-            if (ignoredSegment != null && sameSegment(railSegment, ignoredSegment)) {
-                continue;
-            }
-            connections.add(railSegment);
         }
 
         return connections;
@@ -105,24 +111,8 @@ public final class RailGraph {
 
     public static RailSegment chooseConnection(Level level, BlockPos junction, RailSegment ignoredSegment, Vec3 exitDirection) {
         BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
-
-        List<RailSegment> allConnections = getConnectionsFromIndex(level, junctionAnchor, null);
-        if (allConnections.isEmpty()) {
-            allConnections = getConnectionsExact(level, junctionAnchor, null);
-        }
-
-        if (allConnections.isEmpty()) {
-            allConnections = getConnections(level, junctionAnchor, null);
-        }
-
-        List<RailSegment> connections = getConnectionsFromIndex(level, junctionAnchor, ignoredSegment);
-        if (connections.isEmpty()) {
-            connections = getConnectionsExact(level, junctionAnchor, ignoredSegment);
-        }
-
-        if (connections.isEmpty()) {
-            connections = getConnections(level, junctionAnchor, ignoredSegment);
-        }
+        List<RailSegment> allConnections = getConnections(level, junctionAnchor, null);
+        List<RailSegment> connections = getConnections(level, junctionAnchor, ignoredSegment);
 
         if (connections.isEmpty() && ignoredSegment != null && allConnections.size() == 1 && sameSegment(allConnections.get(0), ignoredSegment)) {
             return null;

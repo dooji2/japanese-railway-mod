@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
@@ -14,7 +15,7 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> signalMarkers, List<RailSegmentRegistry.SpeedLimitMarkerState> speedLimitMarkers, List<RailNetworkRegistry.JunctionState> junctionStates) implements CustomPacketPayload {
+public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> signalMarkers, List<RailSegmentRegistry.SpeedLimitMarkerState> speedLimitMarkers, List<RailBeaconRegistry.BeaconMarkerState> beaconMarkers, List<RailNetworkRegistry.JunctionState> junctionStates) implements CustomPacketPayload {
     public static final Type<ScriptTrackSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "script_track_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScriptTrackSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -35,6 +36,14 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                     buffer.writeVarInt(speedLimitMarker.speedLimit());
                     buffer.writeVarInt(speedLimitMarker.direction());
                     buffer.writeBlockPos(speedLimitMarker.signPos());
+                }
+
+                buffer.writeVarInt(payload.beaconMarkers().size());
+                for (RailBeaconRegistry.BeaconMarkerState beaconMarker : payload.beaconMarkers()) {
+                    buffer.writeBlockPos(beaconMarker.startPos());
+                    buffer.writeBlockPos(beaconMarker.endPos());
+                    buffer.writeDouble(beaconMarker.distance());
+                    buffer.writeBlockPos(beaconMarker.blockPos());
                 }
 
                 buffer.writeVarInt(payload.junctionStates().size());
@@ -70,6 +79,17 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                     ));
                 }
 
+                int beaconMarkerCount = buffer.readVarInt();
+                List<RailBeaconRegistry.BeaconMarkerState> beaconMarkers = new ArrayList<>(beaconMarkerCount);
+                for (int beaconMarkerIndex = 0; beaconMarkerIndex < beaconMarkerCount; beaconMarkerIndex++) {
+                    beaconMarkers.add(new RailBeaconRegistry.BeaconMarkerState(
+                            buffer.readBlockPos(),
+                            buffer.readBlockPos(),
+                            buffer.readDouble(),
+                            buffer.readBlockPos()
+                    ));
+                }
+
                 int junctionStateCount = buffer.readVarInt();
                 List<RailNetworkRegistry.JunctionState> junctionStates = new ArrayList<>(junctionStateCount);
                 for (int junctionStateIndex = 0; junctionStateIndex < junctionStateCount; junctionStateIndex++) {
@@ -80,7 +100,7 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
                     ));
                 }
 
-                return new ScriptTrackSyncPayload(List.copyOf(signalMarkers), List.copyOf(speedLimitMarkers), List.copyOf(junctionStates));
+                return new ScriptTrackSyncPayload(List.copyOf(signalMarkers), List.copyOf(speedLimitMarkers), List.copyOf(beaconMarkers), List.copyOf(junctionStates));
             }
     );
 
@@ -88,6 +108,7 @@ public record ScriptTrackSyncPayload(List<RailSignalRegistry.SignalMarkerState> 
         return new ScriptTrackSyncPayload(
                 RailSignalRegistry.get(level).markerStates(),
                 RailSegmentRegistry.get(level).markerStates(),
+                RailBeaconRegistry.get(level).markerStates(),
                 RailNetworkRegistry.get(level).allJunctions()
         );
     }

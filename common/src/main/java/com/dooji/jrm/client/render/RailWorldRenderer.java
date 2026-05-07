@@ -63,33 +63,7 @@ public final class RailWorldRenderer {
         int viewMaxY = cameraBlockPos.getY() + viewRadius;
         int viewMinZ = cameraBlockPos.getZ() - viewRadius;
         int viewMaxZ = cameraBlockPos.getZ() + viewRadius;
-        if (subscriptionDimension != null && !subscriptionDimension.equals(level.dimension())) {
-            clearSubscription();
-        }
-
-        if (!level.dimension().equals(subscriptionDimension)
-                || viewMinX < subscriptionMinX + subscriptionRefreshMarginBlocks
-                || viewMaxX > subscriptionMaxX - subscriptionRefreshMarginBlocks
-                || viewMinY < subscriptionMinY + subscriptionRefreshMarginBlocks
-                || viewMaxY > subscriptionMaxY - subscriptionRefreshMarginBlocks
-                || viewMinZ < subscriptionMinZ + subscriptionRefreshMarginBlocks
-                || viewMaxZ > subscriptionMaxZ - subscriptionRefreshMarginBlocks) {
-            int minX = viewMinX - subscriptionPaddingBlocks;
-            int maxX = viewMaxX + subscriptionPaddingBlocks;
-            int minY = viewMinY - subscriptionPaddingBlocks;
-            int maxY = viewMaxY + subscriptionPaddingBlocks;
-            int minZ = viewMinZ - subscriptionPaddingBlocks;
-            int maxZ = viewMaxZ + subscriptionPaddingBlocks;
-
-            Services.PLATFORM.sendToServer(new RailSegmentsSubscriptionPayload(minX, maxX, minY, maxY, minZ, maxZ, true));
-            subscriptionMinX = minX;
-            subscriptionMaxX = maxX;
-            subscriptionMinY = minY;
-            subscriptionMaxY = maxY;
-            subscriptionMinZ = minZ;
-            subscriptionMaxZ = maxZ;
-            subscriptionDimension = level.dimension();
-        }
+        ensureSubscription(level, viewMinX, viewMaxX, viewMinY, viewMaxY, viewMinZ, viewMaxZ);
 
         RenderCacheBuffers.DrawQueue drawCollector = new RenderCacheBuffers.DrawQueue();
         Frustum frustum = new Frustum(new Matrix4f(RenderSystem.getModelViewMatrix()), new Matrix4f(RenderSystem.getProjectionMatrix()));
@@ -150,11 +124,51 @@ public final class RailWorldRenderer {
             return;
         }
 
-        if (payload.minX() != subscriptionMinX || payload.maxX() != subscriptionMaxX || payload.minY() != subscriptionMinY || payload.maxY() != subscriptionMaxY || payload.minZ() != subscriptionMinZ || payload.maxZ() != subscriptionMaxZ) {
+        if (payload.minX() != subscriptionMinX
+                || payload.maxX() != subscriptionMaxX
+                || payload.minY() != subscriptionMinY
+                || payload.maxY() != subscriptionMaxY
+                || payload.minZ() != subscriptionMinZ
+                || payload.maxZ() != subscriptionMaxZ) {
             return;
         }
 
         RailClientSegmentCache.applySnapshot(level, payload);
+    }
+
+    public static void ensureSubscription(Level level, int viewMinX, int viewMaxX, int viewMinY, int viewMaxY, int viewMinZ, int viewMaxZ) {
+        if (level == null) {
+            clearSubscription();
+            return;
+        }
+
+        if (subscriptionDimension != null && !subscriptionDimension.equals(level.dimension())) {
+            clearSubscription();
+        }
+
+        if (!level.dimension().equals(subscriptionDimension)
+                || viewMinX < subscriptionMinX + subscriptionRefreshMarginBlocks
+                || viewMaxX > subscriptionMaxX - subscriptionRefreshMarginBlocks
+                || viewMinY < subscriptionMinY + subscriptionRefreshMarginBlocks
+                || viewMaxY > subscriptionMaxY - subscriptionRefreshMarginBlocks
+                || viewMinZ < subscriptionMinZ + subscriptionRefreshMarginBlocks
+                || viewMaxZ > subscriptionMaxZ - subscriptionRefreshMarginBlocks) {
+            int minX = viewMinX - subscriptionPaddingBlocks;
+            int maxX = viewMaxX + subscriptionPaddingBlocks;
+            int minY = viewMinY - subscriptionPaddingBlocks;
+            int maxY = viewMaxY + subscriptionPaddingBlocks;
+            int minZ = viewMinZ - subscriptionPaddingBlocks;
+            int maxZ = viewMaxZ + subscriptionPaddingBlocks;
+
+            Services.PLATFORM.sendToServer(new RailSegmentsSubscriptionPayload(minX, maxX, minY, maxY, minZ, maxZ, true));
+            subscriptionMinX = minX;
+            subscriptionMaxX = maxX;
+            subscriptionMinY = minY;
+            subscriptionMaxY = maxY;
+            subscriptionMinZ = minZ;
+            subscriptionMaxZ = maxZ;
+            subscriptionDimension = level.dimension();
+        }
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay, double pieceLength) {

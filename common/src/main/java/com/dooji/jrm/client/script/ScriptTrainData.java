@@ -548,6 +548,7 @@ public final class ScriptTrainData {
 
         double resolvedBehindDistanceM = Math.max(0.0, behindDistanceM);
         double resolvedAheadDistanceM = Math.max(0.0, aheadDistanceM);
+        ScriptClientSync.ensureRailSegments(train.level(), train.position(), Math.max(resolvedBehindDistanceM, resolvedAheadDistanceM) + 128.0);
         PathWindow window = new PathWindow(resolvedBehindDistanceM, resolvedAheadDistanceM);
         ScriptPathData cached = pathDataByWindow.get(window);
         if (cached != null) {
