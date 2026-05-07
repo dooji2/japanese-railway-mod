@@ -206,7 +206,7 @@ public final class ScriptTrainData {
         }
         applyLightVars(control, consist);
 
-        if (def != null && def.doors() != null && !def.doors().isEmpty()) {
+        if (def != null && def.doors() != null && !def.doors().isEmpty() && model != null) {
             int leftDoorCount = 0;
             int rightDoorCount = 0;
             Map<String, ObjModel.Bounds> bounds = model.partBounds();

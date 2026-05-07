@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
+import java.awt.AlphaComposite;
+import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -49,6 +51,10 @@ public final class ScriptDrawSurface {
         return scriptGraphics;
     }
 
+    public Graphics2D rawGraphics() {
+        return graphics;
+    }
+
     public ResourceLocation texture() {
         return textureLocation;
     }
@@ -76,6 +82,13 @@ public final class ScriptDrawSurface {
         }
 
         texture.upload();
+    }
+
+    public void clear() {
+        Composite composite = graphics.getComposite();
+        graphics.setComposite(AlphaComposite.Clear);
+        graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+        graphics.setComposite(composite);
     }
 
     private void resize(int width, int height) {

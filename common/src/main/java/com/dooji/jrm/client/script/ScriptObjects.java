@@ -54,6 +54,18 @@ final class ScriptObjects {
         return scope;
     }
 
+    static Scriptable createHudScope(Context context, ScriptExecution execution, Scriptable stateObject, ScriptDrawSurface surface, int width, int height, double guiScale) {
+        Scriptable scope = createScope(context, execution, stateObject);
+        ScriptableObject.putProperty(scope, "width", width);
+        ScriptableObject.putProperty(scope, "height", height);
+        ScriptableObject.putProperty(scope, "gui_scale", guiScale);
+        ScriptableObject.putProperty(scope, "surface", Context.javaToJS(surface, scope));
+        ScriptableObject.putProperty(scope, "image", Context.javaToJS(surface.image(), scope));
+        ScriptableObject.putProperty(scope, "graphics", Context.javaToJS(surface.graphics(), scope));
+        ScriptableObject.putProperty(scope, "g", Context.javaToJS(surface.rawGraphics(), scope));
+        return scope;
+    }
+
     private static Scriptable createChildScope(Context context) {
         Scriptable baseScope = getSharedBaseScope(context);
         NativeObject scope = new NativeObject();

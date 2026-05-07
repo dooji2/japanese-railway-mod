@@ -47,14 +47,17 @@ public class TrainDriverInput {
 
     private static void processInput(Minecraft client) {
         if (client == null || client.player == null) {
+            clearClicks();
             return;
         }
 
         if (!(client.player.getVehicle() instanceof TrainSeatEntity seat)) {
+            clearClicks();
             return;
         }
 
         if (!seat.getSeatType().isDriver()) {
+            clearClicks();
             return;
         }
 
@@ -108,6 +111,31 @@ public class TrainDriverInput {
 
         if (takeLead != null && takeLead.consumeClick()) {
             JRMNetworking.sendTakeLead();
+        }
+    }
+
+    private static void clearClicks() {
+        clearClicks(throttleUp);
+        clearClicks(throttleDown);
+        clearClicks(horn);
+        clearClicks(reverserForward);
+        clearClicks(reverserNeutral);
+        clearClicks(reverserReverse);
+        clearClicks(doorLeft);
+        clearClicks(doorRight);
+        clearClicks(atsAck);
+        clearClicks(interiorLights);
+        clearClicks(headTailLights);
+        clearClicks(pantograph);
+        clearClicks(takeLead);
+    }
+
+    private static void clearClicks(KeyMapping key) {
+        if (key == null) {
+            return;
+        }
+
+        while (key.consumeClick()) {
         }
     }
 }

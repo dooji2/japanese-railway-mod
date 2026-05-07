@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.hud;
 
+import com.dooji.jrm.client.script.TrainHudScript;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import net.minecraft.client.Minecraft;
@@ -18,8 +19,16 @@ public class TrainDrivingHud {
             return;
         }
 
+        if (!seat.getSeatType().isDriver()) {
+            return;
+        }
+
         TrainEntity train = seat.getTrain();
         if (train == null) {
+            return;
+        }
+
+        if (TrainHudScript.render(guiGraphics, train)) {
             return;
         }
 

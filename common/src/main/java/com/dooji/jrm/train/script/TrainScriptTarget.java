@@ -2,7 +2,8 @@ package com.dooji.jrm.train.script;
 
 public enum TrainScriptTarget {
     BODY,
-    BOGIE;
+    BOGIE,
+    HUD;
 
     public static TrainScriptTarget fromString(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -11,6 +12,10 @@ public enum TrainScriptTarget {
 
         if ("bogie".equalsIgnoreCase(raw.trim())) {
             return BOGIE;
+        }
+
+        if ("hud".equalsIgnoreCase(raw.trim())) {
+            return HUD;
         }
 
         return BODY;
