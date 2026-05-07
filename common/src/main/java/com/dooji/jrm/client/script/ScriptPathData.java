@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-final class ScriptPathData {
+public final class ScriptPathData {
     private static final double epsilon = 1.0e-4;
     private static final int maxHops = 256;
     private static final ScriptPathData empty = new ScriptPathData(0.0, 0.0, true, true, List.of(), List.of());
