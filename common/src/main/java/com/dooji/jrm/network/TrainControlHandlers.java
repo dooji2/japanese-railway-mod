@@ -117,12 +117,32 @@ public final class TrainControlHandlers {
 
     public static void togglePantograph(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
+        if (train == null) {
+            return;
+        }
+
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        if (consist == null) {
+            TrainEntity target = resolvePantographTrain(train);
+            if (target == null) {
+                return;
+            }
+
+            target.control().togglePantograph();
+            return;
+        }
+
         TrainEntity target = resolvePantographTrain(train);
         if (target == null) {
             return;
         }
 
-        target.control().togglePantograph();
+        boolean raised = !target.control().isPantographRaised();
+        for (TrainConsist.CarState car : consist.cars()) {
+            if (car.definition().hasPantograph()) {
+                car.train().control().setPantographRaised(raised);
+            }
+        }
     }
 
     public static void takeLead(ServerPlayer player) {
