@@ -41,8 +41,9 @@ public class ObjMtl {
                 }
 
                 if ("newmtl".equals(tokens[0])) {
-                    if (tokens.length >= 2) {
-                        currentMaterialName = tokens[1];
+                    String materialName = line.substring("newmtl".length()).trim();
+                    if (!materialName.isEmpty()) {
+                        currentMaterialName = materialName;
                         currentColor = 0xFFFFFF;
                         materials.putIfAbsent(currentMaterialName, new MaterialInfo(null, currentColor));
                     }

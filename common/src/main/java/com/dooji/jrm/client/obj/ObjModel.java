@@ -124,9 +124,9 @@ public class ObjModel {
                 }
 
                 if (line.startsWith("usemtl ")) {
-                    String[] tokens = line.split("\\s+");
-                    if (tokens.length >= 2) {
-                        currentMaterial = tokens[1];
+                    String materialName = line.substring("usemtl ".length()).trim();
+                    if (!materialName.isEmpty()) {
+                        currentMaterial = materialName;
                     }
                     continue;
                 }
