@@ -3,6 +3,7 @@ package com.dooji.jrm.client;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
+import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.network.JRMClientNetworking;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
@@ -86,6 +87,7 @@ public class JRMClient implements ClientModInitializer {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
+            TrainPartInteractionClient.onClientTick(client);
         });
     }
 
