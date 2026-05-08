@@ -203,8 +203,8 @@ public class TrainSoundController {
             boolean brake = notch < 0 && notch > train.getEmergencyBrakeNotch();
             List<TrainMotorEntry> p1MotorTable = power ? table.p1() : (brake ? table.b1() : List.of());
             List<TrainMotorEntry> p2MotorTable = power ? table.p2() : (brake ? table.b2() : List.of());
-            updateMotorTableLoop(client, p1MotorTable, profile.motor(), true, speedKmh, power || brake);
-            updateMotorTableLoop(client, p2MotorTable, profile.motor(), false, speedKmh, power || brake);
+            updateMotorTableLoop(client, p1MotorTable, profile.motor(), profile.motorIndexed(), true, speedKmh, power || brake);
+            updateMotorTableLoop(client, p2MotorTable, profile.motor(), profile.motorIndexed(), false, speedKmh, power || brake);
             stopLoop(motorLoop);
             motorLoop = null;
             lastMotorIndex = -1;
@@ -240,7 +240,7 @@ public class TrainSoundController {
         }
     }
 
-    private void updateMotorTableLoop(Minecraft client, List<TrainMotorEntry> table, List<ResourceLocation> motorList, boolean p1, double speedKmh, boolean active) {
+    private void updateMotorTableLoop(Minecraft client, List<TrainMotorEntry> table, List<ResourceLocation> motorList, Map<Integer, ResourceLocation> motorIndexed, boolean p1, double speedKmh, boolean active) {
         TrainLoopingSound loop = p1 ? motorLoopP1 : motorLoopP2;
         int lastIndex = p1 ? lastMotorP1Index : lastMotorP2Index;
         int lastSoundIndex = p1 ? lastMotorP1SoundIndex : lastMotorP2SoundIndex;
@@ -262,7 +262,12 @@ public class TrainSoundController {
         int tableIndex = Math.min(table.size() - 1, Math.max(0, (int) Math.floor(speedKmh * 5.0)));
         TrainMotorEntry entry = table.get(tableIndex);
         int soundIndex = entry.soundIndex();
-        if (soundIndex < 0 || soundIndex >= motorList.size()) {
+        ResourceLocation soundId = soundIndex < 0 ? null : motorIndexed.get(soundIndex);
+        if (soundId == null && soundIndex >= 0 && soundIndex < motorList.size()) {
+            soundId = motorList.get(soundIndex);
+        }
+
+        if (soundId == null) {
             stopLoop(loop);
             if (p1) {
                 motorLoopP1 = null;
@@ -279,7 +284,7 @@ public class TrainSoundController {
 
         if (soundIndex != lastSoundIndex) {
             stopLoop(loop);
-            loop = startLoop(client, motorList.get(soundIndex));
+            loop = startLoop(client, soundId);
             if (p1) {
                 motorLoopP1 = loop;
                 lastMotorP1Index = tableIndex;

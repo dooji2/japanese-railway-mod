@@ -50,6 +50,7 @@ public class TrainSoundRegistry {
         TrainSoundProfile profile = new TrainSoundProfile(
                 sectionList(indexedSectionSounds, "flange"),
                 sectionList(indexedSectionSounds, "motor"),
+                sectionIndexedMap(indexedSectionSounds, "motor"),
                 sectionList(indexedSectionSounds, "run"),
                 sectionList(indexedSectionSounds, "switch"),
                 sectionList(indexedSectionSounds, "ats"),
@@ -85,6 +86,15 @@ public class TrainSoundRegistry {
         }
 
         return List.copyOf(new ArrayList<>(soundsByIndex.values()));
+    }
+
+    private static Map<Integer, ResourceLocation> sectionIndexedMap(Map<String, Map<Integer, ResourceLocation>> indexedSectionSounds, String sectionName) {
+        Map<Integer, ResourceLocation> soundsByIndex = indexedSectionSounds.get(sectionName);
+        if (soundsByIndex == null || soundsByIndex.isEmpty()) {
+            return Map.of();
+        }
+
+        return Map.copyOf(soundsByIndex);
     }
 
     private static Map<String, ResourceLocation> sectionMap(Map<String, Map<String, ResourceLocation>> sectionMaps, String sectionName) {
