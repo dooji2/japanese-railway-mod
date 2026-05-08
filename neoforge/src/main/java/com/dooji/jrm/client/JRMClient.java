@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
+import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
 import com.dooji.jrm.client.gui.StationSignOverlayScreen;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
@@ -65,6 +66,7 @@ public class JRMClient {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
+            TrainPartInteractionClient.onClientTick(client);
         });
     }
 
