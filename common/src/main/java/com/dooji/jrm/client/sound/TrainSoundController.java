@@ -34,7 +34,8 @@ public class TrainSoundController {
     private final TrainBrakeState brakes;
     private final TrainAtsState ats;
     private final TrainSoundProfile profile;
-    private TrainLoopingSound runLoop;
+    private TrainLoopingSound[] runLoops = new TrainLoopingSound[0];
+    private float[] runLoopVolumes = new float[0];
     private TrainLoopingSound motorLoop;
     private TrainLoopingSound motorLoopP1;
     private TrainLoopingSound motorLoopP2;
@@ -42,7 +43,6 @@ public class TrainSoundController {
     private TrainLoopingSound compressorLoop;
     private TrainLoopingSound flangeFrontLoop;
     private TrainLoopingSound flangeRearLoop;
-    private int lastRunIndex = -1;
     private int lastMotorIndex = -1;
     private int lastMotorP1Index = Integer.MIN_VALUE;
     private int lastMotorP2Index = Integer.MIN_VALUE;
@@ -64,6 +64,7 @@ public class TrainSoundController {
     private Boolean doorLeftSoundOpen;
     private Boolean doorRightSoundOpen;
     private int lastAtsState;
+    private long lastRunFadeNanos;
 
     public TrainSoundController(TrainEntity train, TrainSoundProfile profile) {
         this.train = train;
@@ -95,7 +96,7 @@ public class TrainSoundController {
     }
 
     public void stop() {
-        stopLoop(runLoop);
+        stopRunLoops();
         stopLoop(motorLoop);
         stopLoop(motorLoopP1);
         stopLoop(motorLoopP2);
@@ -135,23 +136,47 @@ public class TrainSoundController {
     private void updateRunLoop(Minecraft client, double speedKmh) {
         List<ResourceLocation> runSounds = profile.run();
         if (runSounds.isEmpty()) {
-            stopLoop(runLoop);
-            runLoop = null;
+            stopRunLoops();
+            lastRunFadeNanos = 0L;
             return;
         }
 
-        int index = selectIndex(runSounds.size(), speedKmh / Math.max(1.0, train.getDefinition().maxSpeedKmh()));
-        if (index != lastRunIndex) {
-            stopLoop(runLoop);
-            runLoop = startLoop(client, runSounds.get(index));
-            lastRunIndex = index;
+        if (runLoops.length != runSounds.size()) {
+            stopRunLoops();
+            runLoops = new TrainLoopingSound[runSounds.size()];
+            runLoopVolumes = new float[runSounds.size()];
         }
 
-        if (runLoop != null) {
-            float pitch = (float) (speedKmh / 90.0);
-            float volume = loopVolume(speedKmh, true) * Mth.clamp((pitch - 0.02f) / 0.08f, 0.0f, 1.0f);
-            Vec3 source = sourceCenter();
-            runLoop.update(volume, pitch, source.x, source.y, source.z);
+        int index = selectIndex(runSounds.size(), speedKmh / Math.max(1.0, train.getDefinition().maxSpeedKmh()));
+        float pitch = (float) (speedKmh / 90.0);
+        float baseVolume = loopVolume(speedKmh, true) * Mth.clamp((pitch - 0.02f) / 0.08f, 0.0f, 1.0f);
+        long now = System.nanoTime();
+        float fadeStep = 3.0f * (lastRunFadeNanos == 0L ? 0.05f : (float) Mth.clamp((now - lastRunFadeNanos) / 1_000_000_000.0, 0.0, 0.25));
+        lastRunFadeNanos = now;
+        Vec3 source = sourceCenter();
+        for (int i = 0; i < runLoops.length; i++) {
+            float targetVolume = i == index ? baseVolume : 0.0f;
+            float volume = runLoopVolumes[i];
+            if (volume < targetVolume) {
+                volume = Math.min(targetVolume, volume + fadeStep);
+            } else if (volume > targetVolume) {
+                volume = Math.max(targetVolume, volume - fadeStep);
+            }
+
+            runLoopVolumes[i] = volume;
+            if (volume <= 0.0f) {
+                stopLoop(runLoops[i]);
+                runLoops[i] = null;
+                continue;
+            }
+
+            if (runLoops[i] == null) {
+                runLoops[i] = startLoop(client, runSounds.get(i));
+            }
+
+            if (runLoops[i] != null) {
+                runLoops[i].update(volume, pitch, source.x, source.y, source.z);
+            }
         }
     }
 
@@ -759,6 +784,17 @@ public class TrainSoundController {
         }
 
         return soundsByAction.get(soundAction);
+    }
+
+    private void stopRunLoops() {
+        for (int i = 0; i < runLoops.length; i++) {
+            stopLoop(runLoops[i]);
+            runLoops[i] = null;
+        }
+
+        lastRunFadeNanos = 0L;
+        runLoopVolumes = new float[0];
+        runLoops = new TrainLoopingSound[0];
     }
 
     private static float loopVolume(double speedKmh, boolean muteAtStop) {
