@@ -144,8 +144,8 @@ public class TrainSoundController {
         }
 
         if (runLoop != null) {
-            float volume = loopVolume(speedKmh, true);
-            float pitch = (float) (0.6 + Mth.clamp(speedKmh / 100.0, 0.0, 1.0) * 0.8);
+            float pitch = (float) (speedKmh / 90.0);
+            float volume = loopVolume(speedKmh, true) * Mth.clamp((pitch - 0.02f) / 0.08f, 0.0f, 1.0f);
             Vec3 source = sourceCenter();
             runLoop.update(volume, pitch, source.x, source.y, source.z);
         }
