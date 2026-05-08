@@ -31,12 +31,13 @@ public class ObjModel {
     private final Map<String, Bounds> materialBounds;
     private final Map<String, List<String>> materialMeshes;
     private final Map<String, Integer> materialColors;
+    private final Map<String, Float> materialOpacities;
 
     private ObjModel(
             List<Vec3> positions, List<Vec2> uvs, List<Vec3> normals, List<Face> faces,
             List<Mesh> meshes, Bounds bounds, Map<String, Bounds> partBounds,
             Map<String, Bounds> materialBounds, Map<String, List<String>> materialMeshes,
-            Map<String, Integer> materialColors
+            Map<String, Integer> materialColors, Map<String, Float> materialOpacities
     ) {
         this.positions = positions;
         this.uvs = uvs;
@@ -48,6 +49,7 @@ public class ObjModel {
         this.materialBounds = materialBounds;
         this.materialMeshes = materialMeshes;
         this.materialColors = materialColors;
+        this.materialOpacities = materialOpacities;
     }
 
     public static ObjModel load(ResourceManager resourceManager, ResourceLocation objId, ResourceLocation mtlId) {
@@ -195,6 +197,7 @@ public class ObjModel {
             Map<String, Bounds> loadedMaterialBounds = new LinkedHashMap<>();
             Map<String, Bounds> loadedPartBounds = new LinkedHashMap<>();
             Map<String, Integer> loadedMaterialColors = new LinkedHashMap<>();
+            Map<String, Float> loadedMaterialOpacities = new LinkedHashMap<>();
 
             for (Map.Entry<String, List<Triangle>> entry : trianglesByMeshAndMaterial.entrySet()) {
                 String meshAndMaterial = entry.getKey();
@@ -207,11 +210,13 @@ public class ObjModel {
                 ObjMtl.MaterialInfo materialInfo = materials.get(materialName);
                 ResourceLocation texture = materialInfo != null && materialInfo.texture() != null ? materialInfo.texture() : defaultTexture;
                 int materialColor = materialInfo != null ? materialInfo.color() : 0xFFFFFF;
+                float materialOpacity = materialInfo != null ? materialInfo.opacity() : 1.0f;
 
                 loadedMeshes.add(new Mesh(meshName, materialName, texture, List.copyOf(entry.getValue()), meshBounds));
                 loadedMaterialBounds.put(materialName, mergeBounds(loadedMaterialBounds.get(materialName), meshBounds));
                 loadedPartBounds.put(meshName, mergeBounds(loadedPartBounds.get(meshName), meshBounds));
                 loadedMaterialColors.put(materialName, materialColor);
+                loadedMaterialOpacities.put(materialName, materialOpacity);
             }
 
             Bounds loadedBounds = computeBounds(rawPositions);
@@ -235,7 +240,8 @@ public class ObjModel {
                     Map.copyOf(loadedPartBounds),
                     Map.copyOf(loadedMaterialBounds),
                     Map.copyOf(frozenMaterialMeshes),
-                    Map.copyOf(loadedMaterialColors)
+                    Map.copyOf(loadedMaterialColors),
+                    Map.copyOf(loadedMaterialOpacities)
             );
         } catch (Exception exception) {
             Constants.LOGGER.warn("Failed to load OBJ model {}", objId, exception);
@@ -256,6 +262,10 @@ public class ObjModel {
 
     public int materialColor(String material) {
         return materialColors.getOrDefault(material, 0xFFFFFF);
+    }
+
+    public float materialOpacity(String material) {
+        return materialOpacities.getOrDefault(material, 1.0f);
     }
 
     public Bounds bounds() {

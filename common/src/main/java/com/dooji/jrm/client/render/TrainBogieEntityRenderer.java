@@ -56,7 +56,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(train, entity, model.bogie(), TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE), partialTicks);
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY, model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),
-                    scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenMaterials());
+                    scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), model.translucentMaterials());
         }
 
         poseStack.popPose();
@@ -70,7 +70,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, ObjTransform> transforms, Map<String, Float> emissive,
-            Map<String, Integer> tints, Map<String, ResourceLocation> materialTextures, Set<String> screenMaterials) {
+            Map<String, Integer> tints, Map<String, ResourceLocation> materialTextures, Map<String, Float> screenBrightness, Set<String> screenMaterials, Set<String> translucentMaterials) {
         poseStack.pushPose();
         ObjModel.Bounds bounds = model.bounds();
 
@@ -94,7 +94,9 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
                 .transforms(transforms)
                 .emissive(emissive)
                 .materialTextures(materialTextures)
+                .screenBrightness(screenBrightness)
                 .screenMaterials(screenMaterials)
+                .translucentMaterials(translucentMaterials)
                 .build());
         poseStack.popPose();
     }

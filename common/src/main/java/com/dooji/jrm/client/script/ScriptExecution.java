@@ -23,6 +23,7 @@ public class ScriptExecution {
     private final Map<String, Float> emissive = new HashMap<>();
     private final Map<String, Integer> emissiveColors = new HashMap<>();
     private final Map<String, ScriptDrawSurface> drawSurfacesByMaterial = new HashMap<>();
+    private final Map<String, Float> screenBrightnessByMaterial = new HashMap<>();
     private final Set<String> hiddenParts = new LinkedHashSet<>();
     private final Map<String, ObjTransform> transformsView = Collections.unmodifiableMap(transforms);
     private final Map<String, Float> emissiveView = Collections.unmodifiableMap(emissive);
@@ -97,6 +98,21 @@ public class ScriptExecution {
         return materials;
     }
 
+    public Map<String, Float> screenBrightness() {
+        if (drawSurfacesByMaterial.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, Float> brightness = new HashMap<>();
+        for (Map.Entry<String, ScriptDrawSurface> entry : drawSurfacesByMaterial.entrySet()) {
+            if (entry.getValue().uploaded()) {
+                brightness.put(entry.getKey(), screenBrightnessByMaterial.getOrDefault(entry.getKey(), 1.0f));
+            }
+        }
+
+        return brightness.isEmpty() ? Map.of() : brightness;
+    }
+
     public void setActiveScriptId(String scriptId) {
         if (scriptId != null && !scriptId.isBlank()) {
             activeScriptId = scriptId;
@@ -119,12 +135,13 @@ public class ScriptExecution {
         return trainData.currentRouteStopPlatform(stopIndex);
     }
 
-    ScriptDrawSurface drawMaterial(String material, int width, int height) {
+    ScriptDrawSurface drawMaterial(String material, int width, int height, double brightnessPercent) {
         String normalizedMaterial = material == null ? "" : material.trim();
         if (normalizedMaterial.isEmpty()) {
             normalizedMaterial = "default";
         }
 
+        screenBrightnessByMaterial.put(normalizedMaterial, (float) Mth.clamp(brightnessPercent / 100.0, 0.0, 1.0));
         ScriptDrawSurface surface = ScriptDrawSurface.get(drawOwnerKey, normalizedMaterial, width, height);
         drawSurfacesByMaterial.put(normalizedMaterial, surface);
         return surface;

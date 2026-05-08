@@ -127,7 +127,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
 
                     boolean backfaceCulling = GsonHelper.getAsBoolean(train, "backfaceCulling", false);
                     Set<String> additiveMaterials = parseBlendMaterials(train, "additive");
-                    models.put(trainId, new TrainModel(body, bogie, bodyTransform, bogieTransform, backfaceCulling, additiveMaterials));
+                    Set<String> translucentMaterials = parseBlendMaterials(train, "translucent");
+                    models.put(trainId, new TrainModel(body, bogie, bodyTransform, bogieTransform, backfaceCulling, additiveMaterials, translucentMaterials));
                     options.put(trainId, new TrainModelOption(trainId, icon, details, descriptionText));
 
                     TrainDefinition fallback = TrainRegistry.getDefault();
@@ -764,6 +765,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return materials.isEmpty() ? Set.of() : Collections.unmodifiableSet(materials);
     }
 
-    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, boolean backfaceCulling, Set<String> additiveMaterials) {}
+    public record TrainModel(ObjModel body, ObjModel bogie, ModelTransform bodyTransform, ModelTransform bogieTransform, boolean backfaceCulling, Set<String> additiveMaterials, Set<String> translucentMaterials) {}
     public record TrainModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
 }

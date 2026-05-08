@@ -26,6 +26,7 @@ public class ObjMtl {
             BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
             String currentMaterialName = null;
             int currentColor = 0xFFFFFF;
+            float currentOpacity = 1.0f;
             String baseDirectory = directoryOf(mtlId.getPath());
 
             String line;
@@ -45,7 +46,8 @@ public class ObjMtl {
                     if (!materialName.isEmpty()) {
                         currentMaterialName = materialName;
                         currentColor = 0xFFFFFF;
-                        materials.putIfAbsent(currentMaterialName, new MaterialInfo(null, currentColor));
+                        currentOpacity = 1.0f;
+                        materials.putIfAbsent(currentMaterialName, new MaterialInfo(null, currentColor, currentOpacity));
                     }
                     continue;
                 }
@@ -55,7 +57,8 @@ public class ObjMtl {
                         currentColor = parseColor(tokens[1], tokens[2], tokens[3]);
                         MaterialInfo existing = materials.get(currentMaterialName);
                         ResourceLocation texture = existing != null ? existing.texture() : null;
-                        materials.put(currentMaterialName, new MaterialInfo(texture, currentColor));
+                        float opacity = existing != null ? existing.opacity() : currentOpacity;
+                        materials.put(currentMaterialName, new MaterialInfo(texture, currentColor, opacity));
                     }
                     continue;
                 }
@@ -68,7 +71,20 @@ public class ObjMtl {
                     String texturePath = tokens[tokens.length - 1].replace('\\', '/');
                     ResourceLocation resolvedTexture = resolveTexture(mtlId.getNamespace(), baseDirectory, texturePath);
                     ResourceLocation texture = BmpTextureLoader.loadTexture(resourceManager, resolvedTexture);
-                    materials.put(currentMaterialName, new MaterialInfo(texture, currentColor));
+                    materials.put(currentMaterialName, new MaterialInfo(texture, currentColor, currentOpacity));
+                    continue;
+                }
+
+                if ("d".equals(tokens[0]) || "Tr".equals(tokens[0])) {
+                    if (currentMaterialName == null || tokens.length < 2) {
+                        continue;
+                    }
+
+                    currentOpacity = parseOpacity(tokens[1], "Tr".equals(tokens[0]));
+                    MaterialInfo existing = materials.get(currentMaterialName);
+                    ResourceLocation texture = existing != null ? existing.texture() : null;
+                    int color = existing != null ? existing.color() : currentColor;
+                    materials.put(currentMaterialName, new MaterialInfo(texture, color, currentOpacity));
                 }
             }
         } catch (IOException ignored) {
@@ -86,6 +102,11 @@ public class ObjMtl {
         int greenByte = (int) (green * 255.0f + 0.5f);
         int blueByte = (int) (blue * 255.0f + 0.5f);
         return (redByte << 16) | (greenByte << 8) | blueByte;
+    }
+
+    private static float parseOpacity(String opacityToken, boolean invert) {
+        float opacity = Mth.clamp(Float.parseFloat(opacityToken), 0.0f, 1.0f);
+        return invert ? 1.0f - opacity : opacity;
     }
 
     private static String directoryOf(String path) {
@@ -114,5 +135,5 @@ public class ObjMtl {
         return ResourceLocation.fromNamespaceAndPath(namespace, (baseDirectory + path).toLowerCase(Locale.ROOT));
     }
 
-    public record MaterialInfo(ResourceLocation texture, int color) {}
+    public record MaterialInfo(ResourceLocation texture, int color, float opacity) {}
 }

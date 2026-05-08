@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -16,6 +17,8 @@ import java.util.Set;
 public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> cutoutRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> cutoutNoCullRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> translucentRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> translucentCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
 
@@ -78,8 +81,20 @@ public class ObjRenderer {
             }
 
             boolean additive = resolvedOptions.additiveMaterials() != null && resolvedOptions.additiveMaterials().contains(mesh.material());
+            float alpha = Mth.clamp(model.materialOpacity(mesh.material()), 0.0f, 1.0f);
+            boolean forcedTranslucent = resolvedOptions.translucentMaterials() != null && resolvedOptions.translucentMaterials().contains(mesh.material());
+            boolean translucent = forcedTranslucent || alpha < 1.0f;
+            if (alpha <= 0.0f) {
+                if (hasOffset || hasTransform) {
+                    poseStack.popPose();
+                    pose = poseStack.last();
+                }
+
+                continue;
+            }
+
             ResourceLocation texture = resolvedOptions.materialTextures() != null ? resolvedOptions.materialTextures().getOrDefault(mesh.material(), mesh.texture()) : mesh.texture();
-            RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive);
+            RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive, translucent);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
             int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : model.materialColor(mesh.material());
@@ -88,16 +103,25 @@ public class ObjRenderer {
             float blue = (tint & 0xFF) / 255.0f;
 
             int meshLight = packedLight;
+            float screenBrightness = 0.0f;
+            if (resolvedOptions.screenBrightness() != null) {
+                screenBrightness = Mth.clamp(resolvedOptions.screenBrightness().getOrDefault(mesh.material(), 0.0f), 0.0f, 1.0f);
+            }
+
             if ((resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
-                    || (resolvedOptions.screenMaterials() != null && resolvedOptions.screenMaterials().contains(mesh.material()))) {
+                    || screenBrightness >= 1.0f) {
                 meshLight = LightTexture.FULL_BRIGHT;
+            } else if (screenBrightness > 0.0f) {
+                int block = Math.round(Mth.lerp(screenBrightness, LightTexture.block(packedLight), LightTexture.block(LightTexture.FULL_BRIGHT)));
+                int sky = Math.round(Mth.lerp(screenBrightness, LightTexture.sky(packedLight), LightTexture.sky(LightTexture.FULL_BRIGHT)));
+                meshLight = LightTexture.pack(block, sky);
             }
 
             for (ObjModel.Triangle triangle : mesh.triangles()) {
-                addVertex(vertexConsumer, pose, triangle.a(), meshLight, packedOverlay, red, green, blue);
-                addVertex(vertexConsumer, pose, triangle.b(), meshLight, packedOverlay, red, green, blue);
-                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue);
-                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue);
+                addVertex(vertexConsumer, pose, triangle.a(), meshLight, packedOverlay, red, green, blue, alpha);
+                addVertex(vertexConsumer, pose, triangle.b(), meshLight, packedOverlay, red, green, blue, alpha);
+                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue, alpha);
+                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue, alpha);
             }
 
             if (hasOffset || hasTransform) {
@@ -107,13 +131,21 @@ public class ObjRenderer {
         }
     }
 
-    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive) {
+    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent) {
         if (additive) {
             if (backfaceCulling) {
                 return additiveRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityAdditive);
             }
 
             return additiveNoCullRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityAdditiveNoCull);
+        }
+
+        if (translucent) {
+            if (backfaceCulling) {
+                return translucentCullRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucentCull);
+            }
+
+            return translucentRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucent);
         }
 
         if (backfaceCulling) {
@@ -126,10 +158,10 @@ public class ObjRenderer {
     private static void addVertex(
             VertexConsumer vertexConsumer, PoseStack.Pose pose,
             ObjModel.Vertex vertex, int packedLight, int packedOverlay,
-            float red, float green, float blue
+            float red, float green, float blue, float alpha
     ) {
         vertexConsumer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
-                .setColor(red, green, blue, 1.0f)
+                .setColor(red, green, blue, alpha)
                 .setUv(vertex.u(), vertex.v())
                 .setOverlay(packedOverlay)
                 .setLight(packedLight)
@@ -143,10 +175,12 @@ public class ObjRenderer {
             Set<String> includeParts,
             Set<String> includeMaterials,
             Set<String> additiveMaterials,
+            Set<String> translucentMaterials,
             Set<String> hiddenParts,
             Map<String, ObjTransform> transforms,
             Map<String, Float> emissive,
             Map<String, ResourceLocation> materialTextures,
+            Map<String, Float> screenBrightness,
             Set<String> screenMaterials
     ) {
         public static final ObjRenderOptions DEFAULT = builder().build();
@@ -162,10 +196,12 @@ public class ObjRenderer {
             private Set<String> includeParts;
             private Set<String> includeMaterials;
             private Set<String> additiveMaterials;
+            private Set<String> translucentMaterials;
             private Set<String> hiddenParts;
             private Map<String, ObjTransform> transforms;
             private Map<String, Float> emissive;
             private Map<String, ResourceLocation> materialTextures;
+            private Map<String, Float> screenBrightness;
             private Set<String> screenMaterials;
 
             private Builder() {
@@ -201,6 +237,11 @@ public class ObjRenderer {
                 return this;
             }
 
+            public Builder translucentMaterials(Set<String> translucentMaterials) {
+                this.translucentMaterials = translucentMaterials;
+                return this;
+            }
+
             public Builder hiddenParts(Set<String> hiddenParts) {
                 this.hiddenParts = hiddenParts;
                 return this;
@@ -221,6 +262,11 @@ public class ObjRenderer {
                 return this;
             }
 
+            public Builder screenBrightness(Map<String, Float> screenBrightness) {
+                this.screenBrightness = screenBrightness;
+                return this;
+            }
+
             public Builder screenMaterials(Set<String> screenMaterials) {
                 this.screenMaterials = screenMaterials;
                 return this;
@@ -234,10 +280,12 @@ public class ObjRenderer {
                         includeParts,
                         includeMaterials,
                         additiveMaterials,
+                        translucentMaterials,
                         hiddenParts,
                         transforms,
                         emissive,
                         materialTextures,
+                        screenBrightness,
                         screenMaterials
                 );
             }
