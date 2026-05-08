@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,6 +34,9 @@ public class ObjRenderer {
     ) {
         ObjRenderOptions resolvedOptions = options != null ? options : ObjRenderOptions.DEFAULT;
         PoseStack.Pose pose = poseStack.last();
+        Matrix4f poseMat = pose.pose();
+        Vector3f pos = new Vector3f();
+        Vector3f normal = new Vector3f();
         boolean filterParts = resolvedOptions.includeParts() != null && !resolvedOptions.includeParts().isEmpty();
         boolean filterMaterials = resolvedOptions.includeMaterials() != null && !resolvedOptions.includeMaterials().isEmpty();
 
@@ -78,6 +83,7 @@ public class ObjRenderer {
                 }
 
                 pose = poseStack.last();
+                poseMat = pose.pose();
             }
 
             boolean additive = resolvedOptions.additiveMaterials() != null && resolvedOptions.additiveMaterials().contains(mesh.material());
@@ -98,9 +104,10 @@ public class ObjRenderer {
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
             int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : model.materialColor(mesh.material());
-            float red = ((tint >> 16) & 0xFF) / 255.0f;
-            float green = ((tint >> 8) & 0xFF) / 255.0f;
-            float blue = (tint & 0xFF) / 255.0f;
+            int red = (tint >> 16) & 0xFF;
+            int green = (tint >> 8) & 0xFF;
+            int blue = tint & 0xFF;
+            int alphaByte = (int) (alpha * 255.0f);
 
             int meshLight = packedLight;
             float screenBrightness = 0.0f;
@@ -118,15 +125,16 @@ public class ObjRenderer {
             }
 
             for (ObjModel.Triangle triangle : mesh.triangles()) {
-                addVertex(vertexConsumer, pose, triangle.a(), meshLight, packedOverlay, red, green, blue, alpha);
-                addVertex(vertexConsumer, pose, triangle.b(), meshLight, packedOverlay, red, green, blue, alpha);
-                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue, alpha);
-                addVertex(vertexConsumer, pose, triangle.c(), meshLight, packedOverlay, red, green, blue, alpha);
+                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.a(), meshLight, packedOverlay, red, green, blue, alphaByte);
+                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.b(), meshLight, packedOverlay, red, green, blue, alphaByte);
+                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.c(), meshLight, packedOverlay, red, green, blue, alphaByte);
+                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.c(), meshLight, packedOverlay, red, green, blue, alphaByte);
             }
 
             if (hasOffset || hasTransform) {
                 poseStack.popPose();
                 pose = poseStack.last();
+                poseMat = pose.pose();
             }
         }
     }
@@ -156,16 +164,18 @@ public class ObjRenderer {
     }
 
     private static void addVertex(
-            VertexConsumer vertexConsumer, PoseStack.Pose pose,
-            ObjModel.Vertex vertex, int packedLight, int packedOverlay,
-            float red, float green, float blue, float alpha
+            VertexConsumer vertexConsumer, Matrix4f poseMat, PoseStack.Pose pose,
+            Vector3f pos, Vector3f normal, ObjModel.Vertex vertex,
+            int packedLight, int packedOverlay, int red, int green, int blue, int alpha
     ) {
-        vertexConsumer.addVertex(pose, vertex.x(), vertex.y(), vertex.z())
+        poseMat.transformPosition(vertex.x(), vertex.y(), vertex.z(), pos);
+        pose.transformNormal(vertex.nx(), vertex.ny(), vertex.nz(), normal);
+        vertexConsumer.addVertex(pos.x(), pos.y(), pos.z())
                 .setColor(red, green, blue, alpha)
                 .setUv(vertex.u(), vertex.v())
-                .setOverlay(packedOverlay)
-                .setLight(packedLight)
-                .setNormal(pose, vertex.nx(), vertex.ny(), vertex.nz());
+                .setUv1(packedOverlay & 0xFFFF, packedOverlay >>> 16 & 0xFFFF)
+                .setUv2(packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF)
+                .setNormal(normal.x(), normal.y(), normal.z());
     }
 
     public record ObjRenderOptions(
