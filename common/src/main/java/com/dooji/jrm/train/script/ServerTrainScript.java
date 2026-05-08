@@ -29,6 +29,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         try {
             context.setLanguageVersion(Context.VERSION_ES6);
             Scriptable scope = context.initSafeStandardObjects();
+            putLogFunctions(scope);
             Scriptable trainObject = trainObject(scope, train, deltaTimeSeconds);
             ScriptableObject.putProperty(scope, "state", stateObject(scope, train, scriptId));
             ScriptableObject.putProperty(scope, "train", trainObject);
@@ -54,6 +55,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         try {
             context.setLanguageVersion(Context.VERSION_ES6);
             Scriptable scope = context.initSafeStandardObjects();
+            putLogFunctions(scope);
             Scriptable trainObject = trainObject(scope, train, 0.0);
             Scriptable eventObject = eventObject(scope, event);
             Scriptable playerObject = playerObject(scope, player);
@@ -82,6 +84,36 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
     private static Function function(Scriptable scope, String name) {
         Object value = ScriptableObject.getProperty(scope, name);
         return value instanceof Function function ? function : null;
+    }
+
+    private void putLogFunctions(Scriptable scope) {
+        BaseFunction log = new BaseFunction() {
+            @Override
+            public Object call(Context context, Scriptable scope, Scriptable thisObj, Object[] args) {
+                StringBuilder message = new StringBuilder();
+                for (Object arg : args) {
+                    if (!message.isEmpty()) {
+                        message.append(' ');
+                    }
+
+                    message.append(Context.toString(arg));
+                }
+
+                logInternal(message.toString());
+                return Context.getUndefinedValue();
+            }
+        };
+
+        ScriptableObject.putProperty(scope, "log", log);
+        ScriptableObject.putProperty(scope, "print", log);
+    }
+
+    private void logInternal(String message) {
+        if (message == null) {
+            return;
+        }
+
+        Constants.LOGGER.info("[JRM Scripting] ({}) {}", scriptId, message);
     }
 
     private static Scriptable stateObject(Scriptable scope, TrainEntity train, ResourceLocation scriptId) {
