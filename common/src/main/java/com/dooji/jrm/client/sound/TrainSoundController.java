@@ -25,7 +25,7 @@ import java.util.Map;
 public class TrainSoundController {
     private static final double flangeYawThreshold = 2.0;
     private static final double flangeSpeedKmh = 5.0;
-    private static final int flangeCooldownTicks = 20;
+    private static final int flangeHoldTicks = 8;
     private static final int switchIntervalTicks = 40;
     private static final double switchNodeRadius = 0.9;
 
@@ -40,6 +40,8 @@ public class TrainSoundController {
     private TrainLoopingSound motorLoopP2;
     private TrainLoopingSound noiseLoop;
     private TrainLoopingSound compressorLoop;
+    private TrainLoopingSound flangeFrontLoop;
+    private TrainLoopingSound flangeRearLoop;
     private int lastRunIndex = -1;
     private int lastMotorIndex = -1;
     private int lastMotorP1Index = Integer.MIN_VALUE;
@@ -47,7 +49,7 @@ public class TrainSoundController {
     private int lastMotorP1SoundIndex = Integer.MIN_VALUE;
     private int lastMotorP2SoundIndex = Integer.MIN_VALUE;
     private float lastYaw;
-    private int flangeCooldown;
+    private int flangeTicks;
     private int lastBrakeNotch;
     private int switchFrontTimer;
     private int switchRearTimer;
@@ -99,6 +101,8 @@ public class TrainSoundController {
         stopLoop(motorLoopP2);
         stopLoop(noiseLoop);
         stopLoop(compressorLoop);
+        stopLoop(flangeFrontLoop);
+        stopLoop(flangeRearLoop);
     }
 
     public void playHorn(Minecraft client) {
@@ -362,21 +366,47 @@ public class TrainSoundController {
 
     private void updateFlange(Minecraft client, double speedKmh) {
         if (profile.flange().isEmpty()) {
+            stopLoop(flangeFrontLoop);
+            stopLoop(flangeRearLoop);
+            flangeFrontLoop = null;
+            flangeRearLoop = null;
             return;
         }
 
         float yaw = train.getYRot();
         float yawDelta = Math.abs(Mth.wrapDegrees(yaw - lastYaw));
         lastYaw = yaw;
-        if (flangeCooldown > 0) {
-            flangeCooldown--;
+        if (speedKmh >= flangeSpeedKmh && yawDelta >= flangeYawThreshold) {
+            flangeTicks = flangeHoldTicks;
+        }
+
+        if (flangeTicks <= 0) {
+            stopLoop(flangeFrontLoop);
+            stopLoop(flangeRearLoop);
+            flangeFrontLoop = null;
+            flangeRearLoop = null;
             return;
         }
 
-        if (speedKmh >= flangeSpeedKmh && yawDelta >= flangeYawThreshold) {
-            ResourceLocation soundId = pickRandomSound(profile.flange());
-            playOneShotAt(client, soundId, 0.7f, 1.0f, sourceFrontAxle());
-            flangeCooldown = flangeCooldownTicks;
+        flangeTicks--;
+        if (flangeFrontLoop == null) {
+            flangeFrontLoop = startLoop(client, profile.flange().get(0));
+        }
+
+        if (flangeRearLoop == null) {
+            flangeRearLoop = startLoop(client, profile.flange().get(0));
+        }
+
+        float volume = 0.5f * (float) Mth.clamp(yawDelta / (flangeYawThreshold * 2.0), 0.35, 1.0) * (float) Mth.clamp(speedKmh / 45.0, 0.35, 1.0);
+        float pitch = (float) (speedKmh / 45.0);
+        Vec3 frontSource = sourceFrontAxle();
+        Vec3 rearSource = sourceRearAxle();
+        if (flangeFrontLoop != null) {
+            flangeFrontLoop.update(volume, pitch, frontSource.x, frontSource.y, frontSource.z);
+        }
+
+        if (flangeRearLoop != null) {
+            flangeRearLoop.update(volume, pitch, rearSource.x, rearSource.y, rearSource.z);
         }
     }
 
@@ -642,6 +672,13 @@ public class TrainSoundController {
         return center.add(forward.scale(halfLength));
     }
 
+    private Vec3 sourceRear() {
+        Vec3 center = sourceCenter();
+        Vec3 forward = forwardVector();
+        double halfLength = train.getDefinition().bodyLength() * 0.5;
+        return center.subtract(forward.scale(halfLength));
+    }
+
     private Vec3 sourceLeft() {
         Vec3 center = sourceCenter();
         Vec3 right = rightVector();
@@ -674,6 +711,16 @@ public class TrainSoundController {
         }
 
         return sourceFront();
+    }
+
+    private Vec3 sourceRearAxle() {
+        Level level = train.level();
+        int rearBogieEntityId = train.getRearBogieEntityId();
+        if (level != null && rearBogieEntityId != -1 && level.getEntity(rearBogieEntityId) instanceof TrainBogieEntity rear) {
+            return rear.position();
+        }
+
+        return sourceRear();
     }
 
     private Vec3 forwardVector() {
