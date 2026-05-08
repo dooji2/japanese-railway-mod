@@ -82,7 +82,7 @@ public class TrainSoundController {
         double speedKmh = train.getSpeed() * 72.0;
         updateRunLoop(client, speedKmh);
         updateMotorLoop(client, speedKmh);
-        updateNoiseLoop(client);
+        updateNoiseLoop(client, speedKmh);
         updateCompressor(client);
         updateFlange(client, speedKmh);
         updateSwitch(client, speedKmh);
@@ -144,7 +144,7 @@ public class TrainSoundController {
         }
 
         if (runLoop != null) {
-            float volume = (float) Mth.clamp(speedKmh / 20.0, 0.1, 1.0);
+            float volume = loopVolume(speedKmh, true);
             float pitch = (float) (0.6 + Mth.clamp(speedKmh / 100.0, 0.0, 1.0) * 0.8);
             Vec3 source = sourceCenter();
             runLoop.update(volume, pitch, source.x, source.y, source.z);
@@ -290,7 +290,7 @@ public class TrainSoundController {
         }
     }
 
-    private void updateNoiseLoop(Minecraft client) {
+    private void updateNoiseLoop(Minecraft client, double speedKmh) {
         if (profile.noise() == null) {
             stopLoop(noiseLoop);
             noiseLoop = null;
@@ -303,7 +303,7 @@ public class TrainSoundController {
 
         if (noiseLoop != null) {
             Vec3 source = sourceCenter();
-            noiseLoop.update(0.25f, 1.0f, source.x, source.y, source.z);
+            noiseLoop.update(loopVolume(speedKmh, false), 1.0f, source.x, source.y, source.z);
         }
     }
 
@@ -714,4 +714,12 @@ public class TrainSoundController {
         return soundsByAction.get(soundAction);
     }
 
+    private static float loopVolume(double speedKmh, boolean muteAtStop) {
+        float progress = (float) Mth.clamp(speedKmh / 20.0, 0.0, 1.0);
+        if (muteAtStop && progress <= 0.0f) {
+            return 0.0f;
+        }
+
+        return Mth.lerp(progress, 0.75f, 1.0f);
+    }
 }
