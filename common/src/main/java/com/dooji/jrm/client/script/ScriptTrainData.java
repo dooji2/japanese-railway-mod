@@ -25,6 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -491,6 +492,11 @@ public final class ScriptTrainData {
 
             scriptVarsByTrain.put(state.trainId(), vars);
         }
+    }
+
+    public static Map<String, ScriptTrainSyncPayload.ScriptVar> scriptVars(TrainEntity train) {
+        Map<String, ScriptTrainSyncPayload.ScriptVar> vars = train == null ? null : scriptVarsByTrain.get(train.getUUID());
+        return vars == null ? Collections.emptyMap() : vars;
     }
 
     private void applyScriptVars() {
