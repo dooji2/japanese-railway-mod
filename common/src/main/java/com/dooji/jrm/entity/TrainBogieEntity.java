@@ -43,6 +43,8 @@ public class TrainBogieEntity extends Entity {
     private static final EntityDataAccessor<Float> syncTanX = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> syncTanY = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> syncTanZ = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<String> syncTrainType = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> syncIsFront = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.BOOLEAN);
     
     private RailAnchor railAnchor;
     private RailSegment railSegment;
@@ -67,6 +69,8 @@ public class TrainBogieEntity extends Entity {
     private float clientSeatSampledYRotO;
     private float clientSeatSampledXRotO;
     private int cachedTrainEntityId = -1;
+    private ResourceLocation lastClientTrainType = TrainRegistry.defaultTrainId;
+    private boolean lastClientIsFront = true;
     private final TrainBogieClientRailState clientRail = new TrainBogieClientRailState(this);
 
     public TrainBogieEntity(EntityType<? extends TrainBogieEntity> type, Level level) {
@@ -85,6 +89,8 @@ public class TrainBogieEntity extends Entity {
         builder.define(syncTanX, 0.0f);
         builder.define(syncTanY, 0.0f);
         builder.define(syncTanZ, 1.0f);
+        builder.define(syncTrainType, TrainRegistry.defaultTrainId.toString());
+        builder.define(syncIsFront, true);
     }
 
     @Override
@@ -175,11 +181,13 @@ public class TrainBogieEntity extends Entity {
     }
 
     private void tickClientBogie() {
+        syncClientBogieData();
         clientRail.tick();
         restoreClientSeatSampledOldPose();
     }
 
     private void tickServerBogie() {
+        syncBogieData();
         if (railAnchor != null) {
             updateFromAnchor();
         }
@@ -246,7 +254,7 @@ public class TrainBogieEntity extends Entity {
     }
 
     public TrainDefinition getDefinition() {
-        return TrainRegistry.get(trainType);
+        return TrainRegistry.get(getTrainType());
     }
 
     public void setAnchor(RailAnchor railAnchor) {
@@ -303,7 +311,8 @@ public class TrainBogieEntity extends Entity {
     }
 
     public void setTrainType(ResourceLocation trainTypeId) {
-        trainType = trainTypeId;
+        trainType = trainTypeId == null ? TrainRegistry.defaultTrainId : trainTypeId;
+        syncBogieData();
         refreshDimensions();
     }
 
@@ -313,6 +322,13 @@ public class TrainBogieEntity extends Entity {
     }
 
     public ResourceLocation getTrainType() {
+        if (level() != null && level().isClientSide) {
+            ResourceLocation syncedTrainType = ResourceLocation.tryParse(entityData.get(syncTrainType));
+            if (syncedTrainType != null) {
+                return syncedTrainType;
+            }
+        }
+
         return trainType;
     }
 
@@ -469,15 +485,21 @@ public class TrainBogieEntity extends Entity {
     }
 
     public boolean isFront() {
+        if (level() != null && level().isClientSide) {
+            return entityData.get(syncIsFront);
+        }
+
         return isFront;
     }
 
     public void setIsFront(boolean front) {
         if (isFront == front) {
+            syncBogieData();
             return;
         }
 
         isFront = front;
+        syncBogieData();
         if (railAnchor != null) {
             updateFromAnchor();
         }
@@ -605,6 +627,42 @@ public class TrainBogieEntity extends Entity {
         entityData.set(syncTanX, (float) normalizedTangent.x);
         entityData.set(syncTanY, (float) normalizedTangent.y);
         entityData.set(syncTanZ, (float) normalizedTangent.z);
+    }
+
+    private void syncBogieData() {
+        if (level() == null || level().isClientSide) {
+            return;
+        }
+
+        ResourceLocation nextTrainType = trainType == null ? TrainRegistry.defaultTrainId : trainType;
+        String nextTrainTypeString = nextTrainType.toString();
+        if (!entityData.get(syncTrainType).equals(nextTrainTypeString)) {
+            entityData.set(syncTrainType, nextTrainTypeString);
+        }
+
+        if (entityData.get(syncIsFront) != isFront) {
+            entityData.set(syncIsFront, isFront);
+        }
+    }
+
+    private void syncClientBogieData() {
+        ResourceLocation syncedTrainType = ResourceLocation.tryParse(entityData.get(syncTrainType));
+        if (syncedTrainType == null) {
+            syncedTrainType = TrainRegistry.defaultTrainId;
+        }
+
+        boolean syncedIsFront = entityData.get(syncIsFront);
+        boolean changed = !syncedTrainType.equals(lastClientTrainType) || syncedIsFront != lastClientIsFront;
+        trainType = syncedTrainType;
+        isFront = syncedIsFront;
+        if (!changed) {
+            return;
+        }
+
+        lastClientTrainType = syncedTrainType;
+        lastClientIsFront = syncedIsFront;
+        clientRail.reset();
+        refreshDimensions();
     }
 
     private void syncRailForClient() {

@@ -49,6 +49,27 @@ final class TrainBogieClientRailState {
         update();
     }
 
+    void reset() {
+        lastLerpGameTime = Long.MIN_VALUE;
+        railStart = Long.MIN_VALUE;
+        railEnd = Long.MIN_VALUE;
+        railTrace = null;
+        railPoseInitialized = false;
+        railPredictionAhead = false;
+        railPredictionSourceStart = Long.MIN_VALUE;
+        railPredictionSourceEnd = Long.MIN_VALUE;
+        lerpDistance = 0.0;
+        lastSyncedRailDistance = Float.NaN;
+        lastSyncedRailStart = Long.MIN_VALUE;
+        lastSyncedRailEnd = Long.MIN_VALUE;
+        repeatedSyncedRailTicks = 0;
+        lastAppliedYaw = Float.NaN;
+        lastAppliedTangent = null;
+        lastSyncedDelta = Double.NaN;
+        lastSyncedStepMagnitude = Double.NaN;
+        lastDistanceStep = Double.NaN;
+    }
+
     void update() {
         if (bogie.level() == null) {
             return;
