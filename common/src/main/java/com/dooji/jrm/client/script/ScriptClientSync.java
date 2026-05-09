@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-final class ScriptClientSync {
+public final class ScriptClientSync {
     private static final int minRailSubscriptionRadiusBlocks = 256;
     private static final int minRailSubscriptionHeightBlocks = 64;
     private static ResourceKey<Level> syncedDimension;
@@ -17,7 +17,7 @@ final class ScriptClientSync {
     private ScriptClientSync() {
     }
 
-    static void ensureSynced(Level level) {
+    public static void ensureSynced(Level level) {
         if (level == null || !level.isClientSide) {
             syncedDimension = null;
             syncedLevelIdentity = 0;

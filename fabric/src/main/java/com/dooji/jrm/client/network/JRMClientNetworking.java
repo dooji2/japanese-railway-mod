@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
@@ -71,6 +72,7 @@ public final class JRMClientNetworking {
             if (Minecraft.getInstance().level != null) {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
                 ScriptTrainData.applyScriptVars(payload.scriptVarsByTrain());
+                TrainPartInteractionClient.applyInteractables(payload.interactionsByModelId());
             }
         }));
         ClientPlayNetworking.registerGlobalReceiver(ScriptTrackSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {

@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.script;
 
+import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainAtsState;
@@ -479,6 +480,19 @@ public final class ScriptTrainData {
             case "destination_station_name" -> stringVars.getOrDefault("destination_station_name", "");
             case "destination_platform" -> stringVars.getOrDefault("destination_platform", "");
             default -> scriptValue(name);
+        };
+    }
+
+    Object getInputPropertyValue(String name) {
+        TrainPartInteractionClient.ClientInput input = TrainPartInteractionClient.inputFor(train);
+        return switch (name) {
+            case "event_counter" -> (double) input.eventCounter();
+            case "action" -> input.action();
+            case "material" -> input.material();
+            case "u" -> input.u();
+            case "v" -> input.v();
+            case "delta" -> input.delta();
+            default -> null;
         };
     }
 

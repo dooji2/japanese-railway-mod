@@ -5,18 +5,23 @@ import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.script.ScriptClientSync;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.TrainPartInteractPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.script.TrainScriptAccess;
 import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -27,15 +32,21 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class TrainPartInteractionClient {
     private static final double maxDistance = 8.0;
     private static final double searchPadding = 16.0;
 
+    private static final Map<ResourceLocation, Map<String, InteractablePart>> interactablesByModelId = new HashMap<>();
+    private static final Map<Integer, ClientInput> inputsByTrainId = new HashMap<>();
+    private static Component hoveredName;
     private static ActiveInteraction active;
     private static double lastMouseX;
     private static double lastMouseY;
+    private static long eventCounter;
 
     private TrainPartInteractionClient() {
     }
@@ -47,13 +58,14 @@ public final class TrainPartInteractionClient {
 
         if (!canUse(client) || !activeKeyDown(client)) {
             Services.PLATFORM.sendToServer(new TrainPartInteractPayload(active.trainId(), active.part(), "release", active.hitX(), active.hitY(), active.hitZ(), 0.0));
+            setInput(new ClientInput(++eventCounter, "release", active.material(), active.u(), active.v(), 0.0), active.trainId());
             active = null;
             return;
         }
 
         Pick pick = Picker.pickActive(client, active);
         if (pick != null) {
-            active = new ActiveInteraction(pick.trainId(), pick.part(), pick.hitX(), pick.hitY(), pick.hitZ());
+            active = new ActiveInteraction(pick.trainId(), pick.part(), pick.material(), pick.hitX(), pick.hitY(), pick.hitZ(), pick.u(), pick.v());
         }
 
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(active.trainId(), active.part(), "hold", active.hitX(), active.hitY(), active.hitZ(), 0.0));
@@ -85,10 +97,12 @@ public final class TrainPartInteractionClient {
 
         Pick pick = Picker.pick(client);
         if (pick == null) {
+            hoveredName = null;
             return;
         }
 
-        active = new ActiveInteraction(pick.trainId(), pick.part(), pick.hitX(), pick.hitY(), pick.hitZ());
+        active = new ActiveInteraction(pick.trainId(), pick.part(), pick.material(), pick.hitX(), pick.hitY(), pick.hitZ(), pick.u(), pick.v());
+        setInput(pickInput("press", pick, 0.0), pick.trainId());
         lastMouseX = client.mouseHandler.xpos();
         lastMouseY = client.mouseHandler.ypos();
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(pick.trainId(), pick.part(), "press", pick.hitX(), pick.hitY(), pick.hitZ(), 0.0));
@@ -110,9 +124,10 @@ public final class TrainPartInteractionClient {
         }
 
         if (active != null) {
-            active = new ActiveInteraction(pick.trainId(), pick.part(), pick.hitX(), pick.hitY(), pick.hitZ());
+            active = new ActiveInteraction(pick.trainId(), pick.part(), pick.material(), pick.hitX(), pick.hitY(), pick.hitZ(), pick.u(), pick.v());
         }
 
+        setInput(pickInput("scroll", pick, vertical), pick.trainId());
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(pick.trainId(), pick.part(), "scroll", pick.hitX(), pick.hitY(), pick.hitZ(), vertical));
     }
 
@@ -137,32 +152,82 @@ public final class TrainPartInteractionClient {
             return;
         }
 
-        active = new ActiveInteraction(pick.trainId(), pick.part(), pick.hitX(), pick.hitY(), pick.hitZ());
+        active = new ActiveInteraction(pick.trainId(), pick.part(), pick.material(), pick.hitX(), pick.hitY(), pick.hitZ(), pick.u(), pick.v());
         double delta = Math.abs(dx) >= Math.abs(dy) ? dx : -dy;
+        setInput(pickInput("drag", pick, delta), pick.trainId());
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(pick.trainId(), pick.part(), "drag", pick.hitX(), pick.hitY(), pick.hitZ(), delta));
     }
 
     public static void updateHitResult(Minecraft client) {
         if (!canUse(client)) {
+            hoveredName = null;
             return;
         }
 
+        ScriptClientSync.ensureSynced(client.level);
         Pick pick = Picker.pick(client);
         if (pick == null) {
+            hoveredName = null;
             return;
         }
 
         if (client.hitResult != null && client.hitResult.getType() != HitResult.Type.MISS && client.hitResult.getLocation().distanceToSqr(client.gameRenderer.getMainCamera().getPosition()) < pick.distanceSq()) {
+            hoveredName = null;
             return;
         }
 
         Entity entity = client.level.getEntity(pick.trainId());
         if (!(entity instanceof TrainEntity train)) {
+            hoveredName = null;
             return;
         }
 
+        Component name = interactableName(client, train, pick.part());
+        hoveredName = name;
         client.hitResult = new EntityHitResult(train, pick.position());
         client.crosshairPickEntity = train;
+    }
+
+    public static Component hoveredName() {
+        return hoveredName;
+    }
+
+    public static void applyInteractables(List<ScriptTrainSyncPayload.InteractionState> states) {
+        interactablesByModelId.clear();
+        for (ScriptTrainSyncPayload.InteractionState state : states) {
+            Map<String, InteractablePart> interactions = new HashMap<>();
+            for (ScriptTrainSyncPayload.Interaction interaction : state.interactions()) {
+                Component name = interaction.translatable() ? Component.translatable(interaction.name()) : Component.literal(interaction.name());
+                interactions.put(interaction.part(), new InteractablePart(name, TrainScriptAccess.fromString(interaction.access())));
+            }
+
+            if (!interactions.isEmpty()) {
+                interactablesByModelId.put(state.modelId(), Map.copyOf(interactions));
+            }
+        }
+    }
+
+    public static ClientInput inputFor(TrainEntity train) {
+        ClientInput input = train == null ? null : inputsByTrainId.get(train.getId());
+        return input == null ? ClientInput.EMPTY : input;
+    }
+
+    private static Component interactableName(Minecraft client, TrainEntity train, String part) {
+        Map<String, InteractablePart> interactions = interactablesByModelId.get(train.getTrainType());
+        InteractablePart interactablePart = interactions == null ? null : interactions.get(part);
+        if (interactablePart == null || !canAccess(client, train, interactablePart.access())) {
+            return null;
+        }
+
+        return interactablePart.name();
+    }
+
+    private static ClientInput pickInput(String action, Pick pick, double delta) {
+        return new ClientInput(++eventCounter, action, pick.material(), pick.u(), pick.v(), delta);
+    }
+
+    private static void setInput(ClientInput input, int trainId) {
+        inputsByTrainId.put(trainId, input);
     }
 
     private static boolean canUse(Minecraft client, long window) {
@@ -183,6 +248,18 @@ public final class TrainPartInteractionClient {
 
     private static boolean activeKeyDown(Minecraft client) {
         return TrainCameraHandler.cursorMode() ? client.options.keyAttack.isDown() : client.options.keyUse.isDown();
+    }
+
+    private static boolean canAccess(Minecraft client, TrainEntity train, TrainScriptAccess access) {
+        if (access == TrainScriptAccess.OUTSIDE) {
+            return client.player.distanceToSqr(train) <= 64.0;
+        }
+
+        if (!(client.player.getVehicle() instanceof TrainSeatEntity seat) || seat.getTrain() != train) {
+            return false;
+        }
+
+        return access == TrainScriptAccess.INSIDE || seat.getSeatType().isDriver();
     }
 
     private static final class Picker {
@@ -292,23 +369,30 @@ public final class TrainPartInteractionClient {
                 }
 
                 for (ObjModel.Triangle triangle : mesh.triangles()) {
-                    Double t = hit(localRay, triangle);
-                    if (t == null) {
+                    TriangleHit hit = hit(localRay, triangle);
+                    if (hit == null) {
                         continue;
                     }
 
-                    Vec3 localHit = localRay.origin().add(localRay.dir().scale(t));
+                    Vec3 localHit = localRay.origin().add(localRay.dir().scale(hit.t()));
                     Vec3 worldHit = toPos(toWorld, localHit);
                     if (worldHit == null) {
                         continue;
                     }
 
+                    ObjModel.Vertex a = triangle.a();
+                    ObjModel.Vertex b = triangle.b();
+                    ObjModel.Vertex c = triangle.c();
+                    double w = 1.0 - hit.u() - hit.v();
                     Pick pick = new Pick(
                             train.getId(),
                             part,
+                            mesh.material(),
                             normalize(localHit.x, partBounds.minX(), partBounds.maxX()),
                             normalize(localHit.y, partBounds.minY(), partBounds.maxY()),
                             normalize(localHit.z, partBounds.minZ(), partBounds.maxZ()),
+                            a.u() * w + b.u() * hit.u() + c.u() * hit.v(),
+                            a.v() * w + b.v() * hit.u() + c.v() * hit.v(),
                             worldHit,
                             worldHit.distanceToSqr(ray.origin())
                     );
@@ -429,7 +513,7 @@ public final class TrainPartInteractionClient {
             return box.contains(ray.origin()) || box.clip(ray.origin(), ray.end()).isPresent();
         }
 
-        private static Double hit(Ray ray, ObjModel.Triangle triangle) {
+        private static TriangleHit hit(Ray ray, ObjModel.Triangle triangle) {
             ObjModel.Vertex a = triangle.a();
             ObjModel.Vertex b = triangle.b();
             ObjModel.Vertex c = triangle.c();
@@ -467,7 +551,7 @@ public final class TrainPartInteractionClient {
             }
 
             double t = (e2x * qx + e2y * qy + e2z * qz) * invDet;
-            return t < 0.0 || t > 1.0 ? null : t;
+            return t < 0.0 || t > 1.0 ? null : new TriangleHit(t, u, v);
         }
 
         private static double normalize(double value, double min, double max) {
@@ -480,10 +564,20 @@ public final class TrainPartInteractionClient {
         }
     }
 
-    private record ActiveInteraction(int trainId, String part, double hitX, double hitY, double hitZ) {
+    public record ClientInput(long eventCounter, String action, String material, double u, double v, double delta) {
+        private static final ClientInput EMPTY = new ClientInput(0L, "", "", 0.0, 0.0, 0.0);
     }
 
-    private record Pick(int trainId, String part, double hitX, double hitY, double hitZ, Vec3 position, double distanceSq) {
+    private record ActiveInteraction(int trainId, String part, String material, double hitX, double hitY, double hitZ, double u, double v) {
+    }
+
+    private record Pick(int trainId, String part, String material, double hitX, double hitY, double hitZ, double u, double v, Vec3 position, double distanceSq) {
+    }
+
+    private record TriangleHit(double t, double u, double v) {
+    }
+
+    private record InteractablePart(Component name, TrainScriptAccess access) {
     }
 
     private record Ray(Vec3 origin, Vec3 end, Vec3 dir) {

@@ -95,6 +95,22 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
         return false;
     }
 
+    public static Map<ResourceLocation, List<InteractionInfo>> interactions() {
+        Map<ResourceLocation, List<InteractionInfo>> interactions = new LinkedHashMap<>();
+        for (Map.Entry<ResourceLocation, TrainScripts> entry : scriptsByTrain.entrySet()) {
+            List<InteractionInfo> trainInteractions = new ArrayList<>();
+            for (LoadedInteraction interaction : entry.getValue().interactions()) {
+                trainInteractions.add(new InteractionInfo(interaction.part(), interaction.name(), interaction.translatable(), interaction.access().name().toLowerCase()));
+            }
+
+            if (!trainInteractions.isEmpty()) {
+                interactions.put(entry.getKey(), List.copyOf(trainInteractions));
+            }
+        }
+
+        return interactions;
+    }
+
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
         clear();
@@ -161,9 +177,11 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
             }
 
             String callback = GsonHelper.getAsString(entry, "callback", "interact").trim();
+            String translation = GsonHelper.getAsString(entry, "translation", "").trim();
+            String name = translation.isEmpty() ? GsonHelper.getAsString(entry, "name", part).trim() : translation;
             ResourceLocation scriptId = entry.has("script") ? JRMResources.parseScriptPath(GsonHelper.getAsString(entry, "script"), namespace, baseFolder) : null;
             ServerTrainScript script = scriptId == null ? null : loadScript(manager, scriptId, callback);
-            interactions.add(new LoadedInteraction(part, TrainScriptAccess.fromString(GsonHelper.getAsString(entry, "access", "outside")), script, callback.isEmpty() ? "interact" : callback));
+            interactions.add(new LoadedInteraction(part, name.isEmpty() ? part : name, !translation.isEmpty(), TrainScriptAccess.fromString(GsonHelper.getAsString(entry, "access", "outside")), script, callback.isEmpty() ? "interact" : callback));
         }
 
         return interactions.isEmpty() ? List.of() : List.copyOf(interactions);
@@ -241,5 +259,7 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
         }
     }
 
-    private record LoadedInteraction(String part, TrainScriptAccess access, ServerTrainScript script, String callback) {}
+    public record InteractionInfo(String part, String name, boolean translatable, String access) {}
+
+    private record LoadedInteraction(String part, String name, boolean translatable, TrainScriptAccess access, ServerTrainScript script, String callback) {}
 }

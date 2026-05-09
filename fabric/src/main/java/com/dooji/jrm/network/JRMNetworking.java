@@ -174,7 +174,7 @@ public final class JRMNetworking {
         ServerPlayer player = context.player();
         context.server().execute(() -> {
             Entity entity = player.level().getEntity(payload.trainEntityId());
-            if (entity instanceof TrainEntity train && player.distanceToSqr(train) <= 100.0) {
+            if (entity instanceof TrainEntity train && Math.sqrt(player.distanceToSqr(train)) <= 100.0) {
                 ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
             }
         });

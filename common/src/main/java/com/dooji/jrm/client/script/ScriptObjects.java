@@ -48,6 +48,7 @@ final class ScriptObjects {
         stateObject.setPrototype(ScriptableObject.getObjectPrototype(scope));
         ScriptableObject.putProperty(scope, "state", stateObject);
         ScriptableObject.putProperty(scope, "train", new TrainObject(execution, scope));
+        ScriptableObject.putProperty(scope, "input", new InputObject(execution, scope));
         ScriptableObject.putProperty(scope, "part", new PartObject(execution, scope));
         putGlobals(scope, execution);
         putFunctions(scope, execution);
@@ -98,6 +99,8 @@ final class ScriptObjects {
         bindFunction(scope, "rotate", args -> {
             if (args.length >= 3) {
                 execution.rotate(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2));
+            } else if (args.length >= 2) {
+                execution.rotate(stringArg(args, 0), numberArg(args, 1));
             }
 
             return Undefined.instance;
@@ -105,6 +108,13 @@ final class ScriptObjects {
         bindFunction(scope, "offset", args -> {
             if (args.length >= 4) {
                 execution.offset(stringArg(args, 0), numberArg(args, 1), numberArg(args, 2), numberArg(args, 3));
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "axis", args -> {
+            if (args.length >= 7) {
+                execution.axis(stringArg(args, 0), numberArg(args, 1), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), numberArg(args, 6));
             }
 
             return Undefined.instance;
@@ -402,6 +412,40 @@ final class ScriptObjects {
             }
 
             return new PartBinding(execution, name, start);
+        }
+    }
+
+    private static final class InputObject extends ScriptableObject {
+        private final ScriptExecution execution;
+
+        private InputObject(ScriptExecution execution, Scriptable scope) {
+            this.execution = execution;
+            setParentScope(scope);
+            setPrototype(ScriptableObject.getObjectPrototype(scope));
+        }
+
+        @Override
+        public String getClassName() {
+            return "Input";
+        }
+
+        @Override
+        public Object get(String name, Scriptable start) {
+            Object existing = super.get(name, start);
+            if (existing != Scriptable.NOT_FOUND) {
+                return existing;
+            }
+
+            Object value = execution.getInputPropertyValue(name);
+            if (value == null) {
+                return Undefined.instance;
+            }
+
+            if (value instanceof Number || value instanceof String || value instanceof Boolean) {
+                return value;
+            }
+
+            return Context.javaToJS(value, start);
         }
     }
 

@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.HashMap;
@@ -65,11 +66,16 @@ public class ObjRenderer {
                 if (hasTransform) {
                     Vec3 pivot = transform.pivot();
                     if (transform.hasRotation()) {
-                        Vec3 rotation = transform.rotationDeg();
                         poseStack.translate(pivot.x, pivot.y, pivot.z);
-                        poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
-                        poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
-                        poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
+                        if (transform.hasAxisRotation()) {
+                            Vec3 axis = transform.axis();
+                            poseStack.mulPose(new Quaternionf().rotationAxis((float) (transform.axisRotationDeg() * Mth.DEG_TO_RAD), (float) axis.x, (float) axis.y, (float) axis.z));
+                        } else {
+                            Vec3 rotation = transform.rotationDeg();
+                            poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
+                            poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
+                            poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
+                        }
                         poseStack.translate(-pivot.x, -pivot.y, -pivot.z);
                     }
 

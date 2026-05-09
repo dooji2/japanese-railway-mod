@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
@@ -198,7 +199,7 @@ public final class JRMNetworking {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
             Entity entity = player.level().getEntity(payload.trainEntityId());
-            if (entity instanceof TrainEntity train && player.distanceToSqr(train) <= 100.0) {
+            if (entity instanceof TrainEntity train && Math.sqrt(player.distanceToSqr(train)) <= 100.0) {
                 ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
             }
         });
@@ -650,6 +651,7 @@ public final class JRMNetworking {
             if (Minecraft.getInstance().level != null) {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
                 ScriptTrainData.applyScriptVars(payload.scriptVarsByTrain());
+                TrainPartInteractionClient.applyInteractables(payload.interactionsByModelId());
             }
         });
     }

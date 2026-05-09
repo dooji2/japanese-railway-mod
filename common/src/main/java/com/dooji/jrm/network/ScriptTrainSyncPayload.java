@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.train.script.ServerTrainScriptVars;
+import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<DriverState> driverStatesByConsist, List<ScriptVarState> scriptVarsByTrain) implements CustomPacketPayload {
+public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<DriverState> driverStatesByConsist, List<ScriptVarState> scriptVarsByTrain, List<InteractionState> interactionsByModelId) implements CustomPacketPayload {
     public static final Type<ScriptTrainSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "script_train_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScriptTrainSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -59,6 +60,18 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                         } else {
                             buffer.writeDouble(var.number());
                         }
+                    }
+                }
+
+                buffer.writeVarInt(payload.interactionsByModelId().size());
+                for (InteractionState state : payload.interactionsByModelId()) {
+                    buffer.writeResourceLocation(state.modelId());
+                    buffer.writeVarInt(state.interactions().size());
+                    for (Interaction interaction : state.interactions()) {
+                        buffer.writeUtf(interaction.part(), 128);
+                        buffer.writeUtf(interaction.name(), 128);
+                        buffer.writeBoolean(interaction.translatable());
+                        buffer.writeUtf(interaction.access(), 16);
                     }
                 }
             },
@@ -119,7 +132,20 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     scriptVarsByTrain.add(new ScriptVarState(trainId, List.copyOf(vars)));
                 }
 
-                return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist), List.copyOf(scriptVarsByTrain));
+                int interactionStateCount = buffer.readVarInt();
+                List<InteractionState> interactionsByModelId = new ArrayList<>(interactionStateCount);
+                for (int stateIndex = 0; stateIndex < interactionStateCount; stateIndex++) {
+                    ResourceLocation modelId = buffer.readResourceLocation();
+                    int interactionCount = buffer.readVarInt();
+                    List<Interaction> interactions = new ArrayList<>(interactionCount);
+                    for (int interactionIndex = 0; interactionIndex < interactionCount; interactionIndex++) {
+                        interactions.add(new Interaction(buffer.readUtf(128), buffer.readUtf(128), buffer.readBoolean(), buffer.readUtf(16)));
+                    }
+
+                    interactionsByModelId.add(new InteractionState(modelId, List.copyOf(interactions)));
+                }
+
+                return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist), List.copyOf(scriptVarsByTrain), List.copyOf(interactionsByModelId));
             }
     );
 
@@ -165,7 +191,17 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
             scriptVarsByTrain.add(new ScriptVarState(entry.getKey(), List.copyOf(vars)));
         }
 
-        return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist), List.copyOf(scriptVarsByTrain));
+        List<InteractionState> interactionsByModelId = new ArrayList<>();
+        for (Map.Entry<ResourceLocation, List<ServerTrainScriptRegistry.InteractionInfo>> entry : ServerTrainScriptRegistry.interactions().entrySet()) {
+            List<Interaction> interactions = new ArrayList<>();
+            for (ServerTrainScriptRegistry.InteractionInfo interaction : entry.getValue()) {
+                interactions.add(new Interaction(interaction.part(), interaction.name(), interaction.translatable(), interaction.access()));
+            }
+
+            interactionsByModelId.add(new InteractionState(entry.getKey(), List.copyOf(interactions)));
+        }
+
+        return new ScriptTrainSyncPayload(List.copyOf(routesByConsist), List.copyOf(driverStatesByConsist), List.copyOf(scriptVarsByTrain), List.copyOf(interactionsByModelId));
     }
 
     public record RouteState(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries) {}
@@ -209,6 +245,10 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         public static final byte STRING = 1;
         public static final byte BOOL = 2;
     }
+
+    public record InteractionState(ResourceLocation modelId, List<Interaction> interactions) {}
+
+    public record Interaction(String part, String name, boolean translatable, String access) {}
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

@@ -135,6 +135,10 @@ public class ScriptExecution {
         return trainData.getPropertyValue(name);
     }
 
+    Object getInputPropertyValue(String name) {
+        return trainData.getInputPropertyValue(name);
+    }
+
     ScriptPathData pathData(double behindDistanceM, double aheadDistanceM) {
         return trainData.pathData(behindDistanceM, aheadDistanceM);
     }
@@ -187,6 +191,36 @@ public class ScriptExecution {
             }
 
             transforms.put(part, current.withRotation(new Vec3(rx, ry, rz)));
+        }
+    }
+
+    public void rotate(String pattern, double degrees) {
+        if (degrees == 0.0) {
+            return;
+        }
+
+        for (String part : resolvePattern(pattern)) {
+            ObjTransform current = transforms.get(part);
+            if (current == null || current.axis().lengthSqr() <= 1.0e-9) {
+                continue;
+            }
+
+            transforms.put(part, current.withAxisRotation(current.axisRotationDeg() + degrees));
+        }
+    }
+
+    public void axis(String pattern, double x, double y, double z, double axisX, double axisY, double axisZ) {
+        Vec3 pivot = new Vec3(x, y, z);
+        Vec3 axis = new Vec3(axisX, axisY, axisZ);
+        for (String part : resolvePattern(pattern)) {
+            ObjModel.Bounds bounds = model.partBounds().get(part);
+            if (bounds == null) {
+                continue;
+            }
+
+            Vec3 defaultPivot = new Vec3((bounds.minX() + bounds.maxX()) * 0.5, (bounds.minY() + bounds.maxY()) * 0.5, (bounds.minZ() + bounds.maxZ()) * 0.5);
+            ObjTransform current = transforms.getOrDefault(part, new ObjTransform(Vec3.ZERO, Vec3.ZERO, defaultPivot));
+            transforms.put(part, current.withAxis(pivot, axis));
         }
     }
 

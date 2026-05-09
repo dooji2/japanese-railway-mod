@@ -19,6 +19,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.phys.Vec3;
 
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -111,12 +112,17 @@ public final class RailwayPidsRenderHelper {
         }
 
         Vec3 pivot = transform.pivot();
-        Vec3 rotation = transform.rotationDeg();
         if (transform.hasRotation()) {
             poseStack.translate(pivot.x, pivot.y, pivot.z);
-            poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
-            poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
-            poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
+            if (transform.hasAxisRotation()) {
+                Vec3 axis = transform.axis();
+                poseStack.mulPose(new Quaternionf().rotationAxis((float) (transform.axisRotationDeg() * Math.PI / 180.0), (float) axis.x, (float) axis.y, (float) axis.z));
+            } else {
+                Vec3 rotation = transform.rotationDeg();
+                poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
+                poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
+                poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
+            }
             poseStack.translate(-pivot.x, -pivot.y, -pivot.z);
         }
 
