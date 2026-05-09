@@ -3,6 +3,7 @@ package com.dooji.jrm.mixin;
 import com.dooji.jrm.client.TrainCameraHandler;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Final;
@@ -19,9 +20,16 @@ public abstract class GameRendererMixin {
     @Final
     private Minecraft minecraft;
 
-    @Inject(method = "pick", at = @At("RETURN"))
-    private void pick(float partialTick, CallbackInfo ci) {
-        TrainPartInteractionClient.updateHitResult(minecraft);
+    @Inject(
+            method = "renderLevel",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;getFov(Lnet/minecraft/client/Camera;FZ)D",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void pick(DeltaTracker deltaTracker, CallbackInfo ci) {
+        TrainPartInteractionClient.updateHitResult(minecraft, deltaTracker.getGameTimeDeltaPartialTick(true));
     }
 
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)

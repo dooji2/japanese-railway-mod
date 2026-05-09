@@ -44,6 +44,7 @@ public final class TrainPartInteractionClient {
     private static final Map<Integer, ClientInput> inputsByTrainId = new HashMap<>();
     private static Component hoveredName;
     private static ActiveInteraction active;
+    private static float lastPartialTicks = 1.0f;
     private static double lastMouseX;
     private static double lastMouseY;
     private static long eventCounter;
@@ -158,7 +159,8 @@ public final class TrainPartInteractionClient {
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(pick.trainId(), pick.part(), "drag", pick.hitX(), pick.hitY(), pick.hitZ(), delta));
     }
 
-    public static void updateHitResult(Minecraft client) {
+    public static void updateHitResult(Minecraft client, float partialTicks) {
+        lastPartialTicks = partialTicks;
         if (!canUse(client)) {
             hoveredName = null;
             return;
@@ -406,7 +408,7 @@ public final class TrainPartInteractionClient {
         }
 
         private static Matrix4f bodyMat(TrainEntity train, TrainModelRegistry.TrainModel model) {
-            float partialTicks = 1.0f;
+            float partialTicks = lastPartialTicks;
             PoseStack poseStack = new PoseStack();
             Vec3 trainPos = train.getPosition(partialTicks);
             poseStack.translate(trainPos.x, trainPos.y, trainPos.z);
