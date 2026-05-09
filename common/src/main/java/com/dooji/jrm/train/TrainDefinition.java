@@ -25,7 +25,7 @@ public record TrainDefinition(
         TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric,
         boolean motorized, boolean hasPantograph, double collectorCurrentLimitA, boolean hasCompressor,
         TrainSuspensionConfig suspension,
-        double suspensionPivotY, double suspensionPivotZ
+        double suspensionPivotY, double suspensionPivotZ, List<TrainCabCamera> cabCameras
 ) {
     public TrainDefinition {
         if (seats == null) {
@@ -54,6 +54,10 @@ public record TrainDefinition(
 
         if (scripts == null) {
             scripts = List.of();
+        }
+
+        if (cabCameras == null) {
+            cabCameras = List.of();
         }
 
         if (!Float.isFinite(trackHeightOffset)) {

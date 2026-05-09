@@ -9,6 +9,7 @@ import com.dooji.jrm.client.sound.TrainSoundRegistry;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.train.TrainAccelCurve;
+import com.dooji.jrm.train.TrainCabCamera;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainElectricConfig;
 import com.dooji.jrm.train.TrainMotorEntry;
@@ -39,6 +40,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -249,6 +251,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     TrainDoorConfig doors = parseDoors(train, body);
                     List<String> interiorLights = parseInteriorLights(train, body);
                     List<TrainScriptDefinition> scripts = parseScripts(train, file.getKey());
+                    List<TrainCabCamera> cabCameras = parseCabCameras(train);
                     double carLengthMeters = train.has("carLength_m") ? GsonHelper.getAsDouble(train, "carLength_m") : length;
                     double carMassKg = train.has("carMass_kg") ? GsonHelper.getAsDouble(train, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;
@@ -371,7 +374,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             atsType, atsPConfig, electric,
                             motorized, hasPantograph, collectorCurrentLimitA, hasCompressor,
                             suspension,
-                            fallback.suspensionPivotY(), fallback.suspensionPivotZ()
+                            fallback.suspensionPivotY(), fallback.suspensionPivotZ(), cabCameras
                     );
 
                     TrainRegistry.register(trainId, definition);
@@ -413,6 +416,85 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         }
 
         return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
+    }
+
+    private static List<TrainCabCamera> parseCabCameras(JsonObject train) {
+        JsonArray cameras = null;
+        if (train.has("cabCameras") && train.get("cabCameras").isJsonArray()) {
+            cameras = train.getAsJsonArray("cabCameras");
+        } else if (train.has("cab_cameras") && train.get("cab_cameras").isJsonArray()) {
+            cameras = train.getAsJsonArray("cab_cameras");
+        }
+
+        if (cameras == null || cameras.isEmpty()) {
+            return List.of();
+        }
+
+        List<TrainCabCamera> parsed = new ArrayList<>();
+        for (JsonElement element : cameras) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+
+            JsonObject camera = element.getAsJsonObject();
+            String id = GsonHelper.getAsString(camera, "id", "camera_" + parsed.size()).trim();
+            String name = GsonHelper.getAsString(camera, "name", id).trim();
+            boolean fixedPosition = camera.has("position");
+            Vec3 position = readVec3(camera, "position", Vec3.ZERO);
+            double[] rotation = readPair(camera, "rotation", 0.0, 0.0);
+            double horizontalFreedom = readCameraDouble(camera, "horizontalFreedom", "horizontal_freedom", 80.0);
+            double verticalFreedom = readCameraDouble(camera, "verticalFreedom", "vertical_freedom", 45.0);
+            double minFov = readCameraDouble(camera, "minFov", "min_fov", 50.0);
+            double maxFov = readCameraDouble(camera, "maxFov", "max_fov", 80.0);
+            parsed.add(new TrainCabCamera(
+                    id.isEmpty() ? "camera_" + parsed.size() : id,
+                    name.isEmpty() ? id : name,
+                    position,
+                    fixedPosition,
+                    rotation[0],
+                    rotation[1],
+                    horizontalFreedom,
+                    verticalFreedom,
+                    minFov,
+                    maxFov
+            ));
+        }
+
+        return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
+    }
+
+    private static Vec3 readVec3(JsonObject object, String name, Vec3 fallback) {
+        if (!object.has(name) || !object.get(name).isJsonArray()) {
+            return fallback;
+        }
+
+        JsonArray array = object.getAsJsonArray(name);
+        if (array.size() < 3) {
+            return fallback;
+        }
+
+        return new Vec3(array.get(0).getAsDouble(), array.get(1).getAsDouble(), array.get(2).getAsDouble());
+    }
+
+    private static double[] readPair(JsonObject object, String name, double first, double second) {
+        if (!object.has(name) || !object.get(name).isJsonArray()) {
+            return new double[]{first, second};
+        }
+
+        JsonArray array = object.getAsJsonArray(name);
+        if (array.size() < 2) {
+            return new double[]{first, second};
+        }
+
+        return new double[]{array.get(0).getAsDouble(), array.get(1).getAsDouble()};
+    }
+
+    private static double readCameraDouble(JsonObject object, String camelCase, String snakeCase, double fallback) {
+        if (object.has(camelCase)) {
+            return GsonHelper.getAsDouble(object, camelCase, fallback);
+        }
+
+        return GsonHelper.getAsDouble(object, snakeCase, fallback);
     }
 
     private static List<String> parseInteriorLights(JsonObject train, ObjModel model) {

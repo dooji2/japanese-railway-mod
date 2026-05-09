@@ -169,6 +169,16 @@
         "front": 10.02,
         "rear": -10.02
       },
+      "cab_cameras": [
+        {
+          "id": "driver",
+          "name": "Driver",
+          "horizontal_freedom": 80,
+          "vertical_freedom": 45,
+          "min_fov": 50,
+          "max_fov": 80
+        }
+      ],
       "seats": [
         {
           "type": "driver",

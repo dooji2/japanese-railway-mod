@@ -179,7 +179,8 @@ public class TrainRuntimeProfile {
                 readBoolean(tag, "HasCompressor", fallback.hasCompressor()),
                 suspension,
                 readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
-                readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ())
+                readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ()),
+                fallback.cabCameras()
         );
     }
 

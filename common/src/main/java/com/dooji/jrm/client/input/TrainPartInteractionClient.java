@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.input;
 
+import com.dooji.jrm.client.TrainCameraHandler;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
@@ -44,7 +45,7 @@ public final class TrainPartInteractionClient {
             return;
         }
 
-        if (!canUse(client) || !client.options.keyUse.isDown()) {
+        if (!canUse(client) || !activeKeyDown(client)) {
             Services.PLATFORM.sendToServer(new TrainPartInteractPayload(active.trainId(), active.part(), "release", active.hitX(), active.hitY(), active.hitZ(), 0.0));
             active = null;
             return;
@@ -58,7 +59,25 @@ public final class TrainPartInteractionClient {
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(active.trainId(), active.part(), "hold", active.hitX(), active.hitY(), active.hitZ(), 0.0));
     }
 
-    public static void onUse() {
+    public static boolean onUse() {
+        if (TrainCameraHandler.cursorMode()) {
+            return true;
+        }
+
+        press();
+        return false;
+    }
+
+    public static boolean onAttack() {
+        if (!TrainCameraHandler.cursorMode()) {
+            return false;
+        }
+
+        press();
+        return true;
+    }
+
+    private static void press() {
         Minecraft client = Minecraft.getInstance();
         if (!canUse(client) || active != null) {
             return;
@@ -99,7 +118,7 @@ public final class TrainPartInteractionClient {
 
     public static void onMouseMove(long window, double mouseX, double mouseY) {
         Minecraft client = Minecraft.getInstance();
-        if (active == null || !canUse(client, window) || !client.options.keyUse.isDown()) {
+        if (active == null || !canUse(client, window) || !activeKeyDown(client)) {
             lastMouseX = mouseX;
             lastMouseY = mouseY;
             return;
@@ -162,6 +181,10 @@ public final class TrainPartInteractionClient {
         return !client.player.getMainHandItem().is(JRMItems.wrench) && !client.player.getOffhandItem().is(JRMItems.wrench);
     }
 
+    private static boolean activeKeyDown(Minecraft client) {
+        return TrainCameraHandler.cursorMode() ? client.options.keyAttack.isDown() : client.options.keyUse.isDown();
+    }
+
     private static final class Picker {
         private Picker() {
         }
@@ -208,8 +231,12 @@ public final class TrainPartInteractionClient {
             }
 
             Vec3 origin = camera.getPosition();
-            Vector3f lookVec = camera.getLookVector();
-            Vec3 look = new Vec3(lookVec.x(), lookVec.y(), lookVec.z());
+            Vec3 look = TrainCameraHandler.cursorRay(camera);
+            if (look == null) {
+                Vector3f lookVec = camera.getLookVector();
+                look = new Vec3(lookVec.x(), lookVec.y(), lookVec.z());
+            }
+
             if (look.lengthSqr() < 1.0e-9) {
                 return null;
             }

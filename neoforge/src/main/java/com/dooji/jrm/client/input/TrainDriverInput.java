@@ -1,11 +1,12 @@
 package com.dooji.jrm.client.input;
 
-import com.dooji.jrm.network.JRMNetworking;
+import com.dooji.jrm.client.TrainCameraHandler;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.JRMNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
 
 public class TrainDriverInput {
@@ -23,6 +24,8 @@ public class TrainDriverInput {
     private static KeyMapping headTailLights;
     private static KeyMapping pantograph;
     private static KeyMapping takeLead;
+    private static KeyMapping cameraLeft;
+    private static KeyMapping cameraRight;
 
     public static void register(RegisterKeyMappingsEvent event) {
         throttleUp = new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_UP, category);
@@ -38,6 +41,8 @@ public class TrainDriverInput {
         headTailLights = new KeyMapping("key.jrm.train_head_tail_lights", GLFW.GLFW_KEY_L, category);
         pantograph = new KeyMapping("key.jrm.train_pantograph", GLFW.GLFW_KEY_J, category);
         takeLead = new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category);
+        cameraLeft = new KeyMapping("key.jrm.train_camera_left", GLFW.GLFW_KEY_LEFT, category);
+        cameraRight = new KeyMapping("key.jrm.train_camera_right", GLFW.GLFW_KEY_RIGHT, category);
         event.register(throttleUp);
         event.register(throttleDown);
         event.register(horn);
@@ -51,6 +56,8 @@ public class TrainDriverInput {
         event.register(headTailLights);
         event.register(pantograph);
         event.register(takeLead);
+        event.register(cameraLeft);
+        event.register(cameraRight);
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -125,6 +132,14 @@ public class TrainDriverInput {
         if (takeLead != null && takeLead.consumeClick()) {
             JRMNetworking.sendTakeLead();
         }
+
+        if (cameraLeft != null && cameraLeft.consumeClick()) {
+            TrainCameraHandler.previousCamera();
+        }
+
+        if (cameraRight != null && cameraRight.consumeClick()) {
+            TrainCameraHandler.nextCamera();
+        }
     }
 
     private static void clearClicks() {
@@ -141,6 +156,8 @@ public class TrainDriverInput {
         clearClicks(headTailLights);
         clearClicks(pantograph);
         clearClicks(takeLead);
+        clearClicks(cameraLeft);
+        clearClicks(cameraRight);
     }
 
     private static void clearClicks(KeyMapping key) {

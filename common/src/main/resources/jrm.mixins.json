@@ -8,6 +8,7 @@
   "client": [
     "MinecraftMixin",
     "GameRendererMixin",
+    "GuiMixin",
     "MouseHandlerMixin",
     "LivingEntityRendererMixin",
     "CameraMixin"

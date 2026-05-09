@@ -29,6 +29,8 @@
   "key.jrm.train_head_tail_lights": "Train Head/Tail Lights",
   "key.jrm.train_pantograph": "Train Pantograph",
   "key.jrm.train_take_lead": "Train Take Lead",
+  "key.jrm.train_camera_left": "Train Camera Left",
+  "key.jrm.train_camera_right": "Train Camera Right",
   "key.jrm.scenario_editor_toggle": "Toggle Scenario Editor",
   "message.jrm.coupling.coupler_must_be_end": "Coupler must be at the end of the consist",
   "message.jrm.coupling.canceled": "Coupling canceled",

@@ -1,7 +1,8 @@
 package com.dooji.jrm.client.input;
 
-import com.dooji.jrm.network.JRMNetworking;
+import com.dooji.jrm.client.TrainCameraHandler;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.network.JRMNetworking;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
@@ -23,6 +24,8 @@ public class TrainDriverInput {
     private static KeyMapping headTailLights;
     private static KeyMapping pantograph;
     private static KeyMapping takeLead;
+    private static KeyMapping cameraLeft;
+    private static KeyMapping cameraRight;
 
     public static void register() {
         throttleUp = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_throttle_up", GLFW.GLFW_KEY_UP, category));
@@ -38,6 +41,8 @@ public class TrainDriverInput {
         headTailLights = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_head_tail_lights", GLFW.GLFW_KEY_L, category));
         pantograph = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_pantograph", GLFW.GLFW_KEY_J, category));
         takeLead = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_take_lead", GLFW.GLFW_KEY_G, category));
+        cameraLeft = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_camera_left", GLFW.GLFW_KEY_LEFT, category));
+        cameraRight = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.jrm.train_camera_right", GLFW.GLFW_KEY_RIGHT, category));
         ClientTickEvents.END_CLIENT_TICK.register(TrainDriverInput::onClientTick);
     }
 
@@ -112,6 +117,14 @@ public class TrainDriverInput {
         if (takeLead != null && takeLead.consumeClick()) {
             JRMNetworking.sendTakeLead();
         }
+
+        if (cameraLeft != null && cameraLeft.consumeClick()) {
+            TrainCameraHandler.previousCamera();
+        }
+
+        if (cameraRight != null && cameraRight.consumeClick()) {
+            TrainCameraHandler.nextCamera();
+        }
     }
 
     private static void clearClicks() {
@@ -128,6 +141,8 @@ public class TrainDriverInput {
         clearClicks(headTailLights);
         clearClicks(pantograph);
         clearClicks(takeLead);
+        clearClicks(cameraLeft);
+        clearClicks(cameraRight);
     }
 
     private static void clearClicks(KeyMapping key) {
