@@ -111,13 +111,21 @@ final class ScriptObjects {
         });
         bindFunction(scope, "emissive", args -> {
             if (args.length >= 2) {
-                execution.emissive(stringArg(args, 0), numberArg(args, 1), colorArg(args, 2));
+                boolean fullBright = boolArg(args, 3);
+                Integer color = null;
+                if (args.length >= 3 && args[2] instanceof Boolean) {
+                    fullBright = Context.toBoolean(args[2]);
+                } else {
+                    color = colorArg(args, 2);
+                }
+
+                execution.emissive(stringArg(args, 0), numberArg(args, 1), color, fullBright);
             }
 
             return Undefined.instance;
         });
         bindFunction(scope, "drawMat", args -> args.length >= 4
-                ? Context.javaToJS(execution.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3)), scope)
+                ? Context.javaToJS(execution.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3), boolArg(args, 4)), scope)
                 : Undefined.instance);
         bindFunction(scope, "pathData", args -> args.length >= 2 ? Context.javaToJS(execution.pathData(numberArg(args, 0), numberArg(args, 1)), scope) : Undefined.instance);
         bindFunction(scope, "currentRouteStopName", args -> args.length >= 1 ? execution.currentRouteStopName(intArg(args, 0)) : "");
@@ -180,6 +188,10 @@ final class ScriptObjects {
         }
 
         return Context.toString(args[index]);
+    }
+
+    private static boolean boolArg(Object[] args, int index) {
+        return index < args.length && Context.toBoolean(args[index]);
     }
 
     private static Integer colorArg(Object[] args, int index) {

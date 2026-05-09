@@ -115,7 +115,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     model.backfaceCulling(), doorOffsets, null,
-                    null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials());
+                    null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials());
 
             renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult, model.translucentMaterials());
         }
@@ -145,16 +145,16 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> translucentMaterials, Set<String> hiddenParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
-            Map<String, ResourceLocation> materialTextures, Map<String, Float> screenBrightness, Set<String> screenMaterials) {
+            Map<String, ResourceLocation> materialTextures, Map<String, Float> screenBrightness, Set<String> screenMaterials, Set<String> fullBrightParts, Set<String> fullBrightMaterials) {
         renderModel(model, transform, poseStack, buffer, packedLight, packedOverlay,
-                backfaceCulling, offsets, includeParts, includeMaterials, additiveMaterials, translucentMaterials, hiddenParts, transforms, emissive, tints, materialTextures, screenBrightness, screenMaterials, null);
+                backfaceCulling, offsets, includeParts, includeMaterials, additiveMaterials, translucentMaterials, hiddenParts, transforms, emissive, tints, materialTextures, screenBrightness, screenMaterials, fullBrightParts, fullBrightMaterials, null);
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, Map<String, Vec3> offsets, Set<String> includeParts, Set<String> includeMaterials,
             Set<String> additiveMaterials, Set<String> translucentMaterials, Set<String> hiddenParts,
             Map<String, ObjTransform> transforms, Map<String, Float> emissive, Map<String, Integer> tints,
-            Map<String, ResourceLocation> materialTextures, Map<String, Float> screenBrightness, Set<String> screenMaterials, ObjModel.Bounds referenceBounds) {
+            Map<String, ResourceLocation> materialTextures, Map<String, Float> screenBrightness, Set<String> screenMaterials, Set<String> fullBrightParts, Set<String> fullBrightMaterials, ObjModel.Bounds referenceBounds) {
         poseStack.pushPose();
 
         ObjModel.Bounds bounds = model.bounds();
@@ -201,6 +201,8 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 .materialTextures(materialTextures)
                 .screenBrightness(screenBrightness)
                 .screenMaterials(screenMaterials)
+                .fullBrightParts(fullBrightParts)
+                .fullBrightMaterials(fullBrightMaterials)
                 .build());
         poseStack.popPose();
     }
@@ -301,7 +303,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         renderModel(model, transform, poseStack, buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                 backfaceCulling, offsets, null, interior,
-                Set.of(), translucentMaterials, Set.of(), scripts.transforms(), scripts.emissive(), scripts.emissiveColors(), scripts.materialTextures(), scripts.screenBrightness(), scripts.screenMaterials());
+                Set.of(), translucentMaterials, Set.of(), scripts.transforms(), scripts.emissive(), scripts.emissiveColors(), scripts.materialTextures(), scripts.screenBrightness(), scripts.screenMaterials(), scripts.fullBrightParts(), scripts.fullBrightMaterials());
     }
 
     private static Set<String> resolveInteriorMaterials(ObjModel model, TrainDefinition def) {

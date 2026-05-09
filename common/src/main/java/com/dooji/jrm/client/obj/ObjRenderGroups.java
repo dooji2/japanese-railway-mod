@@ -65,6 +65,8 @@ final class ObjRenderGroups {
                 .materialTextures(filterMap(resolvedOptions.materialTextures(), cachedMaterials))
                 .screenBrightness(filterMap(resolvedOptions.screenBrightness(), cachedMaterials))
                 .screenMaterials(filterSet(resolvedOptions.screenMaterials(), cachedMaterials))
+                .fullBrightParts(filterSet(resolvedOptions.fullBrightParts(), cachedParts))
+                .fullBrightMaterials(filterSet(resolvedOptions.fullBrightMaterials(), cachedMaterials))
                 .build();
         ObjRenderer.ObjRenderOptions directOptions = ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(resolvedOptions.backfaceCulling())
@@ -80,6 +82,8 @@ final class ObjRenderGroups {
                 .materialTextures(filterMap(resolvedOptions.materialTextures(), directMaterials))
                 .screenBrightness(filterMap(resolvedOptions.screenBrightness(), directMaterials))
                 .screenMaterials(filterSet(resolvedOptions.screenMaterials(), directMaterials))
+                .fullBrightParts(filterSet(resolvedOptions.fullBrightParts(), directParts))
+                .fullBrightMaterials(filterSet(resolvedOptions.fullBrightMaterials(), directMaterials))
                 .build();
         return new ObjRenderGroups(cachedOptions, directOptions, Set.copyOf(cachedParts), Set.copyOf(directParts));
     }

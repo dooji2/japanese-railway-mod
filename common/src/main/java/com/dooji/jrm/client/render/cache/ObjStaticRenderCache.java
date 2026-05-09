@@ -139,7 +139,9 @@ public final class ObjStaticRenderCache {
             Map<String, Float> emissive,
             Map<String, ResourceLocation> materialTextures,
             Map<String, Float> screenBrightness,
-            Set<String> screenMaterials
+            Set<String> screenMaterials,
+            Set<String> fullBrightParts,
+            Set<String> fullBrightMaterials
     ) {
         private static StaticRenderKey of(ObjModel model, int packedLight, int packedOverlay, ObjRenderer.ObjRenderOptions options) {
             ObjRenderer.ObjRenderOptions resolvedOptions = options != null ? options : ObjRenderer.ObjRenderOptions.DEFAULT;
@@ -159,7 +161,9 @@ public final class ObjStaticRenderCache {
                     copyMap(resolvedOptions.emissive()),
                     copyMap(resolvedOptions.materialTextures()),
                     copyMap(resolvedOptions.screenBrightness()),
-                    copySet(resolvedOptions.screenMaterials())
+                    copySet(resolvedOptions.screenMaterials()),
+                    copySet(resolvedOptions.fullBrightParts()),
+                    copySet(resolvedOptions.fullBrightMaterials())
             );
         }
     }

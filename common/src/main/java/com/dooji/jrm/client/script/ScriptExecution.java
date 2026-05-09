@@ -24,10 +24,14 @@ public class ScriptExecution {
     private final Map<String, Integer> emissiveColors = new HashMap<>();
     private final Map<String, ScriptDrawSurface> drawSurfacesByMaterial = new HashMap<>();
     private final Map<String, Float> screenBrightnessByMaterial = new HashMap<>();
+    private final Set<String> fullBrightParts = new LinkedHashSet<>();
+    private final Set<String> fullBrightMaterials = new LinkedHashSet<>();
     private final Set<String> hiddenParts = new LinkedHashSet<>();
     private final Map<String, ObjTransform> transformsView = Collections.unmodifiableMap(transforms);
     private final Map<String, Float> emissiveView = Collections.unmodifiableMap(emissive);
     private final Map<String, Integer> emissiveColorsView = Collections.unmodifiableMap(emissiveColors);
+    private final Set<String> fullBrightPartsView = Collections.unmodifiableSet(fullBrightParts);
+    private final Set<String> fullBrightMaterialsView = Collections.unmodifiableSet(fullBrightMaterials);
     private final Set<String> hiddenPartsView = Collections.unmodifiableSet(hiddenParts);
     private final Map<String, List<String>> patternCache = new HashMap<>();
     private final ObjModel model;
@@ -66,6 +70,14 @@ public class ScriptExecution {
 
     public Set<String> hiddenParts() {
         return hiddenPartsView;
+    }
+
+    public Set<String> fullBrightParts() {
+        return fullBrightPartsView;
+    }
+
+    public Set<String> fullBrightMaterials() {
+        return fullBrightMaterialsView;
     }
 
     public Map<String, ResourceLocation> materialTextures() {
@@ -135,13 +147,17 @@ public class ScriptExecution {
         return trainData.currentRouteStopPlatform(stopIndex);
     }
 
-    ScriptDrawSurface drawMaterial(String material, int width, int height, double brightnessPercent) {
+    ScriptDrawSurface drawMaterial(String material, int width, int height, double brightnessPercent, boolean fullBright) {
         String normalizedMaterial = material == null ? "" : material.trim();
         if (normalizedMaterial.isEmpty()) {
             normalizedMaterial = "default";
         }
 
         screenBrightnessByMaterial.put(normalizedMaterial, (float) Mth.clamp(brightnessPercent / 100.0, 0.0, 1.0));
+        if (fullBright) {
+            fullBrightMaterials.add(normalizedMaterial);
+        }
+
         ScriptDrawSurface surface = ScriptDrawSurface.get(drawOwnerKey, normalizedMaterial, width, height);
         drawSurfacesByMaterial.put(normalizedMaterial, surface);
         return surface;
@@ -192,15 +208,19 @@ public class ScriptExecution {
         }
     }
 
-    public void emissive(String pattern, double value, Integer color) {
+    public void emissive(String pattern, double value, Integer color, boolean fullBright) {
         float glow = (float) Mth.clamp(value, 0.0, 1.0);
         if (glow <= 0.0f) {
             return;
         }
 
-        for (String part : resolvePattern(pattern)) {
+        for (String part : resolvePartOrMaterial(pattern)) {
             float current = emissive.getOrDefault(part, 0.0f);
             emissive.put(part, Math.max(current, glow));
+            if (fullBright) {
+                fullBrightParts.add(part);
+            }
+
             if (color != null) {
                 emissiveColors.put(part, color & 0xFFFFFF);
             }
@@ -219,6 +239,24 @@ public class ScriptExecution {
 
     public void log(String message) {
         logInternal(message);
+    }
+
+    private List<String> resolvePartOrMaterial(String pattern) {
+        Set<String> resolved = new LinkedHashSet<>(resolvePattern(pattern));
+        Map<String, List<String>> materialMeshes = model.materialMeshes();
+        List<String> meshes = materialMeshes.get(pattern);
+        if (meshes != null) {
+            resolved.addAll(meshes);
+        } else {
+            boolean hasWildcard = pattern.indexOf('*') >= 0 || pattern.indexOf('?') >= 0;
+            for (Map.Entry<String, List<String>> entry : materialMeshes.entrySet()) {
+                if (hasWildcard ? globMatch(pattern, entry.getKey()) : entry.getKey().startsWith(pattern)) {
+                    resolved.addAll(entry.getValue());
+                }
+            }
+        }
+
+        return resolved.isEmpty() ? List.of() : List.copyOf(resolved);
     }
 
     private List<String> resolvePattern(String pattern) {

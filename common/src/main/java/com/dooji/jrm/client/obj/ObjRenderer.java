@@ -23,6 +23,8 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> translucentRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> fullBrightRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> fullBrightNoCullRenderTypes = new HashMap<>();
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         render(model, poseStack, bufferSource, packedLight, packedOverlay, ObjRenderOptions.DEFAULT);
@@ -99,8 +101,10 @@ public class ObjRenderer {
                 continue;
             }
 
+            boolean fullBright = (resolvedOptions.fullBrightParts() != null && resolvedOptions.fullBrightParts().contains(mesh.name()))
+                    || (resolvedOptions.fullBrightMaterials() != null && resolvedOptions.fullBrightMaterials().contains(mesh.material()));
             ResourceLocation texture = resolvedOptions.materialTextures() != null ? resolvedOptions.materialTextures().getOrDefault(mesh.material(), mesh.texture()) : mesh.texture();
-            RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive, translucent);
+            RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive, translucent, fullBright);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
             int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : mesh.materialColor();
@@ -115,7 +119,8 @@ public class ObjRenderer {
                 screenBrightness = Mth.clamp(resolvedOptions.screenBrightness().getOrDefault(mesh.material(), 0.0f), 0.0f, 1.0f);
             }
 
-            if ((resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
+            if (fullBright
+                    || (resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
                     || screenBrightness >= 1.0f) {
                 meshLight = LightTexture.FULL_BRIGHT;
             } else if (screenBrightness > 0.0f) {
@@ -173,7 +178,15 @@ public class ObjRenderer {
         }
     }
 
-    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent) {
+    private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent, boolean fullBright) {
+        if (fullBright) {
+            if (backfaceCulling) {
+                return fullBrightRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityFullBright);
+            }
+
+            return fullBrightNoCullRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityFullBrightNoCull);
+        }
+
         if (additive) {
             if (backfaceCulling) {
                 return additiveRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityAdditive);
@@ -235,7 +248,9 @@ public class ObjRenderer {
             Map<String, Float> emissive,
             Map<String, ResourceLocation> materialTextures,
             Map<String, Float> screenBrightness,
-            Set<String> screenMaterials
+            Set<String> screenMaterials,
+            Set<String> fullBrightParts,
+            Set<String> fullBrightMaterials
     ) {
         public static final ObjRenderOptions DEFAULT = builder().build();
 
@@ -257,6 +272,8 @@ public class ObjRenderer {
             private Map<String, ResourceLocation> materialTextures;
             private Map<String, Float> screenBrightness;
             private Set<String> screenMaterials;
+            private Set<String> fullBrightParts;
+            private Set<String> fullBrightMaterials;
 
             private Builder() {
             }
@@ -326,6 +343,16 @@ public class ObjRenderer {
                 return this;
             }
 
+            public Builder fullBrightParts(Set<String> fullBrightParts) {
+                this.fullBrightParts = fullBrightParts;
+                return this;
+            }
+
+            public Builder fullBrightMaterials(Set<String> fullBrightMaterials) {
+                this.fullBrightMaterials = fullBrightMaterials;
+                return this;
+            }
+
             public ObjRenderOptions build() {
                 return new ObjRenderOptions(
                         backfaceCulling,
@@ -340,7 +367,9 @@ public class ObjRenderer {
                         emissive,
                         materialTextures,
                         screenBrightness,
-                        screenMaterials
+                        screenMaterials,
+                        fullBrightParts,
+                        fullBrightMaterials
                 );
             }
         }

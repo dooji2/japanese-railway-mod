@@ -64,6 +64,8 @@ public class TrainScriptRuntime {
                 Map.copyOf(execution.materialTextures()),
                 Map.copyOf(execution.screenBrightness()),
                 Set.copyOf(execution.screenMaterials()),
+                Set.copyOf(execution.fullBrightParts()),
+                Set.copyOf(execution.fullBrightMaterials()),
                 Set.copyOf(execution.hiddenParts())
         );
     }
@@ -75,10 +77,12 @@ public class TrainScriptRuntime {
             Map<String, ResourceLocation> materialTextures,
             Map<String, Float> screenBrightness,
             Set<String> screenMaterials,
+            Set<String> fullBrightParts,
+            Set<String> fullBrightMaterials,
             Set<String> hiddenParts
     ) {
         private static ScriptResult empty() {
-            return new ScriptResult(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of());
+            return new ScriptResult(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), Set.of(), Set.of());
         }
     }
 }

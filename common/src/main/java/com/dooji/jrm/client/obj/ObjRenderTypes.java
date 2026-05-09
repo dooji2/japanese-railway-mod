@@ -14,4 +14,12 @@ public final class ObjRenderTypes {
     public static RenderType entityAdditiveNoCull(ResourceLocation texture) {
         return RenderType.entityTranslucentEmissive(texture, false);
     }
+
+    public static RenderType entityFullBright(ResourceLocation texture) {
+        return RenderType.eyes(texture);
+    }
+
+    public static RenderType entityFullBrightNoCull(ResourceLocation texture) {
+        return RenderType.entityTranslucentEmissive(texture, false);
+    }
 }
