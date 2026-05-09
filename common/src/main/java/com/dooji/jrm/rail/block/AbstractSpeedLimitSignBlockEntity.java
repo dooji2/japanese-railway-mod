@@ -114,7 +114,7 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.jrm.speed_limit_sign");
+        return Component.translatable("block.jrm.speed_limit_sign_directional");
     }
 
     @Override
