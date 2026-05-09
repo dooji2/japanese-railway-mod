@@ -86,14 +86,14 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int guiLeft = (this.width - 285) / 2;
-        int guiTop = (this.height - 169) / 2;
+        int guiLeft = (this.width - 169) / 2;
+        int guiTop = (this.height - 125) / 2;
 
         if (button == 0) {
             for (int i = scrollOffset; i < scrollOffset + 3 && i < overlayTextures.size(); i++) {
                 int index = i - scrollOffset;
                 int x = guiLeft + 7;
-                int y = guiTop + 29 + (37 * index);
+                int y = guiTop + 7 + (37 * index);
 
                 boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
                 if (isHovered) {
@@ -109,12 +109,13 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        int guiLeft = (this.width - 285) / 2;
-        int guiTop = (this.height - 169) / 2;
-        guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 169, 320, 320);
+        int guiLeft = (this.width - 169) / 2;
+        int guiTop = (this.height - 125) / 2;
+        guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 163, 125, 320, 320);
+        guiGraphics.blit(modelPickerTexture, guiLeft + 163, guiTop, 279, 0, 6, 125, 320, 320);
 
         clampScrollOffset();
-        guiGraphics.enableScissor(guiLeft + 7, guiTop + 29, guiLeft + 149, guiTop + 139);
+        guiGraphics.enableScissor(guiLeft + 7, guiTop + 7, guiLeft + 150, guiTop + 118);
         for (int i = scrollOffset; i < scrollOffset + 3 && i < overlayTextures.size(); i++) {
             renderButton(guiGraphics, guiLeft, guiTop, mouseX, mouseY, i - scrollOffset, overlayTextures.get(i), i == selectedIndex);
         }
@@ -167,18 +168,18 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
             int mouseY, int index, ResourceLocation overlay, boolean isActive
     ) {
         int x = guiLeft + 7;
-        int y = guiTop + 29 + (37 * index);
+        int y = guiTop + 7 + (37 * index);
         int iconX = x + 4;
         int iconY = y + 4;
         int detailsX = iconX + 29 + 1;
 
         boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
         if (isActive) {
-            guiGraphics.blit(modelPickerTexture, x, y, 0, 206, 143, 37, 320, 320);
+            guiGraphics.blit(modelPickerTexture, x, y, 0, 162, 143, 37, 320, 320);
         } else if (isHovered) {
-            guiGraphics.blit(modelPickerTexture, x, y, 143, 169, 143, 37, 320, 320);
+            guiGraphics.blit(modelPickerTexture, x, y, 143, 125, 143, 37, 320, 320);
         } else {
-            guiGraphics.blit(modelPickerTexture, x, y, 0, 169, 143, 37, 320, 320);
+            guiGraphics.blit(modelPickerTexture, x, y, 0, 125, 143, 37, 320, 320);
         }
 
         renderPreview(guiGraphics, iconX, iconY, overlay);
@@ -195,8 +196,8 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
             return;
         }
 
-        int trackX = guiLeft + 153;
-        int trackY = guiTop + 29;
+        int trackX = guiLeft + 152;
+        int trackY = guiTop + 7;
         int trackHeight = 111;
 
         int handleHeight = Math.max(3, (int) Math.round(trackHeight * (3 / (double) total)));
@@ -204,12 +205,12 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
         int travel = trackHeight - handleHeight;
         int handleY = trackY + (maxOffset == 0 ? 0 : (int) Math.round((scrollOffset / (double) maxOffset) * travel));
 
-        guiGraphics.blit(modelPickerTexture, trackX, handleY, 285, 0, 9, 1, 320, 320);
+        guiGraphics.blit(modelPickerTexture, trackX, handleY, 284, 0, 10, 1, 320, 320);
         for (int pixelOffset = 0; pixelOffset < handleHeight - 2; pixelOffset++) {
-            guiGraphics.blit(modelPickerTexture, trackX, handleY + 1 + pixelOffset, 285, 1, 9, 1, 320, 320);
+            guiGraphics.blit(modelPickerTexture, trackX, handleY + 1 + pixelOffset, 284, 1, 10, 1, 320, 320);
         }
 
-        guiGraphics.blit(modelPickerTexture, trackX, handleY + handleHeight - 1, 285, 2, 9, 1, 320, 320);
+        guiGraphics.blit(modelPickerTexture, trackX, handleY + handleHeight - 1, 284, 2, 10, 1, 320, 320);
     }
 
     private static String overlayLabel(ResourceLocation overlay) {

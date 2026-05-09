@@ -54,6 +54,7 @@
   "screen.jrm.speed_sign_overlay.cancel": "Cancel",
   "screen.jrm.station_sign_overlay.save": "Save",
   "screen.jrm.station_sign_overlay.cancel": "Cancel",
+  "screen.jrm.model_picker.no_description": "No description provided.",
   "screen.jrm.scenario_editor": "Scenario Editor",
   "screen.jrm.scenario_editor.tab.trains": "Trains",
   "screen.jrm.scenario_editor.tab.tracks": "Tracks",
