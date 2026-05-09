@@ -9,7 +9,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd textures/dpn.bmp
+map_Kd jrm:trains/jnr_101/textures/dpn.bmp
 
 newmtl mat_col_000.001
 Ns 0.000000
@@ -139,7 +139,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/tc-under.bmp
+map_Kd jrm:trains/jnr_101/textures/tc-under.bmp
 
 newmtl mat_tex_001.001
 Ns 0.000000
@@ -149,7 +149,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/blk.bmp
+map_Kd jrm:trains/jnr_101/textures/blk.bmp
 
 newmtl mat_tex_004.001
 Ns 0.000000
@@ -159,7 +159,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/dpn.bmp
+map_Kd jrm:trains/jnr_101/textures/dpn.bmp
 
 newmtl mat_tex_007.001
 Ns 0.000000
@@ -169,7 +169,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/glow_red.png
+map_Kd jrm:trains/jnr_101/textures/glow_red.png
 
 newmtl mat_tex_007.002
 Ns 0.000000
@@ -179,7 +179,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/glow_white.png
+map_Kd jrm:trains/jnr_101/textures/glow_white.png
 
 newmtl mat_tex_008.001
 Ns 0.000000
@@ -189,7 +189,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/horo.bmp
+map_Kd jrm:trains/jnr_101/textures/horo.bmp
 
 newmtl mat_tex_008.002
 Ns 0.000000
@@ -199,7 +199,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/horo.bmp
+map_Kd jrm:trains/jnr_101/textures/horo.bmp
 
 newmtl mat_tex_009.001
 Ns 0.000000
@@ -209,7 +209,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/horo2.bmp
+map_Kd jrm:trains/jnr_101/textures/horo2.bmp
 
 newmtl mat_tex_009.002
 Ns 0.000000
@@ -219,7 +219,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/horo2.bmp
+map_Kd jrm:trains/jnr_101/textures/horo2.bmp
 
 newmtl mat_tex_011.001
 Ns 0.000000
@@ -229,7 +229,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/light-OFF.png
+map_Kd jrm:trains/jnr_101/textures/light-OFF.png
 
 newmtl mat_tex_014.001
 Ns 0.000000
@@ -239,7 +239,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/side1.bmp
+map_Kd jrm:trains/jnr_101/textures/side1.bmp
 
 newmtl mat_tex_015.001
 Ns 0.000000
@@ -249,7 +249,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/side2.bmp
+map_Kd jrm:trains/jnr_101/textures/side2.bmp
 
 newmtl mat_tex_018.001
 Ns 0.000000
@@ -259,7 +259,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/taillamp-OFF.png
+map_Kd jrm:trains/jnr_101/textures/taillamp-OFF.png
 
 newmtl mat_tex_019.001
 Ns 0.000000
@@ -269,7 +269,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/yane.bmp
+map_Kd jrm:trains/jnr_101/textures/yane.bmp
 
 newmtl mat_tex_020.001
 Ns 0.000000
@@ -279,7 +279,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Door.bmp
+map_Kd jrm:trains/jnr_101/textures/Door.bmp
 
 newmtl mat_tex_021.001
 Ns 0.000000
@@ -289,7 +289,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Door_in.bmp
+map_Kd jrm:trains/jnr_101/textures/Door_in.bmp
 
 newmtl mat_tex_022.001
 Ns 0.000000
@@ -299,7 +299,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Door_in_2.bmp
+map_Kd jrm:trains/jnr_101/textures/Door_in_2.bmp
 
 newmtl mat_tex_023.001
 Ns 0.000000
@@ -309,7 +309,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/handle3.bmp
+map_Kd jrm:trains/jnr_101/textures/handle3.bmp
 
 newmtl mat_tex_024.001
 Ns 0.000000
@@ -319,7 +319,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Ceiling_Front.bmp
+map_Kd jrm:trains/jnr_101/textures/Ceiling_Front.bmp
 
 newmtl mat_tex_025.001
 Ns 0.000000
@@ -329,7 +329,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Info_Bar.bmp
+map_Kd jrm:trains/jnr_101/textures/Info_Bar.bmp
 
 newmtl mat_tex_026.001
 Ns 0.000000
@@ -339,7 +339,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Wall.bmp
+map_Kd jrm:trains/jnr_101/textures/Wall.bmp
 
 newmtl mat_tex_027.001
 Ns 0.000000
@@ -349,7 +349,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Wall_Back.bmp
+map_Kd jrm:trains/jnr_101/textures/Wall_Back.bmp
 
 newmtl mat_tex_028.001
 Ns 0.000000
@@ -359,7 +359,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Wall_Back_Sub.bmp
+map_Kd jrm:trains/jnr_101/textures/Wall_Back_Sub.bmp
 
 newmtl mat_tex_029.001
 Ns 0.000000
@@ -369,7 +369,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Wall_Back_Sub_2.bmp
+map_Kd jrm:trains/jnr_101/textures/Wall_Back_Sub_2.bmp
 
 newmtl mat_tex_030.001
 Ns 0.000000
@@ -379,7 +379,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Windows.bmp
+map_Kd jrm:trains/jnr_101/textures/Windows.bmp
 
 newmtl mat_tex_031.001
 Ns 0.000000
@@ -389,7 +389,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Windows_Back.bmp
+map_Kd jrm:trains/jnr_101/textures/Windows_Back.bmp
 
 newmtl mat_tex_032.001
 Ns 0.000000
@@ -399,7 +399,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/cabin.bmp
+map_Kd jrm:trains/jnr_101/textures/cabin.bmp
 
 newmtl mat_tex_033.001
 Ns 0.000000
@@ -409,7 +409,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/ceiling.bmp
+map_Kd jrm:trains/jnr_101/textures/ceiling.bmp
 
 newmtl mat_tex_034.001
 Ns 0.000000
@@ -419,7 +419,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/floor.bmp
+map_Kd jrm:trains/jnr_101/textures/floor.bmp
 
 newmtl mat_tex_035.001
 Ns 0.000000
@@ -429,7 +429,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/num.png
+map_Kd jrm:trains/jnr_101/textures/num.png
 
 newmtl mat_tex_036.001
 Ns 0.000000
@@ -439,7 +439,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/AU712.bmp
+map_Kd jrm:trains/jnr_101/textures/AU712.bmp
 
 newmtl mat_tex_037.001
 Ns 0.000000
@@ -449,7 +449,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/AU712_b.bmp
+map_Kd jrm:trains/jnr_101/textures/AU712_b.bmp
 
 newmtl mat_tex_038.001
 Ns 0.000000
@@ -459,7 +459,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Seat.bmp
+map_Kd jrm:trains/jnr_101/textures/Seat.bmp
 
 newmtl mat_tex_039.001
 Ns 0.000000
@@ -469,7 +469,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Seat2.bmp
+map_Kd jrm:trains/jnr_101/textures/Seat2.bmp
 
 newmtl mat_tex_040.001
 Ns 0.000000
@@ -479,7 +479,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Seat3.bmp
+map_Kd jrm:trains/jnr_101/textures/Seat3.bmp
 
 newmtl mat_tex_041.001
 Ns 0.000000
@@ -489,7 +489,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 1
-map_Kd textures/Seat4.bmp
+map_Kd jrm:trains/jnr_101/textures/Seat4.bmp
 
 newmtl outside.001
 Ns 250.000000
@@ -499,7 +499,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd textures/side1.bmp
+map_Kd jrm:trains/jnr_101/textures/side1.bmp
 
 newmtl outside.002
 Ns 250.000000
@@ -509,4 +509,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd textures/side1.bmp
+map_Kd jrm:trains/jnr_101/textures/side1.bmp

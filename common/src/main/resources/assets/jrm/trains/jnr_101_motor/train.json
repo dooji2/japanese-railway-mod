@@ -5,7 +5,7 @@
       "displayName": "JNR 101 Series (Motor)",
       "description": "JNR 101 Motor car.",
       "ui": {
-        "icon": "trains/jnr_101_motor/icon.png",
+        "icon": "trains/jnr_101/icon.png",
         "details": "trains/jnr_101_motor/details.png",
         "descriptionText": "trains/jnr_101_motor/default.txt"
       },
@@ -14,8 +14,8 @@
         "mtl": "trains/jnr_101_motor/jr_101_motor.mtl"
       },
       "bogieModel": {
-        "obj": "trains/jnr_101_motor/bogie.obj",
-        "mtl": "trains/jnr_101_motor/bogie.mtl"
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
       },
       "length": 19.94726,
       "width": 2.825,
@@ -31,7 +31,7 @@
       "rollingResistance": 0.0015,
       "serviceBrakeDecelKmhPerSec": 3.0,
       "emergencyBrakeDecelKmhPerSec": 3.5,
-      "soundCfg": "trains/jnr_101_motor/sound.cfg",
+      "soundCfg": "trains/jnr_101/sound.cfg",
       "blend": {
         "additive": [
           "mat_tex_007.001",
@@ -61,17 +61,17 @@
       "scripts": [
         {
           "id": "bogie_wheels",
-          "file": "wheels.js",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
           "target": "bogie"
         },
         {
           "id": "door_leds",
-          "file": "door_leds.js",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
           "target": "body"
         },
         {
           "id": "power_lights",
-          "file": "power_lights.js",
+          "file": "jrm:trains/jnr_101/scripts/power_lights.js",
           "target": "body"
         }
       ],
