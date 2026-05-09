@@ -72,6 +72,7 @@ public final class ScriptTrainData {
         vars.put("movement_dir", 0.0);
         vars.put("movement_distance", 0.0);
         vars.put("line_powered", 0.0);
+        vars.put("interior_lights", 0.0);
         vars.put("head_lights_on", 0.0);
         vars.put("tail_lights_on", 0.0);
         vars.put("head_lights", 0.0);
@@ -137,6 +138,7 @@ public final class ScriptTrainData {
         vars.put("speed_kmh", speedKmh);
         vars.put("reverser", (double) reverser);
         vars.put("line_powered", control.isLinePowered() ? 1.0 : 0.0);
+        vars.put("interior_lights", scriptBool(control.areInteriorLightsOn()));
         vars.put("head_lights_on", scriptBool(control.areHeadLightsOn()));
         vars.put("tail_lights_on", scriptBool(control.areTailLightsOn()));
 
@@ -417,6 +419,7 @@ public final class ScriptTrainData {
             case "brake_cylinder_mode" -> (double) brakes.getBrakeCylinderMode().ordinal();
             case "compressor_active" -> scriptBool(brakes.isCompressorActive());
             case "line_powered" -> scriptBool(control.isLinePowered());
+            case "interior_lights" -> scriptBool(control.areInteriorLightsOn());
             case "head_lights_on" -> scriptBool(control.areHeadLightsOn());
             case "tail_lights_on" -> scriptBool(control.areTailLightsOn());
             case "head_lights" -> getVar("head_lights");
