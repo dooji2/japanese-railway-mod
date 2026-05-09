@@ -124,7 +124,6 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         loadStateFromBlockEntity();
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         renderTooltip(guiGraphics, mouseX, mouseY);

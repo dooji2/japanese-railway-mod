@@ -108,7 +108,7 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
         int guiLeft = (this.width - 285) / 2;
         int guiTop = (this.height - 169) / 2;
         guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 169, 320, 320);
@@ -124,7 +124,6 @@ abstract class AbstractOverlayPickerScreen<T extends AbstractContainerMenu> exte
             renderScrollbar(guiGraphics, guiLeft, guiTop);
         }
 
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
         super.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 

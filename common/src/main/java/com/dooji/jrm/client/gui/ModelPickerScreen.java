@@ -54,8 +54,7 @@ public class ModelPickerScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
         int guiLeft = (this.width - 285) / 2;
         int guiTop = (this.height - 169) / 2;
         guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 169, 320, 320);
