@@ -110,8 +110,8 @@ final class ScriptObjects {
             return Undefined.instance;
         });
         bindFunction(scope, "buttonPress", args -> {
-            if (args.length >= 5) {
-                execution.buttonPress(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4));
+            if (args.length >= 8) {
+                execution.buttonPress(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), numberArg(args, 6), numberArg(args, 7));
             }
 
             return Undefined.instance;

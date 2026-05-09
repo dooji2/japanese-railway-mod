@@ -208,7 +208,7 @@ public class ScriptExecution {
         }
     }
 
-    public void buttonPress(String pattern, ScriptAxis axis, double startSeconds, double untilSeconds, double distance) {
+    public void buttonPress(String pattern, ScriptAxis axis, double startSeconds, double untilSeconds, double distance, double rotX, double rotY, double rotZ) {
         double time = vars.getOrDefault("time_sec", 0.0);
         if (time < startSeconds) {
             return;
@@ -222,11 +222,13 @@ public class ScriptExecution {
         double press = Mth.clamp((time - startSeconds) / 0.08, 0.0, 1.0);
         double release = Mth.clamp(remaining / 0.08, 0.0, 1.0);
         double amount = distance * Math.min(press, release);
-        switch (axis) {
-            case X -> offset(pattern, amount, 0.0, 0.0);
-            case Y -> offset(pattern, 0.0, amount, 0.0);
-            case Z -> offset(pattern, 0.0, 0.0, amount);
-        }
+        Vec3 direction = switch (axis) {
+            case X -> new Vec3(1.0, 0.0, 0.0);
+            case Y -> new Vec3(0.0, 1.0, 0.0);
+            case Z -> new Vec3(0.0, 0.0, 1.0);
+        };
+        direction = direction.xRot((float) (rotX * Mth.DEG_TO_RAD)).yRot((float) (rotY * Mth.DEG_TO_RAD)).zRot((float) (rotZ * Mth.DEG_TO_RAD));
+        offset(pattern, direction.x * amount, direction.y * amount, direction.z * amount);
     }
 
     public void emissive(String pattern, double value, Integer color, boolean fullBright) {
