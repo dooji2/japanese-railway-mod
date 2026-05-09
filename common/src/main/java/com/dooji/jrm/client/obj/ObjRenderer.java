@@ -24,7 +24,6 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> fullBrightRenderTypes = new HashMap<>();
-    private static final Map<ResourceLocation, RenderType> fullBrightNoCullRenderTypes = new HashMap<>();
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         render(model, poseStack, bufferSource, packedLight, packedOverlay, ObjRenderOptions.DEFAULT);
@@ -180,11 +179,7 @@ public class ObjRenderer {
 
     private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent, boolean fullBright) {
         if (fullBright) {
-            if (backfaceCulling) {
-                return fullBrightRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityFullBright);
-            }
-
-            return fullBrightNoCullRenderTypes.computeIfAbsent(texture, ObjRenderTypes::entityFullBrightNoCull);
+            return fullBrightRenderTypes.computeIfAbsent(texture, ObjRenderTypes::fullBright);
         }
 
         if (additive) {
