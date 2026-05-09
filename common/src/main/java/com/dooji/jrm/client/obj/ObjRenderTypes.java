@@ -7,15 +7,15 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 public final class ObjRenderTypes extends RenderStateShard {
-    private static final Function<ResourceLocation, RenderType> FULL_BRIGHT = Util.memoize(texture -> {
+    private static final BiFunction<ResourceLocation, Boolean, RenderType> FULL_BRIGHT = Util.memoize((texture, cull) -> {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
                 .setTextureState(new TextureStateShard(texture, false, false))
                 .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setCullState(NO_CULL)
+                .setCullState(cull ? CULL : NO_CULL)
                 .setLightmapState(LIGHTMAP)
                 .setOverlayState(OVERLAY)
                 .setDepthTestState(LEQUAL_DEPTH_TEST)
@@ -38,7 +38,7 @@ public final class ObjRenderTypes extends RenderStateShard {
         return RenderType.entityTranslucentEmissive(texture, false);
     }
 
-    public static RenderType fullBright(ResourceLocation texture) {
-        return FULL_BRIGHT.apply(texture);
+    public static RenderType fullBright(ResourceLocation texture, boolean cull) {
+        return FULL_BRIGHT.apply(texture, cull);
     }
 }

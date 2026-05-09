@@ -23,7 +23,7 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> translucentRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
-    private static final Map<ResourceLocation, RenderType> fullBrightRenderTypes = new HashMap<>();
+    private static final Map<FullBrightRenderTypeKey, RenderType> fullBrightRenderTypes = new HashMap<>();
 
     public static void render(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         render(model, poseStack, bufferSource, packedLight, packedOverlay, ObjRenderOptions.DEFAULT);
@@ -118,9 +118,10 @@ public class ObjRenderer {
                 screenBrightness = Mth.clamp(resolvedOptions.screenBrightness().getOrDefault(mesh.material(), 0.0f), 0.0f, 1.0f);
             }
 
-            if (fullBright
+            boolean emissiveRender = fullBright
                     || (resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
-                    || screenBrightness >= 1.0f) {
+                    || screenBrightness >= 1.0f;
+            if (emissiveRender) {
                 meshLight = LightTexture.FULL_BRIGHT;
             } else if (screenBrightness > 0.0f) {
                 int block = Math.round(Mth.lerp(screenBrightness, LightTexture.block(packedLight), LightTexture.block(LightTexture.FULL_BRIGHT)));
@@ -149,7 +150,8 @@ public class ObjRenderer {
                         red,
                         green,
                         blue,
-                        alphaByte
+                        alphaByte,
+                        emissiveRender
                 );
             }
 
@@ -179,7 +181,8 @@ public class ObjRenderer {
 
     private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent, boolean fullBright) {
         if (fullBright) {
-            return fullBrightRenderTypes.computeIfAbsent(texture, ObjRenderTypes::fullBright);
+            FullBrightRenderTypeKey key = new FullBrightRenderTypeKey(texture, backfaceCulling);
+            return fullBrightRenderTypes.computeIfAbsent(key, ignored -> ObjRenderTypes.fullBright(texture, backfaceCulling));
         }
 
         if (additive) {
@@ -218,10 +221,15 @@ public class ObjRenderer {
             VertexConsumer vertexConsumer, Matrix4f poseMat, PoseStack.Pose pose,
             Vector3f pos, Vector3f normal, float x, float y, float z,
             float u, float v, float nx, float ny, float nz,
-            int packedLight, int packedOverlay, int red, int green, int blue, int alpha
+            int packedLight, int packedOverlay, int red, int green, int blue, int alpha, boolean emissiveRender
     ) {
         poseMat.transformPosition(x, y, z, pos);
-        pose.transformNormal(nx, ny, nz, normal);
+        if (emissiveRender) {
+            normal.set(0.0f, 1.0f, 0.0f);
+        } else {
+            pose.transformNormal(nx, ny, nz, normal);
+        }
+
         vertexConsumer.addVertex(pos.x(), pos.y(), pos.z())
                 .setColor(red, green, blue, alpha)
                 .setUv(u, v)
@@ -368,5 +376,8 @@ public class ObjRenderer {
                 );
             }
         }
+    }
+
+    private record FullBrightRenderTypeKey(ResourceLocation texture, boolean backfaceCulling) {
     }
 }
