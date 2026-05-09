@@ -109,6 +109,13 @@ final class ScriptObjects {
 
             return Undefined.instance;
         });
+        bindFunction(scope, "buttonPress", args -> {
+            if (args.length >= 5) {
+                execution.buttonPress(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4));
+            }
+
+            return Undefined.instance;
+        });
         bindFunction(scope, "emissive", args -> {
             if (args.length >= 2) {
                 boolean fullBright = boolArg(args, 3);

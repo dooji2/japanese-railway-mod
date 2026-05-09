@@ -208,6 +208,27 @@ public class ScriptExecution {
         }
     }
 
+    public void buttonPress(String pattern, ScriptAxis axis, double startSeconds, double untilSeconds, double distance) {
+        double time = vars.getOrDefault("time_sec", 0.0);
+        if (time < startSeconds) {
+            return;
+        }
+
+        double remaining = untilSeconds - vars.getOrDefault("time_sec", 0.0);
+        if (remaining <= 0.0) {
+            return;
+        }
+
+        double press = Mth.clamp((time - startSeconds) / 0.08, 0.0, 1.0);
+        double release = Mth.clamp(remaining / 0.08, 0.0, 1.0);
+        double amount = distance * Math.min(press, release);
+        switch (axis) {
+            case X -> offset(pattern, amount, 0.0, 0.0);
+            case Y -> offset(pattern, 0.0, amount, 0.0);
+            case Z -> offset(pattern, 0.0, 0.0, amount);
+        }
+    }
+
     public void emissive(String pattern, double value, Integer color, boolean fullBright) {
         applyEmissive(resolvePartOrMaterial(pattern), value, color, fullBright);
     }
