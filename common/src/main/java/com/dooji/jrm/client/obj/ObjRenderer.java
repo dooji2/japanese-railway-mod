@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.obj;
 
+import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -20,7 +21,6 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> cutoutRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> cutoutNoCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> translucentRenderTypes = new HashMap<>();
-    private static final Map<ResourceLocation, RenderType> translucentCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
 
@@ -40,7 +40,7 @@ public class ObjRenderer {
         boolean filterParts = resolvedOptions.includeParts() != null && !resolvedOptions.includeParts().isEmpty();
         boolean filterMaterials = resolvedOptions.includeMaterials() != null && !resolvedOptions.includeMaterials().isEmpty();
 
-        for (ObjModel.Mesh mesh : model.meshes()) {
+        for (ObjModel.PreparedMesh mesh : model.preparedMeshes()) {
             if (filterParts && !resolvedOptions.includeParts().contains(mesh.name())) {
                 continue;
             }
@@ -53,7 +53,7 @@ public class ObjRenderer {
                 continue;
             }
 
-            Vec3 offset = resolvedOptions.offsets() != null ? resolvedOptions.offsets().get(mesh.name()) : null;
+            Vec3 offset = resolveOffset(resolvedOptions, mesh);
             ObjTransform transform = resolvedOptions.transforms() != null ? resolvedOptions.transforms().get(mesh.name()) : null;
             boolean hasOffset = offset != null && (offset.x != 0.0 || offset.y != 0.0 || offset.z != 0.0);
             boolean hasTransform = transform != null && (transform.hasOffset() || transform.hasRotation());
@@ -87,7 +87,7 @@ public class ObjRenderer {
             }
 
             boolean additive = resolvedOptions.additiveMaterials() != null && resolvedOptions.additiveMaterials().contains(mesh.material());
-            float alpha = Mth.clamp(model.materialOpacity(mesh.material()), 0.0f, 1.0f);
+            float alpha = Mth.clamp(mesh.materialOpacity(), 0.0f, 1.0f);
             boolean forcedTranslucent = resolvedOptions.translucentMaterials() != null && resolvedOptions.translucentMaterials().contains(mesh.material());
             boolean translucent = forcedTranslucent || alpha < 1.0f;
             if (alpha <= 0.0f) {
@@ -103,7 +103,7 @@ public class ObjRenderer {
             RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive, translucent);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
-            int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : model.materialColor(mesh.material());
+            int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : mesh.materialColor();
             int red = (tint >> 16) & 0xFF;
             int green = (tint >> 8) & 0xFF;
             int blue = tint & 0xFF;
@@ -124,11 +124,29 @@ public class ObjRenderer {
                 meshLight = LightTexture.pack(block, sky);
             }
 
-            for (ObjModel.Triangle triangle : mesh.triangles()) {
-                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.a(), meshLight, packedOverlay, red, green, blue, alphaByte);
-                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.b(), meshLight, packedOverlay, red, green, blue, alphaByte);
-                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.c(), meshLight, packedOverlay, red, green, blue, alphaByte);
-                addVertex(vertexConsumer, poseMat, pose, pos, normal, triangle.c(), meshLight, packedOverlay, red, green, blue, alphaByte);
+            float[] vertexData = mesh.vertexData();
+            for (int vertexIndex = 0; vertexIndex < vertexData.length;) {
+                addVertex(
+                        vertexConsumer,
+                        poseMat,
+                        pose,
+                        pos,
+                        normal,
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        vertexData[vertexIndex++],
+                        meshLight,
+                        packedOverlay,
+                        red,
+                        green,
+                        blue,
+                        alphaByte
+                );
             }
 
             if (hasOffset || hasTransform) {
@@ -136,6 +154,22 @@ public class ObjRenderer {
                 pose = poseStack.last();
                 poseMat = pose.pose();
             }
+        }
+    }
+
+    public static void renderOptimized(
+            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
+            int packedOverlay, ObjRenderOptions options
+    ) {
+        ObjRenderGroups renderGroups = ObjRenderGroups.create(model, options);
+        if (renderGroups.hasCached()) {
+            if (!ObjStaticRenderCache.renderStatic(model, poseStack, packedLight, packedOverlay, renderGroups.cachedOptions())) {
+                render(model, poseStack, bufferSource, packedLight, packedOverlay, renderGroups.cachedOptions());
+            }
+        }
+
+        if (renderGroups.hasDirect()) {
+            render(model, poseStack, bufferSource, packedLight, packedOverlay, renderGroups.directOptions());
         }
     }
 
@@ -149,11 +183,7 @@ public class ObjRenderer {
         }
 
         if (translucent) {
-            if (backfaceCulling) {
-                return translucentCullRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucentCull);
-            }
-
-            return translucentRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucent);
+            return translucentRenderTypes.computeIfAbsent(texture, RenderType::entityNoOutline);
         }
 
         if (backfaceCulling) {
@@ -163,18 +193,32 @@ public class ObjRenderer {
         return cutoutNoCullRenderTypes.computeIfAbsent(texture, RenderType::entityCutoutNoCull);
     }
 
+    private static Vec3 resolveOffset(ObjRenderOptions options, ObjModel.PreparedMesh mesh) {
+        if (options.offsets() == null || options.offsets().isEmpty()) {
+            return null;
+        }
+
+        Vec3 offset = options.offsets().get(mesh.name());
+        if (offset != null) {
+            return offset;
+        }
+
+        return options.offsets().get(mesh.material());
+    }
+
     private static void addVertex(
             VertexConsumer vertexConsumer, Matrix4f poseMat, PoseStack.Pose pose,
-            Vector3f pos, Vector3f normal, ObjModel.Vertex vertex,
+            Vector3f pos, Vector3f normal, float x, float y, float z,
+            float u, float v, float nx, float ny, float nz,
             int packedLight, int packedOverlay, int red, int green, int blue, int alpha
     ) {
-        poseMat.transformPosition(vertex.x(), vertex.y(), vertex.z(), pos);
-        pose.transformNormal(vertex.nx(), vertex.ny(), vertex.nz(), normal);
+        poseMat.transformPosition(x, y, z, pos);
+        pose.transformNormal(nx, ny, nz, normal);
         vertexConsumer.addVertex(pos.x(), pos.y(), pos.z())
                 .setColor(red, green, blue, alpha)
-                .setUv(vertex.u(), vertex.v())
-                .setUv1(packedOverlay & 0xFFFF, packedOverlay >>> 16 & 0xFFFF)
-                .setUv2(packedLight & 0xFFFF, packedLight >>> 16 & 0xFFFF)
+                .setUv(u, v)
+                .setOverlay(packedOverlay)
+                .setLight(packedLight)
                 .setNormal(normal.x(), normal.y(), normal.z());
     }
 

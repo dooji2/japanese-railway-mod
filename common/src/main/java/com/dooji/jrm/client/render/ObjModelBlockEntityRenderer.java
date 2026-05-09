@@ -5,7 +5,6 @@ import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
-import com.dooji.jrm.client.render.cache.ObjBlockRenderCache;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailAnchor;
@@ -115,14 +114,10 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         Map<String, ObjTransform> transforms = new HashMap<>(blockEntity.buildPartTransforms(model, partialTick));
         Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
 
-        if (!blockEntity.isStationSign() && !RailwayPidsRenderHelper.appliesTo(blockEntity) && transforms.isEmpty() && ObjBlockRenderCache.renderStatic(model, blockEntity, poseStack, packedLight, packedOverlay, scale, offsetX, offsetY, offsetZ, ledTints, emissiveTints)) {
-            return;
-        }
-
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
-        model.render(poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+        ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(true)
                 .tints(ledTints)
                 .transforms(transforms)
@@ -131,7 +126,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         if (!emissiveTints.isEmpty()) {
             int fullBright = LightTexture.FULL_BRIGHT;
             Set<String> emissiveParts = emissiveTints.keySet();
-            model.render(poseStack, buffer, fullBright, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+            ObjRenderer.renderOptimized(model, poseStack, buffer, fullBright, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                     .backfaceCulling(true)
                     .tints(emissiveTints)
                     .includeParts(emissiveParts)

@@ -187,7 +187,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             }
         }
 
-        model.render(poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+        ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(backfaceCulling)
                 .offsets(adjustedOffsets)
                 .tints(tints)

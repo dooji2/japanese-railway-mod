@@ -46,7 +46,7 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
-        model.render(poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+        ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(true)
                 .build());
         renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);

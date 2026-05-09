@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.render.cache;
 
+import com.dooji.jrm.Constants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -22,7 +23,7 @@ public final class RenderCacheBuffers {
     private RenderCacheBuffers() {
     }
 
-    public static class CachedDraw {
+    static class CachedDraw {
         private final RenderType renderType;
         private final VertexBuffer vertexBuffer;
 
@@ -31,11 +32,11 @@ public final class RenderCacheBuffers {
             this.vertexBuffer = vertexBuffer;
         }
 
-        public RenderType renderType() {
+        RenderType renderType() {
             return renderType;
         }
 
-        public VertexBuffer vertexBuffer() {
+        VertexBuffer vertexBuffer() {
             return vertexBuffer;
         }
     }
@@ -54,7 +55,7 @@ public final class RenderCacheBuffers {
         }
     }
 
-    public static class CaptureBufferSource implements MultiBufferSource, AutoCloseable {
+    static class CaptureBufferSource implements MultiBufferSource, AutoCloseable {
         private final Map<RenderType, CaptureBuilder> builders = new LinkedHashMap<>();
 
         @Override
@@ -62,7 +63,7 @@ public final class RenderCacheBuffers {
             return builders.computeIfAbsent(renderType, CaptureBuilder::new).bufferBuilder;
         }
 
-        public List<CachedDraw> bakeDraws() {
+        List<CachedDraw> bakeDraws() {
             List<CachedDraw> draws = new ArrayList<>();
             try {
                 for (Map.Entry<RenderType, CaptureBuilder> entry : builders.entrySet()) {
@@ -79,7 +80,8 @@ public final class RenderCacheBuffers {
 
                 VertexBuffer.unbind();
                 return draws;
-            } catch (Throwable ignored) {
+            } catch (RuntimeException exception) {
+                Constants.LOGGER.warn("Failed to bake cached render buffer", exception);
                 closeDraws(draws);
                 VertexBuffer.unbind();
                 return List.of();
@@ -101,8 +103,12 @@ public final class RenderCacheBuffers {
     public static class DrawQueue {
         private final List<QueuedDraw> queuedDraws = new ArrayList<>();
 
-        public void add(CachedDraw draw, double x, double y, double z) {
-            queuedDraws.add(new QueuedDraw(draw, (float) x, (float) y, (float) z));
+        void add(CachedDraw draw, double x, double y, double z) {
+            queuedDraws.add(new QueuedDraw(draw, (float) x, (float) y, (float) z, -1.0f));
+        }
+
+        void add(CachedDraw draw, double x, double y, double z, double fogDistance) {
+            queuedDraws.add(new QueuedDraw(draw, (float) x, (float) y, (float) z, (float) fogDistance));
         }
 
         public void draw(PoseStack poseStack) {
@@ -129,7 +135,11 @@ public final class RenderCacheBuffers {
                     RenderSystem.applyModelViewMatrix();
                     VertexBuffer vertexBuffer = queuedDraw.draw.vertexBuffer();
                     vertexBuffer.bind();
-                    vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), projectionMatrix, shader);
+                    if (queuedDraw.fogDistance >= 0.0f) {
+                        drawWithFog(vertexBuffer, RenderSystem.getModelViewMatrix(), projectionMatrix, shader, queuedDraw.fogDistance);
+                    } else {
+                        vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), projectionMatrix, shader);
+                    }
                     modelView.popMatrix();
                 }
 
@@ -142,9 +152,11 @@ public final class RenderCacheBuffers {
         }
     }
 
-    private record QueuedDraw(CachedDraw draw, float x, float y, float z) {}
+    static void drawCached(List<CachedDraw> draws, PoseStack poseStack) {
+        drawCached(draws, poseStack, -1.0);
+    }
 
-    public static void drawCached(List<CachedDraw> draws, PoseStack poseStack) {
+    static void drawCached(List<CachedDraw> draws, PoseStack poseStack, double fogDistance) {
         if (draws.isEmpty()) {
             return;
         }
@@ -158,7 +170,11 @@ public final class RenderCacheBuffers {
             VertexBuffer vertexBuffer = draw.vertexBuffer();
             renderType.setupRenderState();
             vertexBuffer.bind();
-            vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            if (fogDistance >= 0.0) {
+                drawWithFog(vertexBuffer, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader(), (float) fogDistance);
+            } else {
+                vertexBuffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            }
             renderType.clearRenderState();
         }
 
@@ -167,9 +183,24 @@ public final class RenderCacheBuffers {
         RenderSystem.applyModelViewMatrix();
     }
 
-    public static void closeDraws(List<CachedDraw> draws) {
+    private static void drawWithFog(VertexBuffer vertexBuffer, Matrix4f modelViewMatrix, Matrix4f projectionMatrix, ShaderInstance shader, float fogDistance) {
+        float fogStart = RenderSystem.getShaderFogStart();
+        float fogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(fogStart - fogDistance);
+        RenderSystem.setShaderFogEnd(fogEnd - fogDistance);
+        try {
+            vertexBuffer.drawWithShader(modelViewMatrix, projectionMatrix, shader);
+        } finally {
+            RenderSystem.setShaderFogStart(fogStart);
+            RenderSystem.setShaderFogEnd(fogEnd);
+        }
+    }
+
+    static void closeDraws(List<CachedDraw> draws) {
         for (CachedDraw draw : draws) {
             draw.vertexBuffer().close();
         }
     }
+
+    private record QueuedDraw(CachedDraw draw, float x, float y, float z, float fogDistance) {}
 }

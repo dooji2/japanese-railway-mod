@@ -4,7 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.render.RailwayPidsRenderHelper;
-import com.dooji.jrm.client.render.cache.ObjBlockRenderCache;
+import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -25,7 +25,7 @@ public class ObjBlockModelRegistry implements ResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
         BmpTextureLoader.reset();
-        ObjBlockRenderCache.onModelsReloaded();
+        ObjStaticRenderCache.clear();
         RailwayPidsRenderHelper.onResourcesReloaded();
         models.clear();
         Map<String, ResourceLocation> objByFolder = new HashMap<>();

@@ -3,6 +3,8 @@ package com.dooji.jrm.client.model;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
+import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.util.JRMResources;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -54,6 +56,8 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
     @Override
     public void onResourceManagerReload(ResourceManager resourceManager) {
         BmpTextureLoader.reset();
+        ObjStaticRenderCache.clear();
+        RailSegmentRenderCache.clear();
         models.clear();
         options.clear();
         Map<ResourceLocation, Resource> resources = resourceManager.listResources("tracks", path -> path.getPath().endsWith("default.json"));

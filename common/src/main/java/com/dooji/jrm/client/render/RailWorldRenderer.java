@@ -3,6 +3,7 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.render.cache.RenderCacheBuffers;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
@@ -12,7 +13,6 @@ import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
-import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -101,8 +101,9 @@ public final class RailWorldRenderer {
 
                 BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
                 Vec3 tangent = sample.tangent();
-                float yaw = JRMMath.getYawFromVector(tangent);
-                float pitch = JRMMath.getPitchFromVector(tangent);
+                float yaw = (float) Math.toDegrees(Math.atan2(tangent.x, tangent.z));
+                double horizontalLength = Math.sqrt(tangent.x * tangent.x + tangent.z * tangent.z);
+                float pitch = horizontalLength > 1.0e-6 ? (float) (-Math.toDegrees(Math.atan2(tangent.y, horizontalLength))) : 0.0f;
                 int packedLight = LevelRenderer.getLightColor(level, lightPos);
 
                 poseStack.pushPose();
@@ -186,7 +187,7 @@ public final class RailWorldRenderer {
         poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
         poseStack.scale(scaleX, scaleY, scaleAlongSegment);
-        model.render(poseStack, buffers, packedLight, packedOverlay);
+        ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.DEFAULT);
     }
 
     private static void clearSubscription() {

@@ -88,7 +88,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
         poseStack.translate(0.0, -bounds.minY(), 0.0);
         poseStack.scale(scaleX, scaleY, scaleZ);
-        model.render(poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+        ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(backfaceCulling)
                 .tints(tints)
                 .transforms(transforms)

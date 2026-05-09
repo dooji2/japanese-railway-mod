@@ -15,8 +15,10 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ObjModel {
     private static final ResourceLocation defaultTexture = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -26,17 +28,19 @@ public class ObjModel {
     private final List<Vec3> normals;
     private final List<Face> faces;
     private final List<Mesh> meshes;
+    private final List<PreparedMesh> preparedMeshes;
     private final Bounds bounds;
     private final Map<String, Bounds> partBounds;
     private final Map<String, Bounds> materialBounds;
     private final Map<String, List<String>> materialMeshes;
+    private final Map<String, Set<String>> partMaterials;
     private final Map<String, Integer> materialColors;
     private final Map<String, Float> materialOpacities;
 
     private ObjModel(
             List<Vec3> positions, List<Vec2> uvs, List<Vec3> normals, List<Face> faces,
-            List<Mesh> meshes, Bounds bounds, Map<String, Bounds> partBounds,
-            Map<String, Bounds> materialBounds, Map<String, List<String>> materialMeshes,
+            List<Mesh> meshes, List<PreparedMesh> preparedMeshes, Bounds bounds, Map<String, Bounds> partBounds,
+            Map<String, Bounds> materialBounds, Map<String, List<String>> materialMeshes, Map<String, Set<String>> partMaterials,
             Map<String, Integer> materialColors, Map<String, Float> materialOpacities
     ) {
         this.positions = positions;
@@ -44,10 +48,12 @@ public class ObjModel {
         this.normals = normals;
         this.faces = faces;
         this.meshes = meshes;
+        this.preparedMeshes = preparedMeshes;
         this.bounds = bounds;
         this.partBounds = partBounds;
         this.materialBounds = materialBounds;
         this.materialMeshes = materialMeshes;
+        this.partMaterials = partMaterials;
         this.materialColors = materialColors;
         this.materialOpacities = materialOpacities;
     }
@@ -230,16 +236,34 @@ public class ObjModel {
                 frozenMaterialMeshes.put(entry.getKey(), List.copyOf(entry.getValue()));
             }
 
+            Map<String, Set<String>> loadedPartMaterials = new LinkedHashMap<>();
+            List<PreparedMesh> loadedPreparedMeshes = new ArrayList<>(loadedMeshes.size());
+            for (Mesh mesh : loadedMeshes) {
+                loadedPartMaterials.computeIfAbsent(mesh.name(), ignored -> new LinkedHashSet<>()).add(mesh.material());
+                loadedPreparedMeshes.add(PreparedMesh.of(
+                        mesh,
+                        loadedMaterialColors.getOrDefault(mesh.material(), 0xFFFFFF),
+                        loadedMaterialOpacities.getOrDefault(mesh.material(), 1.0f)
+                ));
+            }
+
+            Map<String, Set<String>> frozenPartMaterials = new LinkedHashMap<>();
+            for (Map.Entry<String, Set<String>> entry : loadedPartMaterials.entrySet()) {
+                frozenPartMaterials.put(entry.getKey(), Set.copyOf(entry.getValue()));
+            }
+
             return new ObjModel(
                     List.copyOf(loadedPositions),
                     List.copyOf(loadedUvs),
                     List.copyOf(loadedNormals),
                     List.copyOf(loadedFaces),
                     List.copyOf(loadedMeshes),
+                    List.copyOf(loadedPreparedMeshes),
                     loadedBounds,
                     Map.copyOf(loadedPartBounds),
                     Map.copyOf(loadedMaterialBounds),
                     Map.copyOf(frozenMaterialMeshes),
+                    Map.copyOf(frozenPartMaterials),
                     Map.copyOf(loadedMaterialColors),
                     Map.copyOf(loadedMaterialOpacities)
             );
@@ -318,6 +342,14 @@ public class ObjModel {
 
     public List<Mesh> meshes() {
         return meshes;
+    }
+
+    public List<PreparedMesh> preparedMeshes() {
+        return preparedMeshes;
+    }
+
+    public Map<String, Set<String>> partMaterials() {
+        return partMaterials;
     }
 
     private static int parseRawIndex(String[] tokens, int slot) {
@@ -444,6 +476,18 @@ public class ObjModel {
         );
     }
 
+    private static final class RawFace {
+        private final String material;
+        private final String objectName;
+        private final int[][] indices;
+
+        private RawFace(String material, String objectName, int[][] indices) {
+            this.material = material;
+            this.objectName = objectName;
+            this.indices = indices;
+        }
+    }
+
     public record Face(List<Integer> vIndices, List<Integer> vtIndices, List<Integer> vnIndices, String material) {}
 
     public record Bounds(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
@@ -463,16 +507,30 @@ public class ObjModel {
     public record Vertex(float x, float y, float z, float u, float v, float nx, float ny, float nz) {}
     public record Triangle(Vertex a, Vertex b, Vertex c) {}
     public record Mesh(String name, String material, ResourceLocation texture, List<Triangle> triangles, Bounds bounds) {}
+    public record PreparedMesh(String name, String material, ResourceLocation texture, int materialColor, float materialOpacity, float[] vertexData) {
+        private static PreparedMesh of(Mesh mesh, int materialColor, float materialOpacity) {
+            float[] vertexData = new float[mesh.triangles().size() * 4 * 8];
+            int index = 0;
+            for (Triangle triangle : mesh.triangles()) {
+                index = writeVertex(vertexData, index, triangle.a());
+                index = writeVertex(vertexData, index, triangle.b());
+                index = writeVertex(vertexData, index, triangle.c());
+                index = writeVertex(vertexData, index, triangle.c());
+            }
 
-    private static final class RawFace {
-        private final String material;
-        private final String objectName;
-        private final int[][] indices;
+            return new PreparedMesh(mesh.name(), mesh.material(), mesh.texture(), materialColor, materialOpacity, vertexData);
+        }
 
-        private RawFace(String material, String objectName, int[][] indices) {
-            this.material = material;
-            this.objectName = objectName;
-            this.indices = indices;
+        private static int writeVertex(float[] vertexData, int index, Vertex vertex) {
+            vertexData[index++] = vertex.x();
+            vertexData[index++] = vertex.y();
+            vertexData[index++] = vertex.z();
+            vertexData[index++] = vertex.u();
+            vertexData[index++] = vertex.v();
+            vertexData[index++] = vertex.nx();
+            vertexData[index++] = vertex.ny();
+            vertexData[index++] = vertex.nz();
+            return index;
         }
     }
 }

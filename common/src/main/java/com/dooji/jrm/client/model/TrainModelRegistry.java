@@ -3,6 +3,7 @@ package com.dooji.jrm.client.model;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
 import com.dooji.jrm.client.script.TrainScriptRegistry;
 import com.dooji.jrm.client.sound.TrainSoundRegistry;
 import com.dooji.jrm.client.sound.TrainSoundManager;
@@ -78,6 +79,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         TrainSoundManager.stopAll();
         RailCrossingSoundManager.stopAll();
         BmpTextureLoader.reset();
+        ObjStaticRenderCache.clear();
         models.clear();
         options.clear();
         TrainRegistry.clear();

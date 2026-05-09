@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class RailSegmentRenderCache {
+    private static final int piecesPerChunk = 4;
     private static final long cachePruneIntervalNanos = 5_000_000_000L;
     private static final long cacheTtlNanos = 30_000_000_000L;
     private static final long lightCheckIntervalNanos = 100_000_000L;
@@ -32,37 +33,40 @@ public final class RailSegmentRenderCache {
     private RailSegmentRenderCache() {
     }
 
-    private static class CachedRailPiece implements AutoCloseable {
+    private static class CachedRailChunk implements AutoCloseable {
         private final List<RenderCacheBuffers.CachedDraw> draws;
         private final double x;
         private final double y;
         private final double z;
         private final AABB cullingBounds;
 
-        private CachedRailPiece(List<RenderCacheBuffers.CachedDraw> draws, double x, double y, double z, double cullPadding) {
+        private CachedRailChunk(List<RenderCacheBuffers.CachedDraw> draws, double x, double y, double z, AABB cullingBounds) {
             this.draws = draws;
             this.x = x;
             this.y = y;
             this.z = z;
-            this.cullingBounds = new AABB(
-                    x - cullPadding,
-                    y - cullPadding,
-                    z - cullPadding,
-                    x + cullPadding,
-                    y + cullPadding,
-                    z + cullPadding
-            );
+            this.cullingBounds = cullingBounds;
         }
 
         private boolean isWithinDistance(Vec3 cameraPosition, double maxDistanceSquared) {
-            double dx = x - cameraPosition.x;
-            double dy = y - cameraPosition.y;
-            double dz = z - cameraPosition.z;
+            double closestX = Math.max(cullingBounds.minX, Math.min(cameraPosition.x, cullingBounds.maxX));
+            double closestY = Math.max(cullingBounds.minY, Math.min(cameraPosition.y, cullingBounds.maxY));
+            double closestZ = Math.max(cullingBounds.minZ, Math.min(cameraPosition.z, cullingBounds.maxZ));
+            double dx = closestX - cameraPosition.x;
+            double dy = closestY - cameraPosition.y;
+            double dz = closestZ - cameraPosition.z;
             return dx * dx + dy * dy + dz * dz <= maxDistanceSquared;
         }
 
         private boolean isVisible(Frustum frustum) {
             return frustum.isVisible(cullingBounds);
+        }
+
+        private double fogDistance(Vec3 cameraPosition) {
+            double centerX = (cullingBounds.minX + cullingBounds.maxX) * 0.5;
+            double centerY = (cullingBounds.minY + cullingBounds.maxY) * 0.5;
+            double centerZ = (cullingBounds.minZ + cullingBounds.maxZ) * 0.5;
+            return Math.sqrt(distanceSquared(centerX, centerY, centerZ, cameraPosition));
         }
 
         @Override
@@ -72,14 +76,14 @@ public final class RailSegmentRenderCache {
     }
 
     private static class CachedRailSegment implements AutoCloseable {
-        private final List<CachedRailPiece> railPieces;
+        private final List<CachedRailChunk> railChunks;
         private final BlockPos[] lightSamplePositions;
         private final int[] lightValues;
         private long lastUsedNanos;
         private long lastLightCheckNanos;
 
-        private CachedRailSegment(List<CachedRailPiece> railPieces, BlockPos[] lightSamplePositions, int[] lightValues, long lastUsedNanos) {
-            this.railPieces = railPieces;
+        private CachedRailSegment(List<CachedRailChunk> railChunks, BlockPos[] lightSamplePositions, int[] lightValues, long lastUsedNanos) {
+            this.railChunks = railChunks;
             this.lightSamplePositions = lightSamplePositions;
             this.lightValues = lightValues;
             this.lastUsedNanos = lastUsedNanos;
@@ -107,8 +111,8 @@ public final class RailSegmentRenderCache {
 
         @Override
         public void close() {
-            for (CachedRailPiece railPiece : railPieces) {
-                railPiece.close();
+            for (CachedRailChunk railChunk : railChunks) {
+                railChunk.close();
             }
         }
     }
@@ -134,7 +138,7 @@ public final class RailSegmentRenderCache {
             int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
             BlockPos[] lightSamplePositions = new BlockPos[pieceCount + 1];
             int[] lightValues = new int[pieceCount + 1];
-            List<CachedRailPiece> railPieces = new ArrayList<>(pieceCount + 1);
+            List<CachedRailChunk> railChunks = new ArrayList<>(pieceCount / piecesPerChunk + 1);
             PoseStack cachedPoseStack = new PoseStack();
             ObjModel.Bounds bounds = railModel.model().bounds();
             double sizeZ = Math.max(bounds.sizeZ(), 1e-6);
@@ -146,11 +150,37 @@ public final class RailSegmentRenderCache {
             Vec3 offset = railModel.transform().offset();
             Vec3 rotation = railModel.transform().rotation();
             double cullPadding = computePieceCullPadding(bounds, scaleX, scaleY, scaleAlongSegment);
+            RenderCacheBuffers.CaptureBufferSource capture = null;
+            Vec3 chunkOrigin = null;
+            double minX = 0.0;
+            double minY = 0.0;
+            double minZ = 0.0;
+            double maxX = 0.0;
+            double maxY = 0.0;
+            double maxZ = 0.0;
             for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
                 double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
                 double distanceAlong = progress * totalLength;
                 RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
                 Vec3 position = sample.position();
+                if (capture == null) {
+                    capture = new RenderCacheBuffers.CaptureBufferSource();
+                    chunkOrigin = position;
+                    minX = position.x - cullPadding;
+                    minY = position.y - cullPadding;
+                    minZ = position.z - cullPadding;
+                    maxX = position.x + cullPadding;
+                    maxY = position.y + cullPadding;
+                    maxZ = position.z + cullPadding;
+                } else {
+                    minX = Math.min(minX, position.x - cullPadding);
+                    minY = Math.min(minY, position.y - cullPadding);
+                    minZ = Math.min(minZ, position.z - cullPadding);
+                    maxX = Math.max(maxX, position.x + cullPadding);
+                    maxY = Math.max(maxY, position.y + cullPadding);
+                    maxZ = Math.max(maxZ, position.z + cullPadding);
+                }
+
                 Vec3 tangent = sample.tangent();
                 float yaw = (float) Math.toDegrees(Math.atan2(tangent.x, tangent.z));
                 double horizontalLength = Math.sqrt(tangent.x * tangent.x + tangent.z * tangent.z);
@@ -159,9 +189,8 @@ public final class RailSegmentRenderCache {
                 int pieceLight = LevelRenderer.getLightColor(level, lightPos);
                 lightSamplePositions[pieceIndex] = lightPos;
                 lightValues[pieceIndex] = pieceLight;
-                RenderCacheBuffers.CaptureBufferSource capture = new RenderCacheBuffers.CaptureBufferSource();
-
                 cachedPoseStack.pushPose();
+                cachedPoseStack.translate(position.x - chunkOrigin.x, position.y - chunkOrigin.y, position.z - chunkOrigin.z);
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees(yaw));
                 cachedPoseStack.mulPose(Axis.XP.rotationDegrees(pitch));
                 cachedPoseStack.translate(offset.x, offset.y, offset.z);
@@ -172,14 +201,19 @@ public final class RailSegmentRenderCache {
                 railModel.model().render(cachedPoseStack, capture, pieceLight, packedOverlay);
                 cachedPoseStack.popPose();
 
-                List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
-                if (!draws.isEmpty()) {
-                    railPieces.add(new CachedRailPiece(draws, position.x, position.y, position.z, cullPadding));
+                if ((pieceIndex + 1) % piecesPerChunk == 0 || pieceIndex == pieceCount) {
+                    List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
+                    if (!draws.isEmpty()) {
+                        railChunks.add(new CachedRailChunk(draws, chunkOrigin.x, chunkOrigin.y, chunkOrigin.z, new AABB(minX, minY, minZ, maxX, maxY, maxZ)));
+                    }
+
+                    capture = null;
+                    chunkOrigin = null;
                 }
             }
 
-            if (!railPieces.isEmpty()) {
-                cachedRailSegment = new CachedRailSegment(railPieces, lightSamplePositions, lightValues, nowNanos);
+            if (!railChunks.isEmpty()) {
+                cachedRailSegment = new CachedRailSegment(railChunks, lightSamplePositions, lightValues, nowNanos);
             }
             if (cachedRailSegment != null) {
                 railSegmentCache.put(key, cachedRailSegment);
@@ -192,17 +226,17 @@ public final class RailSegmentRenderCache {
 
         cachedRailSegment.touch(nowNanos);
         double maxDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
-        for (CachedRailPiece railPiece : cachedRailSegment.railPieces) {
-            if (!railPiece.isVisible(frustum)) {
+        for (CachedRailChunk railChunk : cachedRailSegment.railChunks) {
+            if (!railChunk.isVisible(frustum)) {
                 continue;
             }
 
-            if (!railPiece.isWithinDistance(cameraPosition, maxDistanceSquared)) {
+            if (!railChunk.isWithinDistance(cameraPosition, maxDistanceSquared)) {
                 continue;
             }
 
-            for (RenderCacheBuffers.CachedDraw draw : railPiece.draws) {
-                drawCollector.add(draw, railPiece.x - cameraPosition.x, railPiece.y - cameraPosition.y, railPiece.z - cameraPosition.z);
+            for (RenderCacheBuffers.CachedDraw draw : railChunk.draws) {
+                drawCollector.add(draw, railChunk.x - cameraPosition.x, railChunk.y - cameraPosition.y, railChunk.z - cameraPosition.z, railChunk.fogDistance(cameraPosition));
             }
         }
 
@@ -219,6 +253,21 @@ public final class RailSegmentRenderCache {
         }
 
         return true;
+    }
+
+    private static double distanceSquared(double x, double y, double z, Vec3 cameraPosition) {
+        double dx = x - cameraPosition.x;
+        double dy = y - cameraPosition.y;
+        double dz = z - cameraPosition.z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    public static void clear() {
+        for (CachedRailSegment cachedRailSegment : railSegmentCache.values()) {
+            cachedRailSegment.close();
+        }
+
+        railSegmentCache.clear();
     }
 
     private static double computePieceCullPadding(ObjModel.Bounds bounds, double scaleX, double scaleY, double scaleZ) {
