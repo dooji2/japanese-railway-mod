@@ -19,6 +19,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -119,6 +121,29 @@ public final class TrainPartInteractionClient {
         active = new ActiveInteraction(pick.trainId(), pick.part(), pick.hitX(), pick.hitY(), pick.hitZ());
         double delta = Math.abs(dx) >= Math.abs(dy) ? dx : -dy;
         Services.PLATFORM.sendToServer(new TrainPartInteractPayload(pick.trainId(), pick.part(), "drag", pick.hitX(), pick.hitY(), pick.hitZ(), delta));
+    }
+
+    public static void updateHitResult(Minecraft client) {
+        if (!canUse(client)) {
+            return;
+        }
+
+        Pick pick = Picker.pick(client);
+        if (pick == null) {
+            return;
+        }
+
+        if (client.hitResult != null && client.hitResult.getType() != HitResult.Type.MISS && client.hitResult.getLocation().distanceToSqr(client.gameRenderer.getMainCamera().getPosition()) < pick.distanceSq()) {
+            return;
+        }
+
+        Entity entity = client.level.getEntity(pick.trainId());
+        if (!(entity instanceof TrainEntity train)) {
+            return;
+        }
+
+        client.hitResult = new EntityHitResult(train, pick.position());
+        client.crosshairPickEntity = train;
     }
 
     private static boolean canUse(Minecraft client, long window) {
@@ -257,6 +282,7 @@ public final class TrainPartInteractionClient {
                             normalize(localHit.x, partBounds.minX(), partBounds.maxX()),
                             normalize(localHit.y, partBounds.minY(), partBounds.maxY()),
                             normalize(localHit.z, partBounds.minZ(), partBounds.maxZ()),
+                            worldHit,
                             worldHit.distanceToSqr(ray.origin())
                     );
                     if (best == null || pick.distanceSq() < best.distanceSq()) {
@@ -430,7 +456,7 @@ public final class TrainPartInteractionClient {
     private record ActiveInteraction(int trainId, String part, double hitX, double hitY, double hitZ) {
     }
 
-    private record Pick(int trainId, String part, double hitX, double hitY, double hitZ, double distanceSq) {
+    private record Pick(int trainId, String part, double hitX, double hitY, double hitZ, Vec3 position, double distanceSq) {
     }
 
     private record Ray(Vec3 origin, Vec3 end, Vec3 dir) {
