@@ -9,6 +9,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
+import com.dooji.jrm.train.script.ServerTrainScriptVars;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -145,6 +146,8 @@ public class TrainPersistence {
         if (tag.contains("PantographProgress")) {
             control.setPantographProgress(tag.getFloat("PantographProgress"));
         }
+
+        ServerTrainScriptVars.read(train, tag);
 
         if (tag.hasUUID("FrontBogie")) {
             train.setFrontBogieUuid(tag.getUUID("FrontBogie"));
@@ -496,6 +499,7 @@ public class TrainPersistence {
         tag.putBoolean("TailLightsOn", control.areTailLightsOn());
         tag.putBoolean("PantographRaised", control.isPantographRaised());
         tag.putFloat("PantographProgress", control.getPantographProgress());
+        ServerTrainScriptVars.write(train, tag);
 
         if (train.getFrontBogieUuid() != null) {
             tag.putUUID("FrontBogie", train.getFrontBogieUuid());
