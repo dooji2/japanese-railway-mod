@@ -131,6 +131,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Vec3 railDir = train.getRailDirection();
         ScriptableObject.putProperty(object, "entityId", train.getId());
         ScriptableObject.putProperty(object, "type", train.getTrainType().toString());
+        ScriptableObject.putProperty(object, "time", train.level().getGameTime() / 20.0);
         ScriptableObject.putProperty(object, "deltaTime", deltaTimeSeconds);
         ScriptableObject.putProperty(object, "speed", train.getSpeed() * 20.0);
         ScriptableObject.putProperty(object, "speedKmh", train.getSpeed() * 72.0);
