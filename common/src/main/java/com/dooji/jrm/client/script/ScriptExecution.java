@@ -209,12 +209,20 @@ public class ScriptExecution {
     }
 
     public void emissive(String pattern, double value, Integer color, boolean fullBright) {
+        applyEmissive(resolvePartOrMaterial(pattern), value, color, fullBright);
+    }
+
+    public void emissiveMaterial(String pattern, double value, Integer color, boolean fullBright) {
+        applyEmissive(resolveMaterial(pattern), value, color, fullBright);
+    }
+
+    private void applyEmissive(List<String> parts, double value, Integer color, boolean fullBright) {
         float glow = (float) Mth.clamp(value, 0.0, 1.0);
         if (glow <= 0.0f) {
             return;
         }
 
-        for (String part : resolvePartOrMaterial(pattern)) {
+        for (String part : parts) {
             float current = emissive.getOrDefault(part, 0.0f);
             emissive.put(part, Math.max(current, glow));
             if (fullBright) {
@@ -243,6 +251,24 @@ public class ScriptExecution {
 
     private List<String> resolvePartOrMaterial(String pattern) {
         Set<String> resolved = new LinkedHashSet<>(resolvePattern(pattern));
+        Map<String, List<String>> materialMeshes = model.materialMeshes();
+        List<String> meshes = materialMeshes.get(pattern);
+        if (meshes != null) {
+            resolved.addAll(meshes);
+        } else {
+            boolean hasWildcard = pattern.indexOf('*') >= 0 || pattern.indexOf('?') >= 0;
+            for (Map.Entry<String, List<String>> entry : materialMeshes.entrySet()) {
+                if (hasWildcard ? globMatch(pattern, entry.getKey()) : entry.getKey().startsWith(pattern)) {
+                    resolved.addAll(entry.getValue());
+                }
+            }
+        }
+
+        return resolved.isEmpty() ? List.of() : List.copyOf(resolved);
+    }
+
+    private List<String> resolveMaterial(String pattern) {
+        Set<String> resolved = new LinkedHashSet<>();
         Map<String, List<String>> materialMeshes = model.materialMeshes();
         List<String> meshes = materialMeshes.get(pattern);
         if (meshes != null) {
