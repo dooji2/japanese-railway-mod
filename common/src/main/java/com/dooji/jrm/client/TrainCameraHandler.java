@@ -34,6 +34,11 @@ public final class TrainCameraHandler {
     private static float currentFov;
     private static Float targetFov;
     private static boolean cameraChanged = false;
+    private static double cameraChangeStart = -1.0;
+    private static double cameraChangeDuration = 0.0;
+    private static int previousCameraIndex = 0;
+    private static float previousYawOffset = 0.0f;
+    private static float previousPitchOffset = 0.0f;
     private static float yawOffset = 0.0f;
     private static float pitchOffset = 0.0f;
     private static double lastMouseX;
@@ -75,6 +80,11 @@ public final class TrainCameraHandler {
             lastTrainId = train.getId();
             currentPosition = null;
             cameraChanged = false;
+            cameraChangeStart = -1.0;
+            cameraChangeDuration = 0.0;
+            previousCameraIndex = 0;
+            previousYawOffset = 0.0f;
+            previousPitchOffset = 0.0f;
             yawOffset = 0.0f;
             pitchOffset = 0.0f;
             lastMouseX = client.mouseHandler.xpos();
@@ -289,7 +299,7 @@ public final class TrainCameraHandler {
             return null;
         }
 
-        CameraTarget target = target(camera, seat, train, partialTicks);
+        CameraTarget target = target(camera, seat, train, partialTicks, activeCameraIndex(train), yawOffset, pitchOffset);
         if (target == null) {
             return null;
         }
@@ -300,13 +310,29 @@ public final class TrainCameraHandler {
             currentPitch = target.pitch;
             cameraChanged = false;
         } else if (cameraChanged) {
-            currentPosition = currentPosition.lerp(target.position, 0.25);
-            currentYaw = currentYaw + Mth.wrapDegrees(target.yaw - currentYaw) * 0.25f;
-            currentPitch = Mth.lerp(0.25f, currentPitch, target.pitch);
-            if (currentPosition.distanceToSqr(target.position) < 0.0004
-                    && Math.abs(Mth.wrapDegrees(target.yaw - currentYaw)) < 0.25f
-                    && Math.abs(target.pitch - currentPitch) < 0.25f) {
+            double cameraTime = train.level() == null ? partialTicks : (double) train.level().getGameTime() + partialTicks;
+            CameraTarget previousTarget = target(camera, seat, train, partialTicks, previousCameraIndex, previousYawOffset, previousPitchOffset);
+            if (previousTarget == null) {
+                previousTarget = new CameraTarget(currentPosition, currentYaw, currentPitch);
+            }
+
+            if (cameraChangeStart < 0.0) {
+                cameraChangeStart = cameraTime;
+                cameraChangeDuration = Mth.clamp(previousTarget.position.distanceTo(target.position) * 4.0, 8.0, 30.0);
+            }
+
+            double progress = Mth.clamp((cameraTime - cameraChangeStart) / cameraChangeDuration, 0.0, 1.0);
+            progress = smoothBlend(progress, 0.0, 1.0);
+            currentPosition = previousTarget.position.lerp(target.position, progress);
+            currentYaw = previousTarget.yaw + Mth.wrapDegrees(target.yaw - previousTarget.yaw) * (float) progress;
+            currentPitch = Mth.lerp((float) progress, previousTarget.pitch, target.pitch);
+            if (progress >= 1.0) {
+                currentPosition = target.position;
+                currentYaw = target.yaw;
+                currentPitch = target.pitch;
                 cameraChanged = false;
+                cameraChangeStart = -1.0;
+                cameraChangeDuration = 0.0;
             }
         } else {
             currentPosition = target.position;
@@ -373,6 +399,11 @@ public final class TrainCameraHandler {
         currentFov = 0.0f;
         targetFov = null;
         cameraChanged = false;
+        cameraChangeStart = -1.0;
+        cameraChangeDuration = 0.0;
+        previousCameraIndex = 0;
+        previousYawOffset = 0.0f;
+        previousPitchOffset = 0.0f;
         yawOffset = 0.0f;
         pitchOffset = 0.0f;
         Minecraft client = Minecraft.getInstance();
@@ -479,8 +510,13 @@ public final class TrainCameraHandler {
 
         int nextIndex = Math.floorMod(cameraIndex + delta, count);
         if (nextIndex != cameraIndex) {
+            previousCameraIndex = cameraIndex;
+            previousYawOffset = yawOffset;
+            previousPitchOffset = pitchOffset;
             cameraIndex = nextIndex;
             cameraChanged = true;
+            cameraChangeStart = -1.0;
+            cameraChangeDuration = 0.0;
             targetFov = null;
             yawOffset = 0.0f;
             pitchOffset = 0.0f;
@@ -559,8 +595,7 @@ public final class TrainCameraHandler {
         return driverCamera(train.getDefinition().cabCameras()) != null;
     }
 
-    private static CameraTarget target(Camera gameCamera, TrainSeatEntity seat, TrainEntity train, float partialTicks) {
-        int index = activeCameraIndex(train);
+    private static CameraTarget target(Camera gameCamera, TrainSeatEntity seat, TrainEntity train, float partialTicks, int index, float yawOffset, float pitchOffset) {
         TrainCabCamera cabCamera = cameraAt(train, index);
         if (cabCamera == null) {
             return null;

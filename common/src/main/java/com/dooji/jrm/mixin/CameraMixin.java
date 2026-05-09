@@ -18,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
     @Shadow private Vec3 position;
+    @Shadow private float yRot;
+    @Shadow private float xRot;
 
     @Invoker("setRotation")
     protected abstract void invokeSetRotation(float yaw, float pitch);
@@ -33,7 +35,6 @@ public abstract class CameraMixin {
             TrainCameraHandler.CameraView cabCamera = TrainCameraHandler.cameraView((Camera) (Object) this, seat, partialTicks);
             if (cabCamera != null) {
                 this.position = cabCamera.position();
-                invokeSetRotation(cabCamera.yaw(), cabCamera.pitch());
             }
 
             Vec3 offset = TrainCameraHandler.getCameraOffset(partialTicks);
@@ -45,7 +46,13 @@ public abstract class CameraMixin {
             double dz = offset.z * Math.cos(seatYawRad);
 
             this.position = this.position.add(dx, 0.0, dz);
-            invokeSetRotation(((Camera) (Object) this).getYRot() + lag, ((Camera) (Object) this).getXRot() + camPitch);
+            if (cabCamera != null) {
+                invokeSetRotation(cabCamera.yaw(), cabCamera.pitch());
+                return;
+            }
+
+            this.yRot += lag;
+            this.xRot += camPitch;
         }
     }
 }
