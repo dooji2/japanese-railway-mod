@@ -208,8 +208,6 @@ public final class TrainCameraHandler {
 
         if (action == GLFW.GLFW_PRESS && cursorMode()) {
             cameraDrag = true;
-            lastMouseX = client.mouseHandler.xpos();
-            lastMouseY = client.mouseHandler.ypos();
             dragStartX = lastMouseX;
             dragStartY = lastMouseY;
             dragX = 0.0;

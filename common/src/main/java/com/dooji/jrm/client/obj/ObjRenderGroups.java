@@ -55,13 +55,13 @@ final class ObjRenderGroups {
         Set<String> directMaterials = getMaterials(model, directParts);
         ObjRenderer.ObjRenderOptions cachedOptions = ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(resolvedOptions.backfaceCulling())
-                .tints(filterMap(resolvedOptions.tints(), cachedParts))
+                .tints(filterMap(resolvedOptions.tints(), cachedParts, cachedMaterials))
                 .includeParts(cachedParts.isEmpty() ? Set.of() : Set.copyOf(cachedParts))
                 .includeMaterials(filterSet(resolvedOptions.includeMaterials(), cachedMaterials))
                 .additiveMaterials(filterSet(resolvedOptions.additiveMaterials(), cachedMaterials))
                 .translucentMaterials(filterSet(resolvedOptions.translucentMaterials(), cachedMaterials))
                 .hiddenParts(Set.of())
-                .emissive(filterMap(resolvedOptions.emissive(), cachedParts))
+                .emissive(filterMap(resolvedOptions.emissive(), cachedParts, cachedMaterials))
                 .materialTextures(filterMap(resolvedOptions.materialTextures(), cachedMaterials))
                 .screenBrightness(filterMap(resolvedOptions.screenBrightness(), cachedMaterials))
                 .screenMaterials(filterSet(resolvedOptions.screenMaterials(), cachedMaterials))
@@ -71,14 +71,14 @@ final class ObjRenderGroups {
         ObjRenderer.ObjRenderOptions directOptions = ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(resolvedOptions.backfaceCulling())
                 .offsets(filterOffsets(resolvedOptions.offsets(), directParts, directMaterials))
-                .tints(filterMap(resolvedOptions.tints(), directParts))
+                .tints(filterMap(resolvedOptions.tints(), directParts, directMaterials))
                 .includeParts(directParts.isEmpty() ? Set.of() : Set.copyOf(directParts))
                 .includeMaterials(filterSet(resolvedOptions.includeMaterials(), directMaterials))
                 .additiveMaterials(filterSet(resolvedOptions.additiveMaterials(), directMaterials))
                 .translucentMaterials(filterSet(resolvedOptions.translucentMaterials(), directMaterials))
                 .hiddenParts(Set.of())
                 .transforms(filterMap(resolvedOptions.transforms(), directParts))
-                .emissive(filterMap(resolvedOptions.emissive(), directParts))
+                .emissive(filterMap(resolvedOptions.emissive(), directParts, directMaterials))
                 .materialTextures(filterMap(resolvedOptions.materialTextures(), directMaterials))
                 .screenBrightness(filterMap(resolvedOptions.screenBrightness(), directMaterials))
                 .screenMaterials(filterSet(resolvedOptions.screenMaterials(), directMaterials))
@@ -202,6 +202,21 @@ final class ObjRenderGroups {
         LinkedHashMap<String, T> filtered = new LinkedHashMap<>();
         for (Map.Entry<String, T> entry : values.entrySet()) {
             if (allowedKeys.contains(entry.getKey()) && entry.getValue() != null) {
+                filtered.put(entry.getKey(), entry.getValue());
+            }
+        }
+
+        return filtered.isEmpty() ? Map.of() : Map.copyOf(filtered);
+    }
+
+    private static <T> Map<String, T> filterMap(Map<String, T> values, Set<String> allowedFirstKeys, Set<String> allowedSecondKeys) {
+        if (values == null || values.isEmpty()) {
+            return Map.of();
+        }
+
+        LinkedHashMap<String, T> filtered = new LinkedHashMap<>();
+        for (Map.Entry<String, T> entry : values.entrySet()) {
+            if ((allowedFirstKeys.contains(entry.getKey()) || allowedSecondKeys.contains(entry.getKey())) && entry.getValue() != null) {
                 filtered.put(entry.getKey(), entry.getValue());
             }
         }

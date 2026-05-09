@@ -106,7 +106,10 @@ public class ObjRenderer {
             RenderType renderType = resolveRenderType(texture, resolvedOptions.backfaceCulling(), additive, translucent, fullBright);
             VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
 
-            int tint = resolvedOptions.tints() != null && resolvedOptions.tints().containsKey(mesh.name()) ? resolvedOptions.tints().get(mesh.name()) : mesh.materialColor();
+            int tint = mesh.materialColor();
+            if (resolvedOptions.tints() != null) {
+                tint = resolvedOptions.tints().getOrDefault(mesh.name(), resolvedOptions.tints().getOrDefault(mesh.material(), tint));
+            }
             int red = (tint >> 16) & 0xFF;
             int green = (tint >> 8) & 0xFF;
             int blue = tint & 0xFF;
@@ -120,6 +123,7 @@ public class ObjRenderer {
 
             boolean emissiveRender = fullBright
                     || (resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.name(), 0.0f) > 0.5f)
+                    || (resolvedOptions.emissive() != null && resolvedOptions.emissive().getOrDefault(mesh.material(), 0.0f) > 0.5f)
                     || screenBrightness >= 1.0f;
             if (emissiveRender) {
                 meshLight = LightTexture.FULL_BRIGHT;
