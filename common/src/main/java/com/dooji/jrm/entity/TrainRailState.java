@@ -44,12 +44,13 @@ public final class TrainRailState {
             rear = train.findBogie(train.getRearBogieUuid());
             frontAnchor = front != null ? front.getAnchor() : null;
             rearAnchor = rear != null ? rear.getAnchor() : null;
-            if (frontAnchor != null) {
+            if (train.getAnchor() != null) {
+                sourceSegment = train.getAnchor().railSegment();
+                centerDistance = train.getAnchor().distanceAlong();
+            } else if (frontAnchor != null) {
                 sourceSegment = frontAnchor.railSegment();
             } else if (rearAnchor != null) {
                 sourceSegment = rearAnchor.railSegment();
-            } else if (train.getAnchor() != null) {
-                sourceSegment = train.getAnchor().railSegment();
             }
 
             if (frontAnchor != null && rearAnchor != null) {
@@ -59,7 +60,7 @@ public final class TrainRailState {
                 ensureDistances();
             }
 
-            if (!Double.isNaN(train.getFrontDistance()) && !Double.isNaN(train.getRearDistance())) {
+            if (Double.isNaN(centerDistance) && !Double.isNaN(train.getFrontDistance()) && !Double.isNaN(train.getRearDistance())) {
                 centerDistance = (train.getFrontDistance() + train.getRearDistance()) * 0.5;
             }
         }
