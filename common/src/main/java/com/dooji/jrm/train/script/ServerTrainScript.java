@@ -2,8 +2,10 @@ package com.dooji.jrm.train.script;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainEntityDataKeys;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.Context;
@@ -137,6 +139,9 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "speedKmh", train.getSpeed() * 72.0);
         ScriptableObject.putProperty(object, "massKg", train.brakes().getMass() * 1000.0);
         ScriptableObject.putProperty(object, "throttleNotch", train.control().getThrottleNotch());
+        ScriptableObject.putProperty(object, "maxNotch", train.getMaxNotchForSounds());
+        ScriptableObject.putProperty(object, "maxBrakeNotch", train.getMaxBrakeNotch());
+        ScriptableObject.putProperty(object, "emergencyBrakeNotch", train.getEmergencyBrakeNotch());
         ScriptableObject.putProperty(object, "reverser", train.control().getReverser());
         ScriptableObject.putProperty(object, "brakeCylinderKpa", train.brakes().getBrakeCylinderKpa());
         ScriptableObject.putProperty(object, "brakePipeKpa", train.brakes().getBrakePipeKpa());
@@ -153,6 +158,8 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "interiorLights", train.control().areInteriorLightsOn());
         ScriptableObject.putProperty(object, "headLights", train.control().areHeadLightsOn());
         ScriptableObject.putProperty(object, "tailLights", train.control().areTailLightsOn());
+        ScriptableObject.putProperty(object, "pantographRaised", train.control().isPantographRaised());
+        ScriptableObject.putProperty(object, "atsAck", false);
         ScriptableObject.putProperty(object, "railX", railDir.x);
         ScriptableObject.putProperty(object, "railY", railDir.y);
         ScriptableObject.putProperty(object, "railZ", railDir.z);
@@ -218,6 +225,18 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
             train.setSpeed(speed / 20.0);
         }
 
+        Double throttleNotch = number(object, "throttleNotch");
+        if (throttleNotch != null) {
+            int notch = Mth.clamp((int) Math.round(throttleNotch), train.getEmergencyBrakeNotch(), train.getDefinition().powerNotches());
+            train.control().setThrottleNotch(notch);
+            train.data().set(TrainEntityDataKeys.dataThrottle, notch);
+        }
+
+        Double reverser = number(object, "reverser");
+        if (reverser != null) {
+            train.control().setReverser((int) Math.round(reverser));
+        }
+
         setBrake(object, "brakeCylinderKpa", train.brakes()::setBrakeCylinderKpa);
         setBrake(object, "brakePipeKpa", train.brakes()::setBrakePipeKpa);
         setBrake(object, "brakePipeRefKpa", train.brakes()::setBrakePipeRefKpa);
@@ -276,6 +295,16 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Boolean tailLights = bool(object, "tailLights");
         if (tailLights != null) {
             train.control().setTailLightsOn(tailLights);
+        }
+
+        Boolean pantographRaised = bool(object, "pantographRaised");
+        if (pantographRaised != null) {
+            train.control().setPantographRaised(pantographRaised);
+        }
+
+        Boolean atsAck = bool(object, "atsAck");
+        if (Boolean.TRUE.equals(atsAck)) {
+            train.ats().acknowledge();
         }
     }
 

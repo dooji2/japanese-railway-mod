@@ -1,6 +1,15 @@
 package com.dooji.jrm.client.script;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.network.TrainAtsAckPayload;
+import com.dooji.jrm.network.TrainDoorPayload;
+import com.dooji.jrm.network.TrainHeadTailLightsPayload;
+import com.dooji.jrm.network.TrainInteriorLightsPayload;
+import com.dooji.jrm.network.TrainPantographPayload;
+import com.dooji.jrm.network.TrainReverserPayload;
+import com.dooji.jrm.network.TrainTakeLeadPayload;
+import com.dooji.jrm.network.TrainThrottlePayload;
+import com.dooji.jrm.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.mozilla.javascript.BaseFunction;
@@ -162,6 +171,60 @@ final class ScriptObjects {
         bindFunction(scope, "pathData", args -> args.length >= 2 ? Context.javaToJS(execution.pathData(numberArg(args, 0), numberArg(args, 1)), scope) : Undefined.instance);
         bindFunction(scope, "currentRouteStopName", args -> args.length >= 1 ? execution.currentRouteStopName(intArg(args, 0)) : "");
         bindFunction(scope, "currentRouteStopPlatform", args -> args.length >= 1 ? execution.currentRouteStopPlatform(intArg(args, 0)) : "");
+        bindFunction(scope, "throttle", args -> {
+            if (args.length >= 1) {
+                Services.PLATFORM.sendToServer(new TrainThrottlePayload(intArg(args, 0)));
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "throttleNotch", args -> {
+            if (args.length >= 1) {
+                Object current = execution.getTrainPropertyValue("throttle_notch");
+                if (current instanceof Number number) {
+                    int delta = intArg(args, 0) - number.intValue();
+                    if (delta != 0) {
+                        Services.PLATFORM.sendToServer(new TrainThrottlePayload(delta));
+                    }
+                }
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "reverser", args -> {
+            if (args.length >= 1) {
+                Services.PLATFORM.sendToServer(new TrainReverserPayload(intArg(args, 0)));
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "door", args -> {
+            if (args.length >= 1) {
+                Services.PLATFORM.sendToServer(new TrainDoorPayload(doorArg(args, 0)));
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "atsAck", args -> {
+            Services.PLATFORM.sendToServer(new TrainAtsAckPayload());
+            return Undefined.instance;
+        });
+        bindFunction(scope, "interiorLights", args -> {
+            Services.PLATFORM.sendToServer(new TrainInteriorLightsPayload());
+            return Undefined.instance;
+        });
+        bindFunction(scope, "headTailLights", args -> {
+            Services.PLATFORM.sendToServer(new TrainHeadTailLightsPayload());
+            return Undefined.instance;
+        });
+        bindFunction(scope, "pantograph", args -> {
+            Services.PLATFORM.sendToServer(new TrainPantographPayload());
+            return Undefined.instance;
+        });
+        bindFunction(scope, "takeLead", args -> {
+            Services.PLATFORM.sendToServer(new TrainTakeLeadPayload());
+            return Undefined.instance;
+        });
         bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(args.length >= 1 ? stringArg(args, 0) : ""), scope));
         bindFunction(scope, "readImg", args -> Context.javaToJS(copyImage(readImageResource(args.length >= 1 ? stringArg(args, 0) : "")), scope));
         bindFunction(scope, "log", args -> {
@@ -212,6 +275,19 @@ final class ScriptObjects {
 
     private static int intArg(Object[] args, int index) {
         return (int) Math.round(numberArg(args, index));
+    }
+
+    private static byte doorArg(Object[] args, int index) {
+        String value = stringArg(args, index).trim().toLowerCase();
+        if ("left".equals(value)) {
+            return 0;
+        }
+
+        if ("right".equals(value)) {
+            return 1;
+        }
+
+        return (byte) intArg(args, index);
     }
 
     private static String stringArg(Object[] args, int index) {
