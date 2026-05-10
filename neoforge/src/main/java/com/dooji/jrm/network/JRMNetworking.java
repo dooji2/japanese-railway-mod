@@ -64,6 +64,7 @@ public final class JRMNetworking {
         registrar.playToServer(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC, JRMNetworking::handleSpeedLimit);
         registrar.playToServer(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleSpeedSignOverlay);
         registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
+        registrar.playToServer(RailwaySignOverlayPayload.TYPE, RailwaySignOverlayPayload.STREAM_CODEC, JRMNetworking::handleRailwaySignOverlay);
         registrar.playBidirectional(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleOpenModelPickerClient, JRMNetworking::handleOpenModelPickerRequest));
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
         registrar.playToServer(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSubscription);
@@ -232,6 +233,19 @@ public final class JRMNetworking {
 
             if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isStationSign()) {
                 blockEntity.setStationSignOverlayId(payload.overlayId());
+            }
+        });
+    }
+
+    private static void handleRailwaySignOverlay(RailwaySignOverlayPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwaySign()) {
+                blockEntity.setRailwaySignOverlayId(payload.overlayId());
             }
         });
     }

@@ -13,6 +13,7 @@ public class JRMItems {
     public static final Item railroadCrossing = new BlockItem(JRMBlocks.railroadCrossing, new Item.Properties());
     public static final Item atsSBeacon = new BlockItem(JRMBlocks.atsSBeacon, new Item.Properties());
     public static final Item sign1 = new BlockItem(JRMBlocks.sign1, new Item.Properties());
+    public static final Item railwaySign = new BlockItem(JRMBlocks.railwaySign, new Item.Properties());
     public static final Item railwayPids1980 = new BlockItem(JRMBlocks.railwayPids1980, new Item.Properties());
     public static final Item platformBlock1 = new BlockItem(JRMBlocks.platformBlock1, new Item.Properties());
     public static final Item platformBlock2 = new BlockItem(JRMBlocks.platformBlock2, new Item.Properties());

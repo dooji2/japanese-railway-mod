@@ -45,6 +45,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(RailwaySignOverlayPayload.TYPE, RailwaySignOverlayPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainAtsAckPayload.TYPE, TrainAtsAckPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainInteriorLightsPayload.TYPE, TrainInteriorLightsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainHeadTailLightsPayload.TYPE, TrainHeadTailLightsPayload.STREAM_CODEC);
@@ -101,6 +102,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
         ServerPlayNetworking.registerGlobalReceiver(SpeedSignOverlayPayload.TYPE, JRMNetworking::handleSpeedSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(StationSignOverlayPayload.TYPE, JRMNetworking::handleStationSignOverlay);
+        ServerPlayNetworking.registerGlobalReceiver(RailwaySignOverlayPayload.TYPE, JRMNetworking::handleRailwaySignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(OpenModelPickerScreenPayload.TYPE, JRMNetworking::handleOpenModelPickerRequest);
         ServerPlayNetworking.registerGlobalReceiver(ApplyModelOptionPayload.TYPE, JRMNetworking::handleApplyModel);
         ServerPlayNetworking.registerGlobalReceiver(RailSegmentsSubscriptionPayload.TYPE, JRMNetworking::handleRailSegmentsSubscription);
@@ -207,6 +209,19 @@ public final class JRMNetworking {
 
             if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isStationSign()) {
                 blockEntity.setStationSignOverlayId(payload.overlayId());
+            }
+        });
+    }
+
+    private static void handleRailwaySignOverlay(RailwaySignOverlayPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            if (player.blockPosition().distSqr(payload.blockPos()) > 64.0) {
+                return;
+            }
+
+            if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwaySign()) {
+                blockEntity.setRailwaySignOverlayId(payload.overlayId());
             }
         });
     }

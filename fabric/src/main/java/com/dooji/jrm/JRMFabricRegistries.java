@@ -8,6 +8,7 @@ import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
 import com.dooji.jrm.rail.menu.RailwayPidsMenu;
+import com.dooji.jrm.rail.menu.RailwaySignOverlayMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
@@ -53,6 +54,9 @@ public class JRMFabricRegistries {
         ResourceLocation signId = resourceId("sign_1");
         registerBlockWithItem(signId, JRMBlocks.sign1, JRMItems.sign1);
 
+        ResourceLocation railwaySignId = resourceId("railway_sign");
+        registerBlockWithItem(railwaySignId, JRMBlocks.railwaySign, JRMItems.railwaySign);
+
         ResourceLocation railwayPids1980Id = resourceId("railway_pids_1980");
         registerBlockWithItem(railwayPids1980Id, JRMBlocks.railwayPids1980, JRMItems.railwayPids1980);
 
@@ -97,6 +101,10 @@ public class JRMFabricRegistries {
         MenuType<StationSignOverlayMenu> stationSignOverlayMenu = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
         JRMMenus.setStationSignOverlay(stationSignOverlayMenu);
         Registry.register(BuiltInRegistries.MENU, resourceId("station_sign_overlay"), stationSignOverlayMenu);
+
+        MenuType<RailwaySignOverlayMenu> railwaySignOverlayMenu = new MenuType<>(RailwaySignOverlayMenu::new, FeatureFlags.VANILLA_SET);
+        JRMMenus.setRailwaySignOverlay(railwaySignOverlayMenu);
+        Registry.register(BuiltInRegistries.MENU, resourceId("railway_sign_overlay"), railwaySignOverlayMenu);
 
         MenuType<RailwayPidsMenu> railwayPidsMenu = new MenuType<>(RailwayPidsMenu::new, FeatureFlags.VANILLA_SET);
         JRMMenus.setRailwayPids(railwayPidsMenu);
@@ -145,6 +153,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);
+                    output.accept(JRMItems.railwaySign);
                     output.accept(JRMItems.railwayPids1980);
                     output.accept(JRMItems.platformBlock1);
                     output.accept(JRMItems.platformBlock2);

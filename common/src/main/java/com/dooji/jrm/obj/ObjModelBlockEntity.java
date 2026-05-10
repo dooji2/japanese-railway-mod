@@ -7,6 +7,7 @@ import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.menu.RailwayPidsMenu;
+import com.dooji.jrm.rail.menu.RailwaySignOverlayMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
@@ -58,6 +59,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private int offTintColor = 0x111111;
     private @Nullable RailAnchor railAnchor;
     private String stationSignOverlayId = "";
+    private String railwaySignOverlayId = "";
     private String railwayPidsOverlayId = "";
     private RailwayPidsRowDisplay railwayPidsFirstRow = RailwayPidsRowDisplay.empty();
     private RailwayPidsRowDisplay railwayPidsSecondRow = RailwayPidsRowDisplay.empty();
@@ -264,6 +266,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return modelId != null && stationSignId.equals(modelId.getPath());
     }
 
+    public boolean isRailwaySign() {
+        return modelId != null && "railway_sign".equals(modelId.getPath());
+    }
+
     public boolean isRailwayPids() {
         return modelId != null && "railway_pids_1980".equals(modelId.getPath());
     }
@@ -278,6 +284,19 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         stationSignOverlayId = sanitizeOverlayId(overlayId);
+        sync();
+    }
+
+    public String getRailwaySignOverlayId() {
+        return railwaySignOverlayId;
+    }
+
+    public void setRailwaySignOverlayId(String overlayId) {
+        if (!isRailwaySign()) {
+            return;
+        }
+
+        railwaySignOverlayId = sanitizeOverlayId(overlayId);
         sync();
     }
 
@@ -369,6 +388,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         stationSignOverlayId = sanitizeOverlayId(tag.getString("StationSignOverlayId"));
+        railwaySignOverlayId = sanitizeOverlayId(tag.getString("RailwaySignOverlayId"));
         railwayPidsOverlayId = sanitizeOverlayId(tag.getString("RailwayPidsOverlayId"));
         railwayPidsFirstRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsFirstRow"));
         railwayPidsSecondRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsSecondRow"));
@@ -413,6 +433,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             tag.putString("StationSignOverlayId", stationSignOverlayId);
         }
 
+        if (isRailwaySign() && !railwaySignOverlayId.isEmpty()) {
+            tag.putString("RailwaySignOverlayId", railwaySignOverlayId);
+        }
+
         if (isRailwayPids()) {
             if (!railwayPidsOverlayId.isEmpty()) {
                 tag.putString("RailwayPidsOverlayId", railwayPidsOverlayId);
@@ -438,13 +462,21 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public Component getDisplayName() {
-        return isRailwayPids() ? Component.translatable("screen.jrm.railway_pids.title") : Component.translatable("screen.jrm.station_sign_overlay.title");
+        if (isRailwayPids()) {
+            return Component.translatable("screen.jrm.railway_pids.title");
+        }
+
+        return isRailwaySign() ? Component.translatable("screen.jrm.railway_sign_overlay.title") : Component.translatable("screen.jrm.station_sign_overlay.title");
     }
 
     @Override
     public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         if (isStationSign()) {
             return new StationSignOverlayMenu(containerId, playerInventory, worldPosition);
+        }
+
+        if (isRailwaySign()) {
+            return new RailwaySignOverlayMenu(containerId, playerInventory, worldPosition);
         }
 
         return isRailwayPids() ? new RailwayPidsMenu(containerId, playerInventory, worldPosition) : null;

@@ -8,6 +8,7 @@ import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
 import com.dooji.jrm.rail.menu.RailwayPidsMenu;
+import com.dooji.jrm.rail.menu.RailwaySignOverlayMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
@@ -51,6 +52,8 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> atsSBeaconItem = items.register("ats_s", () -> JRMItems.atsSBeacon);
     private static final DeferredHolder<Block, Block> sign1Block = blocks.register("sign_1", () -> JRMBlocks.sign1);
     private static final DeferredHolder<Item, Item> sign1Item = items.register("sign_1", () -> JRMItems.sign1);
+    private static final DeferredHolder<Block, Block> railwaySignBlock = blocks.register("railway_sign", () -> JRMBlocks.railwaySign);
+    private static final DeferredHolder<Item, Item> railwaySignItem = items.register("railway_sign", () -> JRMItems.railwaySign);
     private static final DeferredHolder<Block, Block> railwayPids1980Block = blocks.register("railway_pids_1980", () -> JRMBlocks.railwayPids1980);
     private static final DeferredHolder<Item, Item> railwayPids1980Item = items.register("railway_pids_1980", () -> JRMItems.railwayPids1980);
     private static final DeferredHolder<Block, Block> platformBlock1Block = blocks.register("platform_block_1", () -> JRMBlocks.platformBlock1);
@@ -100,6 +103,12 @@ public class JRMNeoForgeRegistries {
             menus.register("station_sign_overlay", () -> {
                 MenuType<StationSignOverlayMenu> type = new MenuType<>(StationSignOverlayMenu::new, FeatureFlags.VANILLA_SET);
                 JRMMenus.setStationSignOverlay(type);
+                return type;
+            });
+    private static final DeferredHolder<MenuType<?>, MenuType<RailwaySignOverlayMenu>> railwaySignOverlayMenu =
+            menus.register("railway_sign_overlay", () -> {
+                MenuType<RailwaySignOverlayMenu> type = new MenuType<>(RailwaySignOverlayMenu::new, FeatureFlags.VANILLA_SET);
+                JRMMenus.setRailwaySignOverlay(type);
                 return type;
             });
     private static final DeferredHolder<MenuType<?>, MenuType<RailwayPidsMenu>> railwayPidsMenu =
@@ -164,6 +173,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.railroadCrossing);
                         output.accept(JRMItems.atsSBeacon);
                         output.accept(JRMItems.sign1);
+                        output.accept(JRMItems.railwaySign);
                         output.accept(JRMItems.railwayPids1980);
                         output.accept(JRMItems.platformBlock1);
                         output.accept(JRMItems.platformBlock2);

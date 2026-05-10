@@ -135,6 +135,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         }
 
         renderStationSignOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
+        renderRailwaySignOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
         renderRailwayPidsOverlay(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
         RailwayPidsRenderHelper.render(model, blockEntity, poseStack, buffer, packedLight, packedOverlay);
     }
@@ -240,6 +241,44 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         consumer.addVertex(matrix, minX, minY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
         consumer.addVertex(matrix, minX, maxY, backZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
         consumer.addVertex(matrix, maxX, maxY, backZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, -1.0f);
+    }
+
+    private static void renderRailwaySignOverlay(ObjModel model, ObjModelBlockEntity blockEntity, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!blockEntity.isRailwaySign()) {
+            return;
+        }
+
+        String overlayId = blockEntity.getRailwaySignOverlayId();
+        if (overlayId.isEmpty()) {
+            return;
+        }
+
+        ResourceLocation texture = ResourceLocation.tryParse(overlayId);
+        if (texture == null || Minecraft.getInstance().getResourceManager().getResource(texture).isEmpty()) {
+            return;
+        }
+
+        ObjModel.Bounds face = model.partBounds().get("sign");
+        if (face == null) {
+            return;
+        }
+
+        float insetX = (float) (face.sizeX() * 0.01);
+        float insetY = (float) (face.sizeY() * 0.01);
+        float centerX = (float) ((face.minX() + face.maxX()) * 0.5);
+        float centerY = (float) ((face.minY() + face.maxY()) * 0.5);
+        float minX = (float) face.minX() + insetX;
+        float maxX = (float) face.maxX() - insetX;
+        float minY = (float) face.minY() + insetY;
+        float maxY = (float) face.maxY() - insetY;
+
+        float frontZ = (float) face.maxZ() + 0.002f;
+        Matrix4f matrix = poseStack.last().pose();
+        VertexConsumer consumer = buffer.getBuffer(RenderType.entityCutout(texture));
+        consumer.addVertex(matrix, centerX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, minX, centerY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, centerX, minY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+        consumer.addVertex(matrix, maxX, centerY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
     }
 
     private static void renderRailwayPidsOverlay(ObjModel model, ObjModelBlockEntity blockEntity, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
