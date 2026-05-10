@@ -185,8 +185,8 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                     loadRuntime(stateTag),
                     stateTag.getString("ServiceType"),
                     stateTag.getString("ServiceName"),
-                    stateTag.contains("ServiceBackgroundColor", Tag.TAG_INT) ? stateTag.getInt("ServiceBackgroundColor") : defaultServiceBackgroundColor,
-                    stateTag.contains("ServiceTextColor", Tag.TAG_INT) ? stateTag.getInt("ServiceTextColor") : defaultServiceTextColor
+                    stateTag.getInt("ServiceBackgroundColor"),
+                    stateTag.getInt("ServiceTextColor")
             ).normalized();
             if (!driverState.enabled() && !driverState.manualScheduleActive() && !driverState.loopRoute() && driverState.runtime() == null && !driverState.hasCustomService()) {
                 continue;

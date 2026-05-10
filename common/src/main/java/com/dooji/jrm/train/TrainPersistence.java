@@ -59,11 +59,7 @@ public class TrainPersistence {
             control.setForwardSignLocal(tag.getInt("ForwardSign") >= 0 ? 1 : -1);
         }
 
-        if (tag.contains("DriveSign")) {
-            control.setDriveSignLocal(tag.getInt("DriveSign") >= 0 ? 1 : -1);
-        } else {
-            control.setDriveSignLocal(control.getForwardSign());
-        }
+        control.setDriveSignLocal(tag.getInt("DriveSign") >= 0 ? 1 : -1);
 
         if (tag.contains("Reverser")) {
             control.setReverserLocal(Mth.clamp(tag.getInt("Reverser"), -1, 1));

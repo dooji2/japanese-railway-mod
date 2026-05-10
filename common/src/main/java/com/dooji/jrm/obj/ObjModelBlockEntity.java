@@ -523,8 +523,8 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
                 rowTag.getString("PlatformText"),
                 rowTag.getString("ServiceType"),
                 rowTag.getString("ServiceName"),
-                rowTag.contains("ServiceBackgroundColor") ? rowTag.getInt("ServiceBackgroundColor") : ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(),
-                rowTag.contains("ServiceTextColor") ? rowTag.getInt("ServiceTextColor") : ScenarioTrainDriverRegistry.defaultServiceTextColor(),
+                rowTag.getInt("ServiceBackgroundColor"),
+                rowTag.getInt("ServiceTextColor"),
                 rowTag.getLong("EstimatedArrivalTicks"),
                 rowTag.getLong("ScheduledArrivalTimeMillis")
         );

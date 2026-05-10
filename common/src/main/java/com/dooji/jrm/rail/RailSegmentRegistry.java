@@ -345,7 +345,7 @@ public final class RailSegmentRegistry extends SavedData {
             BlockPos endPos = BlockPos.of(markerTag.getLong("EndPos"));
             double distance = markerTag.getDouble("Distance");
             int speedLimit = markerTag.getInt("SpeedLimit");
-            int direction = markerTag.contains("Direction") ? markerTag.getInt("Direction") : SpeedLimitMarker.directionBoth;
+            int direction = markerTag.getInt("Direction");
             BlockPos signPos = BlockPos.of(markerTag.getLong("SignPos"));
 
             SegmentKey segmentKey = SegmentKey.from(startPos, endPos);

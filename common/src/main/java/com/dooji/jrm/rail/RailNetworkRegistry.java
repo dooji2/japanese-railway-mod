@@ -349,7 +349,7 @@ public final class RailNetworkRegistry extends SavedData {
             Direction startFacing = Direction.byName(entry.getString("StartFacing"));
             Direction endFacing = Direction.byName(entry.getString("EndFacing"));
             ResourceLocation modelId = ResourceLocation.tryParse(entry.getString("ModelId"));
-            double railHeight = entry.contains("RailHeight") ? entry.getDouble("RailHeight") : RailConfig.defaultRailHeight();
+            double railHeight = entry.getDouble("RailHeight");
             if (startFacing == null || endFacing == null) {
                 continue;
             }

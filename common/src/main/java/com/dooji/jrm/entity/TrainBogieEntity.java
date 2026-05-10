@@ -122,11 +122,7 @@ public class TrainBogieEntity extends Entity {
             isFront = tag.getBoolean("IsFront");
         }
 
-        if (tag.contains("RailTravelDirection")) {
-            railTravelDirection = tag.getDouble("RailTravelDirection");
-        } else {
-            railTravelDirection = normalizeDirectionSign(railDirection);
-        }
+        railTravelDirection = tag.getDouble("RailTravelDirection");
 
         if (tag.contains("SpeedLimit")) {
             currentSpeedLimit = tag.getInt("SpeedLimit");
