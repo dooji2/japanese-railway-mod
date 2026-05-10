@@ -26,7 +26,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         stateByTrain.clear();
     }
 
-    boolean tick(TrainEntity train, double deltaTimeSeconds) {
+    boolean tick(TrainEntity train, double deltaTimeSeconds, String callback) {
         Context context = Context.enter();
         try {
             context.setLanguageVersion(Context.VERSION_ES6);

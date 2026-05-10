@@ -44,7 +44,31 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
         ServerTrainScriptVars.clear();
     }
 
-    public static boolean tick(TrainEntity train, double deltaTimeSeconds) {
+    public static void tickScripts(TrainEntity train, double deltaTimeSeconds) {
+        if (train == null) {
+            return;
+        }
+
+        TrainScripts scripts = scriptsByTrain.get(train.getTrainType());
+        if (scripts == null || scripts.interactions.isEmpty()) {
+            return;
+        }
+
+        List<ResourceLocation> ticked = new ArrayList<>();
+        for (LoadedInteraction interaction : scripts.interactions) {
+            ServerTrainScript script = interaction.script();
+            if (script == null || ticked.contains(script.scriptId())) {
+                continue;
+            }
+
+            ticked.add(script.scriptId());
+            script.tick(train, deltaTimeSeconds, "tick");
+        }
+
+        syncPendingScriptVars(train);
+    }
+
+    public static boolean tickSimulation(TrainEntity train, double deltaTimeSeconds) {
         if (train == null) {
             return false;
         }
@@ -54,12 +78,16 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
             return false;
         }
 
-        boolean handled = scripts.simulation.tick(train, deltaTimeSeconds);
+        boolean handled = scripts.simulation.tick(train, deltaTimeSeconds, scripts.simulation.callback());
+        syncPendingScriptVars(train);
+
+        return handled;
+    }
+
+    private static void syncPendingScriptVars(TrainEntity train) {
         if (train.tickCount % 5 == 0 && ServerTrainScriptVars.pollDirty(train) && train.level() instanceof ServerLevel level) {
             ScriptSync.broadcastTrain(level);
         }
-
-        return handled;
     }
 
     public static boolean interact(ServerPlayer player, TrainEntity train, String part, TrainScriptEvent event) {

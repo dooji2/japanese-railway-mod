@@ -17,7 +17,8 @@ public class TrainMotionSystem {
     private static final double stopHoldSpeedMs = 0.15;
 
     public static void updateSpeed(TrainEntity train) {
-        if (ServerTrainScriptRegistry.tick(train, tickSeconds)) {
+        ServerTrainScriptRegistry.tickScripts(train, tickSeconds);
+        if (ServerTrainScriptRegistry.tickSimulation(train, tickSeconds)) {
             syncMotionData(train);
             return;
         }

@@ -359,7 +359,8 @@ public class TrainConsist {
             return false;
         }
 
-        if (ServerTrainScriptRegistry.tick(lead, deltaTimeSeconds)) {
+        ServerTrainScriptRegistry.tickScripts(lead, deltaTimeSeconds);
+        if (ServerTrainScriptRegistry.tickSimulation(lead, deltaTimeSeconds)) {
             for (CarState car : cars) {
                 car.train.setSpeed(lead.getSpeed());
             }
