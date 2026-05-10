@@ -8,6 +8,7 @@ import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.physics.TrainSuspensionState;
 import com.dooji.jrm.util.JRMMath;
 import net.minecraft.client.Camera;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -414,6 +415,7 @@ public final class TrainCameraHandler {
         dragX = 0.0;
         dragY = 0.0;
         showCursor(client);
+        releaseMouseActionKeys(client);
         if (client.screen == null && !client.mouseHandler.isMouseGrabbed()) {
             client.mouseHandler.grabMouse();
         }
@@ -435,6 +437,7 @@ public final class TrainCameraHandler {
             dragX = 0.0;
             dragY = 0.0;
             showCursor(client);
+            releaseMouseActionKeys(client);
             if (client.screen == null && !client.mouseHandler.isMouseGrabbed()) {
                 client.mouseHandler.grabMouse();
             }
@@ -461,6 +464,25 @@ public final class TrainCameraHandler {
             GLFW.glfwSetCursorPos(client.getWindow().getWindow(), dragStartX, dragStartY);
             lastMouseX = dragStartX;
             lastMouseY = dragStartY;
+        }
+    }
+
+    private static void releaseMouseActionKeys(Minecraft client) {
+        if (client == null || client.options == null) {
+            return;
+        }
+
+        releaseKey(client.options.keyUse);
+        releaseKey(client.options.keyAttack);
+    }
+
+    private static void releaseKey(KeyMapping key) {
+        if (key == null) {
+            return;
+        }
+
+        key.setDown(false);
+        while (key.consumeClick()) {
         }
     }
 
