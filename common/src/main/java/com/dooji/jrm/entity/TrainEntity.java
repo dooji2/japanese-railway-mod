@@ -519,7 +519,7 @@ public class TrainEntity extends Entity {
 
     @Override
     public boolean canBeCollidedWith() {
-        return true;
+        return false;
     }
 
     public TrainDefinition getDefinition() {
