@@ -55,7 +55,7 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
         }
 
         boolean handled = scripts.simulation.tick(train, deltaTimeSeconds);
-        if (handled && train.tickCount % 5 == 0 && ServerTrainScriptVars.pollDirty(train) && train.level() instanceof ServerLevel level) {
+        if (train.tickCount % 5 == 0 && ServerTrainScriptVars.pollDirty(train) && train.level() instanceof ServerLevel level) {
             ScriptSync.broadcastTrain(level);
         }
 
