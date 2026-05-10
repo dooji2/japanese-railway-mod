@@ -16,9 +16,11 @@ import java.awt.image.ImageObserver;
 
 public final class ScriptGraphics {
     private Graphics2D graphics;
+    private final ScriptDrawSurface surface;
 
-    ScriptGraphics(Graphics2D graphics) {
+    ScriptGraphics(Graphics2D graphics, ScriptDrawSurface surface) {
         this.graphics = graphics;
+        this.surface = surface;
     }
 
     void setGraphics(Graphics2D graphics) {
@@ -55,10 +57,12 @@ public final class ScriptGraphics {
 
     public void fillRect(double x, double y, double width, double height) {
         graphics.fillRect((int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height));
+        surface.markDirty();
     }
 
     public void clearRect(double x, double y, double width, double height) {
         graphics.clearRect((int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height));
+        surface.markDirty();
     }
 
     public void clipRect(double x, double y, double width, double height) {
@@ -83,17 +87,20 @@ public final class ScriptGraphics {
 
     public void drawString(String text, double x, double y) {
         graphics.drawString(text == null ? "" : text, (float) x, (float) y);
+        surface.markDirty();
     }
 
     public void drawImage(BufferedImage image, double x, double y) {
         if (image != null) {
             graphics.drawImage(image, (int) Math.round(x), (int) Math.round(y), null);
+            surface.markDirty();
         }
     }
 
     public void drawImage(BufferedImage image, double x, double y, double width, double height, Object observer) {
         if (image != null) {
             graphics.drawImage(image, (int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height), asImageObserver(observer));
+            surface.markDirty();
         }
     }
 
@@ -111,11 +118,13 @@ public final class ScriptGraphics {
                     (int) Math.round(sy2),
                     asImageObserver(observer)
             );
+            surface.markDirty();
         }
     }
 
     public void drawRect(double x, double y, double width, double height) {
         graphics.drawRect((int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height));
+        surface.markDirty();
     }
 
     public void fillRoundRect(double x, double y, double width, double height, double arcWidth, double arcHeight) {
@@ -127,6 +136,7 @@ public final class ScriptGraphics {
                 (int) Math.round(arcWidth),
                 (int) Math.round(arcHeight)
         );
+        surface.markDirty();
     }
 
     public void drawRoundRect(double x, double y, double width, double height, double arcWidth, double arcHeight) {
@@ -138,14 +148,17 @@ public final class ScriptGraphics {
                 (int) Math.round(arcWidth),
                 (int) Math.round(arcHeight)
         );
+        surface.markDirty();
     }
 
     public void fillOval(double x, double y, double width, double height) {
         graphics.fillOval((int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height));
+        surface.markDirty();
     }
 
     public void drawOval(double x, double y, double width, double height) {
         graphics.drawOval((int) Math.round(x), (int) Math.round(y), (int) Math.round(width), (int) Math.round(height));
+        surface.markDirty();
     }
 
     public void drawArc(double x, double y, double width, double height, double startAngle, double arcAngle) {
@@ -157,18 +170,22 @@ public final class ScriptGraphics {
                 (int) Math.round(startAngle),
                 (int) Math.round(arcAngle)
         );
+        surface.markDirty();
     }
 
     public void drawLine(double x1, double y1, double x2, double y2) {
         graphics.drawLine((int) Math.round(x1), (int) Math.round(y1), (int) Math.round(x2), (int) Math.round(y2));
+        surface.markDirty();
     }
 
     public void fill(Shape shape) {
         graphics.fill(shape);
+        surface.markDirty();
     }
 
     public void draw(Shape shape) {
         graphics.draw(shape);
+        surface.markDirty();
     }
 
     public void setStroke(Stroke stroke) {

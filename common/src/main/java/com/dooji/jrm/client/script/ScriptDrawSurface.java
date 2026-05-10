@@ -11,6 +11,7 @@ import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -21,6 +22,7 @@ public final class ScriptDrawSurface {
     private Graphics2D graphics;
     private ScriptGraphics scriptGraphics;
     private DynamicTexture texture;
+    private boolean dirty = true;
 
     private ScriptDrawSurface(String key, int width, int height) {
         textureLocation = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dynamic/script/" + Integer.toHexString(key.hashCode()));
@@ -47,11 +49,16 @@ public final class ScriptDrawSurface {
         return image;
     }
 
+    int[] pixels() {
+        return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+    }
+
     public ScriptGraphics graphics() {
         return scriptGraphics;
     }
 
     public Graphics2D rawGraphics() {
+        dirty = true;
         return graphics;
     }
 
@@ -64,6 +71,10 @@ public final class ScriptDrawSurface {
     }
 
     public void upload() {
+        if (!dirty && texture != null) {
+            return;
+        }
+
         NativeImage nativeImage = texture != null ? texture.getPixels() : null;
         if (nativeImage == null || nativeImage.getWidth() != image.getWidth() || nativeImage.getHeight() != image.getHeight()) {
             if (texture != null) {
@@ -75,13 +86,18 @@ public final class ScriptDrawSurface {
             Minecraft.getInstance().getTextureManager().register(textureLocation, texture);
         }
 
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                nativeImage.setPixelRGBA(x, y, argbToAbgr(image.getRGB(x, y)));
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int[] pixels = pixels();
+        for (int y = 0; y < height; y++) {
+            int row = y * width;
+            for (int x = 0; x < width; x++) {
+                nativeImage.setPixelRGBA(x, y, argbToAbgr(pixels[row + x]));
             }
         }
 
         texture.upload();
+        dirty = false;
     }
 
     public void clear() {
@@ -89,6 +105,11 @@ public final class ScriptDrawSurface {
         graphics.setComposite(AlphaComposite.Clear);
         graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
         graphics.setComposite(composite);
+        dirty = true;
+    }
+
+    public void markDirty() {
+        dirty = true;
     }
 
     private void resize(int width, int height) {
@@ -104,10 +125,12 @@ public final class ScriptDrawSurface {
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         if (scriptGraphics == null) {
-            scriptGraphics = new ScriptGraphics(graphics);
+            scriptGraphics = new ScriptGraphics(graphics, this);
         } else {
             scriptGraphics.setGraphics(graphics);
         }
+
+        dirty = true;
     }
 
     private static int argbToAbgr(int argb) {
