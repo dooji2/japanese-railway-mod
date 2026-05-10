@@ -137,7 +137,7 @@ public class JRMFabricRegistries {
 
         CreativeModeTab mainTab = FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.jrm"))
-                .icon(() -> new ItemStack(JRMItems.railNode))
+                .icon(() -> new ItemStack(JRMItems.train))
                 .displayItems((params, output) -> {
                     output.accept(JRMItems.railNode);
                     output.accept(JRMItems.directionalSpeedLimitSign);

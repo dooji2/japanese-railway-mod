@@ -156,7 +156,7 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<CreativeModeTab, CreativeModeTab> mainTab =
             tabs.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.jrm"))
-                    .icon(() -> new ItemStack(JRMItems.railNode))
+                    .icon(() -> new ItemStack(JRMItems.train))
                     .displayItems((params, output) -> {
                         output.accept(JRMItems.railNode);
                         output.accept(JRMItems.directionalSpeedLimitSign);
