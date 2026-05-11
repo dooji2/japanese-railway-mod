@@ -6,6 +6,7 @@ import com.dooji.jrm.train.safety.ats.TrainAtsType;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
+import com.dooji.jrm.train.walk.TrainWalkableDefinition;
 import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
@@ -25,7 +26,8 @@ public record TrainDefinition(
         TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric,
         boolean motorized, boolean hasPantograph, double collectorCurrentLimitA, boolean hasCompressor,
         TrainSuspensionConfig suspension,
-        double suspensionPivotY, double suspensionPivotZ, List<TrainCabCamera> cabCameras
+        double suspensionPivotY, double suspensionPivotZ, List<TrainCabCamera> cabCameras,
+        TrainWalkableDefinition walkable
 ) {
     public TrainDefinition {
         if (seats == null) {
@@ -58,6 +60,10 @@ public record TrainDefinition(
 
         if (cabCameras == null) {
             cabCameras = List.of();
+        }
+
+        if (walkable == null) {
+            walkable = TrainWalkableDefinition.EMPTY;
         }
 
         if (!Float.isFinite(trackHeightOffset)) {

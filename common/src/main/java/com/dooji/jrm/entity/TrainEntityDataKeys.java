@@ -53,6 +53,7 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Float> dataLongAccel = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataLatAccel = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataLongJerk = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Float> dataRailHeight = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<String> dataConsistId = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.STRING);
     public static final EntityDataAccessor<Float> dataScenarioRemainingDistance = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Integer> dataScenarioDwellTicksRemaining = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
@@ -107,6 +108,7 @@ public class TrainEntityDataKeys {
         builder.define(dataLongAccel, 0.0f);
         builder.define(dataLatAccel, 0.0f);
         builder.define(dataLongJerk, 0.0f);
+        builder.define(dataRailHeight, 0.0f);
         builder.define(dataConsistId, "");
         builder.define(dataScenarioRemainingDistance, Float.POSITIVE_INFINITY);
         builder.define(dataScenarioDwellTicksRemaining, 0);

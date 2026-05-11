@@ -193,7 +193,7 @@ public final class RailClientSegmentCache {
         int maxY = nodePos.getY() + 1;
         int minZ = nodePos.getZ() - 1;
         int maxZ = nodePos.getZ() + 1;
-        for (RailSegment railSegment : collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ)) {
+        for (RailSegment railSegment : List.copyOf(collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ))) {
             if (railSegment.startPos().equals(nodePos) || railSegment.endPos().equals(nodePos)) {
                 nodeRailSegments.add(railSegment);
             }

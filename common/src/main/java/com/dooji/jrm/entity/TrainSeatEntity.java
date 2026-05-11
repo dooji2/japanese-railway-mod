@@ -1,7 +1,7 @@
 package com.dooji.jrm.entity;
 
 import com.dooji.jrm.scenario.ScenarioTrainDriverController;
-import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
@@ -269,7 +269,7 @@ public class TrainSeatEntity extends Entity {
     }
 
     private void updateFromTrain(TrainEntity train) {
-        applySeatPoseFromTrain(train, train.position(), train.getYRot(), train.getXRot());
+        applySeatPose(TrainBodyPose.of(train, 1.0f));
     }
 
     private boolean updateFromBogiesClient(TrainEntity train) {
@@ -295,66 +295,21 @@ public class TrainSeatEntity extends Entity {
         rearBogie.updateClientRailPoseForSeatSampling();
         Vec3 frontPos = frontBogie.position();
         Vec3 rearPos = rearBogie.position();
-        Vec3 center = frontPos.add(rearPos).scale(0.5);
         Vec3 direction = frontPos.subtract(rearPos);
         if (direction.lengthSqr() < 1e-9) {
             return false;
         }
         
-        direction = direction.normalize();
-        float yaw = (float) (-Math.atan2(direction.x, direction.z) * Mth.RAD_TO_DEG);
-        float pitch = (float) (Math.atan2(direction.y, direction.horizontalDistance()) * Mth.RAD_TO_DEG);
-        applySeatPoseFromTrain(train, center, yaw, pitch);
+        applySeatPose(TrainBodyPose.ofBogies(train, frontBogie, rearBogie, 1.0f));
         return true;
     }
 
-    private void applySeatPoseFromTrain(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees) {
-        TrainDefinition def = train.getDefinition();
-
-        float roll = train.getBodyRoll(1.0f);
-        float extraPitch = train.getBodyPitch(1.0f);
-        float heave = train.getBodyHeave(1.0f);
-        float sway = train.getBodySway(1.0f);
-        float huntYaw = train.getBodyHuntYaw(1.0f);
-
-        double pivotY = def.suspensionPivotY();
-        double pivotZ = def.suspensionPivotZ();
-
-        double bodyBaseY = train.getRailHeight() + def.trackHeightOffset();
-        Vec3 localSeatOffset = getSyncedOffset();
-        Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
-        Vec3 relToPivot = localSeatOffset.subtract(pivot);
-        Vec3 rotatedRel = relToPivot.zRot(roll).xRot(extraPitch).yRot(huntYaw);
-        Vec3 suspendedLocal = pivot.add(rotatedRel).add(sway, heave, 0.0).add(0.0, bodyBaseY, 0.0);
-        Vec3 worldOffset = rotateOffset(suspendedLocal, yawDegrees, pitchDegrees, 0.0f);
-
-        Vec3 seatPosition = referencePosition.add(worldOffset);
+    private void applySeatPose(TrainBodyPose bodyPose) {
+        Vec3 seatPosition = bodyPose.localToWorld(getSyncedOffset());
         setPos(seatPosition.x, seatPosition.y, seatPosition.z);
 
-        setYRot(yawDegrees + (float) (huntYaw * Mth.RAD_TO_DEG));
-        setXRot(pitchDegrees + (float) (extraPitch * Mth.RAD_TO_DEG));
-    }
-
-    private Vec3 rotateOffset(Vec3 offset, float yawDegrees, float pitchDegrees, float rollDegrees) {
-        float yawRad = -yawDegrees * Mth.DEG_TO_RAD;
-        float pitchRad = -pitchDegrees * Mth.DEG_TO_RAD;
-        float rollRad = rollDegrees * Mth.DEG_TO_RAD;
-
-        double rx = offset.x * Math.cos(rollRad) - offset.y * Math.sin(rollRad);
-        double ry = offset.x * Math.sin(rollRad) + offset.y * Math.cos(rollRad);
-        double rz = offset.z;
-        Vec3 rolled = new Vec3(rx, ry, rz);
-
-        double px = rolled.x;
-        double py = rolled.y * Math.cos(pitchRad) - rolled.z * Math.sin(pitchRad);
-        double pz = rolled.y * Math.sin(pitchRad) + rolled.z * Math.cos(pitchRad);
-        Vec3 pitched = new Vec3(px, py, pz);
-
-        double yx = pitched.x * Math.cos(yawRad) + pitched.z * Math.sin(yawRad);
-        double yy = pitched.y;
-        double yz = -pitched.x * Math.sin(yawRad) + pitched.z * Math.cos(yawRad);
-
-        return new Vec3(yx, yy, yz);
+        setYRot(bodyPose.bodyYawDegrees());
+        setXRot(bodyPose.bodyPitchDegrees());
     }
 
     private Vec3 getSyncedOffset() {

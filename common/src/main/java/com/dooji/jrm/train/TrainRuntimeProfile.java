@@ -10,7 +10,9 @@ import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
+import com.dooji.jrm.train.walk.TrainWalkableDefinition;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -180,7 +182,8 @@ public class TrainRuntimeProfile {
                 suspension,
                 readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
                 readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ()),
-                fallback.cabCameras()
+                fallback.cabCameras(),
+                fallback.walkable() == null ? TrainWalkableDefinition.EMPTY : fallback.walkable()
         );
     }
 
@@ -477,7 +480,7 @@ public class TrainRuntimeProfile {
         tag.putDouble("CurrentFallRateAps", electric.currentFallRateAps());
         ListTag notchCurrent = new ListTag();
         for (Double value : electric.notchCurrentA()) {
-            notchCurrent.add(net.minecraft.nbt.DoubleTag.valueOf(value));
+            notchCurrent.add(DoubleTag.valueOf(value));
         }
 
         tag.put("NotchCurrentA", notchCurrent);

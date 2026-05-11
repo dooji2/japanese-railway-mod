@@ -89,6 +89,7 @@ public class JRMClient implements ClientModInitializer {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
+            TrainWalkingClient.onClientTick(client);
             TrainPartInteractionClient.onClientTick(client);
         });
     }

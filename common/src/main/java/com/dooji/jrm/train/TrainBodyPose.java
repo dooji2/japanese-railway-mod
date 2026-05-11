@@ -1,0 +1,171 @@
+package com.dooji.jrm.train;
+
+import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.util.JRMMath;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+public final class TrainBodyPose {
+    private final Vec3 referencePosition;
+    private final float yawDegrees;
+    private final float pitchDegrees;
+    private final double railHeight;
+    private final double trackHeightOffset;
+    private final double pivotY;
+    private final double pivotZ;
+    private final float bodyRoll;
+    private final float bodyPitch;
+    private final float bodyHeave;
+    private final float bodySway;
+    private final float bodyHuntYaw;
+
+    private TrainBodyPose(Vec3 referencePosition, float yawDegrees, float pitchDegrees, double railHeight, TrainDefinition definition, float bodyRoll, float bodyPitch, float bodyHeave, float bodySway, float bodyHuntYaw) {
+        this.referencePosition = referencePosition;
+        this.yawDegrees = yawDegrees;
+        this.pitchDegrees = pitchDegrees;
+        this.railHeight = railHeight;
+        this.trackHeightOffset = definition.trackHeightOffset();
+        this.pivotY = definition.suspensionPivotY();
+        this.pivotZ = definition.suspensionPivotZ();
+        this.bodyRoll = bodyRoll;
+        this.bodyPitch = bodyPitch;
+        this.bodyHeave = bodyHeave;
+        this.bodySway = bodySway;
+        this.bodyHuntYaw = bodyHuntYaw;
+    }
+
+    public static TrainBodyPose of(TrainEntity train, float partialTicks) {
+        return of(train, train.getPosition(partialTicks), train.getYRot(), Mth.lerp(partialTicks, train.xRotO, train.getXRot()), partialTicks);
+    }
+
+    public static TrainBodyPose ofBogies(TrainEntity train, TrainBogieEntity front, TrainBogieEntity rear, float partialTicks) {
+        if (front == null || rear == null) {
+            return of(train, partialTicks);
+        }
+
+        Vec3 frontPosition = front.getPosition(partialTicks);
+        Vec3 rearPosition = rear.getPosition(partialTicks);
+        Vec3 center = frontPosition.add(rearPosition).scale(0.5);
+        Vec3 direction = frontPosition.subtract(rearPosition);
+        if (direction.lengthSqr() < 1.0e-9) {
+            float yaw = train.getYRot();
+            direction = new Vec3(Mth.sin(-yaw * Mth.DEG_TO_RAD), 0.0, Mth.cos(-yaw * Mth.DEG_TO_RAD));
+        }
+
+        direction = direction.normalize();
+        return of(train, center, JRMMath.getYawFromVector(direction), JRMMath.getPitchFromVector(direction), partialTicks);
+    }
+
+    public static TrainBodyPose ofBogieEntityIds(TrainEntity train, float partialTicks) {
+        if (train.level() == null) {
+            return of(train, partialTicks);
+        }
+
+        TrainBogieEntity front = findBogieById(train, train.getFrontBogieEntityId());
+        TrainBogieEntity rear = findBogieById(train, train.getRearBogieEntityId());
+        return front != null && rear != null ? ofBogies(train, front, rear, partialTicks) : of(train, partialTicks);
+    }
+
+    public Vec3 localToWorld(Vec3 local) {
+        return referencePosition.add(poseLocalDirectionToWorld(bodyLocalToPoseLocal(local)));
+    }
+
+    public Vec3 worldToLocal(Vec3 world) {
+        return poseLocalToBodyLocal(worldDirectionToPoseLocal(world.subtract(referencePosition)));
+    }
+
+    public Vec3 worldDirectionToLocal(Vec3 worldDirection) {
+        return poseLocalDirectionToBodyLocal(worldDirectionToPoseLocal(worldDirection));
+    }
+
+    public float bodyYawDegrees() {
+        return yawDegrees + bodyHuntYaw * Mth.RAD_TO_DEG;
+    }
+
+    public float bodyPitchDegrees() {
+        return pitchDegrees + bodyPitch * Mth.RAD_TO_DEG;
+    }
+
+    private Vec3 bodyLocalToPoseLocal(Vec3 local) {
+        Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
+        Vec3 relativeToPivot = local.subtract(pivot);
+        Vec3 rotatedRelative = bodyLocalDirectionToPoseLocal(relativeToPivot);
+        return pivot.add(rotatedRelative).add(bodySway, bodyHeave, 0.0).add(0.0, railHeight + trackHeightOffset, 0.0);
+    }
+
+    private Vec3 poseLocalToBodyLocal(Vec3 poseLocal) {
+        Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
+        Vec3 relative = poseLocal.subtract(0.0, railHeight + trackHeightOffset, 0.0).subtract(bodySway, bodyHeave, 0.0).subtract(pivot);
+        Vec3 unrotated = poseLocalDirectionToBodyLocal(relative);
+        return pivot.add(unrotated);
+    }
+
+    private Vec3 bodyLocalDirectionToPoseLocal(Vec3 localDirection) {
+        return localDirection.zRot(bodyRoll).xRot(bodyPitch).yRot(bodyHuntYaw);
+    }
+
+    private Vec3 poseLocalDirectionToBodyLocal(Vec3 poseLocalDirection) {
+        return poseLocalDirection.yRot(-bodyHuntYaw).xRot(-bodyPitch).zRot(-bodyRoll);
+    }
+
+    private Vec3 poseLocalDirectionToWorld(Vec3 poseLocalDirection) {
+        return rotateRail(poseLocalDirection, yawDegrees, pitchDegrees);
+    }
+
+    private Vec3 worldDirectionToPoseLocal(Vec3 worldDirection) {
+        return inverseRotateRail(worldDirection, yawDegrees, pitchDegrees);
+    }
+
+    private static Vec3 rotateRail(Vec3 offset, float yawDegrees, float pitchDegrees) {
+        double pitchRadians = -pitchDegrees * Mth.DEG_TO_RAD;
+        double yawRadians = -yawDegrees * Mth.DEG_TO_RAD;
+
+        double px = offset.x;
+        double py = offset.y * Math.cos(pitchRadians) - offset.z * Math.sin(pitchRadians);
+        double pz = offset.y * Math.sin(pitchRadians) + offset.z * Math.cos(pitchRadians);
+
+        double x = px * Math.cos(yawRadians) + pz * Math.sin(yawRadians);
+        double z = -px * Math.sin(yawRadians) + pz * Math.cos(yawRadians);
+        return new Vec3(x, py, z);
+    }
+
+    private static Vec3 inverseRotateRail(Vec3 offset, float yawDegrees, float pitchDegrees) {
+        double pitchRadians = -pitchDegrees * Mth.DEG_TO_RAD;
+        double yawRadians = -yawDegrees * Mth.DEG_TO_RAD;
+
+        double px = offset.x * Math.cos(yawRadians) - offset.z * Math.sin(yawRadians);
+        double py = offset.y;
+        double pz = offset.x * Math.sin(yawRadians) + offset.z * Math.cos(yawRadians);
+
+        double y = py * Math.cos(pitchRadians) + pz * Math.sin(pitchRadians);
+        double z = -py * Math.sin(pitchRadians) + pz * Math.cos(pitchRadians);
+        return new Vec3(px, y, z);
+    }
+
+    private static TrainBogieEntity findBogieById(TrainEntity train, int bogieEntityId) {
+        if (bogieEntityId == -1 || train.level() == null) {
+            return null;
+        }
+
+        Entity entity = train.level().getEntity(bogieEntityId);
+        return entity instanceof TrainBogieEntity bogie ? bogie : null;
+    }
+
+    private static TrainBodyPose of(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees, float partialTicks) {
+        TrainDefinition definition = train.getDefinition();
+        return new TrainBodyPose(
+                referencePosition,
+                yawDegrees,
+                pitchDegrees,
+                train.getRailHeight(),
+                definition,
+                train.getBodyRoll(partialTicks),
+                train.getBodyPitch(partialTicks),
+                train.getBodyHeave(partialTicks),
+                train.getBodySway(partialTicks),
+                train.getBodyHuntYaw(partialTicks)
+        );
+    }
+}

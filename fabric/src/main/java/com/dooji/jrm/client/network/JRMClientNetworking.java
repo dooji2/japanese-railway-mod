@@ -6,6 +6,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
+import com.dooji.jrm.train.walk.TrainWalkingManager;
 import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.script.ScriptTrainData;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
@@ -22,6 +23,7 @@ import com.dooji.jrm.network.ScriptTrackSyncPayload;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
 import com.dooji.jrm.network.TrainHornClientPayload;
+import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -38,6 +40,7 @@ public final class JRMClientNetworking {
                         TrainSoundManager.playHorn(context.player().level(), payload.trainId());
                     }
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.applyClientSync(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
             ScenarioMarkerClient.addSyncedMarker(payload.marker());
             ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());
