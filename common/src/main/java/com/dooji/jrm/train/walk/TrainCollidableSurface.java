@@ -3,8 +3,8 @@ package com.dooji.jrm.train.walk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-public record TrainWalkableBox(String id, Vec3 min, Vec3 max) {
-    public TrainWalkableBox {
+public record TrainCollidableSurface(String id, Vec3 min, Vec3 max) {
+    public TrainCollidableSurface {
         if (id == null) {
             id = "";
         }

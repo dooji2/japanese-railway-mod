@@ -30,7 +30,7 @@ import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
 import com.dooji.jrm.train.script.TrainScriptTarget;
-import com.dooji.jrm.train.walk.TrainWalkableDefinition;
+import com.dooji.jrm.train.walk.TrainCollisionArea;
 import com.dooji.jrm.util.JRMResources;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -253,7 +253,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<String> interiorLights = parseInteriorLights(train, body);
                     List<TrainScriptDefinition> scripts = parseScripts(train, file.getKey());
                     List<TrainCabCamera> cabCameras = parseCabCameras(train);
-                    TrainWalkableDefinition walkable = TrainWalkableDefinition.fromJson(train);
+                    TrainCollisionArea collisionAreas = TrainCollisionArea.fromJson(train);
                     double carLengthMeters = train.has("carLength_m") ? GsonHelper.getAsDouble(train, "carLength_m") : length;
                     double carMassKg = train.has("carMass_kg") ? GsonHelper.getAsDouble(train, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;
@@ -376,7 +376,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             atsType, atsPConfig, electric,
                             motorized, hasPantograph, collectorCurrentLimitA, hasCompressor,
                             suspension,
-                            fallback.suspensionPivotY(), fallback.suspensionPivotZ(), cabCameras, walkable
+                            fallback.suspensionPivotY(), fallback.suspensionPivotZ(), cabCameras, collisionAreas
                     );
 
                     TrainRegistry.register(trainId, definition);

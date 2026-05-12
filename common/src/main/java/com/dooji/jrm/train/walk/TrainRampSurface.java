@@ -3,8 +3,8 @@ package com.dooji.jrm.train.walk;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-public record TrainWalkableRamp(String id, Vec3 min, Vec3 max, double fromY, double toY, Axis axis) {
-    public TrainWalkableRamp {
+public record TrainRampSurface(String id, Vec3 min, Vec3 max, double fromY, double toY, Axis axis) {
+    public TrainRampSurface {
         if (id == null) {
             id = "";
         }

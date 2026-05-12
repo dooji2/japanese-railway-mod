@@ -19,7 +19,7 @@ import java.util.UUID;
 public final class TrainWalkingController {
     private static final double riderBodyWidth = 0.6;
     private static final double riderBodyHeight = 1.8;
-    private static final Map<UUID, Long> attachCooldowns = new HashMap<>();
+    private static final Map<UUID, Long> mountCooldowns = new HashMap<>();
 
     private final TrainEntity train;
     private final Map<UUID, PlayerState> states = new HashMap<>();
@@ -33,13 +33,13 @@ public final class TrainWalkingController {
             return;
         }
 
-        if (train.getDefinition().walkable().isEmpty()) {
-            detachAllPassengers();
+        if (train.getDefinition().collisionArea().isEmpty()) {
+            unmountAllPassengers();
             return;
         }
 
         tickPlayers();
-        attachPlayers();
+        mountPlayers();
     }
 
     public boolean canAddPassenger(Entity passenger) {
@@ -66,11 +66,11 @@ public final class TrainWalkingController {
         return states.containsKey(passenger.getUUID());
     }
 
-    public TrainWalkingResolver.LocalBody localBodyForPassenger(Entity passenger) {
+    public TrainCollisionResolver.LocalBody localBodyForPassenger(Entity passenger) {
         return localBodyForPassenger(passenger, 1.0f);
     }
 
-    public TrainWalkingResolver.LocalBody localBodyForPassenger(Entity passenger, float partialTicks) {
+    public TrainCollisionResolver.LocalBody localBodyForPassenger(Entity passenger, float partialTicks) {
         if (passenger == null) {
             return null;
         }
@@ -84,7 +84,7 @@ public final class TrainWalkingController {
             return null;
         }
 
-        TrainWalkingResolver.LocalBody synced = TrainWalkingManager.syncedClientLocalBody(passenger, train, partialTicks);
+        TrainCollisionResolver.LocalBody synced = TrainWalkingManager.syncedClientLocalBody(passenger, train, partialTicks);
         if (synced != null) {
             return synced;
         }
@@ -98,7 +98,7 @@ public final class TrainWalkingController {
         }
 
         if (train.level().isClientSide) {
-            TrainWalkingManager.clearRotationState(passenger);
+            TrainWalkingManager.clearRotation(passenger);
             return;
         }
 
@@ -117,14 +117,14 @@ public final class TrainWalkingController {
 
         if (train.level().isClientSide) {
             for (Entity passenger : train.getPassengers()) {
-                TrainWalkingManager.clearRotationState(passenger);
+                TrainWalkingManager.clearRotation(passenger);
             }
             return;
         }
 
         List<UUID> playerUuids = List.copyOf(states.keySet());
         for (UUID playerUuid : playerUuids) {
-            ServerPlayer player = player(playerUuid);
+            ServerPlayer player = getPlayerEntity(playerUuid);
             if (player != null && player.getVehicle() == train) {
                 player.stopRiding();
             } else {
@@ -145,7 +145,7 @@ public final class TrainWalkingController {
                 continue;
             }
 
-            ServerPlayer player = player(state.playerUuid());
+            ServerPlayer player = getPlayerEntity(state.playerUuid());
             if (player == null || shouldClear(player)) {
                 removePlayer(state.playerUuid(), player, false, false);
                 continue;
@@ -162,55 +162,55 @@ public final class TrainWalkingController {
             }
 
             if (state.consumeMountTick()) {
-                place(player, pose.localToWorld(state.body().feet()));
+                place(player, pose.localToWorld(state.body().feetPos()));
                 stop(player);
                 sendBody(player, state.body());
                 continue;
             }
 
             Vec3 move = getMove(player, pose);
-            TrainWalkingResolver.Result result = TrainWalkingResolver.resolve(state.body(), move, space());
-            if (result.decision() == TrainWalkingResolver.Decision.DETACH) {
-                Vec3 exitFeet = findExitFeet(player, pose, result.body(), result.doorway());
+            TrainCollisionResolver.MoveResult moveResult = TrainCollisionResolver.tryMove(state.body(), move, getCollisionContext());
+            if (moveResult.mountState() == TrainCollisionResolver.MountState.UNMOUNT) {
+                Vec3 exitPos = findExitPosition(player, pose, moveResult.body(), moveResult.doorway());
                 player.stopRiding();
-                place(player, exitFeet);
+                place(player, exitPos);
                 stop(player);
                 continue;
             }
 
-            boolean moved = result.body().feet().distanceToSqr(state.body().feet()) > 1.0e-8;
+            boolean moved = moveResult.body().feetPos().distanceToSqr(state.body().feetPos()) > 1.0e-8;
             stop(player);
-            state.setBody(result.body());
+            state.setBody(moveResult.body());
             if (moved) {
-                sendBody(player, result.body());
+                sendBody(player, moveResult.body());
             }
         }
     }
 
-    private void attachPlayers() {
+    private void mountPlayers() {
         if (!(train.level() instanceof ServerLevel level)) {
             return;
         }
 
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
-        TrainWalkingResolver.Space space = space();
-        AABB search = train.getBoundingBox().inflate(2.0);
-        List<ServerPlayer> candidates = level.getEntitiesOfClass(ServerPlayer.class, search, this::canAttach);
-        for (ServerPlayer player : candidates) {
-            TrainWalkingResolver.LocalBody body = localBody(player, pose);
-            TrainWalkableDoorway doorway = findDoor(space, body);
+        TrainCollisionResolver.TrainCollisionContext trainCollisionContext = getCollisionContext();
+        AABB scanArea = train.getBoundingBox().inflate(2.0);
+        List<ServerPlayer> nearbyPlayers = level.getEntitiesOfClass(ServerPlayer.class, scanArea, this::canMount);
+        for (ServerPlayer player : nearbyPlayers) {
+            TrainCollisionResolver.LocalBody body = localBody(player, pose);
+            TrainDoorwaySurface doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
             if (doorway == null) {
                 continue;
             }
 
-            TrainWalkingResolver.LocalBody insideBody = findInsideBody(space, body, doorway);
+            TrainCollisionResolver.LocalBody insideBody = findInsideBody(trainCollisionContext, body, doorway);
             if (insideBody == null) {
                 continue;
             }
 
             PlayerState state = new PlayerState(player.getUUID(), insideBody);
             states.put(player.getUUID(), state);
-            Vec3 worldFeet = pose.localToWorld(insideBody.feet());
+            Vec3 worldFeet = pose.localToWorld(insideBody.feetPos());
             if (!player.startRiding(train)) {
                 states.remove(player.getUUID());
                 continue;
@@ -222,10 +222,10 @@ public final class TrainWalkingController {
         }
     }
 
-    private void detachAllPassengers() {
+    private void unmountAllPassengers() {
         List<UUID> playerUuids = List.copyOf(states.keySet());
         for (UUID playerUuid : playerUuids) {
-            ServerPlayer player = player(playerUuid);
+            ServerPlayer player = getPlayerEntity(playerUuid);
             if (player != null && player.getVehicle() == train) {
                 player.stopRiding();
             } else {
@@ -234,10 +234,10 @@ public final class TrainWalkingController {
         }
     }
 
-    private boolean canAttach(ServerPlayer player) {
+    private boolean canMount(ServerPlayer player) {
         return player != null
                 && !shouldClear(player)
-                && !hasAttachCooldown(player)
+                && !hasMountCooldown(player)
                 && !states.containsKey(player.getUUID())
                 && !player.isPassenger()
                 && !player.isSpectator();
@@ -255,7 +255,7 @@ public final class TrainWalkingController {
 
         TrainWalkingManager.clearServerRotationState(playerUuid);
         if (startCooldown) {
-            startAttachCooldown(playerUuid);
+            startMountCooldown(playerUuid);
         }
 
         if (player != null) {
@@ -266,7 +266,7 @@ public final class TrainWalkingController {
         }
     }
 
-    private ServerPlayer player(UUID playerUuid) {
+    private ServerPlayer getPlayerEntity(UUID playerUuid) {
         if (!(train.level() instanceof ServerLevel level) || playerUuid == null) {
             return null;
         }
@@ -274,117 +274,117 @@ public final class TrainWalkingController {
         return level.getServer().getPlayerList().getPlayer(playerUuid);
     }
 
-    private boolean hasAttachCooldown(ServerPlayer player) {
-        Long expiryTick = attachCooldowns.get(player.getUUID());
+    private boolean hasMountCooldown(ServerPlayer player) {
+        Long expiryTick = mountCooldowns.get(player.getUUID());
         if (expiryTick == null) {
             return false;
         }
 
         long currentTick = train.level().getGameTime();
         if (expiryTick <= currentTick) {
-            attachCooldowns.remove(player.getUUID());
+            mountCooldowns.remove(player.getUUID());
             return false;
         }
 
         return true;
     }
 
-    private void startAttachCooldown(UUID playerUuid) {
-        attachCooldowns.put(playerUuid, train.level().getGameTime() + 10L);
+    private void startMountCooldown(UUID playerUuid) {
+        mountCooldowns.put(playerUuid, train.level().getGameTime() + 10L);
     }
 
-    private TrainWalkingResolver.LocalBody findClientBody(Entity passenger) {
+    private TrainCollisionResolver.LocalBody findClientBody(Entity passenger) {
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
-        TrainWalkingResolver.Space space = space();
+        TrainCollisionResolver.TrainCollisionContext trainCollisionContext = getCollisionContext();
         Vec3 currentWorldFeet = passenger.position();
         Vec3 previousWorldFeet = new Vec3(passenger.xo, passenger.yo, passenger.zo);
         boolean movedLastTick = previousWorldFeet.distanceToSqr(currentWorldFeet) > 1.0e-8;
 
-        TrainWalkingResolver.LocalBody previousBody = localBody(passenger, pose, previousWorldFeet);
-        TrainWalkingResolver.LocalBody currentBody = movedLastTick ? localBody(passenger, pose, currentWorldFeet) : previousBody;
+        TrainCollisionResolver.LocalBody previousBody = localBody(passenger, pose, previousWorldFeet);
+        TrainCollisionResolver.LocalBody currentBody = movedLastTick ? localBody(passenger, pose, currentWorldFeet) : previousBody;
 
-        TrainWalkingResolver.LocalBody body = findDoorBody(space, previousBody);
+        TrainCollisionResolver.LocalBody body = findDoorBody(trainCollisionContext, previousBody);
         if (body != null) {
             return body;
         }
 
         if (movedLastTick) {
-            body = findDoorBody(space, currentBody);
+            body = findDoorBody(trainCollisionContext, currentBody);
             if (body != null) {
                 return body;
             }
         }
 
-        body = findFloorBody(space, previousBody);
+        body = getBodyWithFloorHeight(trainCollisionContext, previousBody);
         if (body != null) {
             return body;
         }
 
         if (movedLastTick) {
-            return findFloorBody(space, currentBody);
+            return getBodyWithFloorHeight(trainCollisionContext, currentBody);
         }
 
         return null;
     }
 
-    private TrainWalkingResolver.LocalBody findDoorBody(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body) {
-        TrainWalkableDoorway doorway = findDoor(space, body);
+    private TrainCollisionResolver.LocalBody findDoorBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
+        TrainDoorwaySurface doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
         if (doorway == null) {
             return null;
         }
 
-        return findInsideBody(space, body, doorway);
+        return findInsideBody(trainCollisionContext, body, doorway);
     }
 
-    private TrainWalkingResolver.Space space() {
-        return new TrainWalkingResolver.Space(train, train.getDefinition().walkable());
+    private TrainCollisionResolver.TrainCollisionContext getCollisionContext() {
+        return new TrainCollisionResolver.TrainCollisionContext(train, train.getDefinition().collisionArea());
     }
 
-    private TrainWalkingResolver.LocalBody findInsideBody(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body, TrainWalkableDoorway doorway) {
-        TrainWalkingResolver.LocalBody floorBody = putOnFloor(space, body);
+    private TrainCollisionResolver.LocalBody findInsideBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
+        TrainCollisionResolver.LocalBody floorBody = putOnFloor(trainCollisionContext, body);
         if (floorBody != null) {
             return floorBody;
         }
 
-        TrainWalkingResolver.LocalBody doorBody = putInDoor(body, doorway);
-        TrainWalkingResolver.LocalBody doorFloorBody = putOnFloor(space, doorBody);
+        TrainCollisionResolver.LocalBody doorBody = putInDoor(body, doorway);
+        TrainCollisionResolver.LocalBody doorFloorBody = putOnFloor(trainCollisionContext, doorBody);
         if (doorFloorBody != null) {
             return doorFloorBody;
         }
 
-        TrainWalkingResolver.LocalBody left = tryInside(space, doorBody, -1.0);
-        TrainWalkingResolver.LocalBody right = tryInside(space, doorBody, 1.0);
-        TrainWalkingResolver.LocalBody best = closer(doorBody, left, right);
+        TrainCollisionResolver.LocalBody left = tryInside(trainCollisionContext, doorBody, -1.0);
+        TrainCollisionResolver.LocalBody right = tryInside(trainCollisionContext, doorBody, 1.0);
+        TrainCollisionResolver.LocalBody best = closer(doorBody, left, right);
         if (best == null) {
             return null;
         }
 
-        return putOnFloor(space, best);
+        return putOnFloor(trainCollisionContext, best);
     }
 
-    private TrainWalkingResolver.LocalBody putOnFloor(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body) {
-        TrainWalkingResolver.Support support = TrainWalkingResolver.findSupport(space, body, body.feet().y);
-        return support.isSupported() ? body.withFeetY(support.y()) : null;
+    private TrainCollisionResolver.LocalBody putOnFloor(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
+        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y);
+        return collision != null ? body.withFeetY(collision.y()) : null;
     }
 
-    private TrainWalkingResolver.LocalBody tryInside(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body, double directionX) {
+    private TrainCollisionResolver.LocalBody tryInside(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body, double directionX) {
         if (Math.abs(directionX) <= 1.0e-8) {
             return null;
         }
 
         Vec3 direction = new Vec3(directionX, 0.0, 0.0);
         for (int i = 1; i <= 8; i++) {
-            TrainWalkingResolver.LocalBody candidate = body.withFeet(body.feet().add(direction.scale(0.2 * i)));
-            TrainWalkingResolver.Support support = TrainWalkingResolver.findSupport(space, candidate, candidate.feet().y);
-            if (support.isSupported()) {
-                return candidate.withFeetY(support.y());
+            TrainCollisionResolver.LocalBody candidate = body.withFeetPos(body.feetPos().add(direction.scale(0.2 * i)));
+            TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, candidate, candidate.feetPos().y);
+            if (collision != null) {
+                return candidate.withFeetY(collision.y());
             }
         }
 
         return null;
     }
 
-    private TrainWalkingResolver.LocalBody closer(TrainWalkingResolver.LocalBody reference, TrainWalkingResolver.LocalBody first, TrainWalkingResolver.LocalBody second) {
+    private TrainCollisionResolver.LocalBody closer(TrainCollisionResolver.LocalBody reference, TrainCollisionResolver.LocalBody first, TrainCollisionResolver.LocalBody second) {
         if (first == null) {
             return second;
         }
@@ -393,27 +393,23 @@ public final class TrainWalkingController {
             return first;
         }
 
-        double firstDistance = first.feet().distanceToSqr(reference.feet());
-        double secondDistance = second.feet().distanceToSqr(reference.feet());
+        double firstDistance = first.feetPos().distanceToSqr(reference.feetPos());
+        double secondDistance = second.feetPos().distanceToSqr(reference.feetPos());
         return firstDistance <= secondDistance ? first : second;
     }
 
-    private TrainWalkingResolver.LocalBody putInDoor(TrainWalkingResolver.LocalBody body, TrainWalkableDoorway doorway) {
-        TrainWalkableBox doorwayBox = doorway.asBox();
+    private TrainCollisionResolver.LocalBody putInDoor(TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
+        TrainCollidableSurface doorwayBox = doorway.asBox();
         double radius = body.width() * 0.5;
         double minX = doorwayBox.min().x + radius;
         double maxX = doorwayBox.max().x - radius;
         double minZ = doorwayBox.min().z + radius;
         double maxZ = doorwayBox.max().z - radius;
-        double x = clampOrCenter(body.feet().x, minX, maxX, doorwayBox.min().x, doorwayBox.max().x);
-        double z = clampOrCenter(body.feet().z, minZ, maxZ, doorwayBox.min().z, doorwayBox.max().z);
+        double x = clampOrCenter(body.feetPos().x, minX, maxX, doorwayBox.min().x, doorwayBox.max().x);
+        double z = clampOrCenter(body.feetPos().z, minZ, maxZ, doorwayBox.min().z, doorwayBox.max().z);
         double inwardDirectionX = -doorOutX(doorway);
         double biasedX = clampOrCenter(x + inwardDirectionX * 0.12, minX, maxX, doorwayBox.min().x, doorwayBox.max().x);
-        return body.withFeet(new Vec3(biasedX, body.feet().y, z));
-    }
-
-    private TrainWalkableDoorway findDoor(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body) {
-        return TrainWalkingResolver.openDoorwayAtBody(space, body);
+        return body.withFeetPos(new Vec3(biasedX, body.feetPos().y, z));
     }
 
     private double clampOrCenter(double value, double min, double max, double fallbackMin, double fallbackMax) {
@@ -424,13 +420,13 @@ public final class TrainWalkingController {
         return Math.max(min, Math.min(max, value));
     }
 
-    private TrainWalkingResolver.LocalBody localBody(Entity entity, TrainBodyPose pose) {
+    private TrainCollisionResolver.LocalBody localBody(Entity entity, TrainBodyPose pose) {
         return localBody(entity, pose, entity.position());
     }
 
-    private TrainWalkingResolver.LocalBody localBody(Entity entity, TrainBodyPose pose, Vec3 worldFeet) {
+    private TrainCollisionResolver.LocalBody localBody(Entity entity, TrainBodyPose pose, Vec3 worldFeet) {
         Vec3 localFeet = pose.worldToLocal(feetPos(entity, worldFeet));
-        return new TrainWalkingResolver.LocalBody(localFeet, riderBodyWidth, riderBodyHeight);
+        return new TrainCollisionResolver.LocalBody(localFeet, riderBodyWidth, riderBodyHeight);
     }
 
     private Vec3 feetPos(Entity entity, Vec3 worldPosition) {
@@ -471,32 +467,32 @@ public final class TrainWalkingController {
         return horizontalLocalDelta;
     }
 
-    private TrainWalkingResolver.LocalBody findFloorBody(TrainWalkingResolver.Space space, TrainWalkingResolver.LocalBody body) {
-        TrainWalkingResolver.Support support = TrainWalkingResolver.findSupport(space, body, body.feet().y);
-        if (!support.isSupported()) {
+    private TrainCollisionResolver.LocalBody getBodyWithFloorHeight(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
+        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y);
+        if (collision == null) {
             return null;
         }
 
-        return body.withFeetY(support.y());
+        return body.withFeetY(collision.y());
     }
 
     private boolean shouldClear(ServerPlayer player) {
         return player.isRemoved() || !player.isAlive();
     }
 
-    private void place(ServerPlayer player, Vec3 worldFeet) {
-        Vec3 worldPosition = worldFeet;
+    private void place(ServerPlayer player, Vec3 pos) {
+        Vec3 worldPosition = pos;
         if (player.getVehicle() == train) {
-            worldPosition = worldFeet.add(player.getVehicleAttachmentPoint(train));
+            worldPosition = pos.add(player.getVehicleAttachmentPoint(train));
         }
 
         player.moveTo(worldPosition.x, worldPosition.y, worldPosition.z, player.getYRot(), player.getXRot());
     }
 
-    private Vec3 findExitFeet(ServerPlayer player, TrainBodyPose pose, TrainWalkingResolver.LocalBody localBody, TrainWalkableDoorway doorway) {
-        TrainWalkingResolver.LocalBody exitBody = stepOut(localBody, doorway);
+    private Vec3 findExitPosition(ServerPlayer player, TrainBodyPose pose, TrainCollisionResolver.LocalBody localBody, TrainDoorwaySurface doorway) {
+        TrainCollisionResolver.LocalBody exitBody = stepOut(localBody, doorway);
         if (doorway == null) {
-            return snapToWorldFloor(player, pose.localToWorld(exitBody.feet()));
+            return snapToWorldFloor(player, pose.localToWorld(exitBody.feetPos()));
         }
 
         double outwardDirectionX = doorOutX(doorway);
@@ -504,8 +500,8 @@ public final class TrainWalkingController {
         double bestY = -Double.MAX_VALUE;
         int bestStep = Integer.MAX_VALUE;
         for (int step = 0; step <= 8; step++) {
-            TrainWalkingResolver.LocalBody candidate = exitBody.withFeet(exitBody.feet().add(outwardDirectionX * 0.15 * step, 0.0, 0.0));
-            Vec3 worldFeet = snapToWorldFloor(player, pose.localToWorld(candidate.feet()));
+            TrainCollisionResolver.LocalBody candidate = exitBody.withFeetPos(exitBody.feetPos().add(outwardDirectionX * 0.15 * step, 0.0, 0.0));
+            Vec3 worldFeet = snapToWorldFloor(player, pose.localToWorld(candidate.feetPos()));
             if (canStand(player, worldFeet)) {
                 return worldFeet;
             }
@@ -517,29 +513,29 @@ public final class TrainWalkingController {
             }
         }
 
-        return best == null ? snapToWorldFloor(player, pose.localToWorld(exitBody.feet())) : best;
+        return best;
     }
 
-    private TrainWalkingResolver.LocalBody stepOut(TrainWalkingResolver.LocalBody body, TrainWalkableDoorway doorway) {
+    private TrainCollisionResolver.LocalBody stepOut(TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
         if (doorway == null) {
             return body;
         }
 
-        TrainWalkableBox doorwayBox = doorway.asBox();
+        TrainCollidableSurface doorwayBox = doorway.asBox();
         double radius = body.width() * 0.5;
         double outwardDirectionX = doorOutX(doorway);
         double minimumExteriorX = outwardDirectionX < 0.0
                 ? doorwayBox.min().x - radius - 0.05
                 : doorwayBox.max().x + radius + 0.05;
         double exteriorX = outwardDirectionX < 0.0
-                ? Math.min(body.feet().x, minimumExteriorX)
-                : Math.max(body.feet().x, minimumExteriorX);
-        double z = body.feet().z;
-        return body.withFeet(new Vec3(exteriorX, body.feet().y, z));
+                ? Math.min(body.feetPos().x, minimumExteriorX)
+                : Math.max(body.feetPos().x, minimumExteriorX);
+        double z = body.feetPos().z;
+        return body.withFeetPos(new Vec3(exteriorX, body.feetPos().y, z));
     }
 
-    private double doorOutX(TrainWalkableDoorway doorway) {
-        TrainWalkableBox doorwayBox = doorway.asBox();
+    private double doorOutX(TrainDoorwaySurface doorway) {
+        TrainCollidableSurface doorwayBox = doorway.asBox();
         double centerX = (doorwayBox.min().x + doorwayBox.max().x) * 0.5;
         return centerX < 0.0 ? -1.0 : 1.0;
     }
@@ -594,14 +590,14 @@ public final class TrainWalkingController {
         player.fallDistance = 0.0f;
     }
 
-    private void sendBody(ServerPlayer player, TrainWalkingResolver.LocalBody body) {
-        Vec3 feet = body.feet();
+    private void sendBody(ServerPlayer player, TrainCollisionResolver.LocalBody body) {
+        Vec3 feetPos = body.feetPos();
         Services.PLATFORM.sendToPlayer(player, new TrainWalkingSyncPayload(
                 player.getId(),
                 train.getId(),
-                feet.x,
-                feet.y,
-                feet.z,
+                feetPos.x,
+                feetPos.y,
+                feetPos.z,
                 (float) body.width(),
                 (float) body.height(),
                 true
@@ -623,24 +619,24 @@ public final class TrainWalkingController {
 
     private static final class PlayerState {
         private final UUID playerUuid;
-        private TrainWalkingResolver.LocalBody body;
+        private TrainCollisionResolver.LocalBody body;
         private int mountTicks = 1;
 
-        private PlayerState(UUID playerUuid, TrainWalkingResolver.LocalBody body) {
+        private PlayerState(UUID playerUuid, TrainCollisionResolver.LocalBody body) {
             this.playerUuid = playerUuid;
-            this.body = body == null ? TrainWalkingResolver.LocalBody.ZERO : body;
+            this.body = body == null ? TrainCollisionResolver.LocalBody.ZERO : body;
         }
 
         private UUID playerUuid() {
             return playerUuid;
         }
 
-        private TrainWalkingResolver.LocalBody body() {
+        private TrainCollisionResolver.LocalBody body() {
             return body;
         }
 
-        private void setBody(TrainWalkingResolver.LocalBody body) {
-            this.body = body == null ? TrainWalkingResolver.LocalBody.ZERO : body;
+        private void setBody(TrainCollisionResolver.LocalBody body) {
+            this.body = body == null ? TrainCollisionResolver.LocalBody.ZERO : body;
         }
 
         private boolean consumeMountTick() {

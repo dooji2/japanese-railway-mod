@@ -40,7 +40,7 @@ public final class JRMClientNetworking {
                         TrainSoundManager.playHorn(context.player().level(), payload.trainId());
                     }
                 }));
-        ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.applyClientSync(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.updateClientStateFromPacket(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
             ScenarioMarkerClient.addSyncedMarker(payload.marker());
             ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());

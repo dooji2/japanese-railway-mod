@@ -10,10 +10,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainWalkableBox> solids, List<TrainWalkableDoorway> doorways, List<TrainWalkableRamp> ramps) {
-    public static final TrainWalkableDefinition EMPTY = new TrainWalkableDefinition(List.of(), List.of(), List.of(), List.of());
+public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<TrainCollidableSurface> solids, List<TrainDoorwaySurface> doorways, List<TrainRampSurface> ramps) {
+    public static final TrainCollisionArea EMPTY = new TrainCollisionArea(List.of(), List.of(), List.of(), List.of());
 
-    public TrainWalkableDefinition {
+    public TrainCollisionArea {
         floors = floors == null ? List.of() : List.copyOf(floors);
         solids = solids == null ? List.of() : List.copyOf(solids);
         doorways = doorways == null ? List.of() : List.copyOf(doorways);
@@ -24,13 +24,13 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
         return floors.isEmpty() && solids.isEmpty() && doorways.isEmpty() && ramps.isEmpty();
     }
 
-    public static TrainWalkableDefinition fromJson(JsonObject root) {
-        if (root == null || !root.has("walkable") || !root.get("walkable").isJsonObject()) {
+    public static TrainCollisionArea fromJson(JsonObject root) {
+        if (root == null || !root.has("collisionArea") || !root.get("collisionArea").isJsonObject()) {
             return EMPTY;
         }
 
-        JsonObject walkable = root.getAsJsonObject("walkable");
-        return new TrainWalkableDefinition(
+        JsonObject walkable = root.getAsJsonObject("collisionArea");
+        return new TrainCollisionArea(
                 parseBoxes(walkable, "floors"),
                 parseBoxes(walkable, "solids"),
                 parseDoorways(walkable),
@@ -38,13 +38,13 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
         );
     }
 
-    private static List<TrainWalkableBox> parseBoxes(JsonObject walkable, String name) {
+    private static List<TrainCollidableSurface> parseBoxes(JsonObject walkable, String name) {
         if (!walkable.has(name) || !walkable.get(name).isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray(name);
-        List<TrainWalkableBox> boxes = new ArrayList<>();
+        List<TrainCollidableSurface> boxes = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -57,19 +57,19 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
                 continue;
             }
 
-            boxes.add(new TrainWalkableBox(GsonHelper.getAsString(box, "id", ""), min, max));
+            boxes.add(new TrainCollidableSurface(GsonHelper.getAsString(box, "id", ""), min, max));
         }
 
         return boxes.isEmpty() ? List.of() : List.copyOf(boxes);
     }
 
-    private static List<TrainWalkableDoorway> parseDoorways(JsonObject walkable) {
+    private static List<TrainDoorwaySurface> parseDoorways(JsonObject walkable) {
         if (!walkable.has("doorways") || !walkable.get("doorways").isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray("doorways");
-        List<TrainWalkableDoorway> doorways = new ArrayList<>();
+        List<TrainDoorwaySurface> doorways = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -83,7 +83,7 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
             }
 
             TrainDoorSide side = TrainDoorSide.fromString(GsonHelper.getAsString(doorway, "side", "none"));
-            doorways.add(new TrainWalkableDoorway(
+            doorways.add(new TrainDoorwaySurface(
                     GsonHelper.getAsString(doorway, "id", ""),
                     side,
                     min,
@@ -94,13 +94,13 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
         return doorways.isEmpty() ? List.of() : List.copyOf(doorways);
     }
 
-    private static List<TrainWalkableRamp> parseRamps(JsonObject walkable) {
+    private static List<TrainRampSurface> parseRamps(JsonObject walkable) {
         if (!walkable.has("ramps") || !walkable.get("ramps").isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray("ramps");
-        List<TrainWalkableRamp> ramps = new ArrayList<>();
+        List<TrainRampSurface> ramps = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -113,13 +113,13 @@ public record TrainWalkableDefinition(List<TrainWalkableBox> floors, List<TrainW
                 continue;
             }
 
-            ramps.add(new TrainWalkableRamp(
+            ramps.add(new TrainRampSurface(
                     GsonHelper.getAsString(ramp, "id", ""),
                     min,
                     max,
                     GsonHelper.getAsDouble(ramp, "from_y", min.y),
                     GsonHelper.getAsDouble(ramp, "to_y", max.y),
-                    TrainWalkableRamp.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))
+                    TrainRampSurface.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))
             ));
         }
 

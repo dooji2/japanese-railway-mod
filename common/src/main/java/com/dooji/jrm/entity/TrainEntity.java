@@ -24,7 +24,7 @@ import com.dooji.jrm.train.simulation.TrainBrakeSystem;
 import com.dooji.jrm.train.simulation.TrainMotionSystem;
 import com.dooji.jrm.train.walk.TrainWalkingController;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
-import com.dooji.jrm.train.walk.TrainWalkingResolver;
+import com.dooji.jrm.train.walk.TrainCollisionResolver;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
@@ -42,7 +42,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class TrainEntity extends Entity {
@@ -542,16 +544,18 @@ public class TrainEntity extends Entity {
         walking.onPassengerRemoved(passenger);
     }
 
+    private Map<UUID, Integer> cooldownTick = new HashMap<>();
+
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
-        TrainWalkingResolver.LocalBody walkingBody = walking.localBodyForPassenger(passenger);
+        TrainCollisionResolver.LocalBody walkingBody = walking.localBodyForPassenger(passenger);
         if (walkingBody == null) {
             super.positionRider(passenger, callback);
             return;
         }
 
         TrainBodyPose bodyPose = walkingBodyPose();
-        Vec3 worldFeet = bodyPose.localToWorld(walkingBody.feet());
+        Vec3 worldFeet = bodyPose.localToWorld(walkingBody.feetPos());
         Vec3 attachment = passenger.getVehicleAttachmentPoint(this);
         callback.accept(passenger, worldFeet.x + attachment.x, worldFeet.y + attachment.y, worldFeet.z + attachment.z);
 

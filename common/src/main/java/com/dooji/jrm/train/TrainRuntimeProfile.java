@@ -10,7 +10,7 @@ import com.dooji.jrm.train.seat.TrainSeatDefinition;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
-import com.dooji.jrm.train.walk.TrainWalkableDefinition;
+import com.dooji.jrm.train.walk.TrainCollisionArea;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
@@ -183,7 +183,7 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
                 readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ()),
                 fallback.cabCameras(),
-                fallback.walkable() == null ? TrainWalkableDefinition.EMPTY : fallback.walkable()
+                fallback.collisionArea() == null ? TrainCollisionArea.EMPTY : fallback.collisionArea()
         );
     }
 

@@ -13,28 +13,28 @@ public final class TrainWalkingClient {
 
     public static void onClientTick(Minecraft client) {
         if (client.level == null) {
-            TrainWalkingManager.clearClientState();
+            TrainWalkingManager.reset();
             return;
         }
 
         LocalPlayer player = client.player;
         if (player == null || !(player.getVehicle() instanceof TrainEntity train)) {
-            TrainWalkingManager.clearClientState(player);
+            TrainWalkingManager.reset(player);
             return;
         }
 
         if (TrainWalkingManager.clientLocalBody(player) == null) {
-            TrainWalkingManager.clearClientState(player);
+            TrainWalkingManager.reset(player);
             return;
         }
 
-        Vec3 localDelta = inputLocalDelta(player, TrainBodyPose.ofBogieEntityIds(train, 1.0f));
-        if (localDelta.lengthSqr() > 1.0e-12) {
-            TrainWalkingManager.predictClient(player, train, localDelta);
+        Vec3 movementDelta = getInputMovement(player, TrainBodyPose.ofBogieEntityIds(train, 1.0f));
+        if (movementDelta.lengthSqr() > 1.0e-12) {
+            TrainWalkingManager.updateClientMovement(player, train, movementDelta);
         }
     }
 
-    private static Vec3 inputLocalDelta(LocalPlayer player, TrainBodyPose pose) {
+    private static Vec3 getInputMovement(LocalPlayer player, TrainBodyPose pose) {
         double strafe = player.xxa;
         double forward = player.zza;
         if (Math.abs(strafe) < 1.0e-4 && Math.abs(forward) < 1.0e-4) {
