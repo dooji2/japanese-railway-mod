@@ -9,12 +9,13 @@ import java.util.List;
 public final class TrainCollisionResolver {
     private static final double supportEdgeTolerance = 0.2;
     private static final double maxStepUpHeight = 0.45;
+    private static final double rampEndThreshold = 0.15;
 
     private TrainCollisionResolver() {
     }
 
     public static MoveResult tryMove(LocalBody beforeMoveBody, Vec3 movementDelta, TrainCollisionContext trainCollisionContext) {
-        Collision beforeMoveCollision = findCollisionSurface(trainCollisionContext, beforeMoveBody, beforeMoveBody.feetPos().y);
+        Collision beforeMoveCollision = findCollisionSurface(trainCollisionContext, beforeMoveBody, beforeMoveBody.feetPos().y, null);
         LocalBody beforeMoveBodyValidated = beforeMoveCollision != null ? beforeMoveBody.withFeetY(beforeMoveCollision.y()) : beforeMoveBody;
 
         MoveResultAttempt moveResult = moveAsMuchAsPossible(beforeMoveBodyValidated, movementDelta, trainCollisionContext, beforeMoveCollision);
@@ -26,8 +27,12 @@ public final class TrainCollisionResolver {
     }
 
     public static Collision findCollisionSurface(TrainCollisionContext trainCollisionContext, LocalBody body, double referenceY) {
+        return findCollisionSurface(trainCollisionContext, body, referenceY, null);
+    }
+
+    public static Collision findCollisionSurface(TrainCollisionContext trainCollisionContext, LocalBody body, double referenceY, Collision previousCollision) {
         TrainDoorway openDoorwayCollision = openDoorwayAtBody(trainCollisionContext, body);
-        Collision standableSurface = findRampAndFloorCollisionSurface(trainCollisionContext, body.feetPos(), body.width(), referenceY);
+        Collision standableSurface = findRampAndFloorCollisionSurface(trainCollisionContext, body.feetPos(), body.width(), referenceY, previousCollision);
         if (standableSurface != null) {
             if (openDoorwayCollision != null) {
                 return new Collision(openDoorwayCollision.id(), Collision.Type.DOORWAY, standableSurface.y());
@@ -65,7 +70,7 @@ public final class TrainCollisionResolver {
     private static MoveResultAttempt moveAsMuchAsPossible(LocalBody beforeMoveBody, Vec3 movementDelta, TrainCollisionContext trainCollisionContext, Collision originalCollision) {
         Vec3 horizontalMovementDelta = new Vec3(movementDelta.x, 0.0, movementDelta.z);
         if (horizontalMovementDelta.lengthSqr() <= 1.0e-12) { // Not moving
-            Collision collision = findCollisionSurface(trainCollisionContext, beforeMoveBody, beforeMoveBody.feetPos().y);
+            Collision collision = findCollisionSurface(trainCollisionContext, beforeMoveBody, beforeMoveBody.feetPos().y, originalCollision);
             return MoveResultAttempt.mounted(beforeMoveBody.withFeetY(collision != null ? collision.y() : beforeMoveBody.feetPos().y), collision != null ? collision : originalCollision);
         }
 
@@ -109,7 +114,7 @@ public final class TrainCollisionResolver {
 
         Vec3 attemptedFeet = bodyBeforeMove.feetPos().add(delta);
         LocalBody attemptedBody = bodyBeforeMove.withFeetPos(attemptedFeet);
-        Collision attemptedCollision = findCollisionSurface(trainCollisionContext, attemptedBody, bodyBeforeMove.feetPos().y);
+        Collision attemptedCollision = findCollisionSurface(trainCollisionContext, attemptedBody, bodyBeforeMove.feetPos().y, fallbackCollision);
         if (attemptedCollision == null) {
             TrainDoorway doorway = findOpenDoorwayForExit(trainCollisionContext, bodyBeforeMove, attemptedBody);
             if (doorway != null) {
@@ -130,7 +135,7 @@ public final class TrainCollisionResolver {
             return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
         }
 
-        Collision newCollision = findCollisionSurface(trainCollisionContext, newBody, attemptedCollision.y());
+        Collision newCollision = findCollisionSurface(trainCollisionContext, newBody, attemptedCollision.y(), attemptedCollision);
         if (newCollision == null) {
             return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
         }
@@ -173,7 +178,7 @@ public final class TrainCollisionResolver {
         return bestCollision;
     }
 
-    private static Collision findRampAndFloorCollisionSurface(TrainCollisionContext trainCollisionContext, Vec3 feet, double width, double referenceY) {
+    private static Collision findRampAndFloorCollisionSurface(TrainCollisionContext trainCollisionContext, Vec3 feet, double width, double referenceY, Collision previousCollision) {
         Collision bestCollision = null;
         double bestDistance = Double.POSITIVE_INFINITY;
 
@@ -183,6 +188,10 @@ public final class TrainCollisionResolver {
             }
 
             double y = ramp.supportHeightAt(feet);
+            if (!canUseRamp(ramp, previousCollision, referenceY, y)) {
+                continue;
+            }
+
             double distance = Math.abs(y - referenceY);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -199,6 +208,10 @@ public final class TrainCollisionResolver {
                 continue;
             }
 
+            if (!canUseFloorFromRamp(trainCollisionContext, floor, feet, previousCollision)) {
+                continue;
+            }
+
             double y = floor.max().y;
             double distance = Math.abs(y - referenceY);
             if (distance < bestDistance) {
@@ -208,6 +221,55 @@ public final class TrainCollisionResolver {
         }
 
         return bestCollision;
+    }
+
+    private static boolean canUseRamp(TrainRamp ramp, Collision previousCollision, double referenceY, double rampY) {
+        if (previousCollision == null) {
+            return true;
+        }
+
+        if (previousCollision.type() == Collision.Type.RAMP) {
+            return previousCollision.id().equals(ramp.id());
+        }
+
+        if (Math.abs(rampY - referenceY) <= 1.0e-6) {
+            return true;
+        }
+
+        if (rampY > referenceY) {
+            return ramp.fromFloorId().isEmpty() || previousCollision.id().equals(ramp.fromFloorId());
+        }
+
+        return ramp.toFloorId().isEmpty() || previousCollision.id().equals(ramp.toFloorId());
+    }
+
+    private static boolean canUseFloorFromRamp(TrainCollisionContext trainCollisionContext, TrainCollisionBox floor, Vec3 feet, Collision previousCollision) {
+        if (previousCollision == null || previousCollision.type() != Collision.Type.RAMP) {
+            return true;
+        }
+
+        for (TrainRamp ramp : trainCollisionContext.ramps()) {
+            if (!ramp.id().equals(previousCollision.id())) {
+                continue;
+            }
+
+            double start = ramp.axis() == TrainRamp.Axis.X ? ramp.min().x : ramp.min().z;
+            double end = ramp.axis() == TrainRamp.Axis.X ? ramp.max().x : ramp.max().z;
+            double value = ramp.axis() == TrainRamp.Axis.X ? feet.x : feet.z;
+            double range = end - start;
+            double progress = Math.abs(range) <= 1.0e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, (value - start) / range));
+            if (progress <= rampEndThreshold) {
+                return ramp.fromFloorId().isEmpty() || floor.id().equals(ramp.fromFloorId());
+            }
+
+            if (progress >= 1.0 - rampEndThreshold) {
+                return ramp.toFloorId().isEmpty() || floor.id().equals(ramp.toFloorId());
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
     private static boolean footprintInsideBox(TrainCollisionBox box, Vec3 feet, double width) {

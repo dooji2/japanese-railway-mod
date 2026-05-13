@@ -363,7 +363,7 @@ public final class TrainWalkingController {
     }
 
     private TrainCollisionResolver.LocalBody putOnFloor(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
-        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y);
+        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y, null);
         return collision != null ? body.withFeetY(collision.y()) : null;
     }
 
@@ -375,7 +375,7 @@ public final class TrainWalkingController {
         Vec3 direction = new Vec3(directionX, 0.0, 0.0);
         for (int i = 1; i <= 8; i++) {
             TrainCollisionResolver.LocalBody candidate = body.withFeetPos(body.feetPos().add(direction.scale(0.2 * i)));
-            TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, candidate, candidate.feetPos().y);
+            TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, candidate, candidate.feetPos().y, null);
             if (collision != null) {
                 return candidate.withFeetY(collision.y());
             }
@@ -468,7 +468,7 @@ public final class TrainWalkingController {
     }
 
     private TrainCollisionResolver.LocalBody getBodyWithFloorHeight(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
-        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y);
+        TrainCollisionResolver.Collision collision = TrainCollisionResolver.findCollisionSurface(trainCollisionContext, body, body.feetPos().y, null);
         if (collision == null) {
             return null;
         }
