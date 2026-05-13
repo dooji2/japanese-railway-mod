@@ -2,6 +2,7 @@ package com.dooji.jrm.client;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
+import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
@@ -19,6 +20,7 @@ import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailWorldRenderer;
+import com.dooji.jrm.client.render.TrainCollisionBoxViewerRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainDriverEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
@@ -76,6 +78,7 @@ public class JRMClient implements ClientModInitializer {
     private static void registerInput() {
         TrainDriverInput.register();
         ScenarioEditorInput.register();
+        TrainCollisionBoxViewerInput.register();
     }
 
     private static void registerHud() {
@@ -99,6 +102,9 @@ public class JRMClient implements ClientModInitializer {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RailWorldRenderer.render(context.matrixStack(), bufferSource, context.camera().getPosition());
+            if (context.consumers() != null) {
+                TrainCollisionBoxViewerRenderer.render(context.matrixStack(), context.consumers(), context.camera().getPosition());
+            }
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
             ScenarioMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();

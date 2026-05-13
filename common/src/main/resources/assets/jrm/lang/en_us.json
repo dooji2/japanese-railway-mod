@@ -33,6 +33,7 @@
   "key.jrm.train_take_lead": "Train Take Lead",
   "key.jrm.train_camera_left": "Train Camera Left",
   "key.jrm.train_camera_right": "Train Camera Right",
+  "key.jrm.train_collision_box_viewer_toggle": "Toggle Debug Train Collision Box Viewer Mode View Collision Boxes Ramp View Stuff",
   "key.jrm.scenario_editor_toggle": "Toggle Scenario Editor",
   "message.jrm.coupling.coupler_must_be_end": "Coupler must be at the end of the consist",
   "message.jrm.coupling.canceled": "Coupling canceled",
