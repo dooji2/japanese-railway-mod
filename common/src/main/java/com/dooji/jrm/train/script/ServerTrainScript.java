@@ -3,6 +3,10 @@ package com.dooji.jrm.train.script;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.TrainElectricConfig;
+import com.dooji.jrm.train.simulation.BrakeMode;
+import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -16,6 +20,7 @@ import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -130,6 +135,9 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         NativeObject object = new NativeObject();
         object.setParentScope(scope);
         object.setPrototype(ScriptableObject.getObjectPrototype(scope));
+        TrainDefinition definition = train.getDefinition();
+        TrainPressureConfig pressure = definition.pressure();
+        TrainElectricConfig electric = definition.electric();
         Vec3 railDir = train.getRailDirection();
         ScriptableObject.putProperty(object, "entityId", train.getId());
         ScriptableObject.putProperty(object, "type", train.getTrainType().toString());
@@ -138,17 +146,61 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "speed", train.getSpeed() * 20.0);
         ScriptableObject.putProperty(object, "speedKmh", train.getSpeed() * 72.0);
         ScriptableObject.putProperty(object, "massKg", train.brakes().getMass() * 1000.0);
+        ScriptableObject.putProperty(object, "bodyLengthM", definition.bodyLength());
+        ScriptableObject.putProperty(object, "bodyWidthM", definition.bodyWidth());
+        ScriptableObject.putProperty(object, "bodyHeightM", definition.bodyHeight());
+        ScriptableObject.putProperty(object, "carMassKg", definition.carMassKg());
+        ScriptableObject.putProperty(object, "maxSpeedKmh", definition.maxSpeedKmh());
+        ScriptableObject.putProperty(object, "serviceBrakeDecelKmhPerSec", definition.serviceBrakeDecelKmhPerSec());
+        ScriptableObject.putProperty(object, "emergencyBrakeDecelKmhPerSec", definition.emergencyBrakeDecelKmhPerSec());
         ScriptableObject.putProperty(object, "throttleNotch", train.control().getThrottleNotch());
         ScriptableObject.putProperty(object, "maxNotch", train.getMaxNotchForSounds());
         ScriptableObject.putProperty(object, "maxBrakeNotch", train.getMaxBrakeNotch());
         ScriptableObject.putProperty(object, "emergencyBrakeNotch", train.getEmergencyBrakeNotch());
         ScriptableObject.putProperty(object, "reverser", train.control().getReverser());
+        ScriptableObject.putProperty(object, "rollingResistance", definition.rollingResistance());
+        ScriptableObject.putProperty(object, "aeroDrag", definition.aeroDrag());
+        ScriptableObject.putProperty(object, "brakeCylinderServiceMaxKpa", pressure.brakeCylinderServiceMaxKpa());
+        ScriptableObject.putProperty(object, "brakeCylinderEmergencyMaxKpa", pressure.brakeCylinderEmergencyMaxKpa());
+        ScriptableObject.putProperty(object, "mainReservoirMinKpa", pressure.mainReservoirMinKpa());
+        ScriptableObject.putProperty(object, "mainReservoirMaxKpa", pressure.mainReservoirMaxKpa());
+        ScriptableObject.putProperty(object, "brakePipeNormalKpa", pressure.brakePipeNormalKpa());
+        ScriptableObject.putProperty(object, "bcVolumeM3", definition.bcVolumeM3());
+        ScriptableObject.putProperty(object, "mrVolumeM3", definition.mrVolumeM3());
+        ScriptableObject.putProperty(object, "applyPortAreaM2", definition.applyPortAreaM2());
+        ScriptableObject.putProperty(object, "releasePortAreaM2", definition.releasePortAreaM2());
+        ScriptableObject.putProperty(object, "emergencyPortAreaM2", definition.emergencyPortAreaM2());
+        ScriptableObject.putProperty(object, "dischargeCoeff", definition.dischargeCoeff());
+        ScriptableObject.putProperty(object, "emergencyBpDropRateKpaPerS", definition.emergencyBpDropRateKpaPerS());
+        ScriptableObject.putProperty(object, "emergencyBpAbsoluteKpa", definition.emergencyBpAbsoluteKpa());
+        ScriptableObject.putProperty(object, "lapDeadbandKpa", definition.lapDeadbandKpa());
+        ScriptableObject.putProperty(object, "brakeForcePerKpaN", definition.brakeForcePerKpaN());
+        ScriptableObject.putProperty(object, "brakeEfficiency", definition.brakeEfficiency());
+        ScriptableObject.putProperty(object, "maxBrakeForcePerCarN", definition.maxBrakeForcePerCarN());
         ScriptableObject.putProperty(object, "brakeCylinderKpa", train.brakes().getBrakeCylinderKpa());
+        ScriptableObject.putProperty(object, "brakeCylinderMode", train.brakes().getBrakeCylinderMode().name().toLowerCase());
         ScriptableObject.putProperty(object, "brakePipeKpa", train.brakes().getBrakePipeKpa());
         ScriptableObject.putProperty(object, "brakePipeRefKpa", train.brakes().getBrakePipeRefKpa());
         ScriptableObject.putProperty(object, "brakePipeDropRateKpaPerSec", train.brakes().getBrakePipeDropRateKpaPerSec());
         ScriptableObject.putProperty(object, "mainReservoirKpa", train.brakes().getMainReservoirKpa());
         ScriptableObject.putProperty(object, "compressorActive", train.brakes().isCompressorActive());
+        ScriptableObject.putProperty(object, "hasPantograph", definition.hasPantograph());
+        ScriptableObject.putProperty(object, "hasCompressor", definition.hasCompressor());
+        ScriptableObject.putProperty(object, "lineVoltageV", electric != null ? electric.lineVoltageV() : 0.0);
+        ScriptableObject.putProperty(object, "motorRatedPowerKw", electric != null ? electric.motorRatedPowerKw() : 0.0);
+        ScriptableObject.putProperty(object, "motorRatedCurrentA", electric != null ? electric.motorRatedCurrentA() : 0.0);
+        ScriptableObject.putProperty(object, "motorRatedSpeedRpm", electric != null ? electric.motorRatedSpeedRpm() : 0.0);
+        ScriptableObject.putProperty(object, "gearRatio", electric != null ? electric.gearRatio() : 0.0);
+        ScriptableObject.putProperty(object, "wheelRadiusM", electric != null ? electric.wheelRadiusM() : 0.0);
+        ScriptableObject.putProperty(object, "motorCount", electric != null ? electric.motorCount() : 0);
+        ScriptableObject.putProperty(object, "currentLimitA", electric != null ? electric.currentLimitA() : 0.0);
+        ScriptableObject.putProperty(object, "currentLimitEmptyA", electric != null ? electric.currentLimitEmptyA() : 0.0);
+        ScriptableObject.putProperty(object, "currentLimitFullA", electric != null ? electric.currentLimitFullA() : 0.0);
+        ScriptableObject.putProperty(object, "fullLoadMassKg", electric != null ? electric.fullLoadMassKg() : 0.0);
+        ScriptableObject.putProperty(object, "electricEfficiency", electric != null ? electric.efficiency() : 0.0);
+        ScriptableObject.putProperty(object, "currentRiseRateAps", electric != null ? electric.currentRiseRateAps() : 0.0);
+        ScriptableObject.putProperty(object, "currentFallRateAps", electric != null ? electric.currentFallRateAps() : 0.0);
+        ScriptableObject.putProperty(object, "notchCurrentA", jsArray(scope, electric != null ? electric.notchCurrentA() : List.of()));
         ScriptableObject.putProperty(object, "tractionCurrentA", train.control().getTractionCurrentA());
         ScriptableObject.putProperty(object, "lineCurrentA", train.control().getLineCurrentA());
         ScriptableObject.putProperty(object, "linePowered", train.control().isLinePowered());
@@ -186,6 +238,17 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
             }
         });
         return object;
+    }
+
+    private static Scriptable jsArray(Scriptable scope, List<Double> values) {
+        int size = values == null ? 0 : values.size();
+        Object[] raw = new Object[size];
+        for (int i = 0; i < size; i++) {
+            Double value = values.get(i);
+            raw[i] = value != null && Double.isFinite(value) ? value : 0.0;
+        }
+
+        return Context.getCurrentContext().newArray(scope, raw);
     }
 
     private static Scriptable eventObject(Scriptable scope, TrainScriptEvent event) {
@@ -238,6 +301,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         }
 
         setBrake(object, "brakeCylinderKpa", train.brakes()::setBrakeCylinderKpa);
+        setBrakeMode(object, "brakeCylinderMode", train);
         setBrake(object, "brakePipeKpa", train.brakes()::setBrakePipeKpa);
         setBrake(object, "brakePipeRefKpa", train.brakes()::setBrakePipeRefKpa);
         setBrake(object, "brakePipeDropRateKpaPerSec", train.brakes()::setBrakePipeDropRateKpaPerSec);
@@ -312,6 +376,36 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Double value = number(object, name);
         if (value != null) {
             setter.set(Math.max(0.0, value));
+        }
+    }
+
+    private static void setBrakeMode(Scriptable object, String name, TrainEntity train) {
+        Object value = ScriptableObject.getProperty(object, name);
+        if (value == Scriptable.NOT_FOUND) {
+            return;
+        }
+
+        if (value instanceof Number number) {
+            int ordinal = number.intValue();
+            BrakeMode[] values = BrakeMode.values();
+            if (ordinal >= 0 && ordinal < values.length) {
+                train.brakes().setBrakeCylinderMode(values[ordinal]);
+            }
+
+            return;
+        }
+
+        String modeName = Context.toString(value);
+        if (modeName == null || modeName.isBlank()) {
+            return;
+        }
+
+        String normalized = modeName.trim();
+        for (BrakeMode mode : BrakeMode.values()) {
+            if (mode.name().equalsIgnoreCase(normalized)) {
+                train.brakes().setBrakeCylinderMode(mode);
+                return;
+            }
         }
     }
 
