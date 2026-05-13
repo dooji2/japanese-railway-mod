@@ -7,6 +7,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class TrainCollisionResolver {
+    private static final double supportEdgeTolerance = 0.2;
+    private static final double maxStepUpHeight = 0.45;
+
     private TrainCollisionResolver() {
     }
 
@@ -116,6 +119,11 @@ public final class TrainCollisionResolver {
             return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
         }
 
+        if (attemptedCollision.type() == Collision.Type.RAMP
+                && attemptedCollision.y() - bodyBeforeMove.feetPos().y > maxStepUpHeight) {
+            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+        }
+
         LocalBody supportedAttemptedBody = attemptedBody.withFeetY(attemptedCollision.y());
         LocalBody newBody = resolveSolids(supportedAttemptedBody, trainCollisionContext);
         if (intersectsAnySolid(newBody, trainCollisionContext)) {
@@ -182,6 +190,10 @@ public final class TrainCollisionResolver {
             }
         }
 
+        if (bestCollision != null && bestCollision.type() == Collision.Type.RAMP) {
+            return bestCollision;
+        }
+
         for (TrainCollisionBox floor : trainCollisionContext.floors()) {
             if (!footprintInsideBox(floor, feet, width)) {
                 continue;
@@ -200,18 +212,23 @@ public final class TrainCollisionResolver {
 
     private static boolean footprintInsideBox(TrainCollisionBox box, Vec3 feet, double width) {
         double radius = width * 0.5;
-        return box.containsXZ(new Vec3(feet.x - radius, feet.y, feet.z - radius))
-                && box.containsXZ(new Vec3(feet.x + radius, feet.y, feet.z - radius))
-                && box.containsXZ(new Vec3(feet.x - radius, feet.y, feet.z + radius))
-                && box.containsXZ(new Vec3(feet.x + radius, feet.y, feet.z + radius));
+        return containsXZ(box.min(), box.max(), feet.x - radius, feet.z - radius, supportEdgeTolerance)
+                && containsXZ(box.min(), box.max(), feet.x + radius, feet.z - radius, supportEdgeTolerance)
+                && containsXZ(box.min(), box.max(), feet.x - radius, feet.z + radius, supportEdgeTolerance)
+                && containsXZ(box.min(), box.max(), feet.x + radius, feet.z + radius, supportEdgeTolerance);
     }
 
     private static boolean footprintInsideRamp(TrainRamp ramp, Vec3 feet, double width) {
         double radius = width * 0.5;
-        return ramp.containsXZ(new Vec3(feet.x - radius, feet.y, feet.z - radius))
-                && ramp.containsXZ(new Vec3(feet.x + radius, feet.y, feet.z - radius))
-                && ramp.containsXZ(new Vec3(feet.x - radius, feet.y, feet.z + radius))
-                && ramp.containsXZ(new Vec3(feet.x + radius, feet.y, feet.z + radius));
+        return containsXZ(ramp.min(), ramp.max(), feet.x - radius, feet.z - radius, supportEdgeTolerance)
+                && containsXZ(ramp.min(), ramp.max(), feet.x + radius, feet.z - radius, supportEdgeTolerance)
+                && containsXZ(ramp.min(), ramp.max(), feet.x - radius, feet.z + radius, supportEdgeTolerance)
+                && containsXZ(ramp.min(), ramp.max(), feet.x + radius, feet.z + radius, supportEdgeTolerance);
+    }
+
+    private static boolean containsXZ(Vec3 min, Vec3 max, double x, double z, double tolerance) {
+        return x >= min.x - tolerance && x <= max.x + tolerance
+                && z >= min.z - tolerance && z <= max.z + tolerance;
     }
 
     private static boolean overlapsXZ(TrainCollisionBox box, Vec3 otherMin, Vec3 otherMax) {
