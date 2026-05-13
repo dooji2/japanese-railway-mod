@@ -3,6 +3,7 @@ package com.dooji.jrm.rail;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -30,11 +31,13 @@ public class RailLinkManager {
         Selection selection = selections.get(player.getUUID());
         if (selection == null || !selection.dimension.equals(level.dimension())) {
             selections.put(player.getUUID(), new Selection(level.dimension(), blockPos));
+            player.displayClientMessage(Component.translatable("message.jrm.rail_link.first_selected"), true);
             return;
         }
 
         if (selection.blockPos().equals(blockPos)) {
             selections.remove(player.getUUID());
+            player.displayClientMessage(Component.translatable("message.jrm.rail_link.selection_canceled"), true);
             return;
         }
 
@@ -48,14 +51,17 @@ public class RailLinkManager {
             }
 
             selections.remove(player.getUUID());
+            player.displayClientMessage(Component.translatable("message.jrm.rail_link.selection_canceled"), true);
             return;
         }
 
-        connect(level, a, selection.blockPos(), b, blockPos);
+        if (!connect(level, a, selection.blockPos(), b, blockPos)) {
+            player.displayClientMessage(Component.translatable("message.jrm.rail_link.link_failed"), true);
+        }
         selections.remove(player.getUUID());
     }
 
-    private static void connect(ServerLevel level, RailNodeBlockEntity a, BlockPos aPos, RailNodeBlockEntity b, BlockPos bPos) {
+    private static boolean connect(ServerLevel level, RailNodeBlockEntity a, BlockPos aPos, RailNodeBlockEntity b, BlockPos bPos) {
         boolean addedA = a.addLink(bPos);
         boolean addedB = b.addLink(aPos);
         if (!addedA || !addedB) {
@@ -66,23 +72,27 @@ public class RailLinkManager {
             if (addedB) {
                 b.removeLink(aPos);
             }
-            
-            return;
+
+            return false;
         }
 
         RailNetworkRegistry.get(level).refreshNode(level, aPos);
         RailNetworkRegistry.get(level).refreshNode(level, bPos);
         RailSegmentIndex.get(level).refreshNode(level, aPos);
         RailSegmentIndex.get(level).refreshNode(level, bPos);
+        return true;
     }
 
-    public static void unlink(ServerLevel level, BlockPos blockPos) {
+    public static boolean unlink(ServerLevel level, BlockPos blockPos) {
         BlockEntity blockEntity = level.getBlockEntity(blockPos);
         if (!(blockEntity instanceof RailNodeBlockEntity node)) {
-            return;
+            return false;
         }
 
         List<BlockPos> links = node.getLinkPositions();
+        if (links.isEmpty()) {
+            return false;
+        }
 
         node.clearLinks();
         RailNetworkRegistry.get(level).removeNode(blockPos);
@@ -98,6 +108,7 @@ public class RailLinkManager {
         }
 
         ScenarioPlatformMarkerRegistry.removeInvalidMarkers(level);
+        return true;
     }
 
     private record Selection(ResourceKey<Level> dimension, BlockPos blockPos) {}

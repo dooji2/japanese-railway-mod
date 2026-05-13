@@ -6,6 +6,7 @@ import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.script.ScriptClientSync;
+import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
@@ -15,6 +16,7 @@ import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.script.TrainScriptAccess;
+import com.dooji.jrm.train.walk.TrainWalkingManager;
 import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -73,6 +75,39 @@ public final class TrainPartInteractionClient {
     }
 
     public static boolean onUse() {
+        Minecraft client = Minecraft.getInstance();
+        if (client != null
+                && client.player != null
+                && (client.player.getMainHandItem().is(JRMItems.wrench) || client.player.getOffhandItem().is(JRMItems.wrench))) {
+            if (client.screen != null || client.isPaused()) {
+                return false;
+            }
+
+            TrainEntity train = null;
+            Pick pick = Picker.pick(client);
+            if (pick != null && client.level != null) {
+                Entity entity = client.level.getEntity(pick.trainId());
+                if (entity instanceof TrainEntity pickedTrain) {
+                    train = pickedTrain;
+                }
+            }
+
+            if (train == null && client.player.getVehicle() instanceof TrainSeatEntity seat) {
+                train = seat.getTrain();
+            }
+
+            if (train == null && client.player.getVehicle() instanceof TrainEntity walkingTrain && TrainWalkingManager.isClientWalking(client.player)) {
+                train = walkingTrain;
+            }
+
+            if (train != null) {
+                Services.PLATFORM.sendToServer(OpenModelPickerScreenPayload.forTrainEntity(train.getId()));
+                return true;
+            }
+
+            return false;
+        }
+
         if (TrainCameraHandler.cursorMode()) {
             return true;
         }

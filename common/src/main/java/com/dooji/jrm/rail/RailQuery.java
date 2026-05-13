@@ -152,6 +152,10 @@ public final class RailQuery {
             return networkSegments;
         }
 
+        if (level.isClientSide) {
+            return List.of();
+        }
+
         List<RailSegment> railSegments = new ArrayList<>();
         Set<Long> visitedPairs = new HashSet<>();
 

@@ -23,8 +23,10 @@ import com.dooji.jrm.scenario.ScenarioRailPathing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -305,9 +307,13 @@ public final class ScenarioMarkerClient {
     }
 
     private static void handleRightClick(Level level, RailHit railHit) {
+        Minecraft client = Minecraft.getInstance();
         if (startRailSegment == null) {
             startRailSegment = railHit.railSegment();
             startDistanceAlong = railHit.bestDistanceAlong();
+            if (client.player != null) {
+                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.first_point"), true);
+            }
             return;
         }
 
@@ -319,6 +325,9 @@ public final class ScenarioMarkerClient {
         Vec3 endPoint = endTrace.sampleAtDistance(endClampedDistance).position();
         if (startPoint.distanceToSqr(endPoint) <= 0.09) {
             clearPreview();
+            if (client.player != null) {
+                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.canceled"), true);
+            }
             return;
         }
 
@@ -340,6 +349,16 @@ public final class ScenarioMarkerClient {
                     ""
             );
             Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
+            if (client.player != null) {
+                client.player.displayClientMessage(switch (ScenarioEditorClient.activeMarkerType()) {
+                    case PLATFORM -> Component.translatable("message.jrm.scenario.marker.platform_created");
+                    case PLATFORM_DOOR -> Component.translatable("message.jrm.scenario.marker.platform_door_created");
+                    case SIDING -> Component.translatable("message.jrm.scenario.marker.siding_created");
+                    case LINK -> Component.translatable("message.jrm.scenario.marker.link_created");
+                }, true);
+            }
+        } else if (client.player != null) {
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.invalid_path"), true);
         }
 
         clearPreview();
@@ -366,16 +385,26 @@ public final class ScenarioMarkerClient {
                 currentPlatformDoorPreview.side().name()
         );
         Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null) {
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.platform_door_created"), true);
+        }
     }
 
     private static void handleLinkMarkerClick(Level level, RailHit railHit) {
         Minecraft client = Minecraft.getInstance();
         if (pendingLinkBlockPos == null) {
             pendingLinkBlockPos = lookedLinkTargetPos(client);
+            if (client.player != null) {
+                client.player.displayClientMessage(Component.translatable(pendingLinkBlockPos == null ? "message.jrm.scenario.marker.link_target_missing" : "message.jrm.scenario.marker.link_target_selected"), true);
+            }
             return;
         }
 
         if (railHit == null) {
+            if (client.player != null) {
+                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_rail_missing"), true);
+            }
             return;
         }
 
@@ -396,6 +425,9 @@ public final class ScenarioMarkerClient {
                 ""
         );
         Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
+        if (client.player != null) {
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_created"), true);
+        }
         clearPreview();
     }
 
@@ -715,10 +747,10 @@ public final class ScenarioMarkerClient {
 
     private static void drawTexturedQuad(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, float u0, float v0, float u1, float v1, float alpha) {
         Matrix4f matrix = pose.pose();
-        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v0).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v1).setOverlay(0).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(1.0f, 1.0f, 1.0f, alpha).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
     }
 
     private static float[] markerLineUv(MarkerType markerType) {

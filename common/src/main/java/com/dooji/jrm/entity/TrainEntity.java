@@ -114,6 +114,7 @@ public class TrainEntity extends Entity {
     private int pendingConsistIndex = -1;
     private int pendingConsistSize = 1;
     private boolean pendingConsistInverted;
+    private boolean placementRefreshPending;
     private int missingBogieRecoveryTicks;
     private double couplerFrontOffsetOverride = Double.NaN;
     private double couplerRearOffsetOverride = Double.NaN;
@@ -277,6 +278,14 @@ public class TrainEntity extends Entity {
         TrainBogieEntity front = findBogie(frontBogieUuid);
         TrainBogieEntity rear = findBogie(rearBogieUuid);
         syncBogieEntityIds(front, rear);
+
+        if (placementRefreshPending && front != null && rear != null) {
+            railState.updateTrainTypePlacement(getDefinition());
+            front = findBogie(frontBogieUuid);
+            rear = findBogie(rearBogieUuid);
+            syncBogieEntityIds(front, rear);
+            placementRefreshPending = false;
+        }
 
         if (handleMissingBogies(front, rear)) {
             return;
@@ -614,6 +623,10 @@ public class TrainEntity extends Entity {
         pendingConsistIndex = consistIndex;
         pendingConsistSize = Math.max(1, consistSize);
         pendingConsistInverted = consistInverted;
+    }
+
+    public void schedulePlacementRefresh() {
+        placementRefreshPending = true;
     }
 
     public void setTrainType(ResourceLocation trainTypeId) {

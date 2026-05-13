@@ -12,6 +12,7 @@ import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -82,6 +83,12 @@ public final class ScenarioEditorClient {
         activeMarkerType = markerType;
         markerMode = true;
         markerManageMode = false;
+        client.player.displayClientMessage(switch (markerType) {
+            case PLATFORM -> Component.translatable("message.jrm.scenario.mode.platform");
+            case PLATFORM_DOOR -> Component.translatable("message.jrm.scenario.mode.platform_door");
+            case SIDING -> Component.translatable("message.jrm.scenario.mode.siding");
+            case LINK -> Component.translatable("message.jrm.scenario.mode.link");
+        }, true);
         client.setScreen(null);
     }
 
@@ -92,6 +99,7 @@ public final class ScenarioEditorClient {
 
         markerMode = false;
         markerManageMode = true;
+        client.player.displayClientMessage(Component.translatable("message.jrm.scenario.mode.manage"), true);
         client.setScreen(null);
     }
 

@@ -123,6 +123,10 @@ public class TrainPersistence {
             train.clearRuntimeDefinition();
         }
 
+        if (train.level() != null && !train.level().isClientSide) {
+            train.schedulePlacementRefresh();
+        }
+
         if (tag.contains("InteriorLightsOn")) {
             control.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
         }
