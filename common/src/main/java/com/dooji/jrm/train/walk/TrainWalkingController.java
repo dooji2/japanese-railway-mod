@@ -198,7 +198,7 @@ public final class TrainWalkingController {
         List<ServerPlayer> nearbyPlayers = level.getEntitiesOfClass(ServerPlayer.class, scanArea, this::canMount);
         for (ServerPlayer player : nearbyPlayers) {
             TrainCollisionResolver.LocalBody body = localBody(player, pose);
-            TrainDoorwaySurface doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
+            TrainDoorway doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
             if (doorway == null) {
                 continue;
             }
@@ -328,7 +328,7 @@ public final class TrainWalkingController {
     }
 
     private TrainCollisionResolver.LocalBody findDoorBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
-        TrainDoorwaySurface doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
+        TrainDoorway doorway = TrainCollisionResolver.openDoorwayAtBody(trainCollisionContext, body);
         if (doorway == null) {
             return null;
         }
@@ -340,7 +340,7 @@ public final class TrainWalkingController {
         return new TrainCollisionResolver.TrainCollisionContext(train, train.getDefinition().collisionArea());
     }
 
-    private TrainCollisionResolver.LocalBody findInsideBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
+    private TrainCollisionResolver.LocalBody findInsideBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body, TrainDoorway doorway) {
         TrainCollisionResolver.LocalBody floorBody = putOnFloor(trainCollisionContext, body);
         if (floorBody != null) {
             return floorBody;
@@ -398,8 +398,8 @@ public final class TrainWalkingController {
         return firstDistance <= secondDistance ? first : second;
     }
 
-    private TrainCollisionResolver.LocalBody putInDoor(TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
-        TrainCollidableSurface doorwayBox = doorway.asBox();
+    private TrainCollisionResolver.LocalBody putInDoor(TrainCollisionResolver.LocalBody body, TrainDoorway doorway) {
+        TrainCollisionBox doorwayBox = doorway.asBox();
         double radius = body.width() * 0.5;
         double minX = doorwayBox.min().x + radius;
         double maxX = doorwayBox.max().x - radius;
@@ -489,7 +489,7 @@ public final class TrainWalkingController {
         player.moveTo(worldPosition.x, worldPosition.y, worldPosition.z, player.getYRot(), player.getXRot());
     }
 
-    private Vec3 findExitPosition(ServerPlayer player, TrainBodyPose pose, TrainCollisionResolver.LocalBody localBody, TrainDoorwaySurface doorway) {
+    private Vec3 findExitPosition(ServerPlayer player, TrainBodyPose pose, TrainCollisionResolver.LocalBody localBody, TrainDoorway doorway) {
         TrainCollisionResolver.LocalBody exitBody = stepOut(localBody, doorway);
         if (doorway == null) {
             return snapToWorldFloor(player, pose.localToWorld(exitBody.feetPos()));
@@ -516,12 +516,12 @@ public final class TrainWalkingController {
         return best;
     }
 
-    private TrainCollisionResolver.LocalBody stepOut(TrainCollisionResolver.LocalBody body, TrainDoorwaySurface doorway) {
+    private TrainCollisionResolver.LocalBody stepOut(TrainCollisionResolver.LocalBody body, TrainDoorway doorway) {
         if (doorway == null) {
             return body;
         }
 
-        TrainCollidableSurface doorwayBox = doorway.asBox();
+        TrainCollisionBox doorwayBox = doorway.asBox();
         double radius = body.width() * 0.5;
         double outwardDirectionX = doorOutX(doorway);
         double minimumExteriorX = outwardDirectionX < 0.0
@@ -534,8 +534,8 @@ public final class TrainWalkingController {
         return body.withFeetPos(new Vec3(exteriorX, body.feetPos().y, z));
     }
 
-    private double doorOutX(TrainDoorwaySurface doorway) {
-        TrainCollidableSurface doorwayBox = doorway.asBox();
+    private double doorOutX(TrainDoorway doorway) {
+        TrainCollisionBox doorwayBox = doorway.asBox();
         double centerX = (doorwayBox.min().x + doorwayBox.max().x) * 0.5;
         return centerX < 0.0 ? -1.0 : 1.0;
     }

@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
-public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<TrainCollidableSurface> solids, List<TrainDoorwaySurface> doorways, List<TrainRampSurface> ramps) {
+public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainCollisionBox> solids, List<TrainDoorway> doorways, List<TrainRamp> ramps) {
     public static final TrainCollisionArea EMPTY = new TrainCollisionArea(List.of(), List.of(), List.of(), List.of());
 
     public TrainCollisionArea {
@@ -38,13 +38,13 @@ public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<Train
         );
     }
 
-    private static List<TrainCollidableSurface> parseBoxes(JsonObject walkable, String name) {
+    private static List<TrainCollisionBox> parseBoxes(JsonObject walkable, String name) {
         if (!walkable.has(name) || !walkable.get(name).isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray(name);
-        List<TrainCollidableSurface> boxes = new ArrayList<>();
+        List<TrainCollisionBox> boxes = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -57,19 +57,19 @@ public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<Train
                 continue;
             }
 
-            boxes.add(new TrainCollidableSurface(GsonHelper.getAsString(box, "id", ""), min, max));
+            boxes.add(new TrainCollisionBox(GsonHelper.getAsString(box, "id", ""), min, max));
         }
 
         return boxes.isEmpty() ? List.of() : List.copyOf(boxes);
     }
 
-    private static List<TrainDoorwaySurface> parseDoorways(JsonObject walkable) {
+    private static List<TrainDoorway> parseDoorways(JsonObject walkable) {
         if (!walkable.has("doorways") || !walkable.get("doorways").isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray("doorways");
-        List<TrainDoorwaySurface> doorways = new ArrayList<>();
+        List<TrainDoorway> doorways = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -83,7 +83,7 @@ public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<Train
             }
 
             TrainDoorSide side = TrainDoorSide.fromString(GsonHelper.getAsString(doorway, "side", "none"));
-            doorways.add(new TrainDoorwaySurface(
+            doorways.add(new TrainDoorway(
                     GsonHelper.getAsString(doorway, "id", ""),
                     side,
                     min,
@@ -94,13 +94,13 @@ public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<Train
         return doorways.isEmpty() ? List.of() : List.copyOf(doorways);
     }
 
-    private static List<TrainRampSurface> parseRamps(JsonObject walkable) {
+    private static List<TrainRamp> parseRamps(JsonObject walkable) {
         if (!walkable.has("ramps") || !walkable.get("ramps").isJsonArray()) {
             return List.of();
         }
 
         JsonArray array = walkable.getAsJsonArray("ramps");
-        List<TrainRampSurface> ramps = new ArrayList<>();
+        List<TrainRamp> ramps = new ArrayList<>();
         for (JsonElement element : array) {
             if (!element.isJsonObject()) {
                 continue;
@@ -113,13 +113,13 @@ public record TrainCollisionArea(List<TrainCollidableSurface> floors, List<Train
                 continue;
             }
 
-            ramps.add(new TrainRampSurface(
+            ramps.add(new TrainRamp(
                     GsonHelper.getAsString(ramp, "id", ""),
                     min,
                     max,
                     GsonHelper.getAsDouble(ramp, "from_y", min.y),
                     GsonHelper.getAsDouble(ramp, "to_y", max.y),
-                    TrainRampSurface.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))
+                    TrainRamp.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))
             ));
         }
 

@@ -3,8 +3,8 @@ package com.dooji.jrm.train.walk;
 import com.dooji.jrm.train.door.TrainDoorSide;
 import net.minecraft.world.phys.Vec3;
 
-public record TrainDoorwaySurface(String id, TrainDoorSide side, Vec3 min, Vec3 max) {
-    public TrainDoorwaySurface {
+public record TrainDoorway(String id, TrainDoorSide side, Vec3 min, Vec3 max) {
+    public TrainDoorway {
         if (id == null) {
             id = "";
         }
@@ -19,7 +19,7 @@ public record TrainDoorwaySurface(String id, TrainDoorSide side, Vec3 min, Vec3 
         max = normalizedMax;
     }
 
-    public TrainCollidableSurface asBox() {
-        return new TrainCollidableSurface(id, min, max);
+    public TrainCollisionBox asBox() {
+        return new TrainCollisionBox(id, min, max);
     }
 }
