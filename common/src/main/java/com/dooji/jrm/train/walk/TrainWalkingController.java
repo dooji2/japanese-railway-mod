@@ -5,6 +5,9 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainBodyPose;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -23,6 +26,7 @@ public final class TrainWalkingController {
 
     private final TrainEntity train;
     private final Map<UUID, PlayerState> states = new HashMap<>();
+    private final Map<UUID, TrainCollisionResolver.LocalBody> pendingSavedBodies = new HashMap<>();
 
     public TrainWalkingController(TrainEntity train) {
         this.train = train;
@@ -38,6 +42,7 @@ public final class TrainWalkingController {
             return;
         }
 
+        restoreMountedPassengers();
         tickPlayers();
         mountPlayers();
     }
@@ -51,7 +56,7 @@ public final class TrainWalkingController {
             return isWalkingPassenger(passenger);
         }
 
-        return states.containsKey(passenger.getUUID());
+        return states.containsKey(passenger.getUUID()) || pendingSavedBodies.containsKey(passenger.getUUID());
     }
 
     public boolean isWalkingPassenger(Entity passenger) {
@@ -63,7 +68,7 @@ public final class TrainWalkingController {
             return localBodyForPassenger(passenger) != null;
         }
 
-        return states.containsKey(passenger.getUUID());
+        return states.containsKey(passenger.getUUID()) || pendingSavedBodies.containsKey(passenger.getUUID());
     }
 
     public TrainCollisionResolver.LocalBody localBodyForPassenger(Entity passenger) {
@@ -77,7 +82,11 @@ public final class TrainWalkingController {
 
         if (!train.level().isClientSide) {
             PlayerState state = states.get(passenger.getUUID());
-            return state == null ? null : state.body();
+            if (state != null) {
+                return state.body();
+            }
+
+            return pendingSavedBodies.get(passenger.getUUID());
         }
 
         if (passenger.getVehicle() != train) {
@@ -104,6 +113,7 @@ public final class TrainWalkingController {
 
         if (!(passenger instanceof ServerPlayer serverPlayer)) {
             states.remove(passenger.getUUID());
+            pendingSavedBodies.remove(passenger.getUUID());
             return;
         }
 
@@ -187,6 +197,33 @@ public final class TrainWalkingController {
         }
     }
 
+    private void restoreMountedPassengers() {
+        if (train.getPassengers().isEmpty()) {
+            return;
+        }
+
+        TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
+        TrainCollisionResolver.TrainCollisionContext trainCollisionContext = getCollisionContext();
+        for (Entity passenger : List.copyOf(train.getPassengers())) {
+            if (!(passenger instanceof ServerPlayer player) || player.getVehicle() != train || states.containsKey(player.getUUID())) {
+                continue;
+            }
+
+            TrainCollisionResolver.LocalBody body = restoreSavedBody(trainCollisionContext, pendingSavedBodies.remove(player.getUUID()));
+            if (body == null) {
+                body = restoreSavedBody(trainCollisionContext, localBody(player, pose));
+            }
+
+            if (body == null) {
+                player.stopRiding();
+                stop(player);
+                continue;
+            }
+
+            states.put(player.getUUID(), new PlayerState(player.getUUID(), body));
+        }
+    }
+
     private void mountPlayers() {
         if (!(train.level() instanceof ServerLevel level)) {
             return;
@@ -249,6 +286,7 @@ public final class TrainWalkingController {
         }
 
         PlayerState removed = states.remove(playerUuid);
+        pendingSavedBodies.remove(playerUuid);
         if (removed == null) {
             return;
         }
@@ -429,6 +467,56 @@ public final class TrainWalkingController {
         return new TrainCollisionResolver.LocalBody(localFeet, riderBodyWidth, riderBodyHeight);
     }
 
+    public void readSavedStates(CompoundTag tag) {
+        pendingSavedBodies.clear();
+        if (tag == null || !tag.contains("WalkingPassengers", Tag.TAG_LIST)) {
+            return;
+        }
+
+        ListTag savedPassengers = tag.getList("WalkingPassengers", Tag.TAG_COMPOUND);
+        for (int i = 0; i < savedPassengers.size(); i++) {
+            CompoundTag passengerTag = savedPassengers.getCompound(i);
+            if (!passengerTag.hasUUID("Player")) {
+                continue;
+            }
+
+            UUID playerUuid = passengerTag.getUUID("Player");
+            double width = passengerTag.contains("Width") ? passengerTag.getDouble("Width") : riderBodyWidth;
+            double height = passengerTag.contains("Height") ? passengerTag.getDouble("Height") : riderBodyHeight;
+            TrainCollisionResolver.LocalBody body = new TrainCollisionResolver.LocalBody(
+                    new Vec3(
+                            passengerTag.getDouble("LocalX"),
+                            passengerTag.getDouble("LocalY"),
+                            passengerTag.getDouble("LocalZ")
+                    ),
+                    width,
+                    height
+            );
+            pendingSavedBodies.put(playerUuid, body);
+        }
+    }
+
+    public void writeSavedStates(CompoundTag tag) {
+        if (tag == null || states.isEmpty()) {
+            return;
+        }
+
+        ListTag savedPassengers = new ListTag();
+        for (PlayerState state : states.values()) {
+            CompoundTag passengerTag = new CompoundTag();
+            passengerTag.putUUID("Player", state.playerUuid());
+            Vec3 feetPos = state.body().feetPos();
+            passengerTag.putDouble("LocalX", feetPos.x);
+            passengerTag.putDouble("LocalY", feetPos.y);
+            passengerTag.putDouble("LocalZ", feetPos.z);
+            passengerTag.putDouble("Width", state.body().width());
+            passengerTag.putDouble("Height", state.body().height());
+            savedPassengers.add(passengerTag);
+        }
+
+        tag.put("WalkingPassengers", savedPassengers);
+    }
+
     private Vec3 feetPos(Entity entity, Vec3 worldPosition) {
         if (entity == null || worldPosition == null) {
             return Vec3.ZERO;
@@ -474,6 +562,19 @@ public final class TrainWalkingController {
         }
 
         return body.withFeetY(collision.y());
+    }
+
+    private TrainCollisionResolver.LocalBody restoreSavedBody(TrainCollisionResolver.TrainCollisionContext trainCollisionContext, TrainCollisionResolver.LocalBody body) {
+        if (body == null) {
+            return null;
+        }
+
+        TrainCollisionResolver.LocalBody doorBody = findDoorBody(trainCollisionContext, body);
+        if (doorBody != null) {
+            return doorBody;
+        }
+
+        return getBodyWithFloorHeight(trainCollisionContext, body);
     }
 
     private boolean shouldClear(ServerPlayer player) {

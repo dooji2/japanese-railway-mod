@@ -127,6 +127,10 @@ public class TrainPersistence {
             train.schedulePlacementRefresh();
         }
 
+        if (train.level() != null && !train.level().isClientSide) {
+            train.walking().readSavedStates(tag);
+        }
+
         if (tag.contains("InteriorLightsOn")) {
             control.setInteriorLightsOn(tag.getBoolean("InteriorLightsOn"));
         }
@@ -492,6 +496,10 @@ public class TrainPersistence {
         TrainDefinition runtimeDefinition = train.getRuntimeDefinition();
         if (runtimeDefinition != null) {
             tag.put("RuntimeProfile", TrainRuntimeProfile.save(runtimeDefinition));
+        }
+
+        if (train.level() != null && !train.level().isClientSide) {
+            train.walking().writeSavedStates(tag);
         }
 
         tag.putBoolean("InteriorLightsOn", control.areInteriorLightsOn());
