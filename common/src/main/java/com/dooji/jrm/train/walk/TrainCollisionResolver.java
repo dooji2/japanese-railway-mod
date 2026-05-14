@@ -34,15 +34,11 @@ public final class TrainCollisionResolver {
         TrainDoorway openDoorwayCollision = openDoorwayAtBody(trainCollisionContext, body);
         Collision standableSurface = findRampAndFloorCollisionSurface(trainCollisionContext, body.feetPos(), body.width(), referenceY, previousCollision);
         if (standableSurface != null) {
-            if (openDoorwayCollision != null) {
-                return new Collision(openDoorwayCollision.id(), Collision.Type.DOORWAY, standableSurface.y());
-            }
-
             return standableSurface;
         }
 
         if (openDoorwayCollision != null) {
-            Collision doorwayCollision = findDoorwayAndFloorCollisions(trainCollisionContext, body, openDoorwayCollision, referenceY);
+            Collision doorwayCollision = findDoorwayAndFloorCollisions(trainCollisionContext, body, openDoorwayCollision, referenceY, previousCollision);
             if (doorwayCollision != null) {
                 return doorwayCollision;
             }
@@ -143,7 +139,7 @@ public final class TrainCollisionResolver {
         return MoveResultAttempt.mounted(newBody.withFeetY(newCollision.y()), newCollision);
     }
 
-    private static Collision findDoorwayAndFloorCollisions(TrainCollisionContext trainCollisionContext, LocalBody body, TrainDoorway doorway, double referenceY) {
+    private static Collision findDoorwayAndFloorCollisions(TrainCollisionContext trainCollisionContext, LocalBody body, TrainDoorway doorway, double referenceY, Collision previousCollision) {
         TrainCollisionBox doorwayCollisionBox = doorway.asBox();
         Collision bestCollision = null;
         double bestDistance = Double.POSITIVE_INFINITY;
@@ -155,10 +151,14 @@ public final class TrainCollisionResolver {
 
             Vec3 sampleFeet = sampleDoorwayFeet(body.feetPos(), doorwayCollisionBox, ramp.min(), ramp.max());
             double y = ramp.supportHeightAt(sampleFeet);
+            if (!canUseRamp(ramp, previousCollision, referenceY, y)) {
+                continue;
+            }
+
             double distance = Math.abs(y - referenceY);
             if (distance < bestDistance) {
                 bestDistance = distance;
-                bestCollision = new Collision(doorway.id(), Collision.Type.DOORWAY, y);
+                bestCollision = new Collision(ramp.id(), Collision.Type.RAMP, y);
             }
         }
 
@@ -167,11 +167,16 @@ public final class TrainCollisionResolver {
                 continue;
             }
 
+            Vec3 sampleFeet = sampleDoorwayFeet(body.feetPos(), doorwayCollisionBox, floor.min(), floor.max());
+            if (!canUseFloorFromRamp(trainCollisionContext, floor, sampleFeet, previousCollision)) {
+                continue;
+            }
+
             double y = floor.max().y;
             double distance = Math.abs(y - referenceY);
             if (distance < bestDistance) {
                 bestDistance = distance;
-                bestCollision = new Collision(doorway.id(), Collision.Type.DOORWAY, y);
+                bestCollision = new Collision(floor.id(), Collision.Type.FLOOR, y);
             }
         }
 
@@ -183,12 +188,14 @@ public final class TrainCollisionResolver {
         double bestDistance = Double.POSITIVE_INFINITY;
 
         for (TrainRamp ramp : trainCollisionContext.ramps()) {
-            if (!footprintInsideRamp(ramp, feet, width)) {
+            double y = ramp.supportHeightAt(feet);
+            boolean rampAllowed = canUseRamp(ramp, previousCollision, referenceY, y);
+            if (!rampAllowed) {
                 continue;
             }
 
-            double y = ramp.supportHeightAt(feet);
-            if (!canUseRamp(ramp, previousCollision, referenceY, y)) {
+            boolean insideRamp = footprintInsideRamp(ramp, feet, width);
+            if (!insideRamp && !(previousCollision != null && previousCollision.type() != Collision.Type.RAMP && footprintTransitionInsideRamp(ramp, feet, width))) {
                 continue;
             }
 
@@ -204,11 +211,13 @@ public final class TrainCollisionResolver {
         }
 
         for (TrainCollisionBox floor : trainCollisionContext.floors()) {
-            if (!footprintInsideBox(floor, feet, width)) {
+            boolean floorAllowed = canUseFloorFromRamp(trainCollisionContext, floor, feet, previousCollision);
+            if (!floorAllowed) {
                 continue;
             }
 
-            if (!canUseFloorFromRamp(trainCollisionContext, floor, feet, previousCollision)) {
+            boolean insideFloor = footprintInsideBox(floor, feet, width);
+            if (!insideFloor && !(previousCollision != null && previousCollision.type() == Collision.Type.RAMP && footprintTransitionInsideFloor(trainCollisionContext, floor, feet, width, previousCollision))) {
                 continue;
             }
 
@@ -248,49 +257,80 @@ public final class TrainCollisionResolver {
             return true;
         }
 
-        for (TrainRamp ramp : trainCollisionContext.ramps()) {
-            if (!ramp.id().equals(previousCollision.id())) {
-                continue;
-            }
-
-            double start = ramp.axis() == TrainRamp.Axis.X ? ramp.min().x : ramp.min().z;
-            double end = ramp.axis() == TrainRamp.Axis.X ? ramp.max().x : ramp.max().z;
-            double value = ramp.axis() == TrainRamp.Axis.X ? feet.x : feet.z;
-            double range = end - start;
-            double progress = Math.abs(range) <= 1.0e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, (value - start) / range));
-            if (progress <= rampEndThreshold) {
-                return ramp.fromFloorId().isEmpty() || floor.id().equals(ramp.fromFloorId());
-            }
-
-            if (progress >= 1.0 - rampEndThreshold) {
-                return ramp.toFloorId().isEmpty() || floor.id().equals(ramp.toFloorId());
-            }
-
-            return false;
+        TrainRamp ramp = rampById(trainCollisionContext, previousCollision.id());
+        if (ramp == null) {
+            return true;
         }
 
-        return true;
+        double start = ramp.axis() == TrainRamp.Axis.X ? ramp.min().x : ramp.min().z;
+        double end = ramp.axis() == TrainRamp.Axis.X ? ramp.max().x : ramp.max().z;
+        double value = ramp.axis() == TrainRamp.Axis.X ? feet.x : feet.z;
+        double range = end - start;
+        double progress = Math.abs(range) <= 1.0e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, (value - start) / range));
+        if (progress <= rampEndThreshold) {
+            return ramp.fromFloorId().isEmpty() || floor.id().equals(ramp.fromFloorId());
+        }
+
+        if (progress >= 1.0 - rampEndThreshold) {
+            return ramp.toFloorId().isEmpty() || floor.id().equals(ramp.toFloorId());
+        }
+
+        return false;
     }
 
     private static boolean footprintInsideBox(TrainCollisionBox box, Vec3 feet, double width) {
         double radius = width * 0.5;
-        return containsXZ(box.min(), box.max(), feet.x - radius, feet.z - radius, supportEdgeTolerance)
-                && containsXZ(box.min(), box.max(), feet.x + radius, feet.z - radius, supportEdgeTolerance)
-                && containsXZ(box.min(), box.max(), feet.x - radius, feet.z + radius, supportEdgeTolerance)
-                && containsXZ(box.min(), box.max(), feet.x + radius, feet.z + radius, supportEdgeTolerance);
+        return footprintContainsAxis(box.min().x, box.max().x, feet.x, radius, supportEdgeTolerance) && footprintContainsAxis(box.min().z, box.max().z, feet.z, radius, supportEdgeTolerance);
     }
 
     private static boolean footprintInsideRamp(TrainRamp ramp, Vec3 feet, double width) {
         double radius = width * 0.5;
-        return containsXZ(ramp.min(), ramp.max(), feet.x - radius, feet.z - radius, supportEdgeTolerance)
-                && containsXZ(ramp.min(), ramp.max(), feet.x + radius, feet.z - radius, supportEdgeTolerance)
-                && containsXZ(ramp.min(), ramp.max(), feet.x - radius, feet.z + radius, supportEdgeTolerance)
-                && containsXZ(ramp.min(), ramp.max(), feet.x + radius, feet.z + radius, supportEdgeTolerance);
+        return footprintContainsAxis(ramp.min().x, ramp.max().x, feet.x, radius, supportEdgeTolerance) && footprintContainsAxis(ramp.min().z, ramp.max().z, feet.z, radius, supportEdgeTolerance);
     }
 
-    private static boolean containsXZ(Vec3 min, Vec3 max, double x, double z, double tolerance) {
-        return x >= min.x - tolerance && x <= max.x + tolerance
-                && z >= min.z - tolerance && z <= max.z + tolerance;
+    private static boolean footprintTransitionInsideRamp(TrainRamp ramp, Vec3 feet, double width) {
+        double radius = width * 0.5;
+        if (ramp.axis() == TrainRamp.Axis.X) {
+            return footprintOverlapsAxis(ramp.min().x, ramp.max().x, feet.x, radius, supportEdgeTolerance) && footprintContainsAxis(ramp.min().z, ramp.max().z, feet.z, radius, supportEdgeTolerance);
+        }
+
+        return footprintContainsAxis(ramp.min().x, ramp.max().x, feet.x, radius, supportEdgeTolerance) && footprintOverlapsAxis(ramp.min().z, ramp.max().z, feet.z, radius, supportEdgeTolerance);
+    }
+
+    private static boolean footprintTransitionInsideFloor(TrainCollisionContext trainCollisionContext, TrainCollisionBox floor, Vec3 feet, double width, Collision previousCollision) {
+        TrainRamp ramp = previousCollision == null ? null : rampById(trainCollisionContext, previousCollision.id());
+        if (ramp == null) {
+            return false;
+        }
+
+        double radius = width * 0.5;
+        if (ramp.axis() == TrainRamp.Axis.X) {
+            return footprintOverlapsAxis(floor.min().x, floor.max().x, feet.x, radius, supportEdgeTolerance) && footprintContainsAxis(floor.min().z, floor.max().z, feet.z, radius, supportEdgeTolerance);
+        }
+
+        return footprintContainsAxis(floor.min().x, floor.max().x, feet.x, radius, supportEdgeTolerance) && footprintOverlapsAxis(floor.min().z, floor.max().z, feet.z, radius, supportEdgeTolerance);
+    }
+
+    private static boolean footprintContainsAxis(double min, double max, double center, double radius, double tolerance) {
+        return center - radius >= min - tolerance && center + radius <= max + tolerance;
+    }
+
+    private static boolean footprintOverlapsAxis(double min, double max, double center, double radius, double tolerance) {
+        return center + radius > min - tolerance && center - radius < max + tolerance;
+    }
+
+    private static TrainRamp rampById(TrainCollisionContext trainCollisionContext, String rampId) {
+        if (trainCollisionContext == null || rampId == null || rampId.isBlank()) {
+            return null;
+        }
+
+        for (TrainRamp ramp : trainCollisionContext.ramps()) {
+            if (ramp.id().equals(rampId)) {
+                return ramp;
+            }
+        }
+
+        return null;
     }
 
     private static boolean overlapsXZ(TrainCollisionBox box, Vec3 otherMin, Vec3 otherMax) {

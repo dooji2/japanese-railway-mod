@@ -42,9 +42,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 public class TrainEntity extends Entity {
@@ -552,8 +550,6 @@ public class TrainEntity extends Entity {
         super.removePassenger(passenger);
         walking.onPassengerRemoved(passenger);
     }
-
-    private Map<UUID, Integer> cooldownTick = new HashMap<>();
 
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
