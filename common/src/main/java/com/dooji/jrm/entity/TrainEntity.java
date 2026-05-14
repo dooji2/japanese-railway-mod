@@ -524,6 +524,14 @@ public class TrainEntity extends Entity {
         return bodyMotion.longJerk(partialTicks);
     }
 
+    public void setScriptBodyMotion(Float roll, Float pitch, Float heave, Float sway, Float huntYaw) {
+        bodyMotion.setScriptBodyMotion(roll, pitch, heave, sway, huntYaw);
+    }
+
+    public void clearScriptBodyMotionOverride() {
+        bodyMotion.clearScriptBodyMotionOverride();
+    }
+
     @Override
     protected AABB makeBoundingBox() {
         Vec3 railPosition = position().add(0.0, railHeight, 0.0);

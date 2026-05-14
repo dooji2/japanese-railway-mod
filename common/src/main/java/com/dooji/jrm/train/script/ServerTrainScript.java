@@ -26,10 +26,13 @@ import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.Script;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.Undefined;
 
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 record ServerTrainScript(ResourceLocation scriptId, String callback, Script program) {
@@ -140,7 +143,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
     }
 
     private static Scriptable trainObject(Scriptable scope, TrainEntity train, double deltaTimeSeconds) {
-        NativeObject object = nativeObject(scope);
+        TrackingNativeObject object = nativeObject(scope);
         TrainDefinition definition = train.getDefinition();
         TrainControlState control = train.control();
         TrainAtsState ats = train.ats();
@@ -178,6 +181,14 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "lineCurrentA", control.getLineCurrentA());
         ScriptableObject.putProperty(object, "linePowered", control.isLinePowered());
         ScriptableObject.putProperty(object, "motorAccelKmhPerSec", control.getMotorAccelKmhPerSec());
+        ScriptableObject.putProperty(object, "bodyRoll", train.getBodyRoll(1.0f));
+        ScriptableObject.putProperty(object, "bodyPitch", train.getBodyPitch(1.0f));
+        ScriptableObject.putProperty(object, "bodyHeave", train.getBodyHeave(1.0f));
+        ScriptableObject.putProperty(object, "bodySway", train.getBodySway(1.0f));
+        ScriptableObject.putProperty(object, "bodyHuntYaw", train.getBodyHuntYaw(1.0f));
+        ScriptableObject.putProperty(object, "longAccel", train.getLongAccel(1.0f));
+        ScriptableObject.putProperty(object, "latAccel", train.getLatAccel(1.0f));
+        ScriptableObject.putProperty(object, "longJerk", train.getLongJerk(1.0f));
         ScriptableObject.putProperty(object, "doorLeftTarget", control.isDoorLeftTargetOpen());
         ScriptableObject.putProperty(object, "doorRightTarget", control.isDoorRightTargetOpen());
         ScriptableObject.putProperty(object, "interiorLights", control.areInteriorLightsOn());
@@ -231,11 +242,12 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
                 return value == null ? null : value.toJs(scope);
             }
         });
+        object.beginWriteTracking();
         return object;
     }
 
-    private static NativeObject nativeObject(Scriptable scope) {
-        NativeObject object = new NativeObject();
+    private static TrackingNativeObject nativeObject(Scriptable scope) {
+        TrackingNativeObject object = new TrackingNativeObject();
         object.setParentScope(scope);
         object.setPrototype(ScriptableObject.getObjectPrototype(scope));
         return object;
@@ -359,7 +371,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
     }
 
     private static Scriptable consistObject(Scriptable scope, TrainConsist consist, TrainEntity currentTrain) {
-        NativeObject object = nativeObject(scope);
+        TrackingNativeObject object = nativeObject(scope);
         List<TrainConsist.CarState> cars = consist.cars();
         ScriptableObject.putProperty(object, "id", consist.consistId().toString());
         ScriptableObject.putProperty(object, "size", cars.size());
@@ -378,7 +390,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Object[] rawCars = new Object[cars.size()];
         for (int index = 0; index < cars.size(); index++) {
             TrainConsist.CarState car = cars.get(index);
-            NativeObject carObject = nativeObject(scope);
+            TrackingNativeObject carObject = nativeObject(scope);
             putDefinitionFields(scope, carObject, car.definition());
             ScriptableObject.putProperty(carObject, "entityId", car.train().getId());
             ScriptableObject.putProperty(carObject, "type", car.train().getTrainType().toString());
@@ -397,10 +409,20 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
             ScriptableObject.putProperty(carObject, "tractionCurrentA", car.tractionCurrentA());
             ScriptableObject.putProperty(carObject, "lineCurrentA", car.lineCurrentA());
             ScriptableObject.putProperty(carObject, "linePowered", car.linePowered());
+            ScriptableObject.putProperty(carObject, "bodyRoll", car.train().getBodyRoll(1.0f));
+            ScriptableObject.putProperty(carObject, "bodyPitch", car.train().getBodyPitch(1.0f));
+            ScriptableObject.putProperty(carObject, "bodyHeave", car.train().getBodyHeave(1.0f));
+            ScriptableObject.putProperty(carObject, "bodySway", car.train().getBodySway(1.0f));
+            ScriptableObject.putProperty(carObject, "bodyHuntYaw", car.train().getBodyHuntYaw(1.0f));
+            ScriptableObject.putProperty(carObject, "longAccel", car.train().getLongAccel(1.0f));
+            ScriptableObject.putProperty(carObject, "latAccel", car.train().getLatAccel(1.0f));
+            ScriptableObject.putProperty(carObject, "longJerk", car.train().getLongJerk(1.0f));
+            carObject.beginWriteTracking();
             rawCars[index] = carObject;
         }
 
         ScriptableObject.putProperty(object, "cars", Context.getCurrentContext().newArray(scope, rawCars));
+        object.beginWriteTracking();
         return object;
     }
 
@@ -526,6 +548,23 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         Boolean atsAck = bool(object, "atsAck");
         if (Boolean.TRUE.equals(atsAck)) {
             train.ats().acknowledge();
+        }
+
+        boolean bodyMotionAssigned = wasAssigned(object, "bodyRoll")
+                || wasAssigned(object, "bodyPitch")
+                || wasAssigned(object, "bodyHeave")
+                || wasAssigned(object, "bodySway")
+                || wasAssigned(object, "bodyHuntYaw");
+        if (bodyMotionAssigned) {
+            train.setScriptBodyMotion(
+                    assignedMotionValue(object, "bodyRoll"),
+                    assignedMotionValue(object, "bodyPitch"),
+                    assignedMotionValue(object, "bodyHeave"),
+                    assignedMotionValue(object, "bodySway"),
+                    assignedMotionValue(object, "bodyHuntYaw")
+            );
+        } else {
+            train.clearScriptBodyMotionOverride();
         }
 
         if (consist != null) {
@@ -665,6 +704,23 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
             if (carLinePowered != null) {
                 car.setLinePowered(carLinePowered);
             }
+
+            boolean carBodyMotionAssigned = wasAssigned(carObject, "bodyRoll")
+                    || wasAssigned(carObject, "bodyPitch")
+                    || wasAssigned(carObject, "bodyHeave")
+                    || wasAssigned(carObject, "bodySway")
+                    || wasAssigned(carObject, "bodyHuntYaw");
+            if (carBodyMotionAssigned) {
+                car.train().setScriptBodyMotion(
+                        assignedMotionValue(carObject, "bodyRoll"),
+                        assignedMotionValue(carObject, "bodyPitch"),
+                        assignedMotionValue(carObject, "bodyHeave"),
+                        assignedMotionValue(carObject, "bodySway"),
+                        assignedMotionValue(carObject, "bodyHuntYaw")
+                );
+            } else {
+                car.train().clearScriptBodyMotionOverride();
+            }
         }
 
         if (sawCarLineCurrent) {
@@ -713,6 +769,24 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         return value instanceof Scriptable scriptable ? scriptable : null;
     }
 
+    private static boolean wasAssigned(Scriptable object, String name) {
+        return object instanceof TrackingNativeObject tracking && tracking.wasAssigned(name);
+    }
+
+    private static Float assignedMotionValue(Scriptable object, String name) {
+        if (!wasAssigned(object, name)) {
+            return null;
+        }
+
+        Object value = ScriptableObject.getProperty(object, name);
+        if (value == Scriptable.NOT_FOUND || value == null || value == Undefined.instance) {
+            return null;
+        }
+
+        double number = Context.toNumber(value);
+        return Double.isFinite(number) ? (float) number : null;
+    }
+
     private static Double number(Scriptable object, String name) {
         Object value = ScriptableObject.getProperty(object, name);
         if (value == Scriptable.NOT_FOUND) {
@@ -730,5 +804,27 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
 
     private interface PressureSetter {
         void set(double value);
+    }
+
+    private static final class TrackingNativeObject extends NativeObject {
+        private final Set<String> assignedProperties = new LinkedHashSet<>();
+        private boolean trackingWrites;
+
+        void beginWriteTracking() {
+            assignedProperties.clear();
+            trackingWrites = true;
+        }
+
+        boolean wasAssigned(String name) {
+            return trackingWrites && assignedProperties.contains(name);
+        }
+
+        @Override
+        public void put(String name, Scriptable start, Object value) {
+            super.put(name, start, value);
+            if (trackingWrites && name != null) {
+                assignedProperties.add(name);
+            }
+        }
     }
 }

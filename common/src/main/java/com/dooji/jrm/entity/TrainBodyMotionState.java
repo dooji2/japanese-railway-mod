@@ -31,6 +31,11 @@ final class TrainBodyMotionState {
     private float latAccelNow;
     private float longJerkPrev;
     private float longJerkNow;
+    private Float scriptBodyRoll;
+    private Float scriptBodyPitch;
+    private Float scriptBodyHeave;
+    private Float scriptBodySway;
+    private Float scriptBodyHuntYaw;
 
     TrainBodyMotionState(TrainEntity train) {
         this.train = train;
@@ -43,6 +48,7 @@ final class TrainBodyMotionState {
         lastLateralAccelMs2 = 0.0;
         lastCurvaturePerMeter = 0.0;
         lastSlopeRadians = 0.0;
+        clearScriptBodyMotionOverride();
         suspension.reset();
         syncToData(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     }
@@ -143,12 +149,17 @@ final class TrainBodyMotionState {
         suspension.tick(speedKmh, accelMetersPerSecondSquared, lateralAccel, geometryExcitation, lateralAccelRate, deltaTimeSeconds, train.getDefinition().suspension());
 
         if (train.level() != null && !train.level().isClientSide) {
+            float roll = scriptBodyRoll != null ? scriptBodyRoll : (float) suspension.getRollDisplacement();
+            float pitch = scriptBodyPitch != null ? scriptBodyPitch : (float) suspension.getPitchDisplacement();
+            float heave = scriptBodyHeave != null ? scriptBodyHeave : (float) suspension.getHeaveDisplacement();
+            float sway = scriptBodySway != null ? scriptBodySway : (float) suspension.getSwayDisplacement();
+            float huntYaw = scriptBodyHuntYaw != null ? scriptBodyHuntYaw : (float) suspension.getHuntYawDisplacement();
             syncToData(
-                    (float) suspension.getRollDisplacement(),
-                    (float) suspension.getPitchDisplacement(),
-                    (float) suspension.getHeaveDisplacement(),
-                    (float) suspension.getSwayDisplacement(),
-                    (float) suspension.getHuntYawDisplacement(),
+                    roll,
+                    pitch,
+                    heave,
+                    sway,
+                    huntYaw,
                     (float) accelMetersPerSecondSquared,
                     (float) lateralAccel,
                     (float) currentJerkMs3
@@ -222,6 +233,22 @@ final class TrainBodyMotionState {
 
     double accelMs2() {
         return lastAccelMs2;
+    }
+
+    void setScriptBodyMotion(Float roll, Float pitch, Float heave, Float sway, Float huntYaw) {
+        scriptBodyRoll = roll;
+        scriptBodyPitch = pitch;
+        scriptBodyHeave = heave;
+        scriptBodySway = sway;
+        scriptBodyHuntYaw = huntYaw;
+    }
+
+    void clearScriptBodyMotionOverride() {
+        scriptBodyRoll = null;
+        scriptBodyPitch = null;
+        scriptBodyHeave = null;
+        scriptBodySway = null;
+        scriptBodyHuntYaw = null;
     }
 
     private void syncToData(float roll, float pitch, float heave, float sway, float huntYaw, float longAccel, float latAccel, float longJerk) {
