@@ -3,6 +3,7 @@ package com.dooji.jrm.client.sound;
 import com.dooji.jrm.client.script.ScriptTrainData;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
+import com.dooji.jrm.train.script.TrainScriptValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -179,12 +180,13 @@ public class TrainSoundManager {
 
     private static String stringVar(Map<String, ScriptTrainSyncPayload.ScriptVar> vars, String name) {
         ScriptTrainSyncPayload.ScriptVar value = vars.get(name);
-        return value != null && value.type() == ScriptTrainSyncPayload.ScriptVar.STRING ? value.text() : null;
+        return value == null || value.value() == null ? null : value.value().stringOrNull();
     }
 
     private static double numberVar(Map<String, ScriptTrainSyncPayload.ScriptVar> vars, String name, double fallback) {
         ScriptTrainSyncPayload.ScriptVar value = vars.get(name);
-        return value == null || value.type() == ScriptTrainSyncPayload.ScriptVar.STRING ? fallback : value.number();
+        TrainScriptValue scriptValue = value == null ? null : value.value();
+        return scriptValue == null ? fallback : scriptValue.numberOr(fallback);
     }
 
     private static Vec3 scriptSoundSource(TrainEntity train, double localX, double localY, double localZ) {

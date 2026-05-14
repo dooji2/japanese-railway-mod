@@ -21,6 +21,7 @@ import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
+import com.dooji.jrm.train.script.TrainScriptValue;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -520,10 +521,14 @@ public final class ScriptTrainData {
         }
 
         for (Map.Entry<String, ScriptTrainSyncPayload.ScriptVar> entry : synced.entrySet()) {
-            ScriptTrainSyncPayload.ScriptVar value = entry.getValue();
-            if (value.type() == ScriptTrainSyncPayload.ScriptVar.STRING) {
+            TrainScriptValue value = entry.getValue().value();
+            if (value == null) {
+                continue;
+            }
+
+            if (value.isString()) {
                 stringVars.put(entry.getKey(), value.text());
-            } else {
+            } else if (value.isNumericLike()) {
                 vars.put(entry.getKey(), value.number());
             }
         }
@@ -535,12 +540,13 @@ public final class ScriptTrainData {
             return null;
         }
 
-        ScriptTrainSyncPayload.ScriptVar value = synced.get(name);
+        ScriptTrainSyncPayload.ScriptVar var = synced.get(name);
+        TrainScriptValue value = var == null ? null : var.value();
         if (value == null) {
             return null;
         }
 
-        return value.type() == ScriptTrainSyncPayload.ScriptVar.STRING ? value.text() : value.number();
+        return value.toPlainObject();
     }
 
     private double getVar(String name) {

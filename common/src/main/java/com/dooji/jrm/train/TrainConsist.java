@@ -93,6 +93,10 @@ public class TrainConsist {
             return massKg / 1000.0;
         }
 
+        public double sampleDistanceMeters() {
+            return sampleDistanceMeters;
+        }
+
         public double brakeCylinderKpa() {
             return brakeCylinderKpa;
         }
@@ -125,6 +129,10 @@ public class TrainConsist {
             return tractionCurrentA;
         }
 
+        public double lineCurrentA() {
+            return lineCurrentA;
+        }
+
         public boolean linePowered() {
             return linePowered;
         }
@@ -141,11 +149,44 @@ public class TrainConsist {
             return inverted ? TrainCouplerEnd.FRONT : TrainCouplerEnd.REAR;
         }
 
-        void setTractionCurrentA(double currentA) {
+        public void setBrakeCylinderKpa(double pressureKpa) {
+            brakeCylinderKpa = Math.max(0.0, pressureKpa);
+            brakeCylinder.setGaugeKpa(brakeCylinderKpa);
+        }
+
+        public void setBrakePipeKpa(double pressureKpa) {
+            brakePipeKpa = Math.max(0.0, pressureKpa);
+        }
+
+        public void setBrakePipeRefKpa(double pressureKpa) {
+            brakePipeRefKpa = Math.max(0.0, pressureKpa);
+        }
+
+        public void setBrakePipeDropRateKpaPerSec(double dropRateKpaPerSec) {
+            brakePipeDropRateKpaPerSec = dropRateKpaPerSec;
+        }
+
+        public void setMainReservoirKpa(double pressureKpa) {
+            mainReservoirKpa = Math.max(0.0, pressureKpa);
+        }
+
+        public void setBrakeCylinderMode(BrakeMode mode) {
+            brakeCylinderMode = mode == null ? BrakeMode.RELEASE : mode;
+        }
+
+        public void setCompressorActive(boolean active) {
+            compressorActive = active;
+        }
+
+        public void setTractionCurrentA(double currentA) {
             tractionCurrentA = Math.max(0.0, currentA);
         }
 
-        void setLinePowered(boolean powered) {
+        public void setLineCurrentA(double currentA) {
+            lineCurrentA = Math.max(0.0, currentA);
+        }
+
+        public void setLinePowered(boolean powered) {
             linePowered = powered;
         }
     }
@@ -269,6 +310,26 @@ public class TrainConsist {
         return compressorActive;
     }
 
+    public void setMainReservoirKpa(double pressureKpa) {
+        if (mainReservoir == null) {
+            return;
+        }
+
+        mainReservoir.setGaugeKpa(Math.max(0.0, pressureKpa));
+    }
+
+    public void setCompressorActive(boolean active) {
+        compressorActive = active;
+    }
+
+    public void setTotalLineCurrentA(double currentA) {
+        totalLineCurrentA = Math.max(0.0, currentA);
+    }
+
+    public void setLastTractiveForceN(double forceN) {
+        lastTractiveForceN = forceN;
+    }
+
     public boolean isLead(TrainEntity train) {
         return train != null && train == controlLead;
     }
@@ -361,10 +422,7 @@ public class TrainConsist {
 
         ServerTrainScriptRegistry.tickScripts(lead, deltaTimeSeconds);
         if (ServerTrainScriptRegistry.tickSimulation(lead, deltaTimeSeconds)) {
-            for (CarState car : cars) {
-                car.train.setSpeed(lead.getSpeed());
-            }
-
+            applyStatesToEntities();
             return true;
         }
 

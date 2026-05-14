@@ -3,8 +3,10 @@ package com.dooji.jrm.network;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
-import com.dooji.jrm.train.script.ServerTrainScriptVars;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
+import com.dooji.jrm.train.script.ServerTrainScriptVars;
+import com.dooji.jrm.train.script.TrainScriptValue;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -54,12 +56,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     buffer.writeVarInt(state.vars().size());
                     for (ScriptVar var : state.vars()) {
                         buffer.writeUtf(var.name(), 64);
-                        buffer.writeByte(var.type());
-                        if (var.type() == ScriptVar.STRING) {
-                            buffer.writeUtf(var.text(), 256);
-                        } else {
-                            buffer.writeDouble(var.number());
-                        }
+                        buffer.writeNbt(var.value().toTag());
                     }
                 }
 
@@ -121,12 +118,8 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     List<ScriptVar> vars = new ArrayList<>(varCount);
                     for (int varIndex = 0; varIndex < varCount; varIndex++) {
                         String name = buffer.readUtf(64);
-                        byte type = buffer.readByte();
-                        if (type == ScriptVar.STRING) {
-                            vars.add(new ScriptVar(name, type, 0.0, buffer.readUtf(256)));
-                        } else {
-                            vars.add(new ScriptVar(name, type, buffer.readDouble(), ""));
-                        }
+                        CompoundTag valueTag = buffer.readNbt();
+                        vars.add(new ScriptVar(name, TrainScriptValue.fromTag(valueTag)));
                     }
 
                     scriptVarsByTrain.add(new ScriptVarState(trainId, List.copyOf(vars)));
@@ -181,11 +174,10 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         }
 
         List<ScriptVarState> scriptVarsByTrain = new ArrayList<>();
-        for (Map.Entry<UUID, Map<String, ServerTrainScriptVars.Value>> entry : ServerTrainScriptVars.all().entrySet()) {
+        for (Map.Entry<UUID, Map<String, TrainScriptValue>> entry : ServerTrainScriptVars.all().entrySet()) {
             List<ScriptVar> vars = new ArrayList<>();
-            for (Map.Entry<String, ServerTrainScriptVars.Value> varEntry : entry.getValue().entrySet()) {
-                ServerTrainScriptVars.Value value = varEntry.getValue();
-                vars.add(new ScriptVar(varEntry.getKey(), value.type(), value.number(), value.text()));
+            for (Map.Entry<String, TrainScriptValue> varEntry : entry.getValue().entrySet()) {
+                vars.add(new ScriptVar(varEntry.getKey(), varEntry.getValue()));
             }
 
             scriptVarsByTrain.add(new ScriptVarState(entry.getKey(), List.copyOf(vars)));
@@ -240,11 +232,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
 
     public record ScriptVarState(UUID trainId, List<ScriptVar> vars) {}
 
-    public record ScriptVar(String name, byte type, double number, String text) {
-        public static final byte NUMBER = 0;
-        public static final byte STRING = 1;
-        public static final byte BOOL = 2;
-    }
+    public record ScriptVar(String name, TrainScriptValue value) {}
 
     public record InteractionState(ResourceLocation modelId, List<Interaction> interactions) {}
 
