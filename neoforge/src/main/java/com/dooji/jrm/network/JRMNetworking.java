@@ -26,6 +26,7 @@ import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
+import com.dooji.jrm.train.walk.TrainWalkingManager;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import com.dooji.jrm.train.script.TrainScriptEvent;
 import net.minecraft.client.Minecraft;
@@ -69,9 +70,9 @@ public final class JRMNetworking {
         registrar.playToServer(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC, JRMNetworking::handleApplyModel);
         registrar.playToServer(RailSegmentsSubscriptionPayload.TYPE, RailSegmentsSubscriptionPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSubscription);
         registrar.playToServer(ScenarioMarkersRequestPayload.TYPE, ScenarioMarkersRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersRequest);
-        registrar.playToServer(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerCreate);
-        registrar.playToServer(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdate);
-        registrar.playToServer(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDelete);
+        registrar.playBidirectional(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerCreateClient, JRMNetworking::handleScenarioMarkerCreate));
+        registrar.playBidirectional(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerUpdateClient, JRMNetworking::handleScenarioMarkerUpdate));
+        registrar.playBidirectional(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerDeleteClient, JRMNetworking::handleScenarioMarkerDelete));
         registrar.playToServer(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkRequest);
         registrar.playToServer(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC, JRMNetworking::handleScriptRequest);
         registrar.playToServer(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapRequest);
@@ -89,10 +90,8 @@ public final class JRMNetworking {
         registrar.playToServer(RailwayPidsOverlayPayload.TYPE, RailwayPidsOverlayPayload.STREAM_CODEC, JRMNetworking::handleRailwayPidsOverlay);
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
-        registrar.playToClient(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerCreateClient);
+        registrar.playToClient(TrainWalkingSyncPayload.TYPE, TrainWalkingSyncPayload.STREAM_CODEC, JRMNetworking::handleTrainWalkingSyncClient);
         registrar.playToClient(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersSyncClient);
-        registrar.playToClient(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerUpdateClient);
-        registrar.playToClient(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkerDeleteClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
         registrar.playToClient(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrainSyncClient);
         registrar.playToClient(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrackSyncClient);
@@ -334,6 +333,10 @@ public final class JRMNetworking {
                 TrainSoundManager.playHorn(context.player().level(), payload.trainId());
             }
         });
+    }
+
+    private static void handleTrainWalkingSyncClient(TrainWalkingSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> TrainWalkingManager.updateClientStateFromPacket(payload));
     }
 
     private static void handleScenarioMarkersRequest(ScenarioMarkersRequestPayload payload, IPayloadContext context) {

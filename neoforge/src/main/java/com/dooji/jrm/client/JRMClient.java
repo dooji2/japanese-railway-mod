@@ -3,6 +3,7 @@ package com.dooji.jrm.client;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
+import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
@@ -15,6 +16,7 @@ import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.render.DirectionalSpeedLimitSignBlockEntityRenderer;
 import com.dooji.jrm.client.render.ObjModelBlockEntityRenderer;
 import com.dooji.jrm.client.render.RailWorldRenderer;
+import com.dooji.jrm.client.render.TrainCollisionBoxViewerRenderer;
 import com.dooji.jrm.client.render.TrainBogieEntityRenderer;
 import com.dooji.jrm.client.render.TrainDriverEntityRenderer;
 import com.dooji.jrm.client.render.TrainEntityRenderer;
@@ -50,6 +52,7 @@ public class JRMClient {
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(TrainDriverInput::onClientTick);
         NeoForge.EVENT_BUS.addListener(ScenarioEditorInput::onClientTick);
+        NeoForge.EVENT_BUS.addListener(TrainCollisionBoxViewerInput::onClientTick);
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent renderEvent) -> {
             if (renderEvent.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
                 return;
@@ -58,6 +61,8 @@ public class JRMClient {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RailWorldRenderer.render(renderEvent.getPoseStack(), bufferSource, renderEvent.getCamera().getPosition());
+            float partialTicks = client.getTimer().getGameTimeDeltaPartialTick(false);
+            TrainCollisionBoxViewerRenderer.render(renderEvent.getPoseStack(), bufferSource, renderEvent.getCamera().getPosition(), partialTicks);
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
             ScenarioMarkerClient.render(renderEvent.getPoseStack(), renderEvent.getCamera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();
@@ -67,6 +72,7 @@ public class JRMClient {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
+            TrainWalkingClient.onClientTick(client);
             TrainPartInteractionClient.onClientTick(client);
         });
     }
@@ -107,5 +113,6 @@ public class JRMClient {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         TrainDriverInput.register(event);
         ScenarioEditorInput.register(event);
+        TrainCollisionBoxViewerInput.register(event);
     }
 }
