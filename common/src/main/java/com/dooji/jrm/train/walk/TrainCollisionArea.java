@@ -14,10 +14,10 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
     public static final TrainCollisionArea EMPTY = new TrainCollisionArea(List.of(), List.of(), List.of(), List.of());
 
     public TrainCollisionArea {
-        floors = floors == null ? List.of() : List.copyOf(floors);
-        solids = solids == null ? List.of() : List.copyOf(solids);
-        doorways = doorways == null ? List.of() : List.copyOf(doorways);
-        ramps = ramps == null ? List.of() : List.copyOf(ramps);
+        floors = List.copyOf(floors);
+        solids = List.copyOf(solids);
+        doorways = List.copyOf(doorways);
+        ramps = List.copyOf(ramps);
     }
 
     public boolean isEmpty() {

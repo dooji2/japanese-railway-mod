@@ -76,8 +76,7 @@ public final class TrainPartInteractionClient {
 
     public static boolean onUse() {
         Minecraft client = Minecraft.getInstance();
-        if (client != null
-                && client.player != null
+        if (client.player != null
                 && (client.player.getMainHandItem().is(JRMItems.wrench) || client.player.getOffhandItem().is(JRMItems.wrench))) {
             if (client.screen != null || client.isPaused()) {
                 return false;
@@ -272,7 +271,7 @@ public final class TrainPartInteractionClient {
     }
 
     private static boolean canUse(Minecraft client) {
-        if (client == null || client.level == null || client.player == null) {
+        if (client.level == null || client.player == null) {
             return false;
         }
 
@@ -325,10 +324,6 @@ public final class TrainPartInteractionClient {
         }
 
         private static Pick pickActive(Minecraft client, ActiveInteraction active) {
-            if (active == null || client.level == null) {
-                return null;
-            }
-
             Entity entity = client.level.getEntity(active.trainId());
             if (!(entity instanceof TrainEntity train)) {
                 return null;
@@ -340,10 +335,6 @@ public final class TrainPartInteractionClient {
 
         private static Ray ray(Minecraft client) {
             Camera camera = client.gameRenderer.getMainCamera();
-            if (camera == null) {
-                return null;
-            }
-
             Vec3 origin = camera.getPosition();
             Vec3 look = TrainCameraHandler.cursorRay(camera);
             if (look == null) {

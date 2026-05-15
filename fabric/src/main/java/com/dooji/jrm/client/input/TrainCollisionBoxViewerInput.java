@@ -20,10 +20,6 @@ public final class TrainCollisionBoxViewerInput {
     }
 
     private static void onClientTick(Minecraft client) {
-        if (client == null || toggle == null) {
-            return;
-        }
-
         while (toggle.consumeClick()) {
             TrainCollisionBoxViewerRenderer.setEnabled(!TrainCollisionBoxViewerRenderer.isEnabled());
         }

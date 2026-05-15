@@ -5,39 +5,18 @@ import net.minecraft.world.phys.Vec3;
 
 public record TrainRamp(String id, String fromFloorId, String toFloorId, Vec3 min, Vec3 max, Axis axis) {
     public TrainRamp {
-        if (id == null) {
-            id = "";
-        }
-
-        if (fromFloorId == null) {
-            fromFloorId = "";
-        }
-
-        if (toFloorId == null) {
-            toFloorId = "";
-        }
-
         Vec3 normalizedMin = new Vec3(Math.min(min.x, max.x), Math.min(min.y, max.y), Math.min(min.z, max.z));
         Vec3 normalizedMax = new Vec3(Math.max(min.x, max.x), Math.max(min.y, max.y), Math.max(min.z, max.z));
         min = normalizedMin;
         max = normalizedMax;
-
-        if (axis == null) {
-            axis = Axis.Z;
-        }
     }
 
     public boolean containsXZ(Vec3 localPosition) {
-        return localPosition != null
-                && localPosition.x >= min.x && localPosition.x <= max.x
+        return localPosition.x >= min.x && localPosition.x <= max.x
                 && localPosition.z >= min.z && localPosition.z <= max.z;
     }
 
     public double supportHeightAt(Vec3 localPosition) {
-        if (localPosition == null) {
-            return min.y;
-        }
-
         double start = axis == Axis.X ? min.x : min.z;
         double end = axis == Axis.X ? max.x : max.z;
         double value = axis == Axis.X ? localPosition.x : localPosition.z;

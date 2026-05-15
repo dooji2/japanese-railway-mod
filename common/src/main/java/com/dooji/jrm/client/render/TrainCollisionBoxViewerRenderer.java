@@ -10,7 +10,6 @@ import com.dooji.jrm.train.walk.TrainRamp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.AABB;
@@ -28,7 +27,6 @@ public final class TrainCollisionBoxViewerRenderer {
     private static final DebugColor rampColor = DebugColor.of(0x1AE021);
     private static final DebugColor solidColor = DebugColor.of(0xE01A1A);
     private static final DebugColor doorwayColor = DebugColor.of(0xE08A1A);
-    private static final DebugColor playerColor = DebugColor.of(0x1AA7E0);
 
     private TrainCollisionBoxViewerRenderer() {
     }
@@ -47,14 +45,14 @@ public final class TrainCollisionBoxViewerRenderer {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null || cameraPosition == null) {
+        if (client.level == null) {
             return;
         }
 
         TrainEntity train = findNearestTrain(client.level.getEntitiesOfClass(
                 TrainEntity.class,
                 new AABB(cameraPosition, cameraPosition).inflate(nearbyTrainRange),
-                candidate -> candidate != null && !candidate.getDefinition().collisionArea().isEmpty()
+                candidate -> !candidate.getDefinition().collisionArea().isEmpty()
         ), cameraPosition);
         if (train == null) {
             return;
@@ -87,8 +85,6 @@ public final class TrainCollisionBoxViewerRenderer {
         for (TrainRamp ramp : collisionArea.ramps()) {
             renderRamp(poseStack, lineBuffer, bodyPose, ramp, rampColor, verticalOffset);
         }
-
-        renderPlayerBody(client.player, train, poseStack, lineBuffer);
 
         poseStack.popPose();
     }
@@ -152,38 +148,12 @@ public final class TrainCollisionBoxViewerRenderer {
     }
 
     private static double previewVerticalOffset(TrainEntity train) {
-        if (train == null) {
-            return 0.0;
-        }
-
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(train.getTrainType());
         if (model == null || model.body() == null) {
             return 0.0;
         }
 
         return model.bodyTransform().offset().y - model.body().bounds().minY();
-    }
-
-    private static void renderPlayerBody(LocalPlayer player, TrainEntity train, PoseStack poseStack, VertexConsumer lineBuffer) {
-        if (player == null || player.getVehicle() != train) {
-            return;
-        }
-
-        double radius = player.getBbWidth() * 0.5 + overlayExpand;
-        double minY = player.getBoundingBox().minY - overlayExpand;
-        double maxY = minY + player.getBbHeight() + overlayExpand * 2.0;
-        Vec3 feet = new Vec3(player.getX(), minY, player.getZ());
-        Vec3[] corners = new Vec3[]{
-                new Vec3(feet.x - radius, minY, feet.z - radius),
-                new Vec3(feet.x + radius, minY, feet.z - radius),
-                new Vec3(feet.x + radius, minY, feet.z + radius),
-                new Vec3(feet.x - radius, minY, feet.z + radius),
-                new Vec3(feet.x - radius, maxY, feet.z - radius),
-                new Vec3(feet.x + radius, maxY, feet.z - radius),
-                new Vec3(feet.x + radius, maxY, feet.z + radius),
-                new Vec3(feet.x - radius, maxY, feet.z + radius)
-        };
-        renderOutline(poseStack, lineBuffer, corners, playerColor);
     }
 
     private static void renderOutline(PoseStack poseStack, VertexConsumer lineBuffer, Vec3[] corners, DebugColor color) {

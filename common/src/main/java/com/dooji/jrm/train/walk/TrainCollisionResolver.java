@@ -320,7 +320,7 @@ public final class TrainCollisionResolver {
     }
 
     private static TrainRamp rampById(TrainCollisionContext trainCollisionContext, String rampId) {
-        if (trainCollisionContext == null || rampId == null || rampId.isBlank()) {
+        if (rampId.isBlank()) {
             return null;
         }
 
@@ -353,10 +353,6 @@ public final class TrainCollisionResolver {
     }
 
     private static TrainDoorway findOpenDoorwayForExit(TrainCollisionContext trainCollisionContext, LocalBody previousBody, LocalBody attemptedBody) {
-        if (trainCollisionContext == null || previousBody == null || attemptedBody == null) {
-            return null;
-        }
-
         Vec3 previousFeet = previousBody.feetPos();
         Vec3 attemptedFeet = attemptedBody.feetPos();
         for (TrainDoorway doorway : trainCollisionContext.doorways()) {
@@ -447,10 +443,6 @@ public final class TrainCollisionResolver {
     }
 
     private static boolean doorwayContainsBody(TrainDoorway doorway, LocalBody body) {
-        if (doorway == null || body == null) {
-            return false;
-        }
-
         TrainCollisionBox box = doorway.asBox();
         Vec3 feet = body.feetPos();
         if (containsDoorwayPoint(box, feet)) {
@@ -465,10 +457,6 @@ public final class TrainCollisionResolver {
     }
 
     private static boolean containsDoorwayPoint(TrainCollisionBox box, Vec3 point) {
-        if (box == null || point == null) {
-            return false;
-        }
-
         return point.x >= box.min().x && point.x <= box.max().x
                 && point.y >= box.min().y - 0.75 && point.y <= box.max().y + 0.75
                 && point.z >= box.min().z && point.z <= box.max().z;
@@ -555,7 +543,7 @@ public final class TrainCollisionResolver {
 
         public TrainCollisionContext(TrainEntity train, TrainCollisionArea collisions) {
             this.train = train;
-            this.collisions = collisions == null ? TrainCollisionArea.EMPTY : collisions;
+            this.collisions = collisions;
         }
 
         public List<TrainCollisionBox> floors() {
@@ -575,10 +563,6 @@ public final class TrainCollisionResolver {
         }
 
         public boolean isDoorOpen(TrainDoorway doorway) {
-            if (train == null || doorway == null) {
-                return false;
-            }
-
             return switch (doorway.side()) {
                 case LEFT -> train.control().getDoorLeftProgress() >= 0.95;
                 case RIGHT -> train.control().getDoorRightProgress() >= 0.95;
@@ -602,13 +586,7 @@ public final class TrainCollisionResolver {
     }
 
     public record LocalBody(Vec3 feetPos, double width, double height) {
-        public static final LocalBody ZERO = new LocalBody(Vec3.ZERO, 0.6, 1.8);
-
         public LocalBody {
-            if (feetPos == null) {
-                feetPos = Vec3.ZERO;
-            }
-
             if (!Double.isFinite(width) || width <= 0.0) {
                 width = 0.6;
             }

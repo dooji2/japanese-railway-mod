@@ -123,11 +123,8 @@ public class TrainPersistence {
             train.clearRuntimeDefinition();
         }
 
-        if (train.level() != null && !train.level().isClientSide) {
+        if (!train.level().isClientSide) {
             train.schedulePlacementRefresh();
-        }
-
-        if (train.level() != null && !train.level().isClientSide) {
             train.walking().readSavedStates(tag);
         }
 
@@ -498,7 +495,7 @@ public class TrainPersistence {
             tag.put("RuntimeProfile", TrainRuntimeProfile.save(runtimeDefinition));
         }
 
-        if (train.level() != null && !train.level().isClientSide) {
+        if (!train.level().isClientSide) {
             train.walking().writeSavedStates(tag);
         }
 

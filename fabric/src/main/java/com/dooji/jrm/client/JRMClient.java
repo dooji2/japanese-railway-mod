@@ -102,10 +102,8 @@ public class JRMClient implements ClientModInitializer {
             Minecraft client = Minecraft.getInstance();
             BufferSource bufferSource = client.renderBuffers().bufferSource();
             RailWorldRenderer.render(context.matrixStack(), bufferSource, context.camera().getPosition());
-            if (context.consumers() != null) {
-                float partialTicks = context.tickCounter().getGameTimeDeltaPartialTick(false);
-                TrainCollisionBoxViewerRenderer.render(context.matrixStack(), context.consumers(), context.camera().getPosition(), partialTicks);
-            }
+            float partialTicks = context.tickCounter().getGameTimeDeltaPartialTick(false);
+            TrainCollisionBoxViewerRenderer.render(context.matrixStack(), context.consumers(), context.camera().getPosition(), partialTicks);
             RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
             ScenarioMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
             bufferSource.endBatch();

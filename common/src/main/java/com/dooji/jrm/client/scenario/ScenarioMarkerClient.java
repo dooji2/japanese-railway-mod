@@ -117,7 +117,7 @@ public final class ScenarioMarkerClient {
                 if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
                     handleLinkMarkerClick(client.level, currentRailHit);
                 } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
-                    handlePlatformDoorMarkerClick(client.level);
+                    handlePlatformDoorMarkerClick();
                 } else if (currentRailHit != null) {
                     handleRightClick(client.level, currentRailHit);
                 }
@@ -311,9 +311,7 @@ public final class ScenarioMarkerClient {
         if (startRailSegment == null) {
             startRailSegment = railHit.railSegment();
             startDistanceAlong = railHit.bestDistanceAlong();
-            if (client.player != null) {
-                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.first_point"), true);
-            }
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.first_point"), true);
             return;
         }
 
@@ -325,9 +323,7 @@ public final class ScenarioMarkerClient {
         Vec3 endPoint = endTrace.sampleAtDistance(endClampedDistance).position();
         if (startPoint.distanceToSqr(endPoint) <= 0.09) {
             clearPreview();
-            if (client.player != null) {
-                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.canceled"), true);
-            }
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.canceled"), true);
             return;
         }
 
@@ -349,23 +345,21 @@ public final class ScenarioMarkerClient {
                     ""
             );
             Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
-            if (client.player != null) {
-                client.player.displayClientMessage(switch (ScenarioEditorClient.activeMarkerType()) {
-                    case PLATFORM -> Component.translatable("message.jrm.scenario.marker.platform_created");
-                    case PLATFORM_DOOR -> Component.translatable("message.jrm.scenario.marker.platform_door_created");
-                    case SIDING -> Component.translatable("message.jrm.scenario.marker.siding_created");
-                    case LINK -> Component.translatable("message.jrm.scenario.marker.link_created");
-                }, true);
-            }
-        } else if (client.player != null) {
+            client.player.displayClientMessage(switch (ScenarioEditorClient.activeMarkerType()) {
+                case PLATFORM -> Component.translatable("message.jrm.scenario.marker.platform_created");
+                case PLATFORM_DOOR -> Component.translatable("message.jrm.scenario.marker.platform_door_created");
+                case SIDING -> Component.translatable("message.jrm.scenario.marker.siding_created");
+                case LINK -> Component.translatable("message.jrm.scenario.marker.link_created");
+            }, true);
+        } else {
             client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.invalid_path"), true);
         }
 
         clearPreview();
     }
 
-    private static void handlePlatformDoorMarkerClick(Level level) {
-        if (level == null || currentPlatformDoorPreview == null) {
+    private static void handlePlatformDoorMarkerClick() {
+        if (currentPlatformDoorPreview == null) {
             return;
         }
 
@@ -386,25 +380,19 @@ public final class ScenarioMarkerClient {
         );
         Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
         Minecraft client = Minecraft.getInstance();
-        if (client.player != null) {
-            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.platform_door_created"), true);
-        }
+        client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.platform_door_created"), true);
     }
 
     private static void handleLinkMarkerClick(Level level, RailHit railHit) {
         Minecraft client = Minecraft.getInstance();
         if (pendingLinkBlockPos == null) {
             pendingLinkBlockPos = lookedLinkTargetPos(client);
-            if (client.player != null) {
-                client.player.displayClientMessage(Component.translatable(pendingLinkBlockPos == null ? "message.jrm.scenario.marker.link_target_missing" : "message.jrm.scenario.marker.link_target_selected"), true);
-            }
+            client.player.displayClientMessage(Component.translatable(pendingLinkBlockPos == null ? "message.jrm.scenario.marker.link_target_missing" : "message.jrm.scenario.marker.link_target_selected"), true);
             return;
         }
 
         if (railHit == null) {
-            if (client.player != null) {
-                client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_rail_missing"), true);
-            }
+            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_rail_missing"), true);
             return;
         }
 
@@ -425,17 +413,11 @@ public final class ScenarioMarkerClient {
                 ""
         );
         Services.PLATFORM.sendToServer(new ScenarioMarkerCreatePayload(marker));
-        if (client.player != null) {
-            client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_created"), true);
-        }
+        client.player.displayClientMessage(Component.translatable("message.jrm.scenario.marker.link_created"), true);
         clearPreview();
     }
 
     private static BlockPos lookedLinkTargetPos(Minecraft client) {
-        if (client == null || client.level == null) {
-            return null;
-        }
-
         if (!(client.hitResult instanceof BlockHitResult blockHitResult) || client.hitResult.getType() != HitResult.Type.BLOCK) {
             return null;
         }

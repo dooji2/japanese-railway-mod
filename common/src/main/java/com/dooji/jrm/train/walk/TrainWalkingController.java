@@ -48,10 +48,6 @@ public final class TrainWalkingController {
     }
 
     public boolean canAddPassenger(Entity passenger) {
-        if (passenger == null) {
-            return false;
-        }
-
         if (train.level().isClientSide) {
             return isWalkingPassenger(passenger);
         }
@@ -60,7 +56,7 @@ public final class TrainWalkingController {
     }
 
     public boolean isWalkingPassenger(Entity passenger) {
-        if (passenger == null || passenger.getVehicle() != train) {
+        if (passenger.getVehicle() != train) {
             return false;
         }
 
@@ -76,10 +72,6 @@ public final class TrainWalkingController {
     }
 
     public TrainCollisionResolver.LocalBody localBodyForPassenger(Entity passenger, float partialTicks) {
-        if (passenger == null) {
-            return null;
-        }
-
         if (!train.level().isClientSide) {
             PlayerState state = states.get(passenger.getUUID());
             if (state != null) {
@@ -102,10 +94,6 @@ public final class TrainWalkingController {
     }
 
     public void onPassengerRemoved(Entity passenger) {
-        if (passenger == null) {
-            return;
-        }
-
         if (train.level().isClientSide) {
             TrainWalkingManager.clearRotation(passenger);
             return;
@@ -121,10 +109,6 @@ public final class TrainWalkingController {
     }
 
     public void onRemoved() {
-        if (train.level() == null) {
-            return;
-        }
-
         if (train.level().isClientSide) {
             for (Entity passenger : train.getPassengers()) {
                 TrainWalkingManager.clearRotation(passenger);
@@ -272,8 +256,7 @@ public final class TrainWalkingController {
     }
 
     private boolean canMount(ServerPlayer player) {
-        return player != null
-                && !shouldClear(player)
+        return !shouldClear(player)
                 && !hasMountCooldown(player)
                 && !states.containsKey(player.getUUID())
                 && !player.isPassenger()
@@ -281,10 +264,6 @@ public final class TrainWalkingController {
     }
 
     private void removePlayer(UUID playerUuid, ServerPlayer player, boolean startCooldown, boolean clearSync) {
-        if (playerUuid == null) {
-            return;
-        }
-
         PlayerState removed = states.remove(playerUuid);
         pendingSavedBodies.remove(playerUuid);
         if (removed == null) {
@@ -305,7 +284,7 @@ public final class TrainWalkingController {
     }
 
     private ServerPlayer getPlayerEntity(UUID playerUuid) {
-        if (!(train.level() instanceof ServerLevel level) || playerUuid == null) {
+        if (!(train.level() instanceof ServerLevel level)) {
             return null;
         }
 
@@ -469,7 +448,7 @@ public final class TrainWalkingController {
 
     public void readSavedStates(CompoundTag tag) {
         pendingSavedBodies.clear();
-        if (tag == null || !tag.contains("WalkingPassengers", Tag.TAG_LIST)) {
+        if (!tag.contains("WalkingPassengers", Tag.TAG_LIST)) {
             return;
         }
 
@@ -497,7 +476,7 @@ public final class TrainWalkingController {
     }
 
     public void writeSavedStates(CompoundTag tag) {
-        if (tag == null || states.isEmpty()) {
+        if (states.isEmpty()) {
             return;
         }
 
@@ -518,10 +497,6 @@ public final class TrainWalkingController {
     }
 
     private Vec3 feetPos(Entity entity, Vec3 worldPosition) {
-        if (entity == null || worldPosition == null) {
-            return Vec3.ZERO;
-        }
-
         if (entity.getVehicle() != train) {
             return worldPosition;
         }
@@ -592,10 +567,6 @@ public final class TrainWalkingController {
 
     private Vec3 findExitPosition(ServerPlayer player, TrainBodyPose pose, TrainCollisionResolver.LocalBody localBody, TrainDoorway doorway) {
         TrainCollisionResolver.LocalBody exitBody = stepOut(localBody, doorway);
-        if (doorway == null) {
-            return snapToWorldFloor(player, pose.localToWorld(exitBody.feetPos()));
-        }
-
         double outwardDirectionX = doorOutX(doorway);
         Vec3 best = null;
         double bestY = -Double.MAX_VALUE;
@@ -618,10 +589,6 @@ public final class TrainWalkingController {
     }
 
     private TrainCollisionResolver.LocalBody stepOut(TrainCollisionResolver.LocalBody body, TrainDoorway doorway) {
-        if (doorway == null) {
-            return body;
-        }
-
         TrainCollisionBox doorwayBox = doorway.asBox();
         double radius = body.width() * 0.5;
         double outwardDirectionX = doorOutX(doorway);
@@ -725,7 +692,7 @@ public final class TrainWalkingController {
 
         private PlayerState(UUID playerUuid, TrainCollisionResolver.LocalBody body) {
             this.playerUuid = playerUuid;
-            this.body = body == null ? TrainCollisionResolver.LocalBody.ZERO : body;
+            this.body = body;
         }
 
         private UUID playerUuid() {
@@ -737,7 +704,7 @@ public final class TrainWalkingController {
         }
 
         private void setBody(TrainCollisionResolver.LocalBody body) {
-            this.body = body == null ? TrainCollisionResolver.LocalBody.ZERO : body;
+            this.body = body;
         }
 
         private boolean consumeMountTick() {
