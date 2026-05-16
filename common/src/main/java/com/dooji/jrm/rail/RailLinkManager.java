@@ -1,9 +1,12 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.network.SelectionHintPayload;
+import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -11,7 +14,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class RailLinkManager {
@@ -21,6 +26,7 @@ public class RailLinkManager {
         if (unlinkMode) {
             unlink(level, blockPos);
             selections.remove(player.getUUID());
+            clearHint(player);
             return;
         }
 
@@ -31,12 +37,13 @@ public class RailLinkManager {
         Selection selection = selections.get(player.getUUID());
         if (selection == null || !selection.dimension.equals(level.dimension())) {
             selections.put(player.getUUID(), new Selection(level.dimension(), blockPos));
-            player.displayClientMessage(Component.translatable("message.jrm.rail_link.first_selected"), true);
+            showHint(player, "message.jrm.rail_link.first_selected");
             return;
         }
 
         if (selection.blockPos().equals(blockPos)) {
             selections.remove(player.getUUID());
+            clearHint(player);
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.selection_canceled"), true);
             return;
         }
@@ -45,16 +52,42 @@ public class RailLinkManager {
         BlockState endState = level.getBlockState(blockPos);
         if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {
             selections.remove(player.getUUID());
+            clearHint(player);
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.selection_canceled"), true);
             return;
         }
 
         RailNodeBlockEntity a = (RailNodeBlockEntity) level.getBlockEntity(selection.blockPos());
         RailNodeBlockEntity b = (RailNodeBlockEntity) level.getBlockEntity(blockPos);
+        clearHint(player);
         if (!connect(level, a, selection.blockPos(), b, blockPos)) {
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.link_failed"), true);
         }
         selections.remove(player.getUUID());
+    }
+
+    public static void tick(MinecraftServer server) {
+        Iterator<Map.Entry<UUID, Selection>> iterator = selections.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, Selection> entry = iterator.next();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null) {
+                iterator.remove();
+                continue;
+            }
+
+            Selection selection = entry.getValue();
+            if (!player.level().dimension().equals(selection.dimension())) {
+                iterator.remove();
+                clearHint(player);
+                continue;
+            }
+
+            if (!(player.serverLevel().getBlockState(selection.blockPos()).getBlock() instanceof RailNodeBlock)) {
+                iterator.remove();
+                clearHint(player);
+            }
+        }
     }
 
     private static boolean connect(ServerLevel level, RailNodeBlockEntity a, BlockPos aPos, RailNodeBlockEntity b, BlockPos bPos) {
@@ -105,6 +138,14 @@ public class RailLinkManager {
 
         ScenarioPlatformMarkerRegistry.removeInvalidMarkers(level);
         return true;
+    }
+
+    private static void showHint(ServerPlayer player, String messageKey) {
+        Services.PLATFORM.sendToPlayer(player, new SelectionHintPayload(messageKey));
+    }
+
+    private static void clearHint(ServerPlayer player) {
+        Services.PLATFORM.sendToPlayer(player, SelectionHintPayload.clear());
     }
 
     private record Selection(ResourceKey<Level> dimension, BlockPos blockPos) {}

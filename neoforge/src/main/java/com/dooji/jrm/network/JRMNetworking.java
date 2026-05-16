@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
@@ -91,6 +92,7 @@ public final class JRMNetworking {
 
         registrar.playToClient(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC, JRMNetworking::handleHornClient);
         registrar.playToClient(TrainWalkingSyncPayload.TYPE, TrainWalkingSyncPayload.STREAM_CODEC, JRMNetworking::handleTrainWalkingSyncClient);
+        registrar.playToClient(SelectionHintPayload.TYPE, SelectionHintPayload.STREAM_CODEC, JRMNetworking::handleSelectionHintClient);
         registrar.playToClient(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersSyncClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
         registrar.playToClient(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrainSyncClient);
@@ -337,6 +339,10 @@ public final class JRMNetworking {
 
     private static void handleTrainWalkingSyncClient(TrainWalkingSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> TrainWalkingManager.updateClientStateFromPacket(payload));
+    }
+
+    private static void handleSelectionHintClient(SelectionHintPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> SelectionHintHud.apply(payload));
     }
 
     private static void handleScenarioMarkersRequest(ScenarioMarkersRequestPayload payload, IPayloadContext context) {

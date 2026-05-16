@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
@@ -18,6 +19,7 @@ import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
 import com.dooji.jrm.network.ScenarioMarkerCreatePayload;
 import com.dooji.jrm.network.ScenarioMarkersSyncPayload;
 import com.dooji.jrm.network.ScenarioNetworkSyncPayload;
+import com.dooji.jrm.network.SelectionHintPayload;
 import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.network.ScriptTrackSyncPayload;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
@@ -41,6 +43,7 @@ public final class JRMClientNetworking {
                     }
                 }));
         ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.updateClientStateFromPacket(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(SelectionHintPayload.TYPE, (payload, context) -> context.client().execute(() -> SelectionHintHud.apply(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {
             ScenarioMarkerClient.addSyncedMarker(payload.marker());
             ScriptSync.addMarker(Minecraft.getInstance().level, payload.marker());

@@ -4,6 +4,7 @@ import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.RailSegmentsPushManager;
+import com.dooji.jrm.rail.RailLinkManager;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.train.TrainConsistManager;
@@ -26,6 +27,7 @@ public class JRMMod {
         NeoForge.EVENT_BUS.addListener(JRMMod::registerReloadListeners);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailSegmentsPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioMapPushManager.flush(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailLinkManager.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             ScenarioTrainAiController.clearAllState();
             TrainConsistManager.clear();

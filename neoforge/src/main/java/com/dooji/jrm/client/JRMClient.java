@@ -1,6 +1,7 @@
 package com.dooji.jrm.client;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
@@ -74,6 +75,7 @@ public class JRMClient {
             TrainCameraHandler.onClientTick(client);
             TrainWalkingClient.onClientTick(client);
             TrainPartInteractionClient.onClientTick(client);
+            SelectionHintHud.onClientTick(client);
         });
     }
 
@@ -106,7 +108,10 @@ public class JRMClient {
     public static void registerGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "train_hud"),
-                (guiGraphics, tickDelta) -> TrainDrivingHud.render(guiGraphics));
+                (guiGraphics, tickDelta) -> {
+                    TrainDrivingHud.render(guiGraphics);
+                    SelectionHintHud.render(guiGraphics);
+                });
     }
 
     @SubscribeEvent
