@@ -31,19 +31,48 @@ public final class TrainRailState {
 
     void updateTrainTypePlacement(TrainDefinition previousDefinition) {
         TrainDefinition definitionBeforeChange = previousDefinition != null ? previousDefinition : train.getDefinition();
-        TrainBogieEntity front = null;
-        TrainBogieEntity rear = null;
-        RailAnchor frontAnchor = null;
-        RailAnchor rearAnchor = null;
-        RailSegment sourceSegment = null;
-        double centerDistance = Double.NaN;
-        int orientationSign = train.control().getForwardSign() >= 0 ? 1 : -1;
 
         if (!train.level().isClientSide) {
-            front = train.findBogie(train.getFrontBogieUuid());
-            rear = train.findBogie(train.getRearBogieUuid());
-            frontAnchor = front != null ? front.getAnchor() : null;
-            rearAnchor = rear != null ? rear.getAnchor() : null;
+            TrainBogieEntity front = train.findBogie(train.getFrontBogieUuid());
+            TrainBogieEntity rear = train.findBogie(train.getRearBogieUuid());
+            RailAnchor frontAnchor = front != null ? front.getAnchor() : null;
+            RailAnchor rearAnchor = rear != null ? rear.getAnchor() : null;
+            if (front != null) {
+                front.setTrainType(train.getTrainType());
+            }
+
+            if (rear != null) {
+                rear.setTrainType(train.getTrainType());
+            }
+
+            if (frontAnchor != null && rearAnchor != null) {
+                double frontDelta = train.getDefinition().resolvedFrontOffset() - definitionBeforeChange.resolvedFrontOffset();
+                double rearDelta = train.getDefinition().resolvedRearOffset() - definitionBeforeChange.resolvedRearOffset();
+                if (Math.abs(frontDelta) > 1.0e-6 || Math.abs(rearDelta) > 1.0e-6) {
+                    Vec3 bodyAxis = front.position().subtract(rear.position());
+                    if (bodyAxis.lengthSqr() <= 1.0e-9) {
+                        bodyAxis = train.getRailDirection();
+                    }
+
+                    if (bodyAxis.lengthSqr() > 1.0e-9) {
+                        Vec3 axis = bodyAxis.normalize();
+                        moveBogie(front, frontDelta, axis);
+                        moveBogie(rear, rearDelta, axis);
+                    }
+                }
+
+                updateFromBogies(front, rear);
+                if (train.hasSpawnedSeats()) {
+                    double range = Math.max(definitionBeforeChange.bodyLength(), train.getDefinition().bodyLength());
+                    train.discardOwnedSeats(range);
+                }
+
+                return;
+            }
+
+            RailSegment sourceSegment = null;
+            double centerDistance = Double.NaN;
+            int orientationSign = train.control().getForwardSign() >= 0 ? 1 : -1;
             if (train.getAnchor() != null) {
                 sourceSegment = train.getAnchor().railSegment();
                 centerDistance = train.getAnchor().distanceAlong();
@@ -53,19 +82,14 @@ public final class TrainRailState {
                 sourceSegment = rearAnchor.railSegment();
             }
 
-            if (frontAnchor != null && rearAnchor != null) {
-                train.setFrontDistance(frontAnchor.distanceAlong());
-                train.setRearDistance(rearAnchor.distanceAlong());
-            } else if (Double.isNaN(train.getFrontDistance()) || Double.isNaN(train.getRearDistance())) {
+            if (Double.isNaN(train.getFrontDistance()) || Double.isNaN(train.getRearDistance())) {
                 ensureDistances();
             }
 
             if (Double.isNaN(centerDistance) && !Double.isNaN(train.getFrontDistance()) && !Double.isNaN(train.getRearDistance())) {
                 centerDistance = (train.getFrontDistance() + train.getRearDistance()) * 0.5;
             }
-        }
 
-        if (!train.level().isClientSide) {
             RailTrace railTrace = sourceSegment != null ? RailTrace.build(sourceSegment, RailTrace.sampleCount(sourceSegment)) : ensureRailTrace();
 
             if (!Double.isNaN(centerDistance) && railTrace != null && front != null && rear != null) {
@@ -75,8 +99,6 @@ public final class TrainRailState {
                 clampDistances(railTrace);
 
                 RailSegment railSegment = railTrace.railSegment();
-                front.setTrainType(train.getTrainType());
-                rear.setTrainType(train.getTrainType());
                 front.setAnchor(new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(),
                         railSegment.endFacing(), train.getFrontDistance()));
                 rear.setAnchor(new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(),
@@ -90,14 +112,6 @@ public final class TrainRailState {
                 train.setFrontDistance(Double.NaN);
                 train.setRearDistance(Double.NaN);
                 ensureDistances();
-
-                if (front != null) {
-                    front.setTrainType(train.getTrainType());
-                }
-
-                if (rear != null) {
-                    rear.setTrainType(train.getTrainType());
-                }
             }
 
             if (front != null || rear != null || train.hasSpawnedSeats()) {
@@ -109,6 +123,63 @@ public final class TrainRailState {
             train.setRearDistance(Double.NaN);
             ensureDistances();
         }
+    }
+
+    private void moveBogie(TrainBogieEntity bogie, double projectedDistance, Vec3 axis) {
+        if (Math.abs(projectedDistance) <= 1.0e-6 || axis.lengthSqr() <= 1.0e-9) {
+            return;
+        }
+
+        double magnitude = Math.abs(projectedDistance);
+        double sampleStep = Math.min(0.25, magnitude);
+        double plusProjection = projectedBogieShift(bogie, sampleStep, axis);
+        double minusProjection = projectedBogieShift(bogie, -sampleStep, axis);
+        double chosenDelta = chooseProjectedShift(projectedDistance, plusProjection, minusProjection);
+
+        if (Math.abs(chosenDelta) <= 1.0e-6) {
+            return;
+        }
+
+        bogie.advance(chosenDelta);
+    }
+
+    private double chooseProjectedShift(double projectedDistance, double plusProjection, double minusProjection) {
+        double magnitude = Math.abs(projectedDistance);
+        double targetSign = Math.signum(projectedDistance);
+        if (Math.signum(plusProjection) == targetSign && Math.signum(minusProjection) != targetSign) {
+            return magnitude;
+        }
+
+        if (Math.signum(minusProjection) == targetSign && Math.signum(plusProjection) != targetSign) {
+            return -magnitude;
+        }
+
+        if (Math.abs(plusProjection) >= Math.abs(minusProjection)) {
+            return Math.copySign(magnitude, plusProjection);
+        }
+
+        return Math.copySign(magnitude, minusProjection);
+    }
+
+    private double projectedBogieShift(TrainBogieEntity bogie, double distanceDelta, Vec3 axis) {
+        RailAnchor anchor = bogie.getAnchor();
+        if (anchor == null) {
+            return 0.0;
+        }
+
+        Vec3 currentPosition = sampleAnchorPosition(anchor);
+        if (currentPosition == null) {
+            return 0.0;
+        }
+
+        RailCursor cursor = new RailCursor(train.level(), anchor.railSegment(), anchor.distanceAlong(), bogie.getRailMotionDirection());
+        cursor.move(distanceDelta);
+        Vec3 shiftedPosition = sampleAnchorPosition(cursor.toAnchor());
+        if (shiftedPosition == null) {
+            return 0.0;
+        }
+
+        return shiftedPosition.subtract(currentPosition).dot(axis);
     }
 
     public boolean spawnBogies() {
@@ -274,18 +345,7 @@ public final class TrainRailState {
         double sampleStep = Math.min(0.25, magnitude);
         double plusProjection = projectedShiftAfter(sampleStep, couplerEnd, axis);
         double minusProjection = projectedShiftAfter(-sampleStep, couplerEnd, axis);
-        double targetSign = Math.signum(projectedDistance);
-
-        double chosenDelta;
-        if (Math.signum(plusProjection) == targetSign && Math.signum(minusProjection) != targetSign) {
-            chosenDelta = magnitude;
-        } else if (Math.signum(minusProjection) == targetSign && Math.signum(plusProjection) != targetSign) {
-            chosenDelta = -magnitude;
-        } else if (Math.abs(plusProjection) >= Math.abs(minusProjection)) {
-            chosenDelta = Math.copySign(magnitude, plusProjection);
-        } else {
-            chosenDelta = Math.copySign(magnitude, minusProjection);
-        }
+        double chosenDelta = chooseProjectedShift(projectedDistance, plusProjection, minusProjection);
 
         if (Math.abs(chosenDelta) <= 1.0e-6) {
             return;
