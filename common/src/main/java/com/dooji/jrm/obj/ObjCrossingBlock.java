@@ -48,12 +48,12 @@ public class ObjCrossingBlock extends ObjModelBlock {
     ) {
         super(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock);
 
-        this.ledPartNames = ledPartNames != null ? ledPartNames : new String[0];
-        this.ledColors = ledColors != null ? ledColors : new int[0];
+        this.ledPartNames = ledPartNames;
+        this.ledColors = ledColors;
         this.tintOffWhenOff = tintOffWhenOff;
         this.offTintColor = offTintColor & 0xFFFFFF;
 
-        this.barrierAxis = barrierAxis != null ? barrierAxis : BarrierAxis.X;
+        this.barrierAxis = barrierAxis;
         this.barrierInvert = barrierInvert;
         this.barrierAngleOffsetDeg = barrierAngleOffsetDeg;
     }

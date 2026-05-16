@@ -68,15 +68,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     public ObjModelBlockEntity(BlockPos blockPos, BlockState state) {
         super(JRMBlockEntities.objModel, blockPos, state);
 
-        if (state.getBlock() instanceof ObjModelBlock modelBlock) {
-            modelId = modelBlock.getModelId();
-            behavior = modelBlock.createBehavior();
-            behavior.initialize(this, modelBlock);
-            return;
-        }
-
-        modelId = null;
-        behavior = ObjBlockBehavior.EMPTY;
+        ObjModelBlock modelBlock = (ObjModelBlock) state.getBlock();
+        modelId = modelBlock.getModelId();
+        behavior = modelBlock.createBehavior();
+        behavior.initialize(this, modelBlock);
     }
 
     public ResourceLocation getModelId() {
@@ -100,16 +95,12 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
 
     public void setPlacement(AttachFace attachFace, float yaw) {
         placementYaw = snapYaw(yaw);
-        this.attachFace = attachFace != null ? attachFace : AttachFace.FLOOR;
+        this.attachFace = attachFace;
         behavior.onPlacementYawChanged(this);
         syncToClient();
     }
 
     public void tick() {
-        if (level == null) {
-            return;
-        }
-
         if (level.isClientSide) {
             behavior.tickClient(this);
             return;
@@ -119,26 +110,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void tickSignalServer() {
-        if (!(behavior instanceof SignalBehavior)) {
-            return;
-        }
-
-        if (level == null || level.isClientSide) {
-            return;
-        }
-
         behavior.tickServer(this);
     }
 
     public void tickCrossing() {
-        if (!(behavior instanceof CrossingBehavior)) {
-            return;
-        }
-
-        if (level == null) {
-            return;
-        }
-
         if (level.isClientSide) {
             behavior.tickClient(this);
             return;
@@ -263,15 +238,15 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public boolean isStationSign() {
-        return modelId != null && stationSignId.equals(modelId.getPath());
+        return stationSignId.equals(modelId.getPath());
     }
 
     public boolean isRailwaySign() {
-        return modelId != null && "railway_sign".equals(modelId.getPath());
+        return "railway_sign".equals(modelId.getPath());
     }
 
     public boolean isRailwayPids() {
-        return modelId != null && "railway_pids_1980".equals(modelId.getPath());
+        return "railway_pids_1980".equals(modelId.getPath());
     }
 
     public String getStationSignOverlayId() {
@@ -279,10 +254,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setStationSignOverlayId(String overlayId) {
-        if (!isStationSign()) {
-            return;
-        }
-
         stationSignOverlayId = sanitizeOverlayId(overlayId);
         sync();
     }
@@ -292,10 +263,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setRailwaySignOverlayId(String overlayId) {
-        if (!isRailwaySign()) {
-            return;
-        }
-
         railwaySignOverlayId = sanitizeOverlayId(overlayId);
         sync();
     }
@@ -305,10 +272,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setRailwayPidsOverlayId(String overlayId) {
-        if (!isRailwayPids()) {
-            return;
-        }
-
         railwayPidsOverlayId = sanitizeOverlayId(overlayId);
         sync();
     }
@@ -322,10 +285,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setRailwayPidsRows(RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow) {
-        if (!isRailwayPids()) {
-            return;
-        }
-
         RailwayPidsRowDisplay normalizedFirstRow = firstRow != null ? firstRow : RailwayPidsRowDisplay.empty();
         RailwayPidsRowDisplay normalizedSecondRow = secondRow != null ? secondRow : RailwayPidsRowDisplay.empty();
         if (railwayPidsFirstRow.equals(normalizedFirstRow) && railwayPidsSecondRow.equals(normalizedSecondRow)) {
@@ -342,10 +301,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void setRailwayPidsWatchedPlatformIds(List<Integer> watchedPlatformIds) {
-        if (!isRailwayPids()) {
-            return;
-        }
-
         List<Integer> normalizedWatchedPlatformIds = normalizeRailwayPidsWatchedPlatformIds(watchedPlatformIds);
         if (railwayPidsWatchedPlatformIds.equals(normalizedWatchedPlatformIds)) {
             return;

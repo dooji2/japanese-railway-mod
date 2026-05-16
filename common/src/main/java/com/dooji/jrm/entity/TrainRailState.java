@@ -39,7 +39,7 @@ public final class TrainRailState {
         double centerDistance = Double.NaN;
         int orientationSign = train.control().getForwardSign() >= 0 ? 1 : -1;
 
-        if (train.level() != null && !train.level().isClientSide) {
+        if (!train.level().isClientSide) {
             front = train.findBogie(train.getFrontBogieUuid());
             rear = train.findBogie(train.getRearBogieUuid());
             frontAnchor = front != null ? front.getAnchor() : null;
@@ -65,7 +65,7 @@ public final class TrainRailState {
             }
         }
 
-        if (train.level() != null && !train.level().isClientSide) {
+        if (!train.level().isClientSide) {
             RailTrace railTrace = sourceSegment != null ? RailTrace.build(sourceSegment, RailTrace.sampleCount(sourceSegment)) : ensureRailTrace();
 
             if (!Double.isNaN(centerDistance) && railTrace != null && front != null && rear != null) {
@@ -112,7 +112,7 @@ public final class TrainRailState {
     }
 
     public boolean spawnBogies() {
-        if (train.level() == null || train.getAnchor() == null) {
+        if (train.getAnchor() == null) {
             return false;
         }
 

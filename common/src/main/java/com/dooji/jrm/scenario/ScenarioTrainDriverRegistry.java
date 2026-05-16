@@ -325,7 +325,6 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             return defaultPlatformDoorSide;
         }
 
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
-        return "auto".equals(normalized) ? defaultPlatformDoorSide : normalized;
+        return raw.trim().toLowerCase(Locale.ROOT);
     }
 }

@@ -139,14 +139,10 @@ public final class TrainScriptValue {
     }
 
     public static TrainScriptValue fromTag(CompoundTag tag) {
-        if (tag == null) {
-            return nullValue;
-        }
-
         byte type = tag.getByte("Type");
         return switch (type) {
             case stringType -> new TrainScriptValue(stringType, 0.0, tag.getString("Text"), List.of(), Map.of());
-            case boolType -> new TrainScriptValue(boolType, tag.contains("Bool", Tag.TAG_BYTE) ? (tag.getBoolean("Bool") ? 1.0 : 0.0) : (tag.getDouble("Number") != 0.0 ? 1.0 : 0.0), "", List.of(), Map.of());
+            case boolType -> new TrainScriptValue(boolType, tag.getBoolean("Bool") ? 1.0 : 0.0, "", List.of(), Map.of());
             case arrayType -> {
                 ListTag list = tag.getList("Values", Tag.TAG_COMPOUND);
                 List<TrainScriptValue> values = new ArrayList<>(list.size());
@@ -166,7 +162,7 @@ public final class TrainScriptValue {
                         continue;
                     }
 
-                    fields.put(name, fromTag(entry.getCompound("Value")));
+                    fields.put(name, fromTag((CompoundTag) entry.get("Value")));
                 }
 
                 yield new TrainScriptValue(objectType, 0.0, "", List.of(), fields);

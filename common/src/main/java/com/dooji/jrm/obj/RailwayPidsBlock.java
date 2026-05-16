@@ -24,7 +24,7 @@ public class RailwayPidsBlock extends ObjModelBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos blockPos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && level.getBlockEntity(blockPos) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && level.getBlockEntity(blockPos) instanceof ObjModelBlockEntity blockEntity) {
             serverPlayer.openMenu(blockEntity);
         }
 

@@ -22,18 +22,12 @@ public final class TrainChunkLoader {
     }
 
     public static void update(TrainEntity train) {
-        if (!(train.level() instanceof ServerLevel level)) {
-            return;
-        }
-
+        ServerLevel level = (ServerLevel) train.level();
         updateTrainChunks(level, train.getUUID(), desiredChunks(train));
     }
 
     public static void clear(TrainEntity train) {
-        if (!(train.level() instanceof ServerLevel level)) {
-            return;
-        }
-
+        ServerLevel level = (ServerLevel) train.level();
         updateTrainChunks(level, train.getUUID(), Set.of());
     }
 
@@ -96,10 +90,6 @@ public final class TrainChunkLoader {
     }
 
     private static void updateTrainChunks(ServerLevel level, UUID trainId, Set<Long> desiredChunks) {
-        if (trainId == null) {
-            return;
-        }
-
         DimensionState dimensionState = stateByDimension.computeIfAbsent(level.dimension(), ignored -> new DimensionState());
         Set<Long> previousChunks = dimensionState.chunksByTrain.get(trainId);
         Set<Long> nextChunks = desiredChunks.isEmpty() ? Set.of() : Set.copyOf(desiredChunks);
@@ -141,10 +131,7 @@ public final class TrainChunkLoader {
     }
 
     private static void decrementChunk(ServerLevel level, DimensionState dimensionState, long chunkKey) {
-        Integer count = dimensionState.countByChunk.get(chunkKey);
-        if (count == null) {
-            return;
-        }
+        int count = dimensionState.countByChunk.get(chunkKey);
 
         if (count <= 1) {
             dimensionState.countByChunk.remove(chunkKey);

@@ -115,8 +115,8 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
 
             ramps.add(new TrainRamp(
                     GsonHelper.getAsString(ramp, "id", ""),
-                    GsonHelper.getAsString(ramp, "from", GsonHelper.getAsString(ramp, "from_floor", "")),
-                    GsonHelper.getAsString(ramp, "to", GsonHelper.getAsString(ramp, "to_floor", "")),
+                    GsonHelper.getAsString(ramp, "from", ""),
+                    GsonHelper.getAsString(ramp, "to", ""),
                     min,
                     max,
                     TrainRamp.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))

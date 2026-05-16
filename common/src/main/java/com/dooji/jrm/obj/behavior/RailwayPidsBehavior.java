@@ -11,10 +11,7 @@ import java.util.List;
 public final class RailwayPidsBehavior implements ObjBlockBehavior {
     @Override
     public void tickServer(ObjModelBlockEntity blockEntity) {
-        if (blockEntity == null || !blockEntity.isRailwayPids() || !(blockEntity.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
-
+        ServerLevel level = (ServerLevel) blockEntity.getLevel();
         long gameTime = level.getGameTime();
         if (Math.floorMod(gameTime + blockEntity.getBlockPos().asLong(), ScenarioPidsArrivalsService.snapshotIntervalTicks) != 0L) {
             return;

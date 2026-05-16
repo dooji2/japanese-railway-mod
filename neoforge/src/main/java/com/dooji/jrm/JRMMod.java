@@ -34,9 +34,7 @@ public class JRMMod {
     }
 
     private static void registerEntityAttributes(EntityAttributeCreationEvent event) {
-        if (JRMEntities.trainDriver != null) {
-            event.put(JRMEntities.trainDriver, TrainDriverEntity.createAttributes().build());
-        }
+        event.put(JRMEntities.trainDriver, TrainDriverEntity.createAttributes().build());
     }
 
     private static void registerReloadListeners(AddReloadListenerEvent event) {

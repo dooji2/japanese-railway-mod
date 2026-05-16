@@ -56,7 +56,7 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
     }
 
     public static void refreshLinkedBlock(Level level, BlockPos linkedBlockPos) {
-        if (level == null || level.isClientSide || linkedBlockPos == null || !level.isLoaded(linkedBlockPos)) {
+        if (linkedBlockPos == null || !level.isLoaded(linkedBlockPos)) {
             return;
         }
 

@@ -46,14 +46,12 @@ public final class TrainSeatManager {
     }
 
     public void scheduleSpawn() {
-        if (train.level() != null && !train.level().isClientSide) {
-            seatsSpawned = false;
-            seatSpawnDelay = 8;
-        }
+        seatsSpawned = false;
+        seatSpawnDelay = 8;
     }
 
     void tickSpawn() {
-        if (seatsSpawned || train.level() == null || train.level().isClientSide) {
+        if (seatsSpawned) {
             return;
         }
 

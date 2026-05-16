@@ -267,7 +267,7 @@ public class TrainBogieEntity extends Entity {
     }
 
     public Vec3 getTangent() {
-        if (level() != null && level().isClientSide) {
+        if (level().isClientSide) {
             Vec3 syncedTangent = new Vec3(entityData.get(syncTanX), entityData.get(syncTanY), entityData.get(syncTanZ));
             if (syncedTangent.lengthSqr() > 1.0e-9) {
                 return syncedTangent.normalize();

@@ -41,20 +41,16 @@ public class RailLinkManager {
             return;
         }
 
-        BlockEntity startEntity = level.getBlockEntity(selection.blockPos());
-        BlockEntity endEntity = level.getBlockEntity(blockPos);
-        if (!(startEntity instanceof RailNodeBlockEntity a) || !(endEntity instanceof RailNodeBlockEntity b)) {
-            BlockState startState = level.getBlockState(selection.blockPos());
-            BlockState endState = level.getBlockState(blockPos);
-            if (startState.getBlock() instanceof RailNodeBlock && endState.getBlock() instanceof RailNodeBlock) {
-                return;
-            }
-
+        BlockState startState = level.getBlockState(selection.blockPos());
+        BlockState endState = level.getBlockState(blockPos);
+        if (!(startState.getBlock() instanceof RailNodeBlock) || !(endState.getBlock() instanceof RailNodeBlock)) {
             selections.remove(player.getUUID());
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.selection_canceled"), true);
             return;
         }
 
+        RailNodeBlockEntity a = (RailNodeBlockEntity) level.getBlockEntity(selection.blockPos());
+        RailNodeBlockEntity b = (RailNodeBlockEntity) level.getBlockEntity(blockPos);
         if (!connect(level, a, selection.blockPos(), b, blockPos)) {
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.link_failed"), true);
         }

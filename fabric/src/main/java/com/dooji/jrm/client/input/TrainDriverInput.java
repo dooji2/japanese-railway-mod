@@ -146,10 +146,6 @@ public class TrainDriverInput {
     }
 
     private static void clearClicks(KeyMapping key) {
-        if (key == null) {
-            return;
-        }
-
         while (key.consumeClick()) {
         }
     }

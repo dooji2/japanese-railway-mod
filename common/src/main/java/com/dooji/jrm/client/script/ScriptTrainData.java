@@ -676,8 +676,7 @@ public final class ScriptTrainData {
             return "none";
         }
 
-        String normalized = raw.trim().toLowerCase();
-        return "auto".equals(normalized) ? "none" : normalized;
+        return raw.trim().toLowerCase();
     }
 
     static TrainBogieEntity bogieEntity(TrainEntity train, int bogieEntityId) {

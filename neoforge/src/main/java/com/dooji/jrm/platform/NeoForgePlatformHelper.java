@@ -11,19 +11,11 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public void sendToServer(CustomPacketPayload payload) {
         Minecraft client = Minecraft.getInstance();
-        if (client.getConnection() == null) {
-            return;
-        }
-
         client.getConnection().send(new ServerboundCustomPayloadPacket(payload));
     }
 
     @Override
     public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-        if (player == null) {
-            return;
-        }
-
         PacketDistributor.sendToPlayer(player, payload);
     }
 }

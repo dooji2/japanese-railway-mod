@@ -28,8 +28,8 @@ public class ObjSignalBlock extends ObjModelBlock {
             boolean tintOffWhenOff, int offTintColor
     ) {
         super(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock);
-        this.ledPartNames = ledPartNames != null ? ledPartNames : new String[0];
-        this.ledColors = ledColors != null ? ledColors : new int[0];
+        this.ledPartNames = ledPartNames;
+        this.ledColors = ledColors;
         this.tintOffWhenOff = tintOffWhenOff;
         this.offTintColor = offTintColor & 0xFFFFFF;
     }

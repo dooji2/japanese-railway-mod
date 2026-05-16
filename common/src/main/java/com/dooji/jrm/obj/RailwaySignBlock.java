@@ -16,7 +16,7 @@ public class RailwaySignBlock extends ObjModelBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos blockPos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && level.getBlockEntity(blockPos) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwaySign()) {
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && level.getBlockEntity(blockPos) instanceof ObjModelBlockEntity blockEntity) {
             serverPlayer.openMenu(blockEntity);
         }
 

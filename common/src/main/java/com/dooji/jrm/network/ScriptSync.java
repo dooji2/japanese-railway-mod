@@ -29,10 +29,6 @@ public final class ScriptSync {
     }
 
     public static void sendAll(ServerPlayer player) {
-        if (player == null) {
-            return;
-        }
-
         ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
         Services.PLATFORM.sendToPlayer(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
         Services.PLATFORM.sendToPlayer(player, new ScenarioMarkersSyncPayload(allMarkers(player.serverLevel())));
@@ -41,10 +37,6 @@ public final class ScriptSync {
     }
 
     public static void broadcastTrain(ServerLevel level) {
-        if (level == null) {
-            return;
-        }
-
         ScriptTrainSyncPayload payload = ScriptTrainSyncPayload.build(level);
         for (ServerPlayer player : level.players()) {
             Services.PLATFORM.sendToPlayer(player, payload);
@@ -52,10 +44,6 @@ public final class ScriptSync {
     }
 
     public static void broadcastTrack(ServerLevel level) {
-        if (level == null) {
-            return;
-        }
-
         ScriptTrackSyncPayload payload = ScriptTrackSyncPayload.build(level);
         for (ServerPlayer player : level.players()) {
             Services.PLATFORM.sendToPlayer(player, payload);
@@ -63,10 +51,6 @@ public final class ScriptSync {
     }
 
     public static void applyMarkers(Level level, List<ScenarioMarkerData> markers) {
-        if (level == null) {
-            return;
-        }
-
         List<ScenarioPlatformMarkerRegistry.PlatformMarker> platformMarkers = new ArrayList<>();
         List<ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker> platformDoorMarkers = new ArrayList<>();
         List<ScenarioSidingMarkerRegistry.SidingMarker> sidingMarkers = new ArrayList<>();
@@ -126,10 +110,6 @@ public final class ScriptSync {
     }
 
     public static void applyTrain(Level level, ScriptTrainSyncPayload payload) {
-        if (level == null) {
-            return;
-        }
-
         Map<UUID, List<ScenarioTrainRouteRegistry.TaskEntry>> tasksByConsist = new HashMap<>();
         for (ScriptTrainSyncPayload.RouteState routeState : payload.routesByConsist()) {
             tasksByConsist.put(routeState.consistId(), routeState.taskEntries());
@@ -145,10 +125,6 @@ public final class ScriptSync {
     }
 
     public static void applyTrack(Level level, ScriptTrackSyncPayload payload) {
-        if (level == null) {
-            return;
-        }
-
         RailSignalRegistry.get(level).setMarkerStates(payload.signalMarkers());
         RailSegmentRegistry.get(level).setMarkerStates(payload.speedLimitMarkers());
         RailBeaconRegistry.get(level).setMarkerStates(payload.beaconMarkers());

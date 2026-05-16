@@ -18,10 +18,6 @@ public class TrainCouplingManager {
     private static final Map<Level, Long> lastTickByLevel = new HashMap<>();
 
     public static void selectCoupler(Player player, TrainEntity train, TrainCouplerEnd end) {
-        if (player == null || train == null || train.level().isClientSide) {
-            return;
-        }
-
         UUID playerId = player.getUUID();
         if (!isCouplerAvailable(train, end)) {
             boolean uncoupled = TrainConsistManager.uncouple(train, end);
@@ -73,10 +69,6 @@ public class TrainCouplingManager {
     }
 
     public static void tick(Level level) {
-        if (level == null || level.isClientSide) {
-            return;
-        }
-
         long gameTime = level.getGameTime();
         Long lastTick = lastTickByLevel.get(level);
         if (lastTick != null && lastTick == gameTime) {
@@ -90,7 +82,7 @@ public class TrainCouplingManager {
             PendingCouple pendingCouple = iterator.next().getValue();
             TrainEntity firstTrain = pendingCouple.leading;
             TrainEntity secondTrain = pendingCouple.trailing;
-            if (firstTrain == null || secondTrain == null || firstTrain.isRemoved() || secondTrain.isRemoved()) {
+            if (firstTrain.isRemoved() || secondTrain.isRemoved()) {
                 iterator.remove();
                 continue;
             }

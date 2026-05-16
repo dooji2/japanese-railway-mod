@@ -44,10 +44,6 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
     }
 
     public static void removeInvalidMarkers(Level level) {
-        if (level == null || level.isClientSide) {
-            return;
-        }
-
         ScenarioPlatformMarkerRegistry platformRegistry = get(level);
         List<Integer> removedPlatformMarkerIds = platformRegistry.removeInvalidPlatformMarkers(level);
 

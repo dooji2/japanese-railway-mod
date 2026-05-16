@@ -123,7 +123,7 @@ public final class TrainWalkingManager {
             return;
         }
 
-        if (entity.level() != null && entity.level().isClientSide) {
+        if (entity.level().isClientSide) {
             clientBodyYaws.remove(entity.getId());
             return;
         }

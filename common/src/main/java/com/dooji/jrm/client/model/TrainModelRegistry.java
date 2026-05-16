@@ -421,14 +421,12 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
     }
 
     private static List<TrainCabCamera> parseCabCameras(JsonObject train) {
-        JsonArray cameras = null;
-        if (train.has("cabCameras") && train.get("cabCameras").isJsonArray()) {
-            cameras = train.getAsJsonArray("cabCameras");
-        } else if (train.has("cab_cameras") && train.get("cab_cameras").isJsonArray()) {
-            cameras = train.getAsJsonArray("cab_cameras");
+        if (!train.has("cab_cameras") || !train.get("cab_cameras").isJsonArray()) {
+            return List.of();
         }
 
-        if (cameras == null || cameras.isEmpty()) {
+        JsonArray cameras = train.getAsJsonArray("cab_cameras");
+        if (cameras.isEmpty()) {
             return List.of();
         }
 
@@ -444,10 +442,10 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
             boolean fixedPosition = camera.has("position");
             Vec3 position = readVec3(camera, "position", Vec3.ZERO);
             double[] rotation = readPair(camera, "rotation", 0.0, 0.0);
-            double horizontalFreedom = readCameraDouble(camera, "horizontalFreedom", "horizontal_freedom", 80.0);
-            double verticalFreedom = readCameraDouble(camera, "verticalFreedom", "vertical_freedom", 45.0);
-            double minFov = readCameraDouble(camera, "minFov", "min_fov", 50.0);
-            double maxFov = readCameraDouble(camera, "maxFov", "max_fov", 80.0);
+            double horizontalFreedom = GsonHelper.getAsDouble(camera, "horizontal_freedom", 80.0);
+            double verticalFreedom = GsonHelper.getAsDouble(camera, "vertical_freedom", 45.0);
+            double minFov = GsonHelper.getAsDouble(camera, "min_fov", 50.0);
+            double maxFov = GsonHelper.getAsDouble(camera, "max_fov", 80.0);
             parsed.add(new TrainCabCamera(
                     id.isEmpty() ? "camera_" + parsed.size() : id,
                     name.isEmpty() ? id : name,
@@ -489,14 +487,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         }
 
         return new double[]{array.get(0).getAsDouble(), array.get(1).getAsDouble()};
-    }
-
-    private static double readCameraDouble(JsonObject object, String camelCase, String snakeCase, double fallback) {
-        if (object.has(camelCase)) {
-            return GsonHelper.getAsDouble(object, camelCase, fallback);
-        }
-
-        return GsonHelper.getAsDouble(object, snakeCase, fallback);
     }
 
     private static List<String> parseInteriorLights(JsonObject train, ObjModel model) {
@@ -548,19 +538,6 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
     private static double resolveMass(JsonObject train, TrainDatDefinition trainDat, TrainDefinition fallback) {
         if (train.has("mass")) {
             return GsonHelper.getAsDouble(train, "mass", fallback.mass());
-        }
-
-        boolean hasCarComposition = train.has("motorCarMass_t") || train.has("motorCars")
-                || train.has("trailerCarMass_t") || train.has("trailerCars");
-        if (hasCarComposition) {
-            double motorCarMass = GsonHelper.getAsDouble(train, "motorCarMass_t", 0.0);
-            int motorCars = GsonHelper.getAsInt(train, "motorCars", 0);
-            double trailerCarMass = GsonHelper.getAsDouble(train, "trailerCarMass_t", 0.0);
-            int trailerCars = GsonHelper.getAsInt(train, "trailerCars", 0);
-            double computedMass = motorCarMass * Math.max(0, motorCars) + trailerCarMass * Math.max(0, trailerCars);
-            if (computedMass > 0.0) {
-                return computedMass;
-            }
         }
 
         if (trainDat != null && trainDat.totalMass() > 0.0) {

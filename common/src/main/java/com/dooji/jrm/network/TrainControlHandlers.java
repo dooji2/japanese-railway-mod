@@ -29,11 +29,11 @@ public final class TrainControlHandlers {
 
     public static void applyThrottle(ServerPlayer player, int throttleDelta) {
         TrainEntity train = resolveDriverTrain(player);
-        TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         target.control().addThrottleNotch(throttleDelta);
     }
 
@@ -51,11 +51,11 @@ public final class TrainControlHandlers {
         }
 
         TrainEntity train = seat.getTrain();
-        TrainEntity target = resolveCommandTrain(train);
-        if (train == null || target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         int mappedDirection = reverserDirection;
         if (seat.getSeatFacing() == TrainSeatFacing.BACK) {
             mappedDirection = -mappedDirection;
@@ -72,11 +72,11 @@ public final class TrainControlHandlers {
 
     public static void applyDoor(ServerPlayer player, byte doorSideRaw) {
         TrainEntity train = resolveDriverTrain(player);
-        TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         TrainDoorSide doorSide = doorSideRaw == 0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
         if (!ScenarioTrainDriverController.allowRequiredScheduleDoorToggle(target, doorSide)) {
             return;
@@ -87,31 +87,31 @@ public final class TrainControlHandlers {
 
     public static void acknowledgeAts(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
-        TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         target.ats().acknowledge();
     }
 
     public static void toggleInteriorLights(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
-        TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         target.control().toggleInteriorLights();
     }
 
     public static void toggleHeadTailLights(ServerPlayer player) {
         TrainEntity train = resolveDriverTrain(player);
-        TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
+        if (train == null) {
             return;
         }
 
+        TrainEntity target = resolveCommandTrain(train);
         target.control().toggleHeadTailLights();
     }
 
@@ -124,19 +124,11 @@ public final class TrainControlHandlers {
         TrainConsist consist = TrainConsistManager.getConsist(train);
         if (consist == null) {
             TrainEntity target = resolvePantographTrain(train);
-            if (target == null) {
-                return;
-            }
-
             target.control().togglePantograph();
             return;
         }
 
         TrainEntity target = resolvePantographTrain(train);
-        if (target == null) {
-            return;
-        }
-
         boolean raised = !target.control().isPantographRaised();
         for (TrainConsist.CarState car : consist.cars()) {
             if (car.definition().hasPantograph()) {
@@ -194,25 +186,16 @@ public final class TrainControlHandlers {
     }
 
     private static TrainEntity resolveCommandTrain(TrainEntity train) {
-        if (train == null) {
-            return null;
-        }
-
         TrainConsist consist = TrainConsistManager.getConsist(train);
         if (consist == null) {
             return train;
         }
 
-        TrainEntity lead = consist.lead();
-        return lead != null ? lead : train;
+        return consist.lead();
     }
 
     private static TrainEntity resolvePantographTrain(TrainEntity train) {
         TrainEntity target = resolveCommandTrain(train);
-        if (target == null) {
-            return null;
-        }
-
         if (target.getDefinition().hasPantograph()) {
             return target;
         }

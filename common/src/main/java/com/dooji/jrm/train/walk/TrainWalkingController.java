@@ -33,10 +33,6 @@ public final class TrainWalkingController {
     }
 
     public void tickServer() {
-        if (train.level().isClientSide) {
-            return;
-        }
-
         if (train.getDefinition().collisionArea().isEmpty()) {
             unmountAllPassengers();
             return;
@@ -209,10 +205,7 @@ public final class TrainWalkingController {
     }
 
     private void mountPlayers() {
-        if (!(train.level() instanceof ServerLevel level)) {
-            return;
-        }
-
+        ServerLevel level = (ServerLevel) train.level();
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
         TrainCollisionResolver.TrainCollisionContext trainCollisionContext = getCollisionContext();
         AABB scanArea = train.getBoundingBox().inflate(2.0);
@@ -284,10 +277,7 @@ public final class TrainWalkingController {
     }
 
     private ServerPlayer getPlayerEntity(UUID playerUuid) {
-        if (!(train.level() instanceof ServerLevel level)) {
-            return null;
-        }
-
+        ServerLevel level = (ServerLevel) train.level();
         return level.getServer().getPlayerList().getPlayer(playerUuid);
     }
 

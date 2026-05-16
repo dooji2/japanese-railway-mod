@@ -26,10 +26,6 @@ public final class TrainPowerSystem {
     }
 
     public static void updateConsist(TrainConsist consist, TrainEntity lead, int notch, double deltaTimeSeconds) {
-        if (consist == null || lead == null) {
-            return;
-        }
-
         double availableSourceCurrentA = 0.0;
         for (TrainConsist.CarState car : consist.mutableCars()) {
             boolean collecting = hasPantographContact(car.train(), car.definition());

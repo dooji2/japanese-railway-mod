@@ -540,10 +540,6 @@ public class TrainAtsSystem {
     }
 
     public static void acknowledgeAts(TrainEntity train) {
-        if (train.level().isClientSide) {
-            return;
-        }
-
         TrainAtsState ats = train.ats();
         double speedAbsKmh = Math.abs(train.getSpeed() * 72.0);
         TrainAtsType atsType = train.getDefinition().atsType();

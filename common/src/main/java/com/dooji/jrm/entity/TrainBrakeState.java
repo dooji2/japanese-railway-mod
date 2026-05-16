@@ -27,11 +27,11 @@ public final class TrainBrakeState {
     }
 
     private boolean isClientSide() {
-        return train.level() != null && train.level().isClientSide;
+        return train.level().isClientSide;
     }
 
     private boolean isServerSide() {
-        return train.level() != null && !train.level().isClientSide;
+        return !train.level().isClientSide;
     }
 
     public double getBrakeCylinderKpa() {
@@ -127,7 +127,7 @@ public final class TrainBrakeState {
             byte modeIndex = train.data().get(TrainEntityDataKeys.dataBcMode);
             BrakeMode[] values = BrakeMode.values();
             if (modeIndex < 0 || modeIndex >= values.length) {
-                return BrakeMode.RELEASE;
+                throw new IllegalStateException("Invalid brake cylinder mode index " + modeIndex + " for train " + train.getUUID());
             }
 
             return values[modeIndex];
@@ -149,10 +149,6 @@ public final class TrainBrakeState {
     }
 
     public void applyConsistBrakeState(TrainConsist.CarState state) {
-        if (state == null) {
-            return;
-        }
-
         brakeCylinderKpa = state.brakeCylinderKpa();
         brakePipeKpa = state.brakePipeKpa();
         brakePipeRefKpa = state.brakePipeRefKpa();

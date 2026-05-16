@@ -14,10 +14,6 @@ public class FabricPlatformHelper implements IPlatformHelper {
 
     @Override
     public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-        if (player == null) {
-            return;
-        }
-        
         ServerPlayNetworking.send(player, payload);
     }
 }

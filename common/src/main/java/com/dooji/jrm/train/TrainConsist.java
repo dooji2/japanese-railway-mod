@@ -311,10 +311,6 @@ public class TrainConsist {
     }
 
     public void setMainReservoirKpa(double pressureKpa) {
-        if (mainReservoir == null) {
-            return;
-        }
-
         mainReservoir.setGaugeKpa(Math.max(0.0, pressureKpa));
     }
 

@@ -92,7 +92,7 @@ public final class ServerTrainScriptVars {
                 continue;
             }
 
-            CompoundTag storedValue = valueTag.contains("Value", Tag.TAG_COMPOUND) ? valueTag.getCompound("Value") : valueTag;
+            CompoundTag storedValue = (CompoundTag) valueTag.get("Value");
             vars.put(name, TrainScriptValue.fromTag(storedValue));
         }
 
