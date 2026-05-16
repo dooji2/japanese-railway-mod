@@ -55,13 +55,17 @@ public final class ScenarioMarkerClient {
     private static PlatformDoorPreview currentPlatformDoorPreview;
     private static List<PathSection> previewPathSections = List.of();
     private static ScenarioMarkerData hoveredMarker;
-    private static boolean useKeyDown;
     private static ResourceKey<Level> markerSyncDimension;
+    private static boolean useHandled;
 
     private ScenarioMarkerClient() {
     }
 
     public static void onClientTick(Minecraft client) {
+        if (client.player == null || !client.options.keyUse.isDown()) {
+            useHandled = false;
+        }
+
         if (client.level != null && canKeepSyncedMarkers(client)) {
             if (markerSyncDimension == null || !markerSyncDimension.equals(client.level.dimension())) {
                 markerSyncDimension = client.level.dimension();
@@ -77,14 +81,16 @@ public final class ScenarioMarkerClient {
             cachedPlatformDoorRenderData.clear();
         }
 
-        boolean mouseDownNow = client.options.keyUse.isDown();
         if ((!ScenarioEditorClient.isMarkerMode() && !ScenarioEditorClient.isMarkerManageMode()) || client.level == null || client.player == null) {
             clearPreview();
             hoveredMarker = null;
-            useKeyDown = mouseDownNow;
             return;
         }
 
+        updateInteractionState(client);
+    }
+
+    private static void updateInteractionState(Minecraft client) {
         Vec3 rayOrigin = client.player.getEyePosition();
         Vec3 rayDirection = client.player.getViewVector(1.0F);
         currentRailHit = RailQuery.raycast(client.level, rayOrigin, rayDirection, raycastRange, 0.65);
@@ -112,23 +118,44 @@ public final class ScenarioMarkerClient {
             hoveredMarker = null;
         }
 
-        if (mouseDownNow && !useKeyDown) {
-            if (ScenarioEditorClient.isMarkerMode()) {
-                if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
-                    handleLinkMarkerClick(client.level, currentRailHit);
-                } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
-                    handlePlatformDoorMarkerClick();
-                } else if (currentRailHit != null) {
-                    handleRightClick(client.level, currentRailHit);
-                }
-            }
+    }
 
-            if (ScenarioEditorClient.isMarkerManageMode() && hoveredMarker != null) {
-                client.setScreen(new ScenarioMarkerNameScreen(hoveredMarker));
+    public static boolean onUse() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null || client.screen != null || client.isPaused()) {
+            return false;
+        }
+
+        if (!ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+            return false;
+        }
+
+        if (!ScenarioEditorClient.isMarkerMode() && !ScenarioEditorClient.isMarkerManageMode()) {
+            return false;
+        }
+
+        if (useHandled) {
+            return true;
+        }
+
+        useHandled = true;
+        updateInteractionState(client);
+
+        if (ScenarioEditorClient.isMarkerMode()) {
+            if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
+                handleLinkMarkerClick(client.level, currentRailHit);
+            } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM_DOOR) {
+                handlePlatformDoorMarkerClick();
+            } else if (currentRailHit != null) {
+                handleRightClick(client.level, currentRailHit);
             }
         }
 
-        useKeyDown = mouseDownNow;
+        if (ScenarioEditorClient.isMarkerManageMode() && hoveredMarker != null) {
+            client.setScreen(new ScenarioMarkerNameScreen(hoveredMarker));
+        }
+
+        return true;
     }
 
     public static void render(PoseStack poseStack, Vec3 cameraPosition, VertexConsumer vertexConsumer, MultiBufferSource bufferSource) {

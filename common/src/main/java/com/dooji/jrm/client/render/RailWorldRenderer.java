@@ -11,8 +11,10 @@ import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.registry.JRMItems;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -25,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -116,6 +119,12 @@ public final class RailWorldRenderer {
         }
 
         drawCollector.draw(poseStack);
+        if (client.player.getMainHandItem().is(JRMItems.railNode) || client.player.getOffhandItem().is(JRMItems.railNode)) {
+            for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
+                renderOverlayNode(poseStack, buffers, level, cameraPosition, cachedRailSegment.railSegment().startPos());
+                renderOverlayNode(poseStack, buffers, level, cameraPosition, cachedRailSegment.railSegment().endPos());
+            }
+        }
     }
 
     public static void applySnapshot(RailSegmentsSyncPayload payload) {
@@ -188,6 +197,18 @@ public final class RailWorldRenderer {
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
         poseStack.scale(scaleX, scaleY, scaleAlongSegment);
         ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.DEFAULT);
+    }
+
+    private static void renderOverlayNode(PoseStack poseStack, MultiBufferSource buffers, Level level, Vec3 cameraPosition, BlockPos blockPos) {
+        BlockState state = level.getBlockState(blockPos);
+        if (!(state.getBlock() instanceof RailNodeBlock) || !state.getValue(RailNodeBlock.connected)) {
+            return;
+        }
+
+        poseStack.pushPose();
+        poseStack.translate(blockPos.getX() - cameraPosition.x, blockPos.getY() - cameraPosition.y, blockPos.getZ() - cameraPosition.z);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state.setValue(RailNodeBlock.connected, false), poseStack, buffers, LevelRenderer.getLightColor(level, blockPos), OverlayTexture.NO_OVERLAY);
+        poseStack.popPose();
     }
 
     private static void clearSubscription() {

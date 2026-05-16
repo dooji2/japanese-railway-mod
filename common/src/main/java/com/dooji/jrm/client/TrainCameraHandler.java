@@ -60,22 +60,16 @@ public final class TrainCameraHandler {
     }
 
     public static void onClientTick(Minecraft client) {
-        if (client.player == null) {
-            return;
-        }
+        TrainSeatEntity seat = activeDriverSeat(client);
+        if (seat == null) {
+            if (hasCameraState()) {
+                reset();
+            }
 
-        Entity vehicle = client.player.getVehicle();
-        if (!(vehicle instanceof TrainSeatEntity seat)) {
-            reset();
             return;
         }
 
         TrainEntity train = seat.getTrain();
-        if (train == null) {
-            reset();
-            return;
-        }
-
         if (lastTrainId != train.getId()) {
             cameraIndex = 0;
             lastTrainId = train.getId();
@@ -135,9 +129,24 @@ public final class TrainCameraHandler {
         cycleCamera(-1);
     }
 
+    public static void onCameraTypeChanged() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player != null
+                && client.player.getVehicle() instanceof TrainSeatEntity seat
+                && seat.getSeatType().isDriver()
+                && hasCameraState()) {
+            reset();
+        }
+    }
+
     public static boolean cursorMode() {
         Minecraft client = Minecraft.getInstance();
-        if (client.screen != null || client.player == null || !(client.player.getVehicle() instanceof TrainSeatEntity seat) || !seat.getSeatType().isDriver()) {
+        if (client.screen != null) {
+            return false;
+        }
+
+        TrainSeatEntity seat = activeDriverSeat(client);
+        if (seat == null) {
             return false;
         }
 
@@ -291,7 +300,8 @@ public final class TrainCameraHandler {
     }
 
     public static CameraView cameraView(Camera camera, TrainSeatEntity seat, float partialTicks) {
-        if (seat == null || !seat.getSeatType().isDriver()) {
+        Minecraft client = Minecraft.getInstance();
+        if (!client.options.getCameraType().isFirstPerson() || client.player == null || client.player.getVehicle() != seat || !seat.getSeatType().isDriver()) {
             return null;
         }
 
@@ -346,7 +356,8 @@ public final class TrainCameraHandler {
 
     public static Double fov(double baseFov) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !(client.player.getVehicle() instanceof TrainSeatEntity seat) || !seat.getSeatType().isDriver()) {
+        TrainSeatEntity seat = activeDriverSeat(client);
+        if (seat == null) {
             currentFov = 0.0f;
             return null;
         }
@@ -385,6 +396,42 @@ public final class TrainCameraHandler {
         double denominator = Math.max(1.0e-6, end - start);
         double normalized = Mth.clamp((value - start) / denominator, 0.0, 1.0);
         return normalized * normalized * (3.0 - 2.0 * normalized);
+    }
+
+    private static TrainSeatEntity activeDriverSeat(Minecraft client) {
+        if (client.player == null || !client.options.getCameraType().isFirstPerson()) {
+            return null;
+        }
+
+        Entity vehicle = client.player.getVehicle();
+        if (!(vehicle instanceof TrainSeatEntity seat) || !seat.getSeatType().isDriver()) {
+            return null;
+        }
+
+        return seat.getTrain() == null ? null : seat;
+    }
+
+    private static boolean hasCameraState() {
+        return wasRiding
+                || lastTrainId != -1
+                || cameraIndex != 0
+                || currentPosition != null
+                || currentFov > 0.0f
+                || targetFov != null
+                || cameraChanged
+                || cameraChangeStart >= 0.0
+                || cameraChangeDuration != 0.0
+                || previousCameraIndex != 0
+                || previousYawOffset != 0.0f
+                || previousPitchOffset != 0.0f
+                || yawOffset != 0.0f
+                || pitchOffset != 0.0f
+                || cameraDrag
+                || dragStartX != 0.0
+                || dragStartY != 0.0
+                || dragX != 0.0
+                || dragY != 0.0
+                || cursorHidden;
     }
 
     private static void reset() {
@@ -516,7 +563,8 @@ public final class TrainCameraHandler {
 
     private static void cycleCamera(int delta) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !(client.player.getVehicle() instanceof TrainSeatEntity seat) || !seat.getSeatType().isDriver()) {
+        TrainSeatEntity seat = activeDriverSeat(client);
+        if (seat == null) {
             return;
         }
 

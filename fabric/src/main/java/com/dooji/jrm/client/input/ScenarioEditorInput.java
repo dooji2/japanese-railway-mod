@@ -22,7 +22,10 @@ public class ScenarioEditorInput {
     }
 
     private static void processInput(Minecraft client) {
-        if (toggle.consumeClick()) {
+        if (client.screen != null) {
+            while (toggle.consumeClick()) {
+            }
+        } else if (toggle.consumeClick()) {
             ScenarioEditorClient.toggle(client);
         }
 

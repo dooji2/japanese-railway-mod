@@ -1,6 +1,5 @@
 package com.dooji.jrm.client.gui;
 
-import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorMap;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
@@ -45,11 +44,6 @@ public class ScenarioEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (ScenarioEditorClient.isToggleKey(keyCode, scanCode)) {
-            this.onClose();
-            return true;
-        }
-
         if (ScenarioEditorPanelsRenderer.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }
