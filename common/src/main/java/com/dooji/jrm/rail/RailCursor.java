@@ -50,7 +50,7 @@ public class RailCursor {
                 exitTangent = exitTangent.scale(-1.0);
             }
 
-            RailSegment nextSegment = RailGraph.chooseConnection(level, junction, railSegment, exitTangent);
+            RailSegment nextSegment = RailGraph.chooseConnection(level, junction, railSegment, exitTangent, null);
             if (nextSegment == null) {
                 distanceAlong = Mth.clamp(distanceAlong, 0.0, length);
                 blocked = true;

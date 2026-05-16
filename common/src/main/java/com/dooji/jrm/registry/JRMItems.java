@@ -10,6 +10,7 @@ public class JRMItems {
     public static final Item directionalSpeedLimitSign = new BlockItem(JRMBlocks.directionalSpeedLimitSign, new Item.Properties());
 
     public static final Item signalLed1 = new BlockItem(JRMBlocks.signalLed1, new Item.Properties());
+    public static final Item signalLed2 = new BlockItem(JRMBlocks.signalLed2, new Item.Properties());
     public static final Item railroadCrossing = new BlockItem(JRMBlocks.railroadCrossing, new Item.Properties());
     public static final Item atsSBeacon = new BlockItem(JRMBlocks.atsSBeacon, new Item.Properties());
     public static final Item sign1 = new BlockItem(JRMBlocks.sign1, new Item.Properties());

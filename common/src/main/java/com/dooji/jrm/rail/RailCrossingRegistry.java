@@ -224,7 +224,7 @@ public final class RailCrossingRegistry extends SavedData {
                 exitTangent = exitTangent.scale(-1.0);
             }
 
-            RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent);
+            RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent, null);
             if (nextSegment == null) {
                 break;
             }

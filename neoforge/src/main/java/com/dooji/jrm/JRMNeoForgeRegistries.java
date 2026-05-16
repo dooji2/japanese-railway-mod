@@ -46,6 +46,8 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> directionalSpeedLimitSignItem = items.register("speed_limit_sign_directional", () -> JRMItems.directionalSpeedLimitSign);
     private static final DeferredHolder<Block, Block> signalLed1Block = blocks.register("signal_led_1", () -> JRMBlocks.signalLed1);
     private static final DeferredHolder<Item, Item> signalLed1Item = items.register("signal_led_1", () -> JRMItems.signalLed1);
+    private static final DeferredHolder<Block, Block> signalLed2Block = blocks.register("signal_led_2", () -> JRMBlocks.signalLed2);
+    private static final DeferredHolder<Item, Item> signalLed2Item = items.register("signal_led_2", () -> JRMItems.signalLed2);
     private static final DeferredHolder<Block, Block> railroadCrossingBlock = blocks.register("railroad_crossing", () -> JRMBlocks.railroadCrossing);
     private static final DeferredHolder<Item, Item> railroadCrossingItem = items.register("railroad_crossing", () -> JRMItems.railroadCrossing);
     private static final DeferredHolder<Block, Block> atsSBeaconBlock = blocks.register("ats_s", () -> JRMBlocks.atsSBeacon);
@@ -170,6 +172,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.railNode);
                         output.accept(JRMItems.directionalSpeedLimitSign);
                         output.accept(JRMItems.signalLed1);
+                        output.accept(JRMItems.signalLed2);
                         output.accept(JRMItems.railroadCrossing);
                         output.accept(JRMItems.atsSBeacon);
                         output.accept(JRMItems.sign1);

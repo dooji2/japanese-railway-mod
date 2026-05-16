@@ -45,6 +45,9 @@ public class JRMFabricRegistries {
         ResourceLocation signalLedId = resourceId("signal_led_1");
         registerBlockWithItem(signalLedId, JRMBlocks.signalLed1, JRMItems.signalLed1);
 
+        ResourceLocation signalLed2Id = resourceId("signal_led_2");
+        registerBlockWithItem(signalLed2Id, JRMBlocks.signalLed2, JRMItems.signalLed2);
+
         ResourceLocation railroadCrossingId = resourceId("railroad_crossing");
         registerBlockWithItem(railroadCrossingId, JRMBlocks.railroadCrossing, JRMItems.railroadCrossing);
 
@@ -150,6 +153,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railNode);
                     output.accept(JRMItems.directionalSpeedLimitSign);
                     output.accept(JRMItems.signalLed1);
+                    output.accept(JRMItems.signalLed2);
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);

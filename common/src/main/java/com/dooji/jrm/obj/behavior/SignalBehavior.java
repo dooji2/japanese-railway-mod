@@ -46,15 +46,7 @@ public class SignalBehavior implements ObjBlockBehavior {
             return;
         }
 
-        if (pendingSignalRegister) {
-            pendingSignalRegister = false;
-            RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
-            RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(blockEntity.getBlockPos());
-            railSignalRegistry.updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
-            if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(blockEntity.getBlockPos()))) {
-                ScriptSync.broadcastTrack((ServerLevel) level);
-            }
-        }
+        ensureSignalRegistered(blockEntity);
 
         SignalAspect nextAspect = RailSignalRegistry.get(level).getAspect(level, blockEntity.getBlockPos());
         if (nextAspect == signalAspect) {
@@ -64,18 +56,7 @@ public class SignalBehavior implements ObjBlockBehavior {
         signalAspect = nextAspect;
         ScenarioMapPushManager.markDirty(level);
 
-        boolean changed = false;
-        if (ledPartNames.length > 0) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[0], nextAspect == SignalAspect.GREEN);
-        }
-
-        if (ledPartNames.length > 1) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[1], nextAspect == SignalAspect.YELLOW);
-        }
-
-        if (ledPartNames.length > 2) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[2], nextAspect == SignalAspect.RED);
-        }
+        boolean changed = applyHeadAspect(blockEntity, 0, nextAspect);
 
         if (changed) {
             blockEntity.syncToClient();
@@ -93,5 +74,42 @@ public class SignalBehavior implements ObjBlockBehavior {
         if (level != null && !level.isClientSide) {
             RailSignalRegistry.get(level).removeSignal(blockEntity.getBlockPos());
         }
+    }
+
+    final void ensureSignalRegistered(ObjModelBlockEntity blockEntity) {
+        if (!pendingSignalRegister) {
+            return;
+        }
+
+        Level level = blockEntity.getLevel();
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        pendingSignalRegister = false;
+        RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+        RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(blockEntity.getBlockPos());
+        railSignalRegistry.updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
+        if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(blockEntity.getBlockPos()))) {
+            ScriptSync.broadcastTrack((ServerLevel) level);
+        }
+    }
+
+    final boolean applyHeadAspect(ObjModelBlockEntity blockEntity, int offset, SignalAspect aspect) {
+        boolean changed = false;
+
+        if (ledPartNames.length > offset) {
+            changed |= blockEntity.setLedStateInternal(ledPartNames[offset], aspect == SignalAspect.GREEN);
+        }
+
+        if (ledPartNames.length > offset + 1) {
+            changed |= blockEntity.setLedStateInternal(ledPartNames[offset + 1], aspect == SignalAspect.YELLOW);
+        }
+
+        if (ledPartNames.length > offset + 2) {
+            changed |= blockEntity.setLedStateInternal(ledPartNames[offset + 2], aspect == SignalAspect.RED);
+        }
+
+        return changed;
     }
 }

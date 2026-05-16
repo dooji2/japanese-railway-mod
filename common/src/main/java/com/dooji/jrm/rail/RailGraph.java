@@ -109,7 +109,7 @@ public final class RailGraph {
         return connections;
     }
 
-    public static RailSegment chooseConnection(Level level, BlockPos junction, RailSegment ignoredSegment, Vec3 exitDirection) {
+    public static RailSegment chooseConnection(Level level, BlockPos junction, RailSegment ignoredSegment, Vec3 exitDirection, Boolean divergingOverride) {
         BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
         List<RailSegment> allConnections = getConnections(level, junctionAnchor, null);
         List<RailSegment> connections = getConnections(level, junctionAnchor, ignoredSegment);
@@ -124,8 +124,9 @@ public final class RailGraph {
 
         RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
         if (junctionState != null) {
+            boolean divergingSelected = divergingOverride != null ? divergingOverride : junctionState.divergingSelected();
             List<RailSegment> junctionConnections = getConnections(level, junctionAnchor, null);
-            JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionAnchor, junctionState.facing(), junctionState.divergingSelected());
+            JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionAnchor, junctionState.facing(), divergingSelected);
             RailSegment straight = junctionChoice.straight();
             RailSegment stem = junctionChoice.stem();
             RailSegment diverging = junctionChoice.diverging();
@@ -141,7 +142,7 @@ public final class RailGraph {
                 }
 
                 if (straight != null && sameSegment(ignoredSegment, straight)) {
-                    return junctionState.divergingSelected() ? null : stem;
+                    return divergingSelected ? null : stem;
                 }
 
                 if (diverging != null && sameSegment(ignoredSegment, diverging)) {

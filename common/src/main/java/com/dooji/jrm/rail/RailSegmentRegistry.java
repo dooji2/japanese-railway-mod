@@ -252,7 +252,7 @@ public final class RailSegmentRegistry extends SavedData {
                 exitTangent = exitTangent.scale(-1.0);
             }
 
-            RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, railSegment, exitTangent);
+            RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, railSegment, exitTangent, null);
             if (nextSegment == null) {
                 break;
             }
