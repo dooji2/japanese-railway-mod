@@ -4,6 +4,7 @@ import com.dooji.jrm.obj.behavior.CrossingBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.rail.RailCrossingRegistry;
 import com.dooji.jrm.registry.JRMBlockEntities;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -95,6 +96,7 @@ public class ObjCrossingBlock extends ObjModelBlock {
     public void onRemove(BlockState state, Level level, BlockPos blockPos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
             RailCrossingRegistry.get(level).removeCrossing(blockPos);
+            ScenarioLinkMarkerRegistry.get(level).removeByLinkedBlockPos(blockPos);
         }
 
         super.onRemove(state, level, blockPos, newState, isMoving);

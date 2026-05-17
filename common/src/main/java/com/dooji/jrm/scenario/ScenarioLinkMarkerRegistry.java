@@ -2,8 +2,10 @@ package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.ScriptSync;
+import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
+import com.dooji.jrm.rail.RailCrossingRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
@@ -52,7 +54,9 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
             return true;
         }
 
-        return blockEntity instanceof ObjModelBlockEntity && level.getBlockState(blockPos).getBlock() instanceof ObjSignalBlock;
+        return blockEntity instanceof ObjModelBlockEntity
+                && (level.getBlockState(blockPos).getBlock() instanceof ObjSignalBlock
+                || level.getBlockState(blockPos).getBlock() instanceof ObjCrossingBlock);
     }
 
     public static void refreshLinkedBlock(Level level, BlockPos linkedBlockPos) {
@@ -77,12 +81,18 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
             return;
         }
 
+        if (blockEntity instanceof ObjModelBlockEntity && level.getBlockState(linkedBlockPos).getBlock() instanceof ObjCrossingBlock) {
+            RailCrossingRegistry.get(level).updateCrossing(level, linkedBlockPos);
+            return;
+        }
+
         RailSegmentRegistry railSegmentRegistry = RailSegmentRegistry.get(level);
         RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
         boolean removedSpeedLimitMarkers = !railSegmentRegistry.markerStatesForSign(linkedBlockPos).isEmpty();
         boolean removedSignalMarker = railSignalRegistry.markerState(linkedBlockPos) != null;
         railSegmentRegistry.removeMarkersForSign(linkedBlockPos);
         railSignalRegistry.removeSignal(linkedBlockPos);
+        RailCrossingRegistry.get(level).removeCrossing(linkedBlockPos);
         if (removedSpeedLimitMarkers || removedSignalMarker) {
             ScriptSync.broadcastTrack((ServerLevel) level);
         }

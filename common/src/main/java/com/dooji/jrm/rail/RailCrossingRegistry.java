@@ -3,6 +3,7 @@ package com.dooji.jrm.rail;
 import com.dooji.jrm.rail.RailSegmentRegistry.SegmentKey;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -54,7 +55,17 @@ public final class RailCrossingRegistry extends SavedData {
 
         removeCrossing(crossingPos);
 
-        List<RailHit> hits = RailSegmentIndex.get(level).findWithin(level, Vec3.atCenterOf(crossingPos), trackSearchRadius);
+        ScenarioLinkMarkerRegistry.LinkMarker linkMarker = ScenarioLinkMarkerRegistry.get(level).findByLinkedBlockPos(crossingPos);
+        if (linkMarker == null || linkMarker.point() == null || linkMarker.point().railSegment() == null) {
+            return;
+        }
+
+        RailSegment centerSegment = linkMarker.point().railSegment();
+        RailTrace centerTrace = RailTrace.build(centerSegment, RailTrace.sampleCount(centerSegment));
+        double centerDistanceAlong = Math.max(0.0, Math.min(centerTrace.length(), linkMarker.point().distanceAlong()));
+        Vec3 centerPosition = centerTrace.sampleAtDistance(centerDistanceAlong).position();
+
+        List<RailHit> hits = RailSegmentIndex.get(level).findWithin(level, centerPosition, trackSearchRadius);
         if (hits.isEmpty()) {
             return;
         }
