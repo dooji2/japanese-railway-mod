@@ -9,14 +9,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix4f;
 
 import java.util.Map;
@@ -37,7 +36,7 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.translate(0.5, 0.0, 0.5);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
 
-        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds("Cube");
+        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds("pole");
         double scale = 1.0;
         double offsetX = -(anchorBounds.minX() + anchorBounds.maxX()) * 0.5;
         double offsetY = -anchorBounds.minY();
@@ -103,13 +102,15 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         if (speedLimit == 0) {
             renderUnlimitedSymbol(buffers, poseStack, packedLight, packedOverlay, face);
         } else {
-            String text = Integer.toString(speedLimit);
-            Font font = Minecraft.getInstance().font;
-            int textWidth = Math.max(1, font.width(text));
-            double faceWidth = Math.max(1.0e-6, face.sizeX());
-            double scale = (faceWidth * 0.8) / textWidth;
-            poseStack.scale((float) scale, (float) -scale, (float) scale);
-            font.drawInBatch(text, -textWidth / 2f, -4, 0xFF000000, false, poseStack.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, packedLight);
+            ResourceLocation texture = RailwayPidsRenderHelper.textTexture(Integer.toString(speedLimit), 0x00000000, 0xFF000000, false, 0.78, 0.78, 512, 512);
+            float size = (float) (Math.min(face.sizeX(), face.sizeY()) * 0.94);
+            float halfSize = size * 0.5f;
+            Matrix4f matrix = poseStack.last().pose();
+            VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+            consumer.addVertex(matrix, -halfSize, -halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+            consumer.addVertex(matrix, halfSize, -halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+            consumer.addVertex(matrix, halfSize, halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
+            consumer.addVertex(matrix, -halfSize, halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
         }
         
         poseStack.popPose();

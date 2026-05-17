@@ -8,6 +8,7 @@ import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
@@ -63,11 +64,10 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
                 yaw = (float) (-Math.atan2(horizontalTangent.x, horizontalTangent.z) * Mth.RAD_TO_DEG);
             }
 
-            RailModelRegistry.RailModel railModel = RailModelRegistry.getDefault();
-            double railHeight = railModel != null ? railModel.railHeight() : 0.0;
+            RailModelRegistry.RailModel railModel = RailModelRegistry.get(RailClientSegmentCache.getModelId(blockEntity.getLevel(), railSegment));
             double componentHeight = railModel != null ? railModel.componentHeight() : 0.0;
             BlockPos blockPos = blockEntity.getBlockPos();
-            origin = new Vec3(position.x - blockPos.getX(), position.y - blockPos.getY() + railHeight + componentHeight, position.z - blockPos.getZ());
+            origin = new Vec3(position.x - blockPos.getX(), position.y - blockPos.getY() + componentHeight, position.z - blockPos.getZ());
         }
 
         poseStack.pushPose();

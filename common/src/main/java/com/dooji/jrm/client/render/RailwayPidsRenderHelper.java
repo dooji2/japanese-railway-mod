@@ -134,33 +134,33 @@ public final class RailwayPidsRenderHelper {
 
     private static ResourceLocation panelTexture(ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay, String groupName) {
         if (rowDisplay == null) {
-            return textTexture("", 0x00000000, textForegroundColor, false);
+            return textTexture("", 0x00000000, textForegroundColor, false, 0.9, 0.68, 512, 256);
         }
 
         if ("destination".equals(groupName)) {
-            return textTexture(rowDisplay.destinationName(), 0x00000000, textForegroundColor, false);
+            return textTexture(rowDisplay.destinationName(), 0x00000000, textForegroundColor, false, 0.9, 0.68, 512, 256);
         }
 
         if ("hour".equals(groupName) || "minute_1".equals(groupName) || "minute_2".equals(groupName)) {
             String[] localTime = localTimeText(rowDisplay);
             if ("hour".equals(groupName)) {
                 String hourText = localTime[0].isEmpty() ? "" : localTime[0] + ":";
-                return textTexture(hourText, 0x00000000, textForegroundColor, false, 0.98, 0.98);
+                return textTexture(hourText, 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
             }
 
             if ("minute_1".equals(groupName)) {
-                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false, 0.98, 0.98);
+                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
             }
 
-            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false, 0.98, 0.98);
+            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
         }
 
         if ("number".equals(groupName)) {
-            return textTexture(rowDisplay.numberText(), 0x00000000, textForegroundColor, false, 0.98, 0.98);
+            return textTexture(rowDisplay.numberText(), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
         }
 
         if ("platform".equals(groupName)) {
-            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false, 0.98, 0.98);
+            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
         }
 
         if ("service_type".equals(groupName)) {
@@ -171,23 +171,19 @@ public final class RailwayPidsRenderHelper {
             return serviceTexture(rowDisplay);
         }
 
-        return textTexture("", 0x00000000, textForegroundColor, false);
+        return textTexture("", 0x00000000, textForegroundColor, false, 0.9, 0.68, 512, 256);
     }
 
-    private static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase) {
-        return textTexture(text, backgroundColor, foregroundColor, uppercase, 0.9, 0.68);
-    }
-
-    private static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase, double widthFill, double heightFill) {
+    public static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase, double widthFill, double heightFill, int textureWidth, int textureHeight) {
         String normalizedText = text == null ? "" : text.trim();
         String renderedText = uppercase ? normalizedText.toUpperCase() : normalizedText;
-        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase + "|" + widthFill + "|" + heightFill;
+        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase + "|" + widthFill + "|" + heightFill + "|" + textureWidth + "|" + textureHeight;
         ResourceLocation existing = textTexturesByKey.get(cacheKey);
         if (existing != null) {
             return existing;
         }
 
-        BufferedImage image = new BufferedImage(512, 256, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage image = new BufferedImage(textureWidth, textureHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
         graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_GASP);

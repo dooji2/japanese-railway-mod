@@ -48,7 +48,8 @@ public class SignalBehavior implements ObjBlockBehavior {
 
         ensureSignalRegistered(blockEntity);
 
-        SignalAspect nextAspect = RailSignalRegistry.get(level).getAspect(level, blockEntity.getBlockPos());
+        RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+        SignalAspect nextAspect = railSignalRegistry.markerState(blockEntity.getBlockPos()) == null ? null : railSignalRegistry.getAspect(level, blockEntity.getBlockPos());
         if (nextAspect == signalAspect) {
             return;
         }
