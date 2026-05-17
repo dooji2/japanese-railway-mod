@@ -80,6 +80,7 @@ public final class ScriptTrainData {
         vars.put("tail_lights_on", 0.0);
         vars.put("head_lights", 0.0);
         vars.put("tail_lights", 0.0);
+        vars.put("service_brake_decel_kmh_per_sec", 0.0);
         vars.put("front_head_lights", 0.0);
         vars.put("rear_head_lights", 0.0);
         vars.put("front_tail_lights", 0.0);
@@ -88,6 +89,7 @@ public final class ScriptTrainData {
         vars.put("consist_rear", 0.0);
         vars.put("driver_enabled", 0.0);
         vars.put("driver_running", 0.0);
+        vars.put("driver_use_rear_anchor", 0.0);
         vars.put("loop_route", 0.0);
         vars.put("route_assigned", 0.0);
         vars.put("route_count", 0.0);
@@ -204,6 +206,10 @@ public final class ScriptTrainData {
             stringVars.put("model_id", def.id().toString());
         }
 
+        if (def != null) {
+            vars.put("service_brake_decel_kmh_per_sec", def.serviceBrakeDecelKmhPerSec());
+        }
+
         TrainConsist consist = TrainConsistManager.getConsist(train);
         if (consist != null) {
             vars.put("car_count", (double) consist.cars().size());
@@ -295,6 +301,7 @@ public final class ScriptTrainData {
             vars.put("dwell_ticks_remaining", (double) control.getScenarioDwellTicksRemaining());
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
             vars.put("remaining_distance", control.getScenarioRemainingDistance());
+            vars.put("driver_use_rear_anchor", scriptBool(driverRuntime.useRearAnchor()));
             vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
             stringVars.put("target_platform_side", normalizePlatformSide(driverRuntime.platformDoorSide()));
         }
@@ -428,6 +435,7 @@ public final class ScriptTrainData {
             case "tail_lights_on" -> scriptBool(control.areTailLightsOn());
             case "head_lights" -> getVar("head_lights");
             case "tail_lights" -> getVar("tail_lights");
+            case "service_brake_decel_kmh_per_sec" -> getVar("service_brake_decel_kmh_per_sec");
             case "front_head_lights" -> getVar("front_head_lights");
             case "rear_head_lights" -> getVar("rear_head_lights");
             case "front_tail_lights" -> getVar("front_tail_lights");
@@ -445,6 +453,7 @@ public final class ScriptTrainData {
             case "pantograph_raised" -> scriptBool(control.isPantographRaised());
             case "driver_enabled" -> getVar("driver_enabled");
             case "driver_running" -> getVar("driver_running");
+            case "driver_use_rear_anchor" -> getVar("driver_use_rear_anchor");
             case "loop_route" -> getVar("loop_route");
             case "route_assigned" -> getVar("route_assigned");
             case "route_count" -> getVar("route_count");

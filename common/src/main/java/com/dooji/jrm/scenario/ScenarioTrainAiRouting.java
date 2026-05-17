@@ -160,6 +160,10 @@ final class ScenarioTrainAiRouting {
             return -1;
         }
 
+        if (globalTargetIndex < 0) {
+            return loopRoute ? 0 : -1;
+        }
+
         boolean wrappedToRouteStart = false;
         if (globalTargetIndex >= routeTargets.size()) {
             if (!loopRoute) {
