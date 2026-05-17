@@ -109,10 +109,6 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
         setDirty();
     }
 
-    public LinkMarker addAndReturn(LinkMarker marker) {
-        return addAndReturn(null, marker);
-    }
-
     public LinkMarker addAndReturn(Level level, LinkMarker marker) {
         LinkMarker normalized = normalizeMarker(marker);
         if (level == null || normalized.linkedBlockPos() == null || !level.isLoaded(normalized.linkedBlockPos()) || !(level.getBlockState(normalized.linkedBlockPos()).getBlock() instanceof ObjCrossingBlock)) {
