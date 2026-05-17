@@ -110,17 +110,23 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
     }
 
     public LinkMarker addAndReturn(LinkMarker marker) {
-        LinkMarker normalized = normalizeMarker(marker);
-        for (int markerIndex = 0; markerIndex < markers.size(); markerIndex++) {
-            LinkMarker existing = markers.get(markerIndex);
-            if (!existing.linkedBlockPos().equals(normalized.linkedBlockPos())) {
-                continue;
-            }
+        return addAndReturn(null, marker);
+    }
 
-            LinkMarker replacement = new LinkMarker(existing.markerId(), normalized.displayName(), normalized.linkedBlockPos(), normalized.point());
-            markers.set(markerIndex, replacement);
-            setDirty();
-            return replacement;
+    public LinkMarker addAndReturn(Level level, LinkMarker marker) {
+        LinkMarker normalized = normalizeMarker(marker);
+        if (level == null || normalized.linkedBlockPos() == null || !level.isLoaded(normalized.linkedBlockPos()) || !(level.getBlockState(normalized.linkedBlockPos()).getBlock() instanceof ObjCrossingBlock)) {
+            for (int markerIndex = 0; markerIndex < markers.size(); markerIndex++) {
+                LinkMarker existing = markers.get(markerIndex);
+                if (!existing.linkedBlockPos().equals(normalized.linkedBlockPos())) {
+                    continue;
+                }
+
+                LinkMarker replacement = new LinkMarker(existing.markerId(), normalized.displayName(), normalized.linkedBlockPos(), normalized.point());
+                markers.set(markerIndex, replacement);
+                setDirty();
+                return replacement;
+            }
         }
 
         markers.add(normalized);
@@ -187,6 +193,21 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
         }
 
         return null;
+    }
+
+    public List<LinkMarker> findAllByLinkedBlockPos(BlockPos linkedBlockPos) {
+        if (linkedBlockPos == null) {
+            return List.of();
+        }
+
+        List<LinkMarker> linkedMarkers = new ArrayList<>();
+        for (LinkMarker marker : markers) {
+            if (marker.linkedBlockPos().equals(linkedBlockPos)) {
+                linkedMarkers.add(marker);
+            }
+        }
+
+        return linkedMarkers.isEmpty() ? List.of() : List.copyOf(linkedMarkers);
     }
 
     public List<LinkMarker> markers() {

@@ -79,7 +79,7 @@ public final class ScriptSync {
             case PLATFORM -> ScenarioPlatformMarkerRegistry.get(level).addMarker(marker.platformMarker());
             case PLATFORM_DOOR -> ScenarioPlatformDoorMarkerRegistry.get(level).addAndReturn(marker.platformDoorMarker());
             case SIDING -> ScenarioSidingMarkerRegistry.get(level).addAndReturn(marker.sidingMarker());
-            case LINK -> ScenarioLinkMarkerRegistry.get(level).addAndReturn(marker.linkMarker());
+            case LINK -> ScenarioLinkMarkerRegistry.get(level).addAndReturn(level, marker.linkMarker());
         }
     }
 

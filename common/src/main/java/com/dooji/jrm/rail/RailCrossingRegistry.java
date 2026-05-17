@@ -55,35 +55,47 @@ public final class RailCrossingRegistry extends SavedData {
 
         removeCrossing(crossingPos);
 
-        ScenarioLinkMarkerRegistry.LinkMarker linkMarker = ScenarioLinkMarkerRegistry.get(level).findByLinkedBlockPos(crossingPos);
-        if (linkMarker == null || linkMarker.point() == null || linkMarker.point().railSegment() == null) {
-            return;
-        }
-
-        RailSegment centerSegment = linkMarker.point().railSegment();
-        RailTrace centerTrace = RailTrace.build(centerSegment, RailTrace.sampleCount(centerSegment));
-        double centerDistanceAlong = Math.max(0.0, Math.min(centerTrace.length(), linkMarker.point().distanceAlong()));
-        Vec3 centerPosition = centerTrace.sampleAtDistance(centerDistanceAlong).position();
-
-        List<RailHit> hits = RailSegmentIndex.get(level).findWithin(level, centerPosition, trackSearchRadius);
-        if (hits.isEmpty()) {
+        List<ScenarioLinkMarkerRegistry.LinkMarker> linkMarkers = ScenarioLinkMarkerRegistry.get(level).findAllByLinkedBlockPos(crossingPos);
+        if (linkMarkers.isEmpty()) {
             return;
         }
 
         Set<SegmentKey> segmentKeys = new HashSet<>();
         List<CrossingEntry> entries = new ArrayList<>();
 
-        for (RailHit railHit : hits) {
-            RailSegment railSegment = railHit.railSegment();
-            double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railHit.bestDistanceAlong());
+        for (ScenarioLinkMarkerRegistry.LinkMarker linkMarker : linkMarkers) {
+            if (linkMarker.point() == null || linkMarker.point().railSegment() == null) {
+                continue;
+            }
 
-            SegmentKey segmentKey = SegmentKey.from(railSegment);
-            segmentKeys.add(segmentKey);
+            RailSegment centerSegment = linkMarker.point().railSegment();
+            RailTrace centerTrace = RailTrace.build(centerSegment, RailTrace.sampleCount(centerSegment));
+            double centerDistanceAlong = Math.max(0.0, Math.min(centerTrace.length(), linkMarker.point().distanceAlong()));
+            Vec3 centerPosition = centerTrace.sampleAtDistance(centerDistanceAlong).position();
 
-            List<CrossingMarker> markers = markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>());
-            markers.add(new CrossingMarker(normalizedDistance, crossingPos));
+            List<RailHit> hits = RailSegmentIndex.get(level).findWithin(level, centerPosition, trackSearchRadius);
+            for (RailHit railHit : hits) {
+                RailSegment railSegment = railHit.railSegment();
+                double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, railHit.bestDistanceAlong());
 
-            entries.add(new CrossingEntry(segmentKey, normalizedDistance));
+                SegmentKey segmentKey = SegmentKey.from(railSegment);
+                segmentKeys.add(segmentKey);
+
+                List<CrossingMarker> markers = markersBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>());
+                CrossingMarker crossingMarker = new CrossingMarker(normalizedDistance, crossingPos);
+                if (!markers.contains(crossingMarker)) {
+                    markers.add(crossingMarker);
+                }
+
+                CrossingEntry crossingEntry = new CrossingEntry(segmentKey, normalizedDistance);
+                if (!entries.contains(crossingEntry)) {
+                    entries.add(crossingEntry);
+                }
+            }
+        }
+
+        if (entries.isEmpty()) {
+            return;
         }
 
         for (SegmentKey segmentKey : segmentKeys) {
