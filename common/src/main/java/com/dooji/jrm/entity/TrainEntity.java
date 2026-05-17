@@ -97,6 +97,7 @@ public class TrainEntity extends Entity {
     private final TrainControlState control = new TrainControlState(this);
     private final TrainBrakeState brakes = new TrainBrakeState(this);
     private final TrainAtsState ats = new TrainAtsState(this);
+    private final TrainSafetyState safety = new TrainSafetyState(this);
     private final TrainSeatManager seats = new TrainSeatManager(this);
     private final TrainRailState railState = new TrainRailState(this);
     private final TrainBodyMotionState bodyMotion = new TrainBodyMotionState(this);
@@ -139,6 +140,10 @@ public class TrainEntity extends Entity {
 
     public TrainAtsState ats() {
         return ats;
+    }
+
+    public TrainSafetyState safety() {
+        return safety;
     }
 
     public TrainSeatManager seats() {

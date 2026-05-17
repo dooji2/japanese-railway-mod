@@ -449,7 +449,7 @@ final class ScenarioTrainAiDriving {
         }
 
         TrainAtsState ats = train.ats();
-        if (ats.isAtsEmergencyActiveFlag() || ats.getAtsStateValue() == TrainEntity.atsStateEmergency || ats.getAtsStateValue() == TrainEntity.atsStatePEmergency) {
+        if (train.safety().isEmergencyBrakeActive() || ats.getAtsStateValue() == TrainEntity.atsStateEmergency || ats.getAtsStateValue() == TrainEntity.atsStatePEmergency) {
             return 0.0;
         }
 

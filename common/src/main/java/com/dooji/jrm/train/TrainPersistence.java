@@ -5,6 +5,7 @@ import com.dooji.jrm.entity.TrainEntityDataKeys;
 import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainBrakeState;
 import com.dooji.jrm.entity.TrainControlState;
+import com.dooji.jrm.entity.TrainSafetyState;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.train.simulation.BrakeMode;
@@ -15,15 +16,19 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+
+import java.util.EnumSet;
 
 public class TrainPersistence {
     public static void read(TrainEntity train, CompoundTag tag) {
         TrainControlState control = train.control();
         TrainBrakeState brakes = train.brakes();
         TrainAtsState ats = train.ats();
+        TrainSafetyState safety = train.safety();
         double brakePipeLength = Double.NaN;
         double brakePipeDiameter = Double.NaN;
         int brakePipeNodes = -1;
@@ -321,6 +326,16 @@ public class TrainPersistence {
             ats.setAtsPWarningActiveFlag(tag.getBoolean("AtsPWarningActive"));
         }
 
+        if (tag.contains("EmergencyBrakeSources", Tag.TAG_LIST)) {
+            ListTag sourceList = tag.getList("EmergencyBrakeSources", Tag.TAG_STRING);
+            EnumSet<TrainSafetyState.EmergencyBrakeSource> sources = EnumSet.noneOf(TrainSafetyState.EmergencyBrakeSource.class);
+            for (int i = 0; i < sourceList.size(); i++) {
+                sources.add(TrainSafetyState.EmergencyBrakeSource.valueOf(sourceList.getString(i)));
+            }
+
+            safety.setEmergencyBrakeSources(sources);
+        }
+
         if (tag.contains("LineCurrentA")) {
             control.setLineCurrentA(tag.getDouble("LineCurrentA"));
         }
@@ -349,8 +364,13 @@ public class TrainPersistence {
             train.data().set(TrainEntityDataKeys.dataAtsPPatternSource, (byte) ats.getAtsPPatternSourceValue());
         }
 
+        if (ats.isAtsEmergencyActiveFlag()) {
+            safety.requestEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.ATS);
+        }
+
         train.data().set(TrainEntityDataKeys.dataAtsPServiceActive, ats.isAtsServiceBrakeActiveFlag());
         train.data().set(TrainEntityDataKeys.dataAtsPEmergencyActive, ats.isAtsEmergencyActiveFlag());
+        train.data().set(TrainEntityDataKeys.dataEmergencyBrakeActive, safety.isEmergencyBrakeActive());
         train.data().set(TrainEntityDataKeys.dataPantographRaised, control.isPantographRaised());
         train.data().set(TrainEntityDataKeys.dataPantographProgress, control.getPantographProgress());
         train.data().set(TrainEntityDataKeys.dataLinePowered, control.isLinePowered());
@@ -406,12 +426,14 @@ public class TrainPersistence {
         train.data().set(TrainEntityDataKeys.dataPantographRaised, control.isPantographRaised());
         train.data().set(TrainEntityDataKeys.dataPantographProgress, control.getPantographProgress());
         train.data().set(TrainEntityDataKeys.dataLinePowered, control.isLinePowered());
+        train.data().set(TrainEntityDataKeys.dataEmergencyBrakeActive, train.safety().isEmergencyBrakeActive());
     }
 
     public static void write(TrainEntity train, CompoundTag tag) {
         TrainControlState control = train.control();
         TrainBrakeState brakes = train.brakes();
         TrainAtsState ats = train.ats();
+        TrainSafetyState safety = train.safety();
         if (train.getAnchor() != null) {
             CompoundTag rail = new CompoundTag();
             train.getAnchor().save(rail);
@@ -564,6 +586,15 @@ public class TrainPersistence {
 
         if (ats.getAtsStateValue() != TrainEntity.atsStateNone) {
             tag.putInt("AtsState", ats.getAtsStateValue());
+        }
+
+        if (safety.isEmergencyBrakeActive()) {
+            ListTag sourceList = new ListTag();
+            for (TrainSafetyState.EmergencyBrakeSource source : safety.emergencyBrakeSources()) {
+                sourceList.add(StringTag.valueOf(source.name()));
+            }
+
+            tag.put("EmergencyBrakeSources", sourceList);
         }
 
         if (ats.isAtsEmergencyActiveFlag()) {

@@ -404,6 +404,7 @@ public final class ScriptTrainData {
             case "max_notch" -> (double) train.getMaxNotchForSounds();
             case "max_brake_notch" -> (double) train.getMaxBrakeNotch();
             case "emergency_brake_notch" -> (double) train.getEmergencyBrakeNotch();
+            case "emergency_brake_active" -> scriptBool(train.safety().isEmergencyBrakeActive());
             case "current_speed_limit" -> (double) ats.getCurrentSpeedLimit();
             case "ats_state" -> (double) ats.getAtsState();
             case "ats_p_pattern_target_speed_kmh" -> ats.getAtsPPatternTargetSpeedKmh();

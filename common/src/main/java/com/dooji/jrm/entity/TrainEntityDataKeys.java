@@ -34,6 +34,7 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Byte> dataAtsPPatternSource = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BYTE);
     public static final EntityDataAccessor<Boolean> dataAtsPServiceActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataAtsPEmergencyActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataEmergencyBrakeActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataInteriorLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataHeadLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
@@ -89,6 +90,7 @@ public class TrainEntityDataKeys {
         builder.define(dataAtsPPatternSource, (byte) TrainEntity.atsPSourceNone);
         builder.define(dataAtsPServiceActive, false);
         builder.define(dataAtsPEmergencyActive, false);
+        builder.define(dataEmergencyBrakeActive, false);
         builder.define(dataInteriorLights, false);
         builder.define(dataHeadLights, false);
         builder.define(dataTailLights, false);

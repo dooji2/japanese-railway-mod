@@ -5,6 +5,7 @@ import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.entity.TrainSafetyState;
 import com.dooji.jrm.train.TrainAccelCurve;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
@@ -150,7 +151,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         TrainConsist consist = TrainConsistManager.getConsist(train);
         Vec3 railDir = train.getRailDirection();
         int resolvedNotch = control.getThrottleNotch();
-        if (ats.isAtsEmergencyActiveFlag() && resolvedNotch > train.getEmergencyBrakeNotch()) {
+        if (train.safety().isEmergencyBrakeActive() && resolvedNotch > train.getEmergencyBrakeNotch()) {
             resolvedNotch = train.getEmergencyBrakeNotch();
         } else if (ats.isAtsServiceBrakeActiveFlag()) {
             resolvedNotch = Math.min(resolvedNotch, -train.getMaxBrakeNotch());
@@ -168,6 +169,7 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "maxNotch", train.getMaxNotchForSounds());
         ScriptableObject.putProperty(object, "maxBrakeNotch", train.getMaxBrakeNotch());
         ScriptableObject.putProperty(object, "emergencyBrakeNotch", train.getEmergencyBrakeNotch());
+        ScriptableObject.putProperty(object, "emergencyBrakeActive", train.safety().isEmergencyBrakeActive());
         ScriptableObject.putProperty(object, "resolvedNotch", resolvedNotch);
         ScriptableObject.putProperty(object, "reverser", control.getReverser());
         ScriptableObject.putProperty(object, "brakeCylinderKpa", train.brakes().getBrakeCylinderKpa());
@@ -465,6 +467,15 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
             int notch = Mth.clamp((int) Math.round(throttleNotch), train.getEmergencyBrakeNotch(), train.getDefinition().powerNotches());
             train.control().setThrottleNotch(notch);
             train.data().set(TrainEntityDataKeys.dataThrottle, notch);
+        }
+
+        Boolean emergencyBrakeActive = bool(object, "emergencyBrakeActive");
+        if (emergencyBrakeActive != null) {
+            if (emergencyBrakeActive) {
+                train.safety().requestEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.SCRIPT);
+            } else {
+                train.safety().releaseEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.SCRIPT);
+            }
         }
 
         Double reverser = number(object, "reverser");

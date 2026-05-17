@@ -89,7 +89,7 @@ public class TrainMotionSystem {
         TrainControlState control = train.control();
         TrainAtsState ats = train.ats();
         int notch = control.getThrottleNotch();
-        if (ats.isAtsEmergencyActiveFlag() && notch > train.getEmergencyBrakeNotch()) {
+        if (train.safety().isEmergencyBrakeActive() && notch > train.getEmergencyBrakeNotch()) {
             return train.getEmergencyBrakeNotch();
         }
 

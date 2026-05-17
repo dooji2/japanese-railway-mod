@@ -5,6 +5,7 @@ import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
+import com.dooji.jrm.entity.TrainSafetyState;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailSegment;
@@ -44,7 +45,7 @@ public class TrainAtsSystem {
         TrainAtsState ats = train.ats();
         ats.setAtsStateValue(TrainEntity.atsStateNone);
         ats.setAtsOverspeedTicks(0);
-        ats.setAtsEmergencyActiveFlag(false);
+        setAtsEmergencyActive(train, false);
         ats.setAtsServiceBrakeActiveFlag(false);
         ats.setAtsAcknowledgedFlag(false);
         ats.setAtsResetRequestedFlag(false);
@@ -197,7 +198,7 @@ public class TrainAtsSystem {
 
         boolean stopPointReached = ats.isAtsPPatternActiveFlag() && ats.getAtsPPatternTargetSpeedKmhValue() <= 0.1 && ats.getAtsPPatternDistanceMValue() <= config.stopPointWindowM();
         if (stopPointReached && speedAbsKmh > config.stopPointSpeedKmh()) {
-            ats.setAtsEmergencyActiveFlag(true);
+            setAtsEmergencyActive(train, true);
         }
 
         boolean serviceOverspeed = ats.isAtsPPatternActiveFlag() && speedAbsKmh > servicePatternKmh;
@@ -217,9 +218,9 @@ public class TrainAtsSystem {
         if (!ats.isAtsEmergencyActiveFlag()) {
             ats.setAtsPEmergencyReleaseTicks(0);
             if (emergencyOverspeed && ats.getAtsPEmergencyOverspeedTicks() >= emergencyOverspeedTicksNeeded) {
-                ats.setAtsEmergencyActiveFlag(true);
+                setAtsEmergencyActive(train, true);
             } else if (prevServiceBrakeActive && serviceOverspeed && serviceToEmergencyTicks > 0 && ats.getAtsPServiceOverspeedTicks() >= serviceToEmergencyTicks) {
-                ats.setAtsEmergencyActiveFlag(true);
+                setAtsEmergencyActive(train, true);
             }
         }
 
@@ -230,7 +231,7 @@ public class TrainAtsSystem {
             boolean powerOff = control.getThrottleNotch() <= 0;
 
             if (ats.isAtsResetRequestedFlag() && stopped && powerOff) {
-                ats.setAtsEmergencyActiveFlag(false);
+                setAtsEmergencyActive(train, false);
                 ats.setAtsResetRequestedFlag(false);
                 ats.setAtsPServiceOverspeedTicks(0);
                 ats.setAtsPEmergencyOverspeedTicks(0);
@@ -329,7 +330,7 @@ public class TrainAtsSystem {
         if (over) {
             ats.setAtsOverspeedTicks(ats.getAtsOverspeedTicks() + 1);
             if (ats.getAtsOverspeedTicks() >= TrainEntity.atsEmergencyDelayTicks) {
-                ats.setAtsEmergencyActiveFlag(true);
+                setAtsEmergencyActive(train, true);
                 ats.setAtsStateValue(TrainEntity.atsStateEmergency);
                 ats.setAtsAcknowledgedFlag(false);
                 ats.setAtsResetRequestedFlag(false);
@@ -389,7 +390,7 @@ public class TrainAtsSystem {
             ats.setAtsStateValue(TrainEntity.atsStateEmergency);
             double speedAbsKmh = Math.abs(train.getSpeed() * 72.0);
             if (ats.isAtsResetRequestedFlag() && speedAbsKmh <= 0.01) {
-                ats.setAtsEmergencyActiveFlag(false);
+                setAtsEmergencyActive(train, false);
                 ats.setAtsResetRequestedFlag(false);
                 ats.setAtsOverspeedTicks(0);
                 ats.setAtsStateValue(TrainEntity.atsStateNone);
@@ -405,7 +406,7 @@ public class TrainAtsSystem {
             }
 
             if (ats.getAtsAckTicksValue() <= 0) {
-                ats.setAtsEmergencyActiveFlag(true);
+                setAtsEmergencyActive(train, true);
                 ats.setAtsStateValue(TrainEntity.atsStateEmergency);
                 ats.setAtsAcknowledgedFlag(false);
                 ats.setAtsResetRequestedFlag(false);
@@ -550,7 +551,7 @@ public class TrainAtsSystem {
                 ats.setAtsStateValue(TrainEntity.atsStateNone);
             } else if (ats.getAtsStateValue() == TrainEntity.atsStateEmergency) {
                 if (speedAbsKmh <= 0.2) {
-                    ats.setAtsEmergencyActiveFlag(false);
+                    setAtsEmergencyActive(train, false);
                     ats.setAtsOverspeedTicks(0);
                     ats.setAtsStateValue(TrainEntity.atsStateNone);
                     ats.setAtsResetRequestedFlag(false);
@@ -566,8 +567,18 @@ public class TrainAtsSystem {
                 ats.setAtsResetRequestedFlag(true);
             }
         }
-        
+
         syncAtsState(train);
+    }
+
+    private static void setAtsEmergencyActive(TrainEntity train, boolean active) {
+        TrainAtsState ats = train.ats();
+        ats.setAtsEmergencyActiveFlag(active);
+        if (active) {
+            train.safety().requestEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.ATS);
+        } else {
+            train.safety().releaseEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.ATS);
+        }
     }
 
     private record BeaconTrackState(RailSegment railSegment, boolean increasingRawDistance, RailBeaconRegistry.BeaconMarker crossedMarker) {}
