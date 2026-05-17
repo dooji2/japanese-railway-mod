@@ -164,6 +164,22 @@ public final class ScriptPathData {
         return markers.get(index).distanceM();
     }
 
+    public double markerStartDistanceM(int index) {
+        if (index < 0 || index >= markers.size()) {
+            return 0.0;
+        }
+
+        return markers.get(index).startDistanceM();
+    }
+
+    public double markerEndDistanceM(int index) {
+        if (index < 0 || index >= markers.size()) {
+            return 0.0;
+        }
+
+        return markers.get(index).endDistanceM();
+    }
+
     public String markerType(int index) {
         if (index < 0 || index >= markers.size()) {
             return "none";
@@ -425,7 +441,7 @@ public final class ScriptPathData {
 
             String aspect = signalRegistry.getAspect(level, markerState.signPos()).name().toLowerCase();
             signals.add(new SignalEntry(distanceM, aspect));
-            markers.add(new MarkerEntry("signal", distanceM, 0, "signal", aspect, 0, "", 0, 0, ""));
+            markers.add(new MarkerEntry("signal", distanceM, distanceM, distanceM, 0, "signal", aspect, 0, "", 0, 0, ""));
         }
     }
 
@@ -445,7 +461,7 @@ public final class ScriptPathData {
 
             String name = markerState.speedLimit() + " km/h";
             speedLimits.add(new SpeedEntry(distanceM, markerState.speedLimit()));
-            markers.add(new MarkerEntry("speed_limit", distanceM, 0, name, "none", markerState.speedLimit(), "", 0, 0, ""));
+            markers.add(new MarkerEntry("speed_limit", distanceM, distanceM, distanceM, 0, name, "none", markerState.speedLimit(), "", 0, 0, ""));
         }
     }
 
@@ -457,30 +473,30 @@ public final class ScriptPathData {
                 continue;
             }
 
-            markers.add(new MarkerEntry("ats", distanceM, 0, "ats", "none", 0, "", 0, 0, blockPosText(markerState.blockPos())));
+            markers.add(new MarkerEntry("ats", distanceM, distanceM, distanceM, 0, "ats", "none", 0, "", 0, 0, blockPosText(markerState.blockPos())));
         }
     }
 
     private static void addPlatforms(List<Visit> visits, List<MarkerEntry> markers, List<ScenarioPlatformMarkerRegistry.PlatformMarker> platformMarkers) {
         for (ScenarioPlatformMarkerRegistry.PlatformMarker marker : platformMarkers) {
-            Double distanceM = sectionDistance(visits, marker.pathSections());
-            if (distanceM == null) {
+            SectionRange distanceRange = sectionDistanceRange(visits, marker.pathSections());
+            if (distanceRange == null) {
                 continue;
             }
 
             String platformNumber = marker.platformNumber() == null ? "" : marker.platformNumber();
-            markers.add(new MarkerEntry("platform", distanceM, marker.markerId(), marker.displayName(), "none", 0, platformNumber, marker.dwellSeconds(), marker.markerId(), ""));
+            markers.add(new MarkerEntry("platform", distanceRange.distanceM(), distanceRange.startDistanceM(), distanceRange.endDistanceM(), marker.markerId(), marker.displayName(), "none", 0, platformNumber, marker.dwellSeconds(), marker.markerId(), ""));
         }
     }
 
     private static void addSidings(List<Visit> visits, List<MarkerEntry> markers, List<ScenarioSidingMarkerRegistry.SidingMarker> sidingMarkers) {
         for (ScenarioSidingMarkerRegistry.SidingMarker marker : sidingMarkers) {
-            Double distanceM = sectionDistance(visits, marker.pathSections());
-            if (distanceM == null) {
+            SectionRange distanceRange = sectionDistanceRange(visits, marker.pathSections());
+            if (distanceRange == null) {
                 continue;
             }
 
-            markers.add(new MarkerEntry("siding", distanceM, marker.markerId(), marker.displayName(), "none", 0, "", 0, 0, ""));
+            markers.add(new MarkerEntry("siding", distanceRange.distanceM(), distanceRange.startDistanceM(), distanceRange.endDistanceM(), marker.markerId(), marker.displayName(), "none", 0, "", 0, 0, ""));
         }
     }
 
@@ -493,29 +509,43 @@ public final class ScriptPathData {
                 continue;
             }
 
-            markers.add(new MarkerEntry("link", distanceM, marker.markerId(), marker.displayName(), "none", 0, "", 0, 0, blockPosText(marker.linkedBlockPos())));
+            markers.add(new MarkerEntry("link", distanceM, distanceM, distanceM, marker.markerId(), marker.displayName(), "none", 0, "", 0, 0, blockPosText(marker.linkedBlockPos())));
         }
     }
 
-    private static Double sectionDistance(List<Visit> visits, List<PathSection> pathSections) {
-        Double bestDistance = null;
+    private static SectionRange sectionDistanceRange(List<Visit> visits, List<PathSection> pathSections) {
+        Double nearestDistance = null;
+        Double startDistance = null;
+        Double endDistance = null;
         for (PathSection pathSection : pathSections) {
             SegmentKey segmentKey = SegmentKey.from(pathSection.railSegment());
             double normalizedStart = RailSegmentRegistry.normalizeDistance(pathSection.railSegment(), pathSection.startDistanceAlong());
             double normalizedEnd = RailSegmentRegistry.normalizeDistance(pathSection.railSegment(), pathSection.endDistanceAlong());
             double min = Math.min(normalizedStart, normalizedEnd);
             double max = Math.max(normalizedStart, normalizedEnd);
-            Double distance = rangeDistance(visits, segmentKey, min, max);
-            if (distance == null) {
+            SectionRange distanceRange = rangeDistance(visits, segmentKey, min, max);
+            if (distanceRange == null) {
                 continue;
             }
 
-            if (bestDistance == null || Math.abs(distance) < Math.abs(bestDistance)) {
-                bestDistance = distance;
+            if (nearestDistance == null || Math.abs(distanceRange.distanceM()) < Math.abs(nearestDistance)) {
+                nearestDistance = distanceRange.distanceM();
+            }
+
+            if (startDistance == null || Math.abs(distanceRange.startDistanceM()) < Math.abs(startDistance)) {
+                startDistance = distanceRange.startDistanceM();
+            }
+
+            if (endDistance == null || Math.abs(distanceRange.endDistanceM()) > Math.abs(endDistance)) {
+                endDistance = distanceRange.endDistanceM();
             }
         }
 
-        return bestDistance;
+        if (nearestDistance == null || startDistance == null || endDistance == null) {
+            return null;
+        }
+
+        return new SectionRange(nearestDistance, startDistance, endDistance);
     }
 
     private static Double pointDistance(List<Visit> visits, SegmentKey segmentKey, double normalizedDistance, Boolean forwardNormalized) {
@@ -542,25 +572,28 @@ public final class ScriptPathData {
         return bestDistance;
     }
 
-    private static Double rangeDistance(List<Visit> visits, SegmentKey segmentKey, double minNormalizedDistance, double maxNormalizedDistance) {
-        Double bestDistance = null;
+    private static SectionRange rangeDistance(List<Visit> visits, SegmentKey segmentKey, double minNormalizedDistance, double maxNormalizedDistance) {
+        SectionRange bestRange = null;
         for (Visit visit : visits) {
             if (!visit.segmentKey().equals(segmentKey)) {
                 continue;
             }
 
-            Double firstPoint = visit.firstOverlapPoint(minNormalizedDistance, maxNormalizedDistance);
-            if (firstPoint == null) {
+            OverlapPoints overlapPoints = visit.overlapPoints(minNormalizedDistance, maxNormalizedDistance);
+            if (overlapPoints == null) {
                 continue;
             }
 
-            double distanceM = visit.distanceAt(firstPoint);
-            if (bestDistance == null || Math.abs(distanceM) < Math.abs(bestDistance)) {
-                bestDistance = distanceM;
+            double startDistance = visit.distanceAt(overlapPoints.start());
+            double endDistance = visit.distanceAt(overlapPoints.end());
+            double distanceM = Math.abs(startDistance) <= Math.abs(endDistance) ? startDistance : endDistance;
+            SectionRange range = new SectionRange(distanceM, startDistance, endDistance);
+            if (bestRange == null || Math.abs(range.distanceM()) < Math.abs(bestRange.distanceM())) {
+                bestRange = range;
             }
         }
 
-        return bestDistance;
+        return bestRange;
     }
 
     private static String blockPosText(BlockPos blockPos) {
@@ -576,6 +609,8 @@ public final class ScriptPathData {
     private record MarkerEntry(
             String type,
             double distanceM,
+            double startDistanceM,
+            double endDistanceM,
             int markerId,
             String name,
             String signalAspect,
@@ -585,6 +620,8 @@ public final class ScriptPathData {
             int platformMarkerId,
             String linkedBlockPos
     ) {}
+    private record SectionRange(double distanceM, double startDistanceM, double endDistanceM) {}
+    private record OverlapPoints(double start, double end) {}
     private record Origin(TrainEntity train, RailAnchor anchor, boolean aheadDirection) {}
     private record PathWalk(List<Visit> visits, double distanceM, boolean reachedEnd) {}
     private record Visit(SegmentKey segmentKey, double normalizedStart, double normalizedEnd, double signedStartDistanceM, double signedEndDistanceM, boolean forwardNormalized) {
@@ -600,7 +637,7 @@ public final class ScriptPathData {
             return signedStartDistanceM + progress * sign;
         }
 
-        private Double firstOverlapPoint(double minNormalizedDistance, double maxNormalizedDistance) {
+        private OverlapPoints overlapPoints(double minNormalizedDistance, double maxNormalizedDistance) {
             double visitMin = Math.min(normalizedStart, normalizedEnd);
             double visitMax = Math.max(normalizedStart, normalizedEnd);
             if (maxNormalizedDistance < visitMin - epsilon || minNormalizedDistance > visitMax + epsilon) {
@@ -608,10 +645,10 @@ public final class ScriptPathData {
             }
 
             if (forwardNormalized) {
-                return Math.max(normalizedStart, minNormalizedDistance);
+                return new OverlapPoints(Math.max(normalizedStart, minNormalizedDistance), Math.min(normalizedEnd, maxNormalizedDistance));
             }
 
-            return Math.min(normalizedStart, maxNormalizedDistance);
+            return new OverlapPoints(Math.min(normalizedStart, maxNormalizedDistance), Math.max(normalizedEnd, minNormalizedDistance));
         }
     }
     private record SegmentVisit(BlockPos startPos, BlockPos endPos, boolean forwardNormalized) {}
