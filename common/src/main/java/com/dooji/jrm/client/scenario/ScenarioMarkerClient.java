@@ -306,7 +306,7 @@ public final class ScenarioMarkerClient {
         for (ScenarioMarkerData marker : markers) {
             Vec3 startPoint = segmentPointPosition(marker, marker.startPoint());
             double startDistanceSquared = hoveredRailPoint.distanceToSqr(startPoint);
-            if (startDistanceSquared < bestDistanceSquared) {
+            if (bestHoveredMarker(marker, bestMarker, startDistanceSquared, bestDistanceSquared)) {
                 bestDistanceSquared = startDistanceSquared;
                 bestMarker = marker;
             }
@@ -314,7 +314,7 @@ public final class ScenarioMarkerClient {
             if (shouldDrawEndPoint(marker)) {
                 Vec3 endPoint = segmentPointPosition(marker, marker.endPoint());
                 double endDistanceSquared = hoveredRailPoint.distanceToSqr(endPoint);
-                if (endDistanceSquared < bestDistanceSquared) {
+                if (bestHoveredMarker(marker, bestMarker, endDistanceSquared, bestDistanceSquared)) {
                     bestDistanceSquared = endDistanceSquared;
                     bestMarker = marker;
                 }
@@ -329,7 +329,7 @@ public final class ScenarioMarkerClient {
                     continue;
                 }
 
-                if (pathHit.bestDistanceSquared() < bestDistanceSquared) {
+                if (bestHoveredMarker(marker, bestMarker, pathHit.bestDistanceSquared(), bestDistanceSquared)) {
                     bestDistanceSquared = pathHit.bestDistanceSquared();
                     bestMarker = marker;
                 }
@@ -337,6 +337,25 @@ public final class ScenarioMarkerClient {
         }
 
         return bestMarker;
+    }
+
+    private static boolean bestHoveredMarker(ScenarioMarkerData candidate, ScenarioMarkerData current, double candidateDistSq, double currentDistSq) {
+        boolean candidateLinkHit = candidate.markerType() == MarkerType.LINK && candidateDistSq <= 0.16;
+        boolean currentLinkHit = current != null && current.markerType() == MarkerType.LINK && currentDistSq <= 0.16;
+
+        if (currentLinkHit && candidate.markerType() != MarkerType.LINK) {
+            return false;
+        }
+
+        if (candidateLinkHit && (current == null || current.markerType() != MarkerType.LINK)) {
+            return true;
+        }
+
+        if (candidateDistSq < currentDistSq) {
+            return true;
+        }
+
+        return false;
     }
 
     private static ScenarioMarkerData findHoveredDoorMarker(Vec3 rayOrigin, Vec3 rayDirection) {
