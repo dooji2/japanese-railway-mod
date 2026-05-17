@@ -151,6 +151,14 @@ public class ScriptExecution {
         return trainData.currentRouteStopPlatform(stopIndex);
     }
 
+    String routeStopName(int stopIndex) {
+        return trainData.routeStopName(stopIndex);
+    }
+
+    String routeStopPlatform(int stopIndex) {
+        return trainData.routeStopPlatform(stopIndex);
+    }
+
     ScriptDrawSurface drawMaterial(String material, int width, int height, double brightnessPercent, boolean fullBright) {
         String normalizedMaterial = material == null ? "" : material.trim();
         if (normalizedMaterial.isEmpty()) {

@@ -171,6 +171,8 @@ final class ScriptObjects {
         bindFunction(scope, "pathData", args -> args.length >= 2 ? Context.javaToJS(execution.pathData(numberArg(args, 0), numberArg(args, 1)), scope) : Undefined.instance);
         bindFunction(scope, "currentRouteStopName", args -> args.length >= 1 ? execution.currentRouteStopName(intArg(args, 0)) : "");
         bindFunction(scope, "currentRouteStopPlatform", args -> args.length >= 1 ? execution.currentRouteStopPlatform(intArg(args, 0)) : "");
+        bindFunction(scope, "routeStopName", args -> args.length >= 1 ? execution.routeStopName(intArg(args, 0)) : "");
+        bindFunction(scope, "routeStopPlatform", args -> args.length >= 1 ? execution.routeStopPlatform(intArg(args, 0)) : "");
         bindFunction(scope, "throttle", args -> {
             if (args.length >= 1) {
                 Services.PLATFORM.sendToServer(new TrainThrottlePayload(intArg(args, 0)));

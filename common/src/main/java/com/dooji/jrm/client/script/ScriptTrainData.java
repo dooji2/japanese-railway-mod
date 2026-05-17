@@ -45,6 +45,7 @@ public final class ScriptTrainData {
     private final Map<String, String> stringVars;
     private final Map<PathWindow, ScriptPathData> pathDataByWindow = new HashMap<>();
     private List<RouteStopData> currentRouteStops = List.of();
+    private List<RouteStopData> routeStops = List.of();
 
     ScriptTrainData(TrainEntity train, TrainBogieEntity bogie, ObjModel model, Map<String, Double> vars, Map<String, String> stringVars) {
         this.train = train;
@@ -310,6 +311,7 @@ public final class ScriptTrainData {
         vars.put("route_assigned", scriptBool(!routeIds.isEmpty()));
         vars.put("route_count", (double) routeIds.size());
         currentRouteStops = List.of();
+        routeStops = List.of();
         if (routeIds.isEmpty()) {
             return;
         }
@@ -345,6 +347,8 @@ public final class ScriptTrainData {
         }
 
         vars.put("assigned_stop_count", (double) assignedStops.size());
+        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(markersById);
+        routeStops = buildRouteStops(0, assignedStops.size(), assignedStops, stationsByPlatformMarkerId);
         if (driverRuntime == null || assignedStops.isEmpty()) {
             return;
         }
@@ -372,14 +376,12 @@ public final class ScriptTrainData {
                     }
                 }
 
-                currentRouteStops = buildCurrentRouteStops(routeBaseIndex, routeStopCount, assignedStops, stationsByPlatformMarkerId(markersById));
+                currentRouteStops = buildRouteStops(routeBaseIndex, routeStopCount, assignedStops, stationsByPlatformMarkerId);
                 break;
             }
 
             routeBaseIndex += routeStopCounts.get(routeIndex);
         }
-
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(markersById);
 
         fillStopStrings("target", targetIndex, assignedStops, stationsByPlatformMarkerId);
         fillStopStrings("previous", targetIndex - 1, assignedStops, stationsByPlatformMarkerId);
@@ -615,6 +617,22 @@ public final class ScriptTrainData {
         return currentRouteStops.get(stopIndex).platform();
     }
 
+    String routeStopName(int stopIndex) {
+        if (stopIndex < 0 || stopIndex >= routeStops.size()) {
+            return "";
+        }
+
+        return routeStops.get(stopIndex).stationName();
+    }
+
+    String routeStopPlatform(int stopIndex) {
+        if (stopIndex < 0 || stopIndex >= routeStops.size()) {
+            return "";
+        }
+
+        return routeStops.get(stopIndex).platform();
+    }
+
     private void fillStopStrings(String prefix, int stopIndex, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
         if (stopIndex < 0 || stopIndex >= assignedStops.size()) {
             return;
@@ -644,14 +662,14 @@ public final class ScriptTrainData {
         return stationsByPlatformMarkerId;
     }
 
-    private List<RouteStopData> buildCurrentRouteStops(int routeBaseIndex, int routeStopCount, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
-        if (routeStopCount <= 0) {
+    private List<RouteStopData> buildRouteStops(int startIndex, int stopCount, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {
+        if (stopCount <= 0) {
             return List.of();
         }
 
-        List<RouteStopData> stops = new ArrayList<>(routeStopCount);
-        for (int routeStopIndex = 0; routeStopIndex < routeStopCount; routeStopIndex++) {
-            int globalStopIndex = routeBaseIndex + routeStopIndex;
+        List<RouteStopData> stops = new ArrayList<>(stopCount);
+        for (int stopIndex = 0; stopIndex < stopCount; stopIndex++) {
+            int globalStopIndex = startIndex + stopIndex;
             if (globalStopIndex < 0 || globalStopIndex >= assignedStops.size()) {
                 continue;
             }
