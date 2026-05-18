@@ -217,7 +217,7 @@ final class ScenarioTrainAiPlanning {
             return null;
         }
 
-        double stopDistanceAlongMarker = stopDistanceAlongMarker(markerPathChoice, leadTrain, useRearAnchor);
+        double stopDistanceAlongMarker = stopDistanceAlongMarker(markerPathChoice, leadTrain, useRearAnchor, target.stopOffsetMeters());
         double stopProgress = markerPathChoice.approachLength() + stopDistanceAlongMarker;
         double totalLength = 0.0;
 
@@ -351,9 +351,9 @@ final class ScenarioTrainAiPlanning {
         return pathChoices;
     }
 
-    private static double stopDistanceAlongMarker(MarkerPathChoice markerPathChoice, TrainEntity leadTrain, boolean useRearAnchor) {
+    private static double stopDistanceAlongMarker(MarkerPathChoice markerPathChoice, TrainEntity leadTrain, boolean useRearAnchor, double stopOffsetMeters) {
         double leadOffset = ScenarioTrainAiRuntime.leadEndOffset(leadTrain, useRearAnchor);
-        return Math.max(0.0, markerPathChoice.markerLength() - leadOffset - ScenarioTrainAiRuntime.platformStopMargin);
+        return Math.max(0.0, markerPathChoice.markerLength() - leadOffset - Math.max(0.0, stopOffsetMeters));
     }
 
     private static List<JunctionPlan> buildJunctionPlans(Level level, List<RouteSection> sections) {

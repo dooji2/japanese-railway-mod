@@ -29,7 +29,6 @@ final class ScenarioTrainAiRuntime {
     static final double trainSearchRadius = 256.0;
     static final long controlStepTicks = 10L;
     static final long platformDoorDelayTicks = 20L;
-    static final double platformStopMargin = 1.0;
     static final double stopSnapDistance = 0.35;
     static final double stationArrivalSpeedMs = 0.18;
     static final double unlimitedCruiseSpeedKmh = 30.0;

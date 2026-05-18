@@ -134,6 +134,7 @@
   "screen.jrm.scenario_platform_marker_name.label": "Display Name",
   "screen.jrm.scenario_platform_marker_name.dwell": "Dwell Time (s)",
   "screen.jrm.scenario_platform_marker_name.platform_number": "Platform Number",
+  "screen.jrm.scenario_platform_marker_name.stop_offset": "Stop Offset (m)",
   "screen.jrm.scenario_platform_marker_name.delete": "Delete",
   "screen.jrm.railway_pids.title": "Railway PIDS",
   "screen.jrm.railway_pids.overlays": "Overlays",

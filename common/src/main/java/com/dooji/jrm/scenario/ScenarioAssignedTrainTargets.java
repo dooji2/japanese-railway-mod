@@ -116,7 +116,8 @@ final class ScenarioAssignedTrainTargets {
             List<PathSection> pathSections,
             SegmentPoint startPoint,
             SegmentPoint endPoint,
-            int dwellSeconds
+            int dwellSeconds,
+            double stopOffsetMeters
     ) {
         static AssignedTarget platform(int taskEntryIndex, boolean scheduledStart, int scheduledMinutes, UUID routeId, String routeDisplayName, PlatformMarker platformMarker) {
             return new AssignedTarget(
@@ -131,7 +132,8 @@ final class ScenarioAssignedTrainTargets {
                     List.copyOf(platformMarker.pathSections()),
                     platformMarker.startPoint(),
                     platformMarker.endPoint(),
-                    platformMarker.dwellSeconds()
+                    platformMarker.dwellSeconds(),
+                    platformMarker.stopOffsetMeters()
             );
         }
 
@@ -148,7 +150,8 @@ final class ScenarioAssignedTrainTargets {
                     List.copyOf(sidingMarker.pathSections()),
                     sidingMarker.startPoint(),
                     sidingMarker.endPoint(),
-                    0
+                    0,
+                    0.0
             );
         }
 

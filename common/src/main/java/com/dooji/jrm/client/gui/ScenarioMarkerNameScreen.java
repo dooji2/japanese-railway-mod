@@ -17,11 +17,14 @@ public class ScenarioMarkerNameScreen extends Screen {
     private final boolean showDisplayName;
     private final boolean showDwellSeconds;
     private final boolean showPlatformNumber;
+    private final boolean showStopOffset;
     private final int initialDwellSeconds;
     private final String initialPlatformNumber;
+    private final double initialStopOffsetMeters;
     private EditBox nameInput;
     private EditBox dwellInput;
     private EditBox platformNumberInput;
+    private EditBox stopOffsetInput;
     private boolean saved;
     private boolean cancelled;
     private boolean deleted;
@@ -33,8 +36,10 @@ public class ScenarioMarkerNameScreen extends Screen {
         this.showDisplayName = marker.markerType() == MarkerType.PLATFORM || marker.markerType() == MarkerType.SIDING;
         this.showDwellSeconds = marker.markerType() == MarkerType.PLATFORM;
         this.showPlatformNumber = marker.markerType() == MarkerType.PLATFORM;
+        this.showStopOffset = marker.markerType() == MarkerType.PLATFORM;
         this.initialDwellSeconds = marker.dwellSeconds();
         this.initialPlatformNumber = marker.platformNumber();
+        this.initialStopOffsetMeters = marker.stopOffsetMeters();
     }
 
     @Override
@@ -42,7 +47,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.init();
 
         int imageWidth = 176;
-        int imageHeight = showPlatformNumber ? 160 : (showDisplayName ? 92 : 72);
+        int imageHeight = showStopOffset ? 202 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
 
@@ -82,6 +87,14 @@ public class ScenarioMarkerNameScreen extends Screen {
             platformNumberInput.setMaxLength(32);
             platformNumberInput.setValue(initialPlatformNumber);
             addRenderableWidget(platformNumberInput);
+
+            int stopOffsetLabelY = platformInputY + 28;
+            int stopOffsetInputY = stopOffsetLabelY + 14;
+            buttonY = stopOffsetInputY + 28;
+            stopOffsetInput = new EditBox(font, centerX - inputWidth / 2, stopOffsetInputY, inputWidth, inputHeight, Component.empty());
+            stopOffsetInput.setMaxLength(16);
+            stopOffsetInput.setValue(Double.toString(initialStopOffsetMeters));
+            addRenderableWidget(stopOffsetInput);
         }
 
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.save"), button -> {
@@ -118,6 +131,7 @@ public class ScenarioMarkerNameScreen extends Screen {
                 displayName,
                 showDwellSeconds ? parseDwellSeconds() : marker.dwellSeconds(),
                 showPlatformNumber ? parsePlatformNumber() : marker.platformNumber(),
+                showStopOffset ? parseStopOffsetMeters() : marker.stopOffsetMeters(),
                 marker.pathSections(),
                 marker.leftStopAreaSections(),
                 marker.rightStopAreaSections(),
@@ -147,6 +161,24 @@ public class ScenarioMarkerNameScreen extends Screen {
         return platformNumberInput == null ? initialPlatformNumber : platformNumberInput.getValue().trim();
     }
 
+    private double parseStopOffsetMeters() {
+        if (stopOffsetInput == null) {
+            return initialStopOffsetMeters;
+        }
+
+        String raw = stopOffsetInput.getValue().trim();
+        if (raw.isEmpty()) {
+            return initialStopOffsetMeters;
+        }
+
+        try {
+            double parsed = Double.parseDouble(raw);
+            return Double.isFinite(parsed) ? Math.max(0.0, parsed) : initialStopOffsetMeters;
+        } catch (NumberFormatException exception) {
+            return initialStopOffsetMeters;
+        }
+    }
+
     @Override
     public void onClose() {
         if (!cancelled && !deleted) {
@@ -166,7 +198,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int imageWidth = 176;
-        int imageHeight = showPlatformNumber ? 160 : (showDisplayName ? 92 : 72);
+        int imageHeight = showStopOffset ? 202 : (showDisplayName ? 92 : 72);
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
         guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
@@ -176,6 +208,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         if (showDwellSeconds) {
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, top + 64, 0xAAAAAA);
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, top + 106, 0xAAAAAA);
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), left + imageWidth / 2, top + 148, 0xAAAAAA);
         }
     }
 
