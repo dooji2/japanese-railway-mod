@@ -265,20 +265,17 @@ public final class ScriptPathData {
         RailAnchor frontAnchor = ScriptTrainData.bogieAnchor(referenceTrain, referenceTrain.getFrontBogieEntityId());
         RailAnchor rearAnchor = ScriptTrainData.bogieAnchor(referenceTrain, referenceTrain.getRearBogieEntityId());
         boolean frontEnd = selection.outerEnd() == TrainCouplerEnd.FRONT;
-        TrainBogieEntity endBogie = frontEnd ? frontBogie : rearBogie;
-
         RailAnchor anchor = frontEnd ? frontAnchor : rearAnchor;
         if (anchor == null) {
             anchor = frontEnd ? rearAnchor : frontAnchor;
             frontEnd = anchor == frontAnchor;
-            endBogie = frontEnd ? frontBogie : rearBogie;
         }
 
         if (anchor == null) {
             return null;
         }
 
-        boolean direction = aheadDirection(referenceTrain, anchor, frontAnchor, rearAnchor, frontEnd, endBogie);
+        boolean direction = aheadDirection(referenceTrain, anchor, frontAnchor, rearAnchor, frontEnd);
         return new Origin(referenceTrain, anchor, direction);
     }
 
@@ -307,15 +304,7 @@ public final class ScriptPathData {
         return new PathCar(operatingTrain, outerEnd);
     }
 
-    private static boolean aheadDirection(TrainEntity train, RailAnchor anchor, RailAnchor frontAnchor, RailAnchor rearAnchor, boolean frontEnd, TrainBogieEntity endBogie) {
-        boolean trainMoving = train != null && (Math.abs(train.getSpeed()) > epsilon || train.getDeltaMovement().lengthSqr() > epsilon * epsilon);
-        if (trainMoving && endBogie != null) {
-            double motionDirection = endBogie.getRailTravelDirection();
-            if (Math.abs(motionDirection) > epsilon) {
-                return motionDirection >= 0.0;
-            }
-        }
-
+    private static boolean aheadDirection(TrainEntity train, RailAnchor anchor, RailAnchor frontAnchor, RailAnchor rearAnchor, boolean frontEnd) {
         RailAnchor oppositeAnchor = frontEnd ? rearAnchor : frontAnchor;
         if (oppositeAnchor != null && RailGraph.sameSegment(anchor.railSegment(), oppositeAnchor.railSegment())) {
             double anchorDistanceAlong = anchor.distanceAlong();
