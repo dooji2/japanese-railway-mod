@@ -260,8 +260,6 @@ public final class ScriptPathData {
         TrainConsist consist = TrainConsistManager.getConsist(train);
         PathCar selection = pathCar(train, consist);
         TrainEntity referenceTrain = selection.train();
-        TrainBogieEntity frontBogie = ScriptTrainData.bogieEntity(referenceTrain, referenceTrain.getFrontBogieEntityId());
-        TrainBogieEntity rearBogie = ScriptTrainData.bogieEntity(referenceTrain, referenceTrain.getRearBogieEntityId());
         RailAnchor frontAnchor = ScriptTrainData.bogieAnchor(referenceTrain, referenceTrain.getFrontBogieEntityId());
         RailAnchor rearAnchor = ScriptTrainData.bogieAnchor(referenceTrain, referenceTrain.getRearBogieEntityId());
         boolean frontEnd = selection.outerEnd() == TrainCouplerEnd.FRONT;

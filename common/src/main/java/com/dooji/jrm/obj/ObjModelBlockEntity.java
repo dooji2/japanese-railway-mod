@@ -2,9 +2,7 @@ package com.dooji.jrm.obj;
 
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
-import com.dooji.jrm.obj.behavior.CrossingBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
-import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.menu.RailwayPidsMenu;
 import com.dooji.jrm.rail.menu.RailwaySignOverlayMenu;
