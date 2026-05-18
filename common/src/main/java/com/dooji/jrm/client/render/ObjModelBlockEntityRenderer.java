@@ -7,6 +7,7 @@ import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.registry.JRMBlocks;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
@@ -99,7 +100,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
                 }
                 
                 case CEILING -> {
-                    offsetY = (1.0 / scale) - anchorBounds.maxY();
+                    offsetY = (ceilingSurfaceY(blockEntity) / scale) - anchorBounds.maxY();
                     offsetZ = -(anchorBounds.minZ() + anchorBounds.maxZ()) * 0.5;
                 }
 
@@ -190,6 +191,15 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         }
         
         return tints;
+    }
+
+    private static double ceilingSurfaceY(ObjModelBlockEntity blockEntity) {
+        if (blockEntity.getBlockState().getBlock() != JRMBlocks.fluorescentLightCeiling || blockEntity.getLevel() == null) {
+            return 1.0;
+        }
+
+        BlockPos surfacePos = blockEntity.getBlockPos().above();
+        return JRMBlocks.ceilingMountedLightSurfaceY(blockEntity.getLevel().getBlockState(surfacePos).getBlock());
     }
 
     private static int darkenColor(int color) {

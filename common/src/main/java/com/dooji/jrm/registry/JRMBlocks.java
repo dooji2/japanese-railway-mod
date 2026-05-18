@@ -12,10 +12,16 @@ import com.dooji.jrm.obj.RailwaySignBlock;
 import com.dooji.jrm.obj.SignStandBlock;
 import com.dooji.jrm.rail.RailNodeBlock;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -41,8 +47,27 @@ public class JRMBlocks {
     public static final Block railroadCrossing = registerCrossingBlock("railroad_crossing", 1.0f, "pole", true, false, new String[]{"led_1", "led_2"}, new int[]{0xFF0000, 0xFF0000}, false, 0x111111);
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
+    public static final Block stationSignTop = registerCeilingSignBlock("station_sign_top", 1.0f, "", false);
+    public static final Block fluorescentLightCeiling = registerCeilingObjBlock("fluorescent_light_ceiling", 1.0f, "", false);
     public static final Block railwaySign = registerRailwaySignBlock("railway_sign", 1.0f, "pole", true, false);
     public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
+    public static final Block canopyPole = registerLightPassDirectionalBlock();
+    public static final Block canopyPoleFascia = registerLightPassDirectionalBlock();
+    public static final Block canopyRoof = registerLightPassDirectionalBlock();
+    public static final Block canopySoffitTall = registerLightPassDirectionalBlock();
+    public static final Block canopySoffitShort = registerLightPassDirectionalBlock();
+    public static final Block canopyFascia = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaCornerSw = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaCornerNw = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaCornerSe = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaCornerNe = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaTeeNorthTall = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaTeeSouthTall = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaTeeSouthShort = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaTeeNorthShort = registerLightPassDirectionalBlock();
+    public static final Block canopyFasciaCross = registerLightPassDirectionalBlock();
+    public static final Block stationFence = registerLightPassDirectionalBlock();
+    public static final Block stationFenceCorner = registerLightPassDirectionalBlock();
     public static final Block platformBlock1 = registerDirectionalBlock();
     public static final Block platformBlock2 = registerDirectionalBlock();
     public static final Block platformBlock3 = registerDirectionalBlock();
@@ -68,6 +93,42 @@ public class JRMBlocks {
                 .noOcclusion()
                 .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
                 scale, anchorPrefix, anchorToFloor, autoFitToBlock);
+        objBlocks.put(id, block);
+        return block;
+    }
+
+    private static ObjModelBlock registerCeilingSignBlock(String id, float scale, String anchorPrefix, boolean autoFitToBlock) {
+        ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                scale, anchorPrefix, false, autoFitToBlock) {
+            @Override
+            public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+                return context.getClickedFace() == Direction.DOWN
+                        ? super.getStateForPlacement(context)
+                        : null;
+            }
+        };
+        objBlocks.put(id, block);
+        return block;
+    }
+
+    private static ObjModelBlock registerCeilingObjBlock(String id, float scale, String anchorPrefix, boolean autoFitToBlock) {
+        ObjModelBlock block = new ObjModelBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                scale, anchorPrefix, false, autoFitToBlock, ObjModelBlock.PlacementMode.SNAP_ATTACHMENT) {
+            @Override
+            public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+                return context.getClickedFace() == Direction.DOWN
+                        ? super.getStateForPlacement(context)
+                        : null;
+            }
+        };
         objBlocks.put(id, block);
         return block;
     }
@@ -146,6 +207,56 @@ public class JRMBlocks {
         return new DirectionalBlock(BlockBehaviour.Properties.of()
                 .strength(1.5f)
                 .sound(SoundType.STONE));
+    }
+
+    private static Block registerLightPassDirectionalBlock() {
+        return new DirectionalBlock(BlockBehaviour.Properties.of()
+                .strength(0.5f)
+                .sound(SoundType.METAL)
+                .noOcclusion()) {
+            @Override
+            public boolean propagatesSkylightDown(BlockState state, BlockGetter reader, BlockPos blockPos) {
+                return true;
+            }
+
+            @Override
+            public int getLightBlock(BlockState state, BlockGetter level, BlockPos blockPos) {
+                return 0;
+            }
+
+            @Override
+            public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos blockPos) {
+                return 1.0f;
+            }
+
+            @Override
+            public boolean useShapeForLightOcclusion(BlockState state) {
+                return false;
+            }
+        };
+    }
+
+    public static double ceilingMountedLightSurfaceY(Block block) {
+        if (block == canopySoffitTall
+                || block == canopyFasciaTeeNorthTall
+                || block == canopyFasciaTeeSouthTall
+                || block == canopyFasciaCross) {
+            return 1.0 + (8.0 / 16.0);
+        }
+
+        if (block == canopyPoleFascia
+                || block == canopySoffitShort
+                || block == canopyFascia
+                || block == canopyFasciaCornerSw
+                || block == canopyFasciaCornerNw
+                || block == canopyFasciaCornerSe
+                || block == canopyFasciaCornerNe
+                || block == canopyFasciaTeeNorthShort
+                || block == canopyFasciaTeeSouthShort) {
+            return 1.0 + (9.0 / 16.0);
+        }
+
+        return 1.0;
     }
 
     public static Collection<ObjModelBlock> getObjBlocks() {

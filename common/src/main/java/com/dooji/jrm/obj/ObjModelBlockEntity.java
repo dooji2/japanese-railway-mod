@@ -43,7 +43,6 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         WALL
     }
 
-    private static final String stationSignId = "sign_1";
     private static final int maxOverlayIdLength = 256;
 
     private final ResourceLocation modelId;
@@ -238,15 +237,15 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public boolean isStationSign() {
-        return stationSignId.equals(modelId.getPath());
+        return getBlockState().getBlock() instanceof SignStandBlock;
     }
 
     public boolean isRailwaySign() {
-        return "railway_sign".equals(modelId.getPath());
+        return getBlockState().getBlock() instanceof RailwaySignBlock;
     }
 
     public boolean isRailwayPids() {
-        return "railway_pids_1980".equals(modelId.getPath());
+        return getBlockState().getBlock() instanceof RailwayPidsBlock;
     }
 
     public String getStationSignOverlayId() {

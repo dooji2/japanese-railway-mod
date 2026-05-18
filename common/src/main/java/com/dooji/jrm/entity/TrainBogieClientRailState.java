@@ -290,6 +290,7 @@ final class TrainBogieClientRailState {
             return;
         }
 
+        bogie.setClientAnchor(railTrace.railSegment(), lerpDistance);
         RailGeometry.RailSample sample = railTrace.sampleAtDistance(lerpDistance);
         Vec3 pos = sample.position();
         Vec3 tangent = sample.tangent();

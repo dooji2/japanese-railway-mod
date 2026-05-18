@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "jrm:block/canopy_fascia_corner_nw"
+    },
+    "facing=south": {
+      "model": "jrm:block/canopy_fascia_corner_nw",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "jrm:block/canopy_fascia_corner_nw",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "jrm:block/canopy_fascia_corner_nw",
+      "y": 90
+    }
+  }
+}

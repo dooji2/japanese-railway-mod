@@ -57,11 +57,68 @@ public class JRMFabricRegistries {
         ResourceLocation signId = resourceId("sign_1");
         registerBlockWithItem(signId, JRMBlocks.sign1, JRMItems.sign1);
 
+        ResourceLocation stationSignTopId = resourceId("station_sign_top");
+        registerBlockWithItem(stationSignTopId, JRMBlocks.stationSignTop, JRMItems.stationSignTop);
+
+        ResourceLocation fluorescentLightCeilingId = resourceId("fluorescent_light_ceiling");
+        registerBlockWithItem(fluorescentLightCeilingId, JRMBlocks.fluorescentLightCeiling, JRMItems.fluorescentLightCeiling);
+
         ResourceLocation railwaySignId = resourceId("railway_sign");
         registerBlockWithItem(railwaySignId, JRMBlocks.railwaySign, JRMItems.railwaySign);
 
         ResourceLocation railwayPids1980Id = resourceId("railway_pids_1980");
         registerBlockWithItem(railwayPids1980Id, JRMBlocks.railwayPids1980, JRMItems.railwayPids1980);
+
+        ResourceLocation canopyPoleId = resourceId("canopy_pole");
+        registerBlockWithItem(canopyPoleId, JRMBlocks.canopyPole, JRMItems.canopyPole);
+
+        ResourceLocation canopyPoleFasciaId = resourceId("canopy_pole_fascia");
+        registerBlockWithItem(canopyPoleFasciaId, JRMBlocks.canopyPoleFascia, JRMItems.canopyPoleFascia);
+
+        ResourceLocation canopyRoofId = resourceId("canopy_roof");
+        registerBlockWithItem(canopyRoofId, JRMBlocks.canopyRoof, JRMItems.canopyRoof);
+
+        ResourceLocation canopySoffitTallId = resourceId("canopy_soffit_tall");
+        registerBlockWithItem(canopySoffitTallId, JRMBlocks.canopySoffitTall, JRMItems.canopySoffitTall);
+
+        ResourceLocation canopySoffitShortId = resourceId("canopy_soffit_short");
+        registerBlockWithItem(canopySoffitShortId, JRMBlocks.canopySoffitShort, JRMItems.canopySoffitShort);
+
+        ResourceLocation canopyFasciaId = resourceId("canopy_fascia");
+        registerBlockWithItem(canopyFasciaId, JRMBlocks.canopyFascia, JRMItems.canopyFascia);
+
+        ResourceLocation canopyFasciaCornerSwId = resourceId("canopy_fascia_corner_sw");
+        registerBlockWithItem(canopyFasciaCornerSwId, JRMBlocks.canopyFasciaCornerSw, JRMItems.canopyFasciaCornerSw);
+
+        ResourceLocation canopyFasciaCornerNwId = resourceId("canopy_fascia_corner_nw");
+        registerBlockWithItem(canopyFasciaCornerNwId, JRMBlocks.canopyFasciaCornerNw, JRMItems.canopyFasciaCornerNw);
+
+        ResourceLocation canopyFasciaCornerSeId = resourceId("canopy_fascia_corner_se");
+        registerBlockWithItem(canopyFasciaCornerSeId, JRMBlocks.canopyFasciaCornerSe, JRMItems.canopyFasciaCornerSe);
+
+        ResourceLocation canopyFasciaCornerNeId = resourceId("canopy_fascia_corner_ne");
+        registerBlockWithItem(canopyFasciaCornerNeId, JRMBlocks.canopyFasciaCornerNe, JRMItems.canopyFasciaCornerNe);
+
+        ResourceLocation canopyFasciaTeeNorthTallId = resourceId("canopy_fascia_tee_north_tall");
+        registerBlockWithItem(canopyFasciaTeeNorthTallId, JRMBlocks.canopyFasciaTeeNorthTall, JRMItems.canopyFasciaTeeNorthTall);
+
+        ResourceLocation canopyFasciaTeeSouthTallId = resourceId("canopy_fascia_tee_south_tall");
+        registerBlockWithItem(canopyFasciaTeeSouthTallId, JRMBlocks.canopyFasciaTeeSouthTall, JRMItems.canopyFasciaTeeSouthTall);
+
+        ResourceLocation canopyFasciaTeeSouthShortId = resourceId("canopy_fascia_tee_south_short");
+        registerBlockWithItem(canopyFasciaTeeSouthShortId, JRMBlocks.canopyFasciaTeeSouthShort, JRMItems.canopyFasciaTeeSouthShort);
+
+        ResourceLocation canopyFasciaTeeNorthShortId = resourceId("canopy_fascia_tee_north_short");
+        registerBlockWithItem(canopyFasciaTeeNorthShortId, JRMBlocks.canopyFasciaTeeNorthShort, JRMItems.canopyFasciaTeeNorthShort);
+
+        ResourceLocation canopyFasciaCrossId = resourceId("canopy_fascia_cross");
+        registerBlockWithItem(canopyFasciaCrossId, JRMBlocks.canopyFasciaCross, JRMItems.canopyFasciaCross);
+
+        ResourceLocation stationFenceId = resourceId("station_fence");
+        registerBlockWithItem(stationFenceId, JRMBlocks.stationFence, JRMItems.stationFence);
+
+        ResourceLocation stationFenceCornerId = resourceId("station_fence_corner");
+        registerBlockWithItem(stationFenceCornerId, JRMBlocks.stationFenceCorner, JRMItems.stationFenceCorner);
 
         ResourceLocation platformBlock1Id = resourceId("platform_block_1");
         registerBlockWithItem(platformBlock1Id, JRMBlocks.platformBlock1, JRMItems.platformBlock1);
@@ -157,8 +214,27 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);
+                    output.accept(JRMItems.stationSignTop);
+                    output.accept(JRMItems.fluorescentLightCeiling);
                     output.accept(JRMItems.railwaySign);
                     output.accept(JRMItems.railwayPids1980);
+                    output.accept(JRMItems.canopyPole);
+                    output.accept(JRMItems.canopyPoleFascia);
+                    output.accept(JRMItems.canopyRoof);
+                    output.accept(JRMItems.canopySoffitTall);
+                    output.accept(JRMItems.canopySoffitShort);
+                    output.accept(JRMItems.canopyFascia);
+                    output.accept(JRMItems.canopyFasciaCornerSw);
+                    output.accept(JRMItems.canopyFasciaCornerNw);
+                    output.accept(JRMItems.canopyFasciaCornerSe);
+                    output.accept(JRMItems.canopyFasciaCornerNe);
+                    output.accept(JRMItems.canopyFasciaTeeNorthTall);
+                    output.accept(JRMItems.canopyFasciaTeeSouthTall);
+                    output.accept(JRMItems.canopyFasciaTeeSouthShort);
+                    output.accept(JRMItems.canopyFasciaTeeNorthShort);
+                    output.accept(JRMItems.canopyFasciaCross);
+                    output.accept(JRMItems.stationFence);
+                    output.accept(JRMItems.stationFenceCorner);
                     output.accept(JRMItems.platformBlock1);
                     output.accept(JRMItems.platformBlock2);
                     output.accept(JRMItems.platformBlock3);

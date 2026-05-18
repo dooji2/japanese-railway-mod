@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +21,6 @@ public final class RailClientSegmentCache {
     private static final Map<Long, CachedRailSegment> railSegmentsByKey = new HashMap<>();
     private static final Map<Long, List<Integer>> railSegmentIndexesByBucket = new HashMap<>();
     private static final List<CachedRailSegment> cachedRailSegments = new ArrayList<>();
-    private static final List<CachedRailSegment> nearbyRailSegments = new ArrayList<>();
-    private static final List<RailSegment> collectedRailSegments = new ArrayList<>();
-    private static final List<RailSegment> nodeRailSegments = new ArrayList<>();
-    private static int[] seenQueryGenerations = new int[0];
-    private static int queryGeneration = 1;
     private static ResourceKey<Level> snapshotDimension;
 
     private RailClientSegmentCache() {
@@ -82,20 +78,12 @@ public final class RailClientSegmentCache {
                 }
             }
         }
-
-        seenQueryGenerations = new int[cachedRailSegments.size()];
-        queryGeneration = 1;
     }
 
     public static void clear() {
         railSegmentsByKey.clear();
         railSegmentIndexesByBucket.clear();
         cachedRailSegments.clear();
-        nearbyRailSegments.clear();
-        collectedRailSegments.clear();
-        nodeRailSegments.clear();
-        seenQueryGenerations = new int[0];
-        queryGeneration = 1;
         snapshotDimension = null;
     }
 
@@ -128,25 +116,25 @@ public final class RailClientSegmentCache {
     }
 
     public static List<RailSegment> allSegments(Level level) {
-        collectedRailSegments.clear();
         if (!hasSnapshot(level)) {
-            return collectedRailSegments;
+            return List.of();
         }
 
+        List<RailSegment> collectedRailSegments = new ArrayList<>(cachedRailSegments.size());
         for (CachedRailSegment cachedRailSegment : cachedRailSegments) {
             collectedRailSegments.add(cachedRailSegment.railSegment());
         }
 
-        return collectedRailSegments;
+        return List.copyOf(collectedRailSegments);
     }
 
     public static List<RailSegment> collectSegments(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
-        collectedRailSegments.clear();
         if (!hasSnapshot(level)) {
-            return collectedRailSegments;
+            return List.of();
         }
 
-        nextQueryGeneration();
+        List<RailSegment> collectedRailSegments = new ArrayList<>();
+        BitSet seenRailSegments = new BitSet(cachedRailSegments.size());
         int minBucketX = minX >> bucketSizeShift;
         int maxBucketX = maxX >> bucketSizeShift;
         int minBucketY = minY >> bucketSizeShift;
@@ -162,7 +150,7 @@ public final class RailClientSegmentCache {
                     }
 
                     for (int railSegmentIndex : railSegmentIndexes) {
-                        if (seenQueryGenerations[railSegmentIndex] == queryGeneration) {
+                        if (seenRailSegments.get(railSegmentIndex)) {
                             continue;
                         }
 
@@ -171,44 +159,44 @@ public final class RailClientSegmentCache {
                             continue;
                         }
 
-                        seenQueryGenerations[railSegmentIndex] = queryGeneration;
+                        seenRailSegments.set(railSegmentIndex);
                         collectedRailSegments.add(cachedRailSegment.railSegment());
                     }
                 }
             }
         }
 
-        return collectedRailSegments;
+        return List.copyOf(collectedRailSegments);
     }
 
     public static List<RailSegment> getSegments(Level level, BlockPos nodePos) {
-        nodeRailSegments.clear();
         if (!hasSnapshot(level)) {
-            return nodeRailSegments;
+            return List.of();
         }
 
+        List<RailSegment> nodeRailSegments = new ArrayList<>();
         int minX = nodePos.getX() - 1;
         int maxX = nodePos.getX() + 1;
         int minY = nodePos.getY() - 1;
         int maxY = nodePos.getY() + 1;
         int minZ = nodePos.getZ() - 1;
         int maxZ = nodePos.getZ() + 1;
-        for (RailSegment railSegment : List.copyOf(collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ))) {
+        for (RailSegment railSegment : collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ)) {
             if (railSegment.startPos().equals(nodePos) || railSegment.endPos().equals(nodePos)) {
                 nodeRailSegments.add(railSegment);
             }
         }
 
-        return nodeRailSegments;
+        return List.copyOf(nodeRailSegments);
     }
 
     public static List<CachedRailSegment> collectNearby(Level level, Vec3 position, double radius) {
-        nearbyRailSegments.clear();
         if (!hasSnapshot(level)) {
-            return nearbyRailSegments;
+            return List.of();
         }
 
-        nextQueryGeneration();
+        List<CachedRailSegment> nearbyRailSegments = new ArrayList<>();
+        BitSet seenRailSegments = new BitSet(cachedRailSegments.size());
         int minBucketX = Mth.floor(position.x - radius) >> bucketSizeShift;
         int maxBucketX = Mth.floor(position.x + radius) >> bucketSizeShift;
         int minBucketY = Mth.floor(position.y - radius) >> bucketSizeShift;
@@ -225,7 +213,7 @@ public final class RailClientSegmentCache {
                     }
 
                     for (int railSegmentIndex : railSegmentIndexes) {
-                        if (seenQueryGenerations[railSegmentIndex] == queryGeneration) {
+                        if (seenRailSegments.get(railSegmentIndex)) {
                             continue;
                         }
 
@@ -234,14 +222,14 @@ public final class RailClientSegmentCache {
                             continue;
                         }
 
-                        seenQueryGenerations[railSegmentIndex] = queryGeneration;
+                        seenRailSegments.set(railSegmentIndex);
                         nearbyRailSegments.add(cachedRailSegment);
                     }
                 }
             }
         }
 
-        return nearbyRailSegments;
+        return List.copyOf(nearbyRailSegments);
     }
 
     private static CachedRailSegment cachedRailSegment(Level level, long railSegmentKey) {
@@ -254,22 +242,6 @@ public final class RailClientSegmentCache {
 
     private static boolean hasSnapshot(Level level) {
         return level != null && level.isClientSide && snapshotDimension != null && snapshotDimension.equals(level.dimension());
-    }
-
-    private static void nextQueryGeneration() {
-        if (seenQueryGenerations.length == 0) {
-            return;
-        }
-
-        if (queryGeneration == Integer.MAX_VALUE) {
-            for (int index = 0; index < seenQueryGenerations.length; index++) {
-                seenQueryGenerations[index] = 0;
-            }
-            queryGeneration = 1;
-            return;
-        }
-
-        queryGeneration++;
     }
 
     private static long bucketKey(int bucketX, int bucketY, int bucketZ) {

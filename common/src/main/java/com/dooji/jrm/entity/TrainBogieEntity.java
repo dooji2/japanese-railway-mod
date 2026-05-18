@@ -298,6 +298,16 @@ public class TrainBogieEntity extends Entity {
         applyRailState(nextAnchor, railSegment, travelDirection);
     }
 
+    void setClientAnchor(RailSegment railSegment, double distanceAlong) {
+        if (railSegment == null) {
+            return;
+        }
+
+        railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distanceAlong);
+        this.railSegment = railSegment;
+        cursor = createCursor(railAnchor);
+    }
+
     public void setTrainId(UUID trainId) {
         this.trainId = trainId;
     }
