@@ -59,6 +59,8 @@ public class JRMBlocks {
     public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
     public static final Block canopyPole = registerLightPassDirectionalBlock();
     public static final Block canopyPoleFascia = registerLightPassDirectionalBlock();
+    public static final Block canopyPoleFasciaTeeSouth = registerLightPassDirectionalBlock();
+    public static final Block canopyPoleFasciaCross = registerLightPassDirectionalBlock();
     public static final Block canopyRoof = registerLightPassDirectionalBlock();
     public static final Block canopySoffitTall = registerLightPassDirectionalBlock();
     public static final Block canopySoffitShort = registerLightPassDirectionalBlock();
@@ -276,6 +278,8 @@ public class JRMBlocks {
         }
 
         if (block == canopyPoleFascia
+                || block == canopyPoleFasciaTeeSouth
+                || block == canopyPoleFasciaCross
                 || block == canopySoffitShort
                 || block == canopyFascia
                 || block == canopyFasciaCornerSw

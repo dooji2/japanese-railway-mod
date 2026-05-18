@@ -23,8 +23,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -72,8 +75,22 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             origin = new Vec3(position.x - blockPos.getX(), position.y - blockPos.getY() + componentHeight, position.z - blockPos.getZ());
         }
 
+        Vec3 standingSignFenceNudge = Vec3.ZERO;
+        if (blockEntity.getBlockState().getBlock() == JRMBlocks.sign1
+                && blockEntity.getAttachFace() == ObjModelBlockEntity.AttachFace.FLOOR
+                && blockEntity.getLevel() != null) {
+            Direction backward = blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+            Direction forward = backward.getOpposite();
+            BlockState backState = blockEntity.getLevel().getBlockState(blockEntity.getBlockPos().relative(backward));
+            if (backState.getBlock() == JRMBlocks.stationFenceCorner
+                    || backState.getBlock() == JRMBlocks.stationFence
+                    && backState.getValue(BlockStateProperties.HORIZONTAL_FACING) == forward) {
+                standingSignFenceNudge = Vec3.atLowerCornerOf(backward.getNormal()).scale(19.0 / 16.0);
+            }
+        }
+
         poseStack.pushPose();
-        poseStack.translate(origin.x, origin.y, origin.z);
+        poseStack.translate(origin.x + standingSignFenceNudge.x, origin.y + standingSignFenceNudge.y, origin.z + standingSignFenceNudge.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
         renderModel(model, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
         poseStack.popPose();
@@ -200,14 +217,32 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
     }
 
     private static double ceilingSurfaceY(ObjModelBlockEntity blockEntity) {
-        if (blockEntity.getBlockState().getBlock() != JRMBlocks.fluorescentLightCeiling || blockEntity.getLevel() == null) {
+        Level level = blockEntity.getLevel();
+        if (level == null) {
             return 1.0;
         }
 
         BlockPos surfacePos = blockEntity.getBlockPos().above();
-        return JRMBlocks.ceilingMountedLightSurfaceY(blockEntity.getLevel().getBlockState(surfacePos).getBlock());
-    }
+        double centerSurfaceY = JRMBlocks.ceilingMountedLightSurfaceY(level.getBlockState(surfacePos).getBlock());
+        if (blockEntity.getBlockState().getBlock() == JRMBlocks.fluorescentLightCeiling) {
+            return centerSurfaceY;
+        }
 
+        if (blockEntity.getBlockState().getBlock() != JRMBlocks.stationSignTop) {
+            return 1.0;
+        }
+
+        Direction facing = blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        BlockPos firstPoleSurfacePos = facing.getAxis() == Direction.Axis.Z ? surfacePos.west() : surfacePos.north();
+        BlockPos secondPoleSurfacePos = facing.getAxis() == Direction.Axis.Z ? surfacePos.east() : surfacePos.south();
+        double firstPoleSurfaceY = JRMBlocks.ceilingMountedLightSurfaceY(level.getBlockState(firstPoleSurfacePos).getBlock());
+        double secondPoleSurfaceY = JRMBlocks.ceilingMountedLightSurfaceY(level.getBlockState(secondPoleSurfacePos).getBlock());
+        if (firstPoleSurfaceY > 1.0 && secondPoleSurfaceY > 1.0) {
+            return Math.max(centerSurfaceY, Math.max(firstPoleSurfaceY, secondPoleSurfaceY));
+        }
+
+        return centerSurfaceY;
+    }
     private static int darkenColor(int color) {
         int red = (color >> 16) & 0xFF;
         int green = (color >> 8) & 0xFF;

@@ -66,6 +66,10 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> canopyPoleItem = items.register("canopy_pole", () -> JRMItems.canopyPole);
     private static final DeferredHolder<Block, Block> canopyPoleFasciaBlock = blocks.register("canopy_pole_fascia", () -> JRMBlocks.canopyPoleFascia);
     private static final DeferredHolder<Item, Item> canopyPoleFasciaItem = items.register("canopy_pole_fascia", () -> JRMItems.canopyPoleFascia);
+    private static final DeferredHolder<Block, Block> canopyPoleFasciaTeeSouthBlock = blocks.register("canopy_pole_fascia_tee_south", () -> JRMBlocks.canopyPoleFasciaTeeSouth);
+    private static final DeferredHolder<Item, Item> canopyPoleFasciaTeeSouthItem = items.register("canopy_pole_fascia_tee_south", () -> JRMItems.canopyPoleFasciaTeeSouth);
+    private static final DeferredHolder<Block, Block> canopyPoleFasciaCrossBlock = blocks.register("canopy_pole_fascia_cross", () -> JRMBlocks.canopyPoleFasciaCross);
+    private static final DeferredHolder<Item, Item> canopyPoleFasciaCrossItem = items.register("canopy_pole_fascia_cross", () -> JRMItems.canopyPoleFasciaCross);
     private static final DeferredHolder<Block, Block> canopyRoofBlock = blocks.register("canopy_roof", () -> JRMBlocks.canopyRoof);
     private static final DeferredHolder<Item, Item> canopyRoofItem = items.register("canopy_roof", () -> JRMItems.canopyRoof);
     private static final DeferredHolder<Block, Block> canopySoffitTallBlock = blocks.register("canopy_soffit_tall", () -> JRMBlocks.canopySoffitTall);
@@ -220,6 +224,8 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.railwayPids1980);
                         output.accept(JRMItems.canopyPole);
                         output.accept(JRMItems.canopyPoleFascia);
+                        output.accept(JRMItems.canopyPoleFasciaTeeSouth);
+                        output.accept(JRMItems.canopyPoleFasciaCross);
                         output.accept(JRMItems.canopyRoof);
                         output.accept(JRMItems.canopySoffitTall);
                         output.accept(JRMItems.canopySoffitShort);

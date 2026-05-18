@@ -20,6 +20,8 @@ public class JRMItems {
     public static final Item railwayPids1980 = new BlockItem(JRMBlocks.railwayPids1980, new Item.Properties());
     public static final Item canopyPole = new BlockItem(JRMBlocks.canopyPole, new Item.Properties());
     public static final Item canopyPoleFascia = new BlockItem(JRMBlocks.canopyPoleFascia, new Item.Properties());
+    public static final Item canopyPoleFasciaTeeSouth = new BlockItem(JRMBlocks.canopyPoleFasciaTeeSouth, new Item.Properties());
+    public static final Item canopyPoleFasciaCross = new BlockItem(JRMBlocks.canopyPoleFasciaCross, new Item.Properties());
     public static final Item canopyRoof = new BlockItem(JRMBlocks.canopyRoof, new Item.Properties());
     public static final Item canopySoffitTall = new BlockItem(JRMBlocks.canopySoffitTall, new Item.Properties());
     public static final Item canopySoffitShort = new BlockItem(JRMBlocks.canopySoffitShort, new Item.Properties());

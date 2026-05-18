@@ -75,6 +75,12 @@ public class JRMFabricRegistries {
         ResourceLocation canopyPoleFasciaId = resourceId("canopy_pole_fascia");
         registerBlockWithItem(canopyPoleFasciaId, JRMBlocks.canopyPoleFascia, JRMItems.canopyPoleFascia);
 
+        ResourceLocation canopyPoleFasciaTeeSouthId = resourceId("canopy_pole_fascia_tee_south");
+        registerBlockWithItem(canopyPoleFasciaTeeSouthId, JRMBlocks.canopyPoleFasciaTeeSouth, JRMItems.canopyPoleFasciaTeeSouth);
+
+        ResourceLocation canopyPoleFasciaCrossId = resourceId("canopy_pole_fascia_cross");
+        registerBlockWithItem(canopyPoleFasciaCrossId, JRMBlocks.canopyPoleFasciaCross, JRMItems.canopyPoleFasciaCross);
+
         ResourceLocation canopyRoofId = resourceId("canopy_roof");
         registerBlockWithItem(canopyRoofId, JRMBlocks.canopyRoof, JRMItems.canopyRoof);
 
@@ -220,6 +226,8 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.railwayPids1980);
                     output.accept(JRMItems.canopyPole);
                     output.accept(JRMItems.canopyPoleFascia);
+                    output.accept(JRMItems.canopyPoleFasciaTeeSouth);
+                    output.accept(JRMItems.canopyPoleFasciaCross);
                     output.accept(JRMItems.canopyRoof);
                     output.accept(JRMItems.canopySoffitTall);
                     output.accept(JRMItems.canopySoffitShort);
