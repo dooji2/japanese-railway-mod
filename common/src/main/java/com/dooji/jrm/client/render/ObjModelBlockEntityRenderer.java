@@ -25,6 +25,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -114,6 +115,10 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         Map<String, Integer> ledTints = buildLedTints(model, blockEntity);
         Map<String, ObjTransform> transforms = new HashMap<>(blockEntity.buildPartTransforms(model, partialTick));
         Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
+        Set<String> fullBrightMaterials = blockEntity.getBlockState().getBlock() == JRMBlocks.fluorescentLightCeiling
+                && blockEntity.getBlockState().getValue(BlockStateProperties.LIT)
+                ? Set.of("light")
+                : Set.of();
 
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
@@ -122,6 +127,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
                 .backfaceCulling(true)
                 .tints(ledTints)
                 .transforms(transforms)
+                .fullBrightMaterials(fullBrightMaterials)
                 .build());
 
         if (!emissiveTints.isEmpty()) {

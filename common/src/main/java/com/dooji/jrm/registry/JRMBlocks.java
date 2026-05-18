@@ -15,13 +15,19 @@ import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -48,7 +54,7 @@ public class JRMBlocks {
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
     public static final Block stationSignTop = registerCeilingSignBlock("station_sign_top", 1.0f, "", false);
-    public static final Block fluorescentLightCeiling = registerCeilingObjBlock("fluorescent_light_ceiling", 1.0f, "", false);
+    public static final Block fluorescentLightCeiling = registerFluorescentLightCeilingBlock("fluorescent_light_ceiling", 1.0f, "", false);
     public static final Block railwaySign = registerRailwaySignBlock("railway_sign", 1.0f, "pole", true, false);
     public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
     public static final Block canopyPole = registerLightPassDirectionalBlock();
@@ -115,18 +121,43 @@ public class JRMBlocks {
         return block;
     }
 
-    private static ObjModelBlock registerCeilingObjBlock(String id, float scale, String anchorPrefix, boolean autoFitToBlock) {
+    private static ObjModelBlock registerFluorescentLightCeilingBlock(String id, float scale, String anchorPrefix, boolean autoFitToBlock) {
         ObjModelBlock block = new ObjModelBlock(BlockBehaviour.Properties.of()
                 .strength(0.2f)
                 .sound(SoundType.METAL)
                 .noOcclusion()
-                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                .noCollission()
+                .lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 15 : 0),
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
                 scale, anchorPrefix, false, autoFitToBlock, ObjModelBlock.PlacementMode.SNAP_ATTACHMENT) {
+            {
+                registerDefaultState(defaultBlockState().setValue(BlockStateProperties.LIT, true));
+            }
+
             @Override
             public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-                return context.getClickedFace() == Direction.DOWN
-                        ? super.getStateForPlacement(context)
-                        : null;
+                if (context.getClickedFace() != Direction.DOWN) {
+                    return null;
+                }
+
+                BlockState placementState = super.getStateForPlacement(context);
+                return placementState == null ? null : placementState.setValue(BlockStateProperties.LIT, true);
+            }
+
+            @Override
+            protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos blockPos, Player player, BlockHitResult hitResult) {
+                if (level.isClientSide) {
+                    return InteractionResult.SUCCESS;
+                }
+
+                level.setBlock(blockPos, state.cycle(BlockStateProperties.LIT), UPDATE_ALL);
+                return InteractionResult.CONSUME;
+            }
+
+            @Override
+            protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+                super.createBlockStateDefinition(builder);
+                builder.add(BlockStateProperties.LIT);
             }
         };
         objBlocks.put(id, block);
