@@ -1,6 +1,5 @@
 package com.dooji.jrm.client;
 
-import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
@@ -12,6 +11,7 @@ import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
 import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
+import com.dooji.jrm.client.sound.ScenarioSoundMarkerManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.input.TrainDriverInput;
 import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
@@ -42,7 +42,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 
 public class JRMClient implements ClientModInitializer {
@@ -93,6 +92,7 @@ public class JRMClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TrainSoundManager.onClientTick(client);
             RailCrossingSoundManager.onClientTick(client);
+            ScenarioSoundMarkerManager.onClientTick(client);
             TrainCameraHandler.onClientTick(client);
             TrainWalkingClient.onClientTick(client);
             TrainPartInteractionClient.onClientTick(client);
@@ -107,8 +107,7 @@ public class JRMClient implements ClientModInitializer {
             RailWorldRenderer.render(context.matrixStack(), bufferSource, context.camera().getPosition());
             float partialTicks = context.tickCounter().getGameTimeDeltaPartialTick(false);
             TrainCollisionBoxViewerRenderer.render(context.matrixStack(), context.consumers(), context.camera().getPosition(), partialTicks);
-            RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
-            ScenarioMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource.getBuffer(markerRenderType), bufferSource);
+            ScenarioMarkerClient.render(context.matrixStack(), context.camera().getPosition(), bufferSource);
             bufferSource.endBatch();
         });
     }

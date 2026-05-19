@@ -14,6 +14,7 @@ import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
@@ -386,6 +387,10 @@ public final class JRMNetworking {
             markers.add(ScenarioMarkerData.link(marker));
         }
 
+        for (ScenarioSoundMarkerRegistry.SoundMarker marker : ScenarioSoundMarkerRegistry.get(level).markers()) {
+            markers.add(ScenarioMarkerData.sound(marker));
+        }
+
         return markers;
     }
 
@@ -403,6 +408,15 @@ public final class JRMNetworking {
             ScenarioMarkerData linkMarker = ScenarioMarkerData.link(ScenarioLinkMarkerRegistry.get(player.serverLevel()).addAndReturn(player.serverLevel(), marker.linkMarker()));
             ScenarioLinkMarkerRegistry.refreshLinkedBlock(player.serverLevel(), linkMarker.linkedBlockPos());
             return linkMarker;
+        }
+
+        if (marker.markerType() == MarkerType.SOUND) {
+            ScenarioSoundMarkerRegistry.SoundMarker soundMarker = marker.soundMarker();
+            if (!ScenarioSoundMarkerRegistry.isValidMarker(player.serverLevel(), soundMarker)) {
+                return null;
+            }
+
+            return ScenarioMarkerData.sound(ScenarioSoundMarkerRegistry.get(player.serverLevel()).addAndReturn(soundMarker));
         }
 
         return ScenarioMarkerData.siding(ScenarioSidingMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.sidingMarker()));
@@ -434,6 +448,12 @@ public final class JRMNetworking {
             return updated;
         }
 
+        if (marker.markerType() == MarkerType.SOUND) {
+            ScenarioSoundMarkerRegistry.SoundMarker soundMarker = marker.soundMarker();
+            return ScenarioSoundMarkerRegistry.isValidMarker(player.serverLevel(), soundMarker)
+                    && ScenarioSoundMarkerRegistry.get(player.serverLevel()).updateMarker(soundMarker);
+        }
+
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).updateMarker(marker.sidingMarker());
     }
 
@@ -462,6 +482,10 @@ public final class JRMNetworking {
             }
 
             return removed;
+        }
+
+        if (markerType == MarkerType.SOUND) {
+            return ScenarioSoundMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
         }
 
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);

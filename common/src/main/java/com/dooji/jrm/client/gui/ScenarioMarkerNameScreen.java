@@ -18,13 +18,28 @@ public class ScenarioMarkerNameScreen extends Screen {
     private final boolean showDwellSeconds;
     private final boolean showPlatformNumber;
     private final boolean showStopOffset;
+    private final boolean showSoundId;
+    private final boolean showSoundInterval;
+    private final boolean showSoundHorizontalRadius;
+    private final boolean showSoundVerticalTop;
+    private final boolean showSoundVerticalBottom;
     private final int initialDwellSeconds;
     private final String initialPlatformNumber;
     private final double initialStopOffsetMeters;
+    private final String initialSoundId;
+    private final double initialSoundIntervalSeconds;
+    private final double initialSoundHorizontalRadius;
+    private final double initialSoundVerticalTop;
+    private final double initialSoundVerticalBottom;
     private EditBox nameInput;
     private EditBox dwellInput;
     private EditBox platformNumberInput;
     private EditBox stopOffsetInput;
+    private EditBox soundIdInput;
+    private EditBox soundIntervalInput;
+    private EditBox soundHorizontalRadiusInput;
+    private EditBox soundVerticalTopInput;
+    private EditBox soundVerticalBottomInput;
     private boolean saved;
     private boolean cancelled;
     private boolean deleted;
@@ -33,13 +48,23 @@ public class ScenarioMarkerNameScreen extends Screen {
         super(Component.translatable(titleKey(marker.markerType())));
         this.marker = marker;
         this.initialName = marker.displayName();
-        this.showDisplayName = marker.markerType() == MarkerType.PLATFORM || marker.markerType() == MarkerType.SIDING;
+        this.showDisplayName = marker.markerType() == MarkerType.PLATFORM || marker.markerType() == MarkerType.SIDING || marker.markerType() == MarkerType.SOUND;
         this.showDwellSeconds = marker.markerType() == MarkerType.PLATFORM;
         this.showPlatformNumber = marker.markerType() == MarkerType.PLATFORM;
         this.showStopOffset = marker.markerType() == MarkerType.PLATFORM;
+        this.showSoundId = marker.markerType() == MarkerType.SOUND;
+        this.showSoundInterval = marker.markerType() == MarkerType.SOUND;
+        this.showSoundHorizontalRadius = marker.markerType() == MarkerType.SOUND;
+        this.showSoundVerticalTop = marker.markerType() == MarkerType.SOUND;
+        this.showSoundVerticalBottom = marker.markerType() == MarkerType.SOUND;
         this.initialDwellSeconds = marker.dwellSeconds();
         this.initialPlatformNumber = marker.platformNumber();
         this.initialStopOffsetMeters = marker.stopOffsetMeters();
+        this.initialSoundId = marker.soundId();
+        this.initialSoundIntervalSeconds = marker.soundIntervalSeconds();
+        this.initialSoundHorizontalRadius = marker.soundHorizontalRadius();
+        this.initialSoundVerticalTop = marker.soundVerticalTop();
+        this.initialSoundVerticalBottom = marker.soundVerticalBottom();
     }
 
     @Override
@@ -47,55 +72,91 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.init();
 
         int imageWidth = 176;
-        int imageHeight = showStopOffset ? 202 : (showDisplayName ? 92 : 72);
+        int imageHeight = imageHeight();
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
 
         int padding = 12;
         int centerX = left + imageWidth / 2;
-        int labelY = top + padding + 6;
-        int inputY = labelY + 18;
-        int buttonY = showDisplayName ? inputY + 28 : labelY + 18;
+        int contentY = top + padding + 12;
         int inputWidth = 96;
         int inputHeight = 20;
         int buttonWidth = 52;
         int buttonHeight = 20;
         int gap = 8;
-        int buttonStartX = centerX - (buttonWidth * 3 + gap * 2) / 2;
+        int buttonStartX;
 
         if (showDisplayName) {
-            nameInput = new EditBox(font, centerX - inputWidth / 2, inputY, inputWidth, inputHeight, Component.empty());
+            nameInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
             nameInput.setMaxLength(64);
             nameInput.setValue(initialName);
             nameInput.setFocused(true);
             addRenderableWidget(nameInput);
+            contentY += 42;
         }
 
         if (showDwellSeconds) {
-            int dwellLabelY = inputY + 28;
-            int dwellInputY = dwellLabelY + 14;
-            buttonY = dwellInputY + 28;
-            dwellInput = new EditBox(font, centerX - inputWidth / 2, dwellInputY, inputWidth, inputHeight, Component.empty());
+            dwellInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
             dwellInput.setMaxLength(5);
             dwellInput.setValue(Integer.toString(initialDwellSeconds));
             addRenderableWidget(dwellInput);
+            contentY += 42;
 
-            int platformLabelY = dwellInputY + 28;
-            int platformInputY = platformLabelY + 14;
-            buttonY = platformInputY + 28;
-            platformNumberInput = new EditBox(font, centerX - inputWidth / 2, platformInputY, inputWidth, inputHeight, Component.empty());
+            platformNumberInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
             platformNumberInput.setMaxLength(32);
             platformNumberInput.setValue(initialPlatformNumber);
             addRenderableWidget(platformNumberInput);
+            contentY += 42;
 
-            int stopOffsetLabelY = platformInputY + 28;
-            int stopOffsetInputY = stopOffsetLabelY + 14;
-            buttonY = stopOffsetInputY + 28;
-            stopOffsetInput = new EditBox(font, centerX - inputWidth / 2, stopOffsetInputY, inputWidth, inputHeight, Component.empty());
+            stopOffsetInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
             stopOffsetInput.setMaxLength(16);
             stopOffsetInput.setValue(Double.toString(initialStopOffsetMeters));
             addRenderableWidget(stopOffsetInput);
+            contentY += 42;
         }
+
+        if (showSoundId) {
+            soundIdInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            soundIdInput.setMaxLength(256);
+            soundIdInput.setValue(initialSoundId);
+            addRenderableWidget(soundIdInput);
+            contentY += 42;
+        }
+
+        if (showSoundInterval) {
+            soundIntervalInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            soundIntervalInput.setMaxLength(16);
+            soundIntervalInput.setValue(Double.toString(initialSoundIntervalSeconds));
+            addRenderableWidget(soundIntervalInput);
+            contentY += 42;
+        }
+
+        if (showSoundHorizontalRadius) {
+            soundHorizontalRadiusInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            soundHorizontalRadiusInput.setMaxLength(16);
+            soundHorizontalRadiusInput.setValue(Double.toString(initialSoundHorizontalRadius));
+            addRenderableWidget(soundHorizontalRadiusInput);
+            contentY += 42;
+        }
+
+        if (showSoundVerticalTop) {
+            soundVerticalTopInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            soundVerticalTopInput.setMaxLength(16);
+            soundVerticalTopInput.setValue(Double.toString(initialSoundVerticalTop));
+            addRenderableWidget(soundVerticalTopInput);
+            contentY += 42;
+        }
+
+        if (showSoundVerticalBottom) {
+            soundVerticalBottomInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            soundVerticalBottomInput.setMaxLength(16);
+            soundVerticalBottomInput.setValue(Double.toString(initialSoundVerticalBottom));
+            addRenderableWidget(soundVerticalBottomInput);
+            contentY += 42;
+        }
+
+        int buttonY = contentY;
+        buttonStartX = centerX - (buttonWidth * 3 + gap * 2) / 2;
 
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.save"), button -> {
             save();
@@ -139,7 +200,14 @@ public class ScenarioMarkerNameScreen extends Screen {
                 marker.endPoint(),
                 marker.linkedBlockPos(),
                 marker.platformMarkerId(),
-                marker.stopAreaSide()
+                marker.stopAreaSide(),
+                marker.soundSupportBlockPos(),
+                marker.soundPosition(),
+                showSoundHorizontalRadius ? parseDouble(soundHorizontalRadiusInput, initialSoundHorizontalRadius, true) : marker.soundHorizontalRadius(),
+                showSoundVerticalTop ? parseDouble(soundVerticalTopInput, initialSoundVerticalTop, true) : marker.soundVerticalTop(),
+                showSoundVerticalBottom ? parseDouble(soundVerticalBottomInput, initialSoundVerticalBottom, true) : marker.soundVerticalBottom(),
+                showSoundId ? parseSoundId() : marker.soundId(),
+                showSoundInterval ? parseDouble(soundIntervalInput, initialSoundIntervalSeconds, true) : marker.soundIntervalSeconds()
         )));
         saved = true;
     }
@@ -162,20 +230,32 @@ public class ScenarioMarkerNameScreen extends Screen {
     }
 
     private double parseStopOffsetMeters() {
-        if (stopOffsetInput == null) {
-            return initialStopOffsetMeters;
+        return parseDouble(stopOffsetInput, initialStopOffsetMeters, true);
+    }
+
+    private String parseSoundId() {
+        return soundIdInput == null ? initialSoundId : soundIdInput.getValue().trim();
+    }
+
+    private double parseDouble(EditBox input, double fallback, boolean clampToZero) {
+        if (input == null) {
+            return fallback;
         }
 
-        String raw = stopOffsetInput.getValue().trim();
+        String raw = input.getValue().trim();
         if (raw.isEmpty()) {
-            return initialStopOffsetMeters;
+            return fallback;
         }
 
         try {
             double parsed = Double.parseDouble(raw);
-            return Double.isFinite(parsed) ? Math.max(0.0, parsed) : initialStopOffsetMeters;
+            if (!Double.isFinite(parsed)) {
+                return fallback;
+            }
+
+            return clampToZero ? Math.max(0.0, parsed) : parsed;
         } catch (NumberFormatException exception) {
-            return initialStopOffsetMeters;
+            return fallback;
         }
     }
 
@@ -198,17 +278,41 @@ public class ScenarioMarkerNameScreen extends Screen {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int imageWidth = 176;
-        int imageHeight = showStopOffset ? 202 : (showDisplayName ? 92 : 72);
+        int imageHeight = imageHeight();
         int left = (width - imageWidth) / 2;
         int top = (height - imageHeight) / 2;
         guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
+        int contentY = top + 24;
         if (showDisplayName) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, top + 24, 0xAAAAAA);
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
         }
         if (showDwellSeconds) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, top + 64, 0xAAAAAA);
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, top + 106, 0xAAAAAA);
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), left + imageWidth / 2, top + 148, 0xAAAAAA);
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+        }
+        if (showSoundId) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.sound_id"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+        }
+        if (showSoundInterval) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.interval"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+        }
+        if (showSoundHorizontalRadius) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.horizontal_radius"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+        }
+        if (showSoundVerticalTop) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_top"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
+        }
+        if (showSoundVerticalBottom) {
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_bottom"), left + imageWidth / 2, contentY, 0xAAAAAA);
         }
     }
 
@@ -218,6 +322,34 @@ public class ScenarioMarkerNameScreen extends Screen {
             case PLATFORM_DOOR -> "screen.jrm.scenario_platform_door_marker_name";
             case SIDING -> "screen.jrm.scenario_siding_marker_name";
             case LINK -> "screen.jrm.scenario_link_marker_name";
+            case SOUND -> "screen.jrm.scenario_sound_marker_name";
         };
+    }
+
+    private int imageHeight() {
+        int fieldCount = 0;
+        if (showDisplayName) {
+            fieldCount++;
+        }
+        if (showDwellSeconds) {
+            fieldCount += 3;
+        }
+        if (showSoundId) {
+            fieldCount++;
+        }
+        if (showSoundInterval) {
+            fieldCount++;
+        }
+        if (showSoundHorizontalRadius) {
+            fieldCount++;
+        }
+        if (showSoundVerticalTop) {
+            fieldCount++;
+        }
+        if (showSoundVerticalBottom) {
+            fieldCount++;
+        }
+
+        return 76 + fieldCount * 42;
     }
 }

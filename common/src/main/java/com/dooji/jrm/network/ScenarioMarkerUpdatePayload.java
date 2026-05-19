@@ -12,6 +12,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,12 +36,16 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         writePathSections(buffer, marker.rightStopAreaSections());
         writeSegmentPoint(buffer, marker.startPoint());
         writeSegmentPoint(buffer, marker.endPoint());
-        buffer.writeBoolean(marker.linkedBlockPos() != null);
-        if (marker.linkedBlockPos() != null) {
-            buffer.writeBlockPos(marker.linkedBlockPos());
-        }
+        writeBlockPos(buffer, marker.linkedBlockPos());
         buffer.writeVarInt(marker.platformMarkerId());
         buffer.writeUtf(marker.stopAreaSide(), 16);
+        writeBlockPos(buffer, marker.soundSupportBlockPos());
+        writeVec3(buffer, marker.soundPosition());
+        buffer.writeDouble(marker.soundHorizontalRadius());
+        buffer.writeDouble(marker.soundVerticalTop());
+        buffer.writeDouble(marker.soundVerticalBottom());
+        buffer.writeUtf(marker.soundId(), 256);
+        buffer.writeDouble(marker.soundIntervalSeconds());
     }
 
     public static ScenarioMarkerData readMarker(RegistryFriendlyByteBuf buffer) {
@@ -55,10 +60,17 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         List<PathSection> rightStopAreaSections = readPathSections(buffer);
         SegmentPoint startPoint = readSegmentPoint(buffer);
         SegmentPoint endPoint = readSegmentPoint(buffer);
-        BlockPos linkedBlockPos = buffer.readBoolean() ? buffer.readBlockPos() : null;
+        BlockPos linkedBlockPos = readBlockPos(buffer);
         int platformMarkerId = buffer.readVarInt();
         String stopAreaSide = buffer.readUtf(16);
-        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide);
+        BlockPos soundSupportBlockPos = readBlockPos(buffer);
+        Vec3 soundPosition = readVec3(buffer);
+        double soundHorizontalRadius = buffer.readDouble();
+        double soundVerticalTop = buffer.readDouble();
+        double soundVerticalBottom = buffer.readDouble();
+        String soundId = buffer.readUtf(256);
+        double soundIntervalSeconds = buffer.readDouble();
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {
@@ -89,12 +101,45 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
     }
 
     private static void writeSegmentPoint(RegistryFriendlyByteBuf buffer, SegmentPoint segmentPoint) {
+        buffer.writeBoolean(segmentPoint != null);
+        if (segmentPoint == null) {
+            return;
+        }
+
         writeRailSegment(buffer, segmentPoint.railSegment());
         buffer.writeDouble(segmentPoint.distanceAlong());
     }
 
     private static SegmentPoint readSegmentPoint(RegistryFriendlyByteBuf buffer) {
+        if (!buffer.readBoolean()) {
+            return null;
+        }
+
         return new SegmentPoint(readRailSegment(buffer), buffer.readDouble());
+    }
+
+    private static void writeBlockPos(RegistryFriendlyByteBuf buffer, BlockPos blockPos) {
+        buffer.writeBoolean(blockPos != null);
+        if (blockPos != null) {
+            buffer.writeBlockPos(blockPos);
+        }
+    }
+
+    private static BlockPos readBlockPos(RegistryFriendlyByteBuf buffer) {
+        return buffer.readBoolean() ? buffer.readBlockPos() : null;
+    }
+
+    private static void writeVec3(RegistryFriendlyByteBuf buffer, Vec3 vec3) {
+        buffer.writeBoolean(vec3 != null);
+        if (vec3 != null) {
+            buffer.writeDouble(vec3.x);
+            buffer.writeDouble(vec3.y);
+            buffer.writeDouble(vec3.z);
+        }
+    }
+
+    private static Vec3 readVec3(RegistryFriendlyByteBuf buffer) {
+        return buffer.readBoolean() ? new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()) : null;
     }
 
     private static void writeRailSegment(RegistryFriendlyByteBuf buffer, RailSegment railSegment) {

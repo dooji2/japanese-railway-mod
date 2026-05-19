@@ -420,6 +420,12 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         if (ScenarioEditorPanels.hover(mouseX, mouseY, x, top + ScenarioEditorPanels.homeButtonFiveY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.iconButtonHeight)) {
+            ScenarioEditorClient.startMarkerMode(client, MarkerType.SOUND);
+            focus(null);
+            return true;
+        }
+
+        if (ScenarioEditorPanels.hover(mouseX, mouseY, x, top + ScenarioEditorPanels.homeButtonSixY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.iconButtonHeight)) {
             ScenarioEditorClient.startMarkerManageMode(client);
             focus(null);
             return true;

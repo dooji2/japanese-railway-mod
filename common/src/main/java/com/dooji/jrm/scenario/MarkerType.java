@@ -4,5 +4,6 @@ public enum MarkerType {
     PLATFORM,
     PLATFORM_DOOR,
     SIDING,
-    LINK
+    LINK,
+    SOUND
 }

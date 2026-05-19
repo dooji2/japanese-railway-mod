@@ -53,9 +53,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         ScenarioLinkMarkerRegistry linkRegistry = ScenarioLinkMarkerRegistry.get(level);
         boolean removedLinkMarkers = linkRegistry.removeInvalidMarkers(level);
         boolean removedPlatformDoorMarkers = !ScenarioPlatformDoorMarkerRegistry.get(level).removeInvalidMarkers(level).isEmpty();
+        boolean removedSoundMarkers = ScenarioSoundMarkerRegistry.get(level).removeInvalidMarkers(level);
 
         boolean removedPlatformMarkers = !removedPlatformMarkerIds.isEmpty();
-        if (!removedPlatformMarkers && !removedSidingMarkers && !removedLinkMarkers && !removedPlatformDoorMarkers) {
+        if (!removedPlatformMarkers && !removedSidingMarkers && !removedLinkMarkers && !removedPlatformDoorMarkers && !removedSoundMarkers) {
             return;
         }
 

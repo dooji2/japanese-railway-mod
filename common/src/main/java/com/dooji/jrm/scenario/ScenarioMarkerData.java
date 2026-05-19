@@ -5,12 +5,14 @@ import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
+import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry.SoundMarker;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide) {
+public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide, BlockPos soundSupportBlockPos, Vec3 soundPosition, double soundHorizontalRadius, double soundVerticalTop, double soundVerticalBottom, String soundId, double soundIntervalSeconds) {
     public static ScenarioMarkerData platform(PlatformMarker marker) {
         return new ScenarioMarkerData(
                 MarkerType.PLATFORM,
@@ -26,7 +28,14 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.endPoint(),
                 null,
                 0,
-                ""
+                "",
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                "",
+                0.0
         );
     }
 
@@ -45,7 +54,14 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.point(),
                 null,
                 marker.platformMarkerId(),
-                marker.side().name()
+                marker.side().name(),
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                "",
+                0.0
         );
     }
 
@@ -64,7 +80,14 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.endPoint(),
                 null,
                 0,
-                ""
+                "",
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                "",
+                0.0
         );
     }
 
@@ -83,7 +106,40 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.point(),
                 marker.linkedBlockPos(),
                 0,
-                ""
+                "",
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                "",
+                0.0
+        );
+    }
+
+    public static ScenarioMarkerData sound(SoundMarker marker) {
+        return new ScenarioMarkerData(
+                MarkerType.SOUND,
+                marker.markerId(),
+                marker.displayName(),
+                0,
+                "",
+                0.0,
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                null,
+                null,
+                0,
+                "",
+                marker.supportBlockPos(),
+                marker.position(),
+                marker.horizontalRadius(),
+                marker.verticalTop(),
+                marker.verticalBottom(),
+                marker.soundId(),
+                marker.intervalSeconds()
         );
     }
 
@@ -102,5 +158,9 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
 
     public LinkMarker linkMarker() {
         return new LinkMarker(markerId, displayName, linkedBlockPos, startPoint);
+    }
+
+    public SoundMarker soundMarker() {
+        return new SoundMarker(markerId, displayName, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds);
     }
 }
