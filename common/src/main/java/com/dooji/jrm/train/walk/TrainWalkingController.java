@@ -5,6 +5,7 @@ import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainBodyPose;
+import com.dooji.jrm.train.TrainDefinition;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -208,7 +209,17 @@ public final class TrainWalkingController {
         ServerLevel level = (ServerLevel) train.level();
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
         TrainCollisionResolver.TrainCollisionContext trainCollisionContext = getCollisionContext();
-        AABB scanArea = train.getBoundingBox().inflate(2.0);
+        TrainDefinition definition = train.getDefinition();
+        Vec3 railPosition = train.position().add(0.0, train.getRailHeight(), 0.0);
+        double horizontalRadius = Math.hypot(definition.bodyLength() * 0.5, definition.bodyWidth() * 0.5) + 2.0;
+        AABB scanArea = new AABB(
+                railPosition.x - horizontalRadius,
+                railPosition.y - 2.0,
+                railPosition.z - horizontalRadius,
+                railPosition.x + horizontalRadius,
+                railPosition.y + definition.bodyHeight() + 2.0,
+                railPosition.z + horizontalRadius
+        );
         List<ServerPlayer> nearbyPlayers = level.getEntitiesOfClass(ServerPlayer.class, scanArea, this::canMount);
         for (ServerPlayer player : nearbyPlayers) {
             TrainCollisionResolver.LocalBody body = localBody(player, pose);
