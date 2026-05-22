@@ -12,6 +12,7 @@ import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -105,6 +106,15 @@ public final class ScenarioEditorClient {
 
     public static MarkerType activeMarkerType() {
         return activeMarkerType;
+    }
+
+    public static Component openHint() {
+        Minecraft client = Minecraft.getInstance();
+        if (toggleKey == null || client.screen != null || client.player == null || !isHoldingScenarioEditor(client.player) || markerMode || markerManageMode) {
+            return null;
+        }
+
+        return Component.translatable("message.jrm.scenario_editor.open_hint", toggleKey.getTranslatedKeyMessage());
     }
 
     public static UUID selectedTrainConsistId() {

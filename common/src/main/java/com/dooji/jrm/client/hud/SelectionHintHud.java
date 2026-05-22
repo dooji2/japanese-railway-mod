@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.hud;
 
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.network.SelectionHintPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,6 +38,9 @@ public final class SelectionHintHud {
         Component hint = ScenarioMarkerClient.selectionHint();
         if (hint == null) {
             hint = serverHint();
+        }
+        if (hint == null) {
+            hint = ScenarioEditorClient.openHint();
         }
 
         if (hint == null) {

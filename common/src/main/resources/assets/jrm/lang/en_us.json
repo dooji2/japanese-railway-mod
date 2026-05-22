@@ -57,6 +57,7 @@
   "key.jrm.train_camera_right": "Train Camera Right",
   "key.jrm.train_collision_box_viewer_toggle": "Toggle Debug Train Collision Box Viewer Mode View Collision Boxes Ramp View Stuff",
   "key.jrm.scenario_editor_toggle": "Toggle Scenario Editor",
+  "message.jrm.scenario_editor.open_hint": "Press %s to open the Scenario Editor",
   "command.jrm.station.not_found": "%s not found",
   "command.jrm.station.no_platform": "%s has no platforms.",
   "command.jrm.station.teleported": "Teleported to %s",
