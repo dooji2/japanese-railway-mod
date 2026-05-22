@@ -149,10 +149,10 @@ public final class RailwayPidsRenderHelper {
             }
 
             if ("minute_1".equals(groupName)) {
-                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
+                return textTexture(localTime[1].substring(0, 1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 256, 256, 1.18);
             }
 
-            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
+            return textTexture(localTime[1].substring(1), 0x00000000, textForegroundColor, false, 0.98, 0.98, 256, 256, 1.18);
         }
 
         if ("number".equals(groupName)) {
@@ -160,7 +160,7 @@ public final class RailwayPidsRenderHelper {
         }
 
         if ("platform".equals(groupName)) {
-            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256);
+            return textTexture(rowDisplay.platformText(), 0x00000000, textForegroundColor, false, 0.98, 0.98, 512, 256, 1.55);
         }
 
         if ("service_type".equals(groupName)) {
@@ -175,9 +175,13 @@ public final class RailwayPidsRenderHelper {
     }
 
     public static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase, double widthFill, double heightFill, int textureWidth, int textureHeight) {
+        return textTexture(text, backgroundColor, foregroundColor, uppercase, widthFill, heightFill, textureWidth, textureHeight, 1.0);
+    }
+
+    private static ResourceLocation textTexture(String text, int backgroundColor, int foregroundColor, boolean uppercase, double widthFill, double heightFill, int textureWidth, int textureHeight, double textScaleX) {
         String normalizedText = text == null ? "" : text.trim();
         String renderedText = uppercase ? normalizedText.toUpperCase() : normalizedText;
-        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase + "|" + widthFill + "|" + heightFill + "|" + textureWidth + "|" + textureHeight;
+        String cacheKey = renderedText + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor) + "|" + uppercase + "|" + widthFill + "|" + heightFill + "|" + textureWidth + "|" + textureHeight + "|" + textScaleX;
         ResourceLocation existing = textTexturesByKey.get(cacheKey);
         if (existing != null) {
             return existing;
@@ -191,13 +195,14 @@ public final class RailwayPidsRenderHelper {
         graphics.setBackground(new Color(backgroundColor, true));
         graphics.clearRect(0, 0, image.getWidth(), image.getHeight());
         if (!renderedText.isEmpty()) {
-            Font font = fittedFont(graphics, renderedText, image.getWidth(), image.getHeight(), widthFill, heightFill);
+            Font font = fittedFont(graphics, renderedText, (int) (image.getWidth() / textScaleX), image.getHeight(), widthFill, heightFill);
             graphics.setFont(font);
             graphics.setColor(new Color(foregroundColor, true));
             FontRenderContext fontRenderContext = graphics.getFontRenderContext();
             Rectangle2D bounds = font.getStringBounds(renderedText, fontRenderContext);
-            int drawX = (int) Math.round((image.getWidth() - bounds.getWidth()) * 0.5 - bounds.getX());
+            int drawX = (int) Math.round((image.getWidth() / textScaleX - bounds.getWidth()) * 0.5 - bounds.getX());
             int drawY = (int) Math.round((image.getHeight() - bounds.getHeight()) * 0.5 - bounds.getY());
+            graphics.scale(textScaleX, 1.0);
             graphics.drawString(renderedText, drawX, drawY);
         }
         
