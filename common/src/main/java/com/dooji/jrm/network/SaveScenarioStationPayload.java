@@ -6,6 +6,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,14 @@ public record SaveScenarioStationPayload(StationDefinition station) implements C
                 for (Integer markerId : payload.station().platformMarkerIds()) {
                     buffer.writeVarInt(markerId);
                 }
+
+                Vec3 pos = payload.station().teleportPosition();
+                buffer.writeBoolean(pos != null);
+                if (pos != null) {
+                    buffer.writeDouble(pos.x);
+                    buffer.writeDouble(pos.y);
+                    buffer.writeDouble(pos.z);
+                }
             },
             buffer -> {
                 UUID stationId = buffer.readUUID();
@@ -31,7 +40,11 @@ public record SaveScenarioStationPayload(StationDefinition station) implements C
                     platformMarkerIds.add(buffer.readVarInt());
                 }
 
-                return new SaveScenarioStationPayload(new StationDefinition(stationId, displayName, platformMarkerIds));
+                if (!buffer.readBoolean()) {
+                    return new SaveScenarioStationPayload(new StationDefinition(stationId, displayName, platformMarkerIds, null));
+                }
+
+                return new SaveScenarioStationPayload(new StationDefinition(stationId, displayName, platformMarkerIds, new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble())));
             }
     );
 

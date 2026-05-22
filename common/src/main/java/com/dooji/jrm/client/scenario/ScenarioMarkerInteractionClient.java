@@ -6,7 +6,6 @@ import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailQuery;
-import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
@@ -292,6 +291,7 @@ final class ScenarioMarkerInteractionClient {
                     0,
                     "",
                     ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM ? ScenarioPlatformMarkerRegistry.defaultDwellSeconds() : 0,
+                    ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM ? ScenarioPlatformMarkerRegistry.defaultMinDwellSeconds() : 0,
                     "",
                     ScenarioPlatformMarkerRegistry.defaultStopOffsetMeters(),
                     List.copyOf(pathSections),
@@ -328,6 +328,7 @@ final class ScenarioMarkerInteractionClient {
                 0,
                 "",
                 0,
+                0,
                 "",
                 0.0,
                 List.of(),
@@ -358,6 +359,7 @@ final class ScenarioMarkerInteractionClient {
                 MarkerType.SOUND,
                 0,
                 "",
+                0,
                 0,
                 "",
                 0.0,
@@ -400,6 +402,7 @@ final class ScenarioMarkerInteractionClient {
                 MarkerType.LINK,
                 0,
                 "",
+                0,
                 0,
                 "",
                 0.0,

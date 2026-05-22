@@ -1,5 +1,6 @@
 package com.dooji.jrm;
 
+import com.dooji.jrm.command.JRMCommands;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.network.ScenarioMapPushManager;
@@ -9,6 +10,7 @@ import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.script.FabricServerTrainScriptReloadListener;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -23,6 +25,7 @@ public class JRMMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(RailSegmentsPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(RailLinkManager::tick);
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> JRMCommands.register(dispatcher));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new FabricServerTrainScriptReloadListener());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ScenarioTrainAiController.clearAllState();

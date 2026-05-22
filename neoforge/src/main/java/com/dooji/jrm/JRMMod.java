@@ -1,5 +1,6 @@
 package com.dooji.jrm;
 
+import com.dooji.jrm.command.JRMCommands;
 import com.dooji.jrm.entity.TrainDriverEntity;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.JRMNetworking;
@@ -13,6 +14,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -25,6 +27,7 @@ public class JRMMod {
         eventBus.addListener(JRMNetworking::register);
         eventBus.addListener(JRMMod::registerEntityAttributes);
         NeoForge.EVENT_BUS.addListener(JRMMod::registerReloadListeners);
+        NeoForge.EVENT_BUS.addListener(JRMMod::registerCommands);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailSegmentsPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioMapPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailLinkManager.tick(event.getServer()));
@@ -41,5 +44,9 @@ public class JRMMod {
 
     private static void registerReloadListeners(AddReloadListenerEvent event) {
         event.addListener(ServerTrainScriptRegistry.instance);
+    }
+
+    private static void registerCommands(RegisterCommandsEvent event) {
+        JRMCommands.register(event.getDispatcher());
     }
 }

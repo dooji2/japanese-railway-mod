@@ -12,13 +12,14 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide, BlockPos soundSupportBlockPos, Vec3 soundPosition, double soundHorizontalRadius, double soundVerticalTop, double soundVerticalBottom, String soundId, double soundIntervalSeconds) {
+public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, int minDwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide, BlockPos soundSupportBlockPos, Vec3 soundPosition, double soundHorizontalRadius, double soundVerticalTop, double soundVerticalBottom, String soundId, double soundIntervalSeconds) {
     public static ScenarioMarkerData platform(PlatformMarker marker) {
         return new ScenarioMarkerData(
                 MarkerType.PLATFORM,
                 marker.markerId(),
                 marker.displayName(),
                 marker.dwellSeconds(),
+                marker.minDwellSeconds(),
                 marker.platformNumber(),
                 marker.stopOffsetMeters(),
                 marker.pathSections(),
@@ -44,6 +45,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 MarkerType.PLATFORM_DOOR,
                 marker.markerId(),
                 marker.displayName(),
+                0,
                 0,
                 "",
                 0.0,
@@ -71,6 +73,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.markerId(),
                 marker.displayName(),
                 0,
+                0,
                 "",
                 0.0,
                 marker.pathSections(),
@@ -96,6 +99,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 MarkerType.LINK,
                 marker.markerId(),
                 marker.displayName(),
+                0,
                 0,
                 "",
                 0.0,
@@ -123,6 +127,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.markerId(),
                 marker.displayName(),
                 0,
+                0,
                 "",
                 0.0,
                 List.of(),
@@ -144,7 +149,7 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
     }
 
     public PlatformMarker platformMarker() {
-        return new PlatformMarker(markerId, displayName, dwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+        return new PlatformMarker(markerId, displayName, dwellSeconds, minDwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
     }
 
     public PlatformDoorMarker platformDoorMarker() {

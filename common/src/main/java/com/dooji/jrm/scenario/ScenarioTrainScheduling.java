@@ -12,7 +12,6 @@ import java.time.ZoneId;
 final class ScenarioTrainScheduling {
     static final double normalCruiseFactor = 0.85;
     static final double recoveryCruiseFactor = 1.00;
-    static final long minimumSafeDwellTicks = 20L * 20L;
     static final long fullLegPenaltyTicks = 320L;
     static final long activeLegPenaltyTicks = 160L;
     static final long majorDelayThresholdTicks = 10L * 60L * 20L;
@@ -51,7 +50,9 @@ final class ScenarioTrainScheduling {
             return scheduledDwellTicks;
         }
 
-        return Math.max(minimumSafeDwellTicks, scheduledDwellTicks - delayTicks);
+        int minDwellSeconds = platformMarker != null ? platformMarker.minDwellSeconds() : ScenarioPlatformMarkerRegistry.defaultMinDwellSeconds();
+        long minDwellTicks = Math.max(0L, minDwellSeconds) * 20L;
+        return Math.max(minDwellTicks, scheduledDwellTicks - delayTicks);
     }
 
     static long fullLegRunTicks(double distanceMeters, double cruiseKmh) {

@@ -377,7 +377,7 @@ final class ScenarioEditorPanels {
         String resolvedName = editName.trim();
 
         if (stationsSection) {
-            Services.PLATFORM.sendToServer(new SaveScenarioStationPayload(new StationDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds))));
+            Services.PLATFORM.sendToServer(new SaveScenarioStationPayload(new StationDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds), null)));
         } else {
             Services.PLATFORM.sendToServer(new SaveScenarioRoutePayload(new RouteDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds))));
         }

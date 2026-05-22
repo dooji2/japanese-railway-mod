@@ -29,6 +29,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         buffer.writeVarInt(marker.markerId());
         buffer.writeUtf(marker.displayName(), 64);
         buffer.writeVarInt(marker.dwellSeconds());
+        buffer.writeVarInt(marker.minDwellSeconds());
         buffer.writeUtf(marker.platformNumber(), 32);
         buffer.writeDouble(marker.stopOffsetMeters());
         writePathSections(buffer, marker.pathSections());
@@ -53,6 +54,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         int markerId = buffer.readVarInt();
         String displayName = buffer.readUtf(64);
         int dwellSeconds = buffer.readVarInt();
+        int minDwellSeconds = buffer.readVarInt();
         String platformNumber = buffer.readUtf(32);
         double stopOffsetMeters = buffer.readDouble();
         List<PathSection> pathSections = readPathSections(buffer);
@@ -70,7 +72,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         double soundVerticalBottom = buffer.readDouble();
         String soundId = buffer.readUtf(256);
         double soundIntervalSeconds = buffer.readDouble();
-        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds);
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, minDwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

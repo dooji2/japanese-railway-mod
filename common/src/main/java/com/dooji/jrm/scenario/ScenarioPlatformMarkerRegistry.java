@@ -28,6 +28,7 @@ import java.util.Set;
 public final class ScenarioPlatformMarkerRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_platform_markers";
     private static final int defaultDwellSeconds = 10;
+    private static final int defaultMinDwellSeconds = 20;
     private static final double defaultStopOffsetMeters = 0.0;
     private static final double stopAreaOffset = 1.35;
     private static final Map<ResourceKey<Level>, ScenarioPlatformMarkerRegistry> clientRegistryByDimension = new HashMap<>();
@@ -156,6 +157,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         return defaultDwellSeconds;
     }
 
+    public static int defaultMinDwellSeconds() {
+        return defaultMinDwellSeconds;
+    }
+
     public static double defaultStopOffsetMeters() {
         return defaultStopOffsetMeters;
     }
@@ -172,6 +177,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             markerTag.putInt("MarkerId", marker.markerId());
             markerTag.putString("DisplayName", marker.displayName());
             markerTag.putInt("DwellSeconds", marker.dwellSeconds());
+            markerTag.putInt("MinDwellSeconds", marker.minDwellSeconds());
             markerTag.putString("PlatformNumber", marker.platformNumber());
             markerTag.putDouble("StopOffsetMeters", marker.stopOffsetMeters());
             markerTag.put("Sections", ScenarioMarkerPaths.savePathSections(marker.pathSections()));
@@ -203,6 +209,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             int markerId = markerTag.getInt("MarkerId");
             String displayName = markerTag.getString("DisplayName");
             int dwellSeconds = markerTag.contains("DwellSeconds", Tag.TAG_INT) ? markerTag.getInt("DwellSeconds") : defaultDwellSeconds;
+            int minDwellSeconds = markerTag.contains("MinDwellSeconds", Tag.TAG_INT) ? markerTag.getInt("MinDwellSeconds") : defaultMinDwellSeconds;
             String platformNumber = markerTag.getString("PlatformNumber");
             double stopOffsetMeters = markerTag.contains("StopOffsetMeters", Tag.TAG_ANY_NUMERIC) ? markerTag.getDouble("StopOffsetMeters") : defaultStopOffsetMeters;
             List<PathSection> pathSections = ScenarioMarkerPaths.loadPathSections(markerTag.getList("Sections", Tag.TAG_COMPOUND));
@@ -215,7 +222,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
             CompoundTag endTag = markerTag.getCompound("EndPoint");
             SegmentPoint endPoint = new SegmentPoint(ScenarioMarkerPaths.loadRailSegment(endTag), endTag.getDouble("Distance"));
 
-            PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, dwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
+            PlatformMarker loadedMarker = new PlatformMarker(markerId, displayName, dwellSeconds, minDwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint);
             PlatformMarker normalizedMarker = registry.normalizeMarker(loadedMarker);
             registry.markers.add(normalizedMarker);
             registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
@@ -231,6 +238,7 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
                 markerId,
                 normalizeDisplayName(markerId, marker.displayName()),
                 normalizeDwellSeconds(marker.dwellSeconds()),
+                normalizeMinDwellSeconds(marker.minDwellSeconds()),
                 normalizePlatformNumber(marker.platformNumber()),
                 normalizeStopOffsetMeters(marker.stopOffsetMeters()),
                 normalizePathSections(marker.pathSections()),
@@ -248,6 +256,10 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
 
     private static int normalizeDwellSeconds(int dwellSeconds) {
         return Math.max(0, dwellSeconds);
+    }
+
+    private static int normalizeMinDwellSeconds(int minDwellSeconds) {
+        return Math.max(0, minDwellSeconds);
     }
 
     private static String normalizePlatformNumber(String platformNumber) {
@@ -344,5 +356,5 @@ public final class ScenarioPlatformMarkerRegistry extends SavedData {
         RIGHT
     }
 
-    public record PlatformMarker(int markerId, String displayName, int dwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
+    public record PlatformMarker(int markerId, String displayName, int dwellSeconds, int minDwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint) {}
 }

@@ -24,6 +24,7 @@ public class ScenarioMarkerNameScreen extends Screen {
     private final boolean showSoundVerticalTop;
     private final boolean showSoundVerticalBottom;
     private final int initialDwellSeconds;
+    private final int initialMinDwellSeconds;
     private final String initialPlatformNumber;
     private final double initialStopOffsetMeters;
     private final String initialSoundId;
@@ -33,6 +34,7 @@ public class ScenarioMarkerNameScreen extends Screen {
     private final double initialSoundVerticalBottom;
     private EditBox nameInput;
     private EditBox dwellInput;
+    private EditBox minDwellInput;
     private EditBox platformNumberInput;
     private EditBox stopOffsetInput;
     private EditBox soundIdInput;
@@ -58,6 +60,7 @@ public class ScenarioMarkerNameScreen extends Screen {
         this.showSoundVerticalTop = marker.markerType() == MarkerType.SOUND;
         this.showSoundVerticalBottom = marker.markerType() == MarkerType.SOUND;
         this.initialDwellSeconds = marker.dwellSeconds();
+        this.initialMinDwellSeconds = marker.minDwellSeconds();
         this.initialPlatformNumber = marker.platformNumber();
         this.initialStopOffsetMeters = marker.stopOffsetMeters();
         this.initialSoundId = marker.soundId();
@@ -100,6 +103,12 @@ public class ScenarioMarkerNameScreen extends Screen {
             dwellInput.setMaxLength(5);
             dwellInput.setValue(Integer.toString(initialDwellSeconds));
             addRenderableWidget(dwellInput);
+            contentY += 42;
+
+            minDwellInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
+            minDwellInput.setMaxLength(5);
+            minDwellInput.setValue(Integer.toString(initialMinDwellSeconds));
+            addRenderableWidget(minDwellInput);
             contentY += 42;
 
             platformNumberInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
@@ -191,6 +200,7 @@ public class ScenarioMarkerNameScreen extends Screen {
                 marker.markerId(),
                 displayName,
                 showDwellSeconds ? parseDwellSeconds() : marker.dwellSeconds(),
+                showDwellSeconds ? parseMinDwellSeconds() : marker.minDwellSeconds(),
                 showPlatformNumber ? parsePlatformNumber() : marker.platformNumber(),
                 showStopOffset ? parseStopOffsetMeters() : marker.stopOffsetMeters(),
                 marker.pathSections(),
@@ -222,6 +232,19 @@ public class ScenarioMarkerNameScreen extends Screen {
             return Math.max(0, Integer.parseInt(raw));
         } catch (NumberFormatException exception) {
             return initialDwellSeconds;
+        }
+    }
+
+    private int parseMinDwellSeconds() {
+        String raw = minDwellInput.getValue().trim();
+        if (raw.isEmpty()) {
+            return initialMinDwellSeconds;
+        }
+
+        try {
+            return Math.max(0, Integer.parseInt(raw));
+        } catch (NumberFormatException exception) {
+            return initialMinDwellSeconds;
         }
     }
 
@@ -290,6 +313,8 @@ public class ScenarioMarkerNameScreen extends Screen {
         if (showDwellSeconds) {
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, contentY, 0xAAAAAA);
             contentY += 42;
+            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.min_dwell"), left + imageWidth / 2, contentY, 0xAAAAAA);
+            contentY += 42;
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, contentY, 0xAAAAAA);
             contentY += 42;
             guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), left + imageWidth / 2, contentY, 0xAAAAAA);
@@ -332,7 +357,7 @@ public class ScenarioMarkerNameScreen extends Screen {
             fieldCount++;
         }
         if (showDwellSeconds) {
-            fieldCount += 3;
+            fieldCount += 4;
         }
         if (showSoundId) {
             fieldCount++;

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -61,8 +62,13 @@ public final class ScenarioNetworkRegistry extends SavedData {
     public StationDefinition upsertStation(StationDefinition station) {
         StationDefinition normalized = normalizeStation(station);
         for (int stationIndex = 0; stationIndex < stations.size(); stationIndex++) {
-            if (!stations.get(stationIndex).stationId().equals(normalized.stationId())) {
+            StationDefinition existing = stations.get(stationIndex);
+            if (!existing.stationId().equals(normalized.stationId())) {
                 continue;
+            }
+
+            if (normalized.teleportPosition() == null && existing.teleportPosition() != null) {
+                normalized = new StationDefinition(normalized.stationId(), normalized.displayName(), normalized.platformMarkerIds(), existing.teleportPosition());
             }
 
             stations.set(stationIndex, normalized);
@@ -134,7 +140,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
                 continue;
             }
 
-            stations.set(stationIndex, new StationDefinition(station.stationId(), station.displayName(), filteredMarkerIds));
+            stations.set(stationIndex, new StationDefinition(station.stationId(), station.displayName(), filteredMarkerIds, station.teleportPosition()));
             changed = true;
         }
 
@@ -162,6 +168,10 @@ public final class ScenarioNetworkRegistry extends SavedData {
             stationTag.putUUID("StationId", station.stationId());
             stationTag.putString("DisplayName", station.displayName());
             stationTag.putIntArray("PlatformMarkerIds", station.platformMarkerIds());
+            if (station.teleportPosition() != null) {
+                stationTag.put("TeleportPosition", saveVec3(station.teleportPosition()));
+            }
+
             stationList.add(stationTag);
         }
 
@@ -185,7 +195,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
         ListTag stationList = tag.getList("Stations", Tag.TAG_COMPOUND);
         for (int stationIndex = 0; stationIndex < stationList.size(); stationIndex++) {
             CompoundTag stationTag = stationList.getCompound(stationIndex);
-            StationDefinition normalized = registry.normalizeStation(new StationDefinition(stationTag.getUUID("StationId"), stationTag.getString("DisplayName"), intsToList(stationTag.getIntArray("PlatformMarkerIds"))));
+            StationDefinition normalized = registry.normalizeStation(new StationDefinition(stationTag.getUUID("StationId"), stationTag.getString("DisplayName"), intsToList(stationTag.getIntArray("PlatformMarkerIds")), loadVec3(stationTag.getCompound("TeleportPosition"))));
             registry.stations.add(normalized);
         }
 
@@ -203,7 +213,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
         UUID stationId = station.stationId() != null ? station.stationId() : UUID.randomUUID();
         String displayName = normalizeName(station.displayName(), "Station", stationId);
         List<Integer> platformMarkerIds = dedupePositiveIds(station.platformMarkerIds());
-        return new StationDefinition(stationId, displayName, platformMarkerIds);
+        return new StationDefinition(stationId, displayName, platformMarkerIds, station.teleportPosition());
     }
 
     private RouteDefinition normalizeRoute(RouteDefinition route) {
@@ -259,6 +269,22 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return List.copyOf(filteredIds);
     }
 
+    private static CompoundTag saveVec3(Vec3 pos) {
+        CompoundTag tag = new CompoundTag();
+        tag.putDouble("X", pos.x);
+        tag.putDouble("Y", pos.y);
+        tag.putDouble("Z", pos.z);
+        return tag;
+    }
+
+    private static Vec3 loadVec3(CompoundTag tag) {
+        if (tag.isEmpty()) {
+            return null;
+        }
+
+        return new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z"));
+    }
+
     private static List<Integer> intsToList(int[] values) {
         List<Integer> result = new ArrayList<>(values.length);
         for (int value : values) {
@@ -268,6 +294,6 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return result;
     }
 
-    public record StationDefinition(UUID stationId, String displayName, List<Integer> platformMarkerIds) {}
+    public record StationDefinition(UUID stationId, String displayName, List<Integer> platformMarkerIds, Vec3 teleportPosition) {}
     public record RouteDefinition(UUID routeId, String displayName, List<Integer> platformMarkerIds) {}
 }

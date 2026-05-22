@@ -7,6 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,10 +47,22 @@ public record ScenarioNetworkSyncPayload(List<StationDefinition> stations, List<
         buffer.writeUUID(station.stationId());
         buffer.writeUtf(station.displayName(), 64);
         writeIds(buffer, station.platformMarkerIds());
+        Vec3 pos = station.teleportPosition();
+        buffer.writeBoolean(pos != null);
+        if (pos != null) {
+            buffer.writeDouble(pos.x);
+            buffer.writeDouble(pos.y);
+            buffer.writeDouble(pos.z);
+        }
     }
 
     private static StationDefinition readStation(RegistryFriendlyByteBuf buffer) {
-        return new StationDefinition(buffer.readUUID(), buffer.readUtf(64), readIds(buffer));
+        StationDefinition station = new StationDefinition(buffer.readUUID(), buffer.readUtf(64), readIds(buffer), null);
+        if (!buffer.readBoolean()) {
+            return station;
+        }
+
+        return new StationDefinition(station.stationId(), station.displayName(), station.platformMarkerIds(), new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()));
     }
 
     private static void writeRoute(RegistryFriendlyByteBuf buffer, RouteDefinition route) {
