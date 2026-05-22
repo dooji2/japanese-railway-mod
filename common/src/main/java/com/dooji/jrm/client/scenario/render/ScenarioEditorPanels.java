@@ -27,7 +27,7 @@ import java.util.UUID;
 
 final class ScenarioEditorPanels {
     static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/scenario_screen_base.png");
-    static final ResourceLocation defaultTexture = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    static final ResourceLocation iconsTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/scenario_screen_icons.png");
     static final int textureWidth = 600;
     static final int textureHeight = 600;
 
@@ -65,14 +65,15 @@ final class ScenarioEditorPanels {
     static final int tabGap = 2;
     static final int tabHeight = 24;
     static final int tabIconSize = 10;
-    static final int tabIconInsetX = 5;
+    static final int tabIconInsetX = 7;
     static final int tabIconInsetY = 7;
-    static final int tabTextInsetX = 18;
+    static final int tabTextInsetX = 20;
 
     static final int iconSize = 14;
     static final int iconInsetX = 5;
     static final int iconInsetY = 5;
     static final int iconTextInsetX = 22;
+    static final int iconSourceSize = 16;
 
     static final int homeButtonOneY = 4;
     static final int homeButtonTwoY = homeButtonOneY + iconButtonHeight + 1;
@@ -115,16 +116,16 @@ final class ScenarioEditorPanels {
         int width = (screenWidth - tabInsetX * 2 - tabGap) / 2;
         int x = tabInsetX;
         int y = tabInsetY;
-        renderTab(guiGraphics, x, y, width, networkActive, translate("screen.jrm.scenario_editor.network"));
+        renderTab(guiGraphics, x, y, width, networkActive, translate("screen.jrm.scenario_editor.network"), 0, 0);
         x += width + tabGap;
-        renderTab(guiGraphics, x, y, width, !networkActive, translate("screen.jrm.scenario_editor.markers"));
+        renderTab(guiGraphics, x, y, width, !networkActive, translate("screen.jrm.scenario_editor.markers"), 48, 0);
     }
 
     static void renderHome(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
         int x = padding;
-        renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.stations"));
-        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"));
-        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"));
+        renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.stations"), 16, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"), 0, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"), 32, 0);
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 
@@ -223,12 +224,12 @@ final class ScenarioEditorPanels {
 
     static void renderMarkers(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
         int x = padding;
-        renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform"));
-        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.siding"));
-        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform_door_marker"));
-        renderIconButton(guiGraphics, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.link_marker"));
-        renderIconButton(guiGraphics, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.sound_marker"));
-        renderIconButton(guiGraphics, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"));
+        renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform"), 48, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.siding"), 80, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform_door_marker"), 64, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.link_marker"), 96, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.sound_marker"), 112, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"), 0, 16);
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 
@@ -544,9 +545,9 @@ final class ScenarioEditorPanels {
         return font.width(text) <= width ? text : font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
     }
 
-    static void renderTab(GuiGraphics guiGraphics, int x, int y, int width, boolean active, String text) {
+    static void renderTab(GuiGraphics guiGraphics, int x, int y, int width, boolean active, String text, int iconU, int iconV) {
         drawNine(guiGraphics, x, y, width, tabHeight, active ? 396 : 291, 32, 105, 22, 4);
-        guiGraphics.blit(defaultTexture, x + tabIconInsetX, y + tabIconInsetY, 0, 0, tabIconSize, tabIconSize, 1, 1);
+        guiGraphics.blit(iconsTexture, x + tabIconInsetX, y + tabIconInsetY, tabIconSize, tabIconSize, iconU, iconV, iconSourceSize, iconSourceSize, 128, 128);
         guiGraphics.drawString(Minecraft.getInstance().font, text, x + tabTextInsetX, y + 8, 0xFFFFFFFF, true);
     }
 
@@ -563,9 +564,9 @@ final class ScenarioEditorPanels {
         ScenarioEditorMapRenderer.render(guiGraphics, x, y, width, height);
     }
 
-    static void renderIconButton(GuiGraphics guiGraphics, int x, int y, int width, int height, boolean hovered, String text) {
+    static void renderIconButton(GuiGraphics guiGraphics, int x, int y, int width, int height, boolean hovered, String text, int iconU, int iconV) {
         drawNine(guiGraphics, x, y, width, height, hovered ? 365 : 291, 54, 74, 22, 2);
-        guiGraphics.blit(defaultTexture, x + iconInsetX, y + iconInsetY, 0, 0, iconSize, iconSize, 1, 1);
+        guiGraphics.blit(iconsTexture, x + iconInsetX, y + iconInsetY, iconSize, iconSize, iconU, iconV, iconSourceSize, iconSourceSize, 128, 128);
         guiGraphics.drawString(Minecraft.getInstance().font, text, x + iconTextInsetX, y + 8, 0xFFFFFFFF, true);
     }
 

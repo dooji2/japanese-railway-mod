@@ -648,10 +648,10 @@ final class ScenarioMarkerRenderer {
     private static float[] markerCircleUv(MarkerType markerType) {
         return switch (markerType) {
             case PLATFORM -> new float[]{0.0f / 320.0f, 152.0f / 320.0f, 18.0f / 320.0f, 170.0f / 320.0f};
-            case PLATFORM_DOOR -> new float[]{18.0f / 320.0f, 152.0f / 320.0f, 35.0f / 320.0f, 169.0f / 320.0f};
+            case PLATFORM_DOOR -> new float[]{18.0f / 320.0f, 152.0f / 320.0f, 36.0f / 320.0f, 170.0f / 320.0f};
             case SIDING -> new float[]{36.0f / 320.0f, 152.0f / 320.0f, 54.0f / 320.0f, 170.0f / 320.0f};
-            case LINK -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 71.0f / 320.0f, 169.0f / 320.0f};
-            case SOUND -> new float[]{72.0f / 320.0f, 152.0f / 320.0f, 89.0f / 320.0f, 169.0f / 320.0f};
+            case LINK -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 72.0f / 320.0f, 170.0f / 320.0f};
+            case SOUND -> new float[]{72.0f / 320.0f, 152.0f / 320.0f, 90.0f / 320.0f, 170.0f / 320.0f};
         };
     }
 
