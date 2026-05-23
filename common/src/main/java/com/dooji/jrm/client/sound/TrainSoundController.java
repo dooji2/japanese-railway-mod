@@ -40,6 +40,7 @@ public class TrainSoundController {
     private TrainLoopingSound motorLoopP1;
     private TrainLoopingSound motorLoopP2;
     private TrainLoopingSound noiseLoop;
+    private float noiseVolume;
     private TrainLoopingSound compressorLoop;
     private TrainLoopingSound flangeFrontLoop;
     private TrainLoopingSound flangeRearLoop;
@@ -328,6 +329,15 @@ public class TrainSoundController {
         if (profile.noise() == null) {
             stopLoop(noiseLoop);
             noiseLoop = null;
+            noiseVolume = 0.0f;
+            return;
+        }
+
+        float targetVolume = control.isLinePowered() ? loopVolume(speedKmh, false) : 0.0f;
+        noiseVolume = Mth.approach(noiseVolume, targetVolume, 0.02f);
+        if (noiseVolume <= 0.0f) {
+            stopLoop(noiseLoop);
+            noiseLoop = null;
             return;
         }
 
@@ -337,7 +347,7 @@ public class TrainSoundController {
 
         if (noiseLoop != null) {
             Vec3 source = sourceCenter();
-            noiseLoop.update(loopVolume(speedKmh, false), 1.0f, source.x, source.y, source.z);
+            noiseLoop.update(noiseVolume, 1.0f, source.x, source.y, source.z);
         }
     }
 
