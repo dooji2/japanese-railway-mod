@@ -89,7 +89,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.002
 Ns 250.000000
@@ -99,7 +99,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.003
 Ns 250.000000
@@ -109,7 +109,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.004
 Ns 250.000000
@@ -119,7 +119,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.005
 Ns 250.000000
@@ -129,7 +129,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.006
 Ns 250.000000
@@ -139,7 +139,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.007
 Ns 250.000000
@@ -149,7 +149,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
 
 newmtl metal.008
 Ns 250.000000
@@ -159,4 +159,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd textures/metal.png
+map_Kd jrm:models/obj/railroad_crossing/textures/metal.png
