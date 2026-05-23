@@ -128,6 +128,13 @@ final class ScriptObjects {
 
             return Undefined.instance;
         });
+        bindFunction(scope, "renderObj", args -> {
+            if (args.length >= 2) {
+                execution.renderObj(stringArg(args, 0), stringArg(args, 1), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), numberArg(args, 6), numberArg(args, 7), args.length >= 9 ? numberArg(args, 8) : 1.0);
+            }
+
+            return Undefined.instance;
+        });
         bindFunction(scope, "buttonPress", args -> {
             if (args.length >= 8) {
                 execution.buttonPress(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), numberArg(args, 6), numberArg(args, 7));

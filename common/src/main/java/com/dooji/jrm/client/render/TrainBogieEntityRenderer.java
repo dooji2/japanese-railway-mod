@@ -57,6 +57,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
             renderModel(model.bogie(), model.bogieTransform(), poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY, model.backfaceCulling(), scriptResult.transforms(), scriptResult.emissive(),
                     scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials(), model.translucentMaterials());
+            TrainEntityRenderer.renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling());
         }
 
         poseStack.popPose();

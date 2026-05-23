@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.render;
 
 import com.dooji.jrm.client.model.ModelTransform;
+import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
@@ -116,6 +117,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     model.backfaceCulling(), doorOffsets, null,
                     null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials());
+            renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling());
 
             renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult, model.translucentMaterials());
         }
@@ -126,6 +128,48 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
     @Override
     public ResourceLocation getTextureLocation(TrainEntity entity) {
         return texture;
+    }
+
+    static void renderObjects(TrainScriptRuntime.ScriptResult scripts, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling) {
+        for (TrainScriptRuntime.ScriptObj object : scripts.objects()) {
+            ObjModel model = ObjBlockModelRegistry.get(object.modelId());
+            if (model == null || scripts.hiddenParts().contains(object.name())) {
+                continue;
+            }
+
+            poseStack.pushPose();
+            Vec3 pos = object.pos();
+            Vec3 rot = object.rot();
+            float scale = (float) object.scale();
+            ObjTransform transform = scripts.transforms().get(object.name());
+            poseStack.translate(pos.x, pos.y, pos.z);
+            poseStack.mulPose(Axis.XP.rotationDegrees((float) rot.x));
+            poseStack.mulPose(Axis.YP.rotationDegrees((float) rot.y));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((float) rot.z));
+            poseStack.scale(scale, scale, scale);
+            if (transform != null) {
+                Vec3 pivot = transform.pivot();
+                if (transform.hasRotation()) {
+                    poseStack.translate(pivot.x, pivot.y, pivot.z);
+                    Vec3 objectRot = transform.rotationDeg();
+                    poseStack.mulPose(Axis.XP.rotationDegrees((float) objectRot.x));
+                    poseStack.mulPose(Axis.YP.rotationDegrees((float) objectRot.y));
+                    poseStack.mulPose(Axis.ZP.rotationDegrees((float) objectRot.z));
+                    poseStack.translate(-pivot.x, -pivot.y, -pivot.z);
+                }
+
+                Vec3 objectOffset = transform.offset();
+                poseStack.translate(objectOffset.x, objectOffset.y, objectOffset.z);
+            }
+
+            ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                    .backfaceCulling(backfaceCulling)
+                    .emissive(scripts.emissive().containsKey(object.name()) ? Map.of(object.name(), scripts.emissive().get(object.name())) : Map.of())
+                    .tints(scripts.emissiveColors().containsKey(object.name()) ? Map.of(object.name(), scripts.emissiveColors().get(object.name())) : Map.of())
+                    .fullBrightParts(scripts.fullBrightParts().contains(object.name()) ? Set.of(object.name()) : Set.of())
+                    .build());
+            poseStack.popPose();
+        }
     }
 
     private TrainBogieEntity findBogieById(TrainEntity train, int bogieEntityId) {

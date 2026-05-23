@@ -6,6 +6,7 @@ import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.Scriptable;
@@ -61,6 +62,7 @@ public class TrainScriptRuntime {
                 Map.copyOf(execution.transforms()),
                 Map.copyOf(execution.emissive()),
                 Map.copyOf(execution.emissiveColors()),
+                List.copyOf(execution.objects()),
                 Map.copyOf(execution.materialTextures()),
                 Map.copyOf(execution.screenBrightness()),
                 Set.copyOf(execution.screenMaterials()),
@@ -74,6 +76,7 @@ public class TrainScriptRuntime {
             Map<String, ObjTransform> transforms,
             Map<String, Float> emissive,
             Map<String, Integer> emissiveColors,
+            List<ScriptObj> objects,
             Map<String, ResourceLocation> materialTextures,
             Map<String, Float> screenBrightness,
             Set<String> screenMaterials,
@@ -82,7 +85,9 @@ public class TrainScriptRuntime {
             Set<String> hiddenParts
     ) {
         private static ScriptResult empty() {
-            return new ScriptResult(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), Set.of(), Set.of());
+            return new ScriptResult(Map.of(), Map.of(), Map.of(), List.of(), Map.of(), Map.of(), Set.of(), Set.of(), Set.of(), Set.of());
         }
     }
+
+    public record ScriptObj(String name, ResourceLocation modelId, Vec3 pos, Vec3 rot, double scale) {}
 }

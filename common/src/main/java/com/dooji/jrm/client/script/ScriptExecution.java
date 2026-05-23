@@ -1,14 +1,17 @@
 package com.dooji.jrm.client.script;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.util.JRMResources;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -22,6 +25,7 @@ public class ScriptExecution {
     private final Map<String, ObjTransform> transforms = new HashMap<>();
     private final Map<String, Float> emissive = new HashMap<>();
     private final Map<String, Integer> emissiveColors = new HashMap<>();
+    private final List<TrainScriptRuntime.ScriptObj> objects = new ArrayList<>();
     private final Map<String, ScriptDrawSurface> drawSurfacesByMaterial = new HashMap<>();
     private final Map<String, Float> screenBrightnessByMaterial = new HashMap<>();
     private final Set<String> fullBrightParts = new LinkedHashSet<>();
@@ -66,6 +70,10 @@ public class ScriptExecution {
 
     public Map<String, Integer> emissiveColors() {
         return emissiveColorsView;
+    }
+
+    public List<TrainScriptRuntime.ScriptObj> objects() {
+        return objects;
     }
 
     public Set<String> hiddenParts() {
@@ -250,6 +258,15 @@ public class ScriptExecution {
         }
     }
 
+    public void renderObj(String name, String model, double x, double y, double z, double rx, double ry, double rz, double scale) {
+        String modelValue = model == null ? "" : model.trim();
+        ResourceLocation modelId = modelValue.isEmpty() ? null : JRMResources.parseId(modelValue);
+        if (modelId != null && ObjBlockModelRegistry.get(modelId) != null) {
+            objects.add(new TrainScriptRuntime.ScriptObj(name, modelId, new Vec3(x, y, z), new Vec3(rx, ry, rz), scale));
+            patternCache.clear();
+        }
+    }
+
     public void buttonPress(String pattern, ScriptAxis axis, double startSeconds, double untilSeconds, double distance, double rotX, double rotY, double rotZ) {
         double time = vars.getOrDefault("time_sec", 0.0);
         if (time < startSeconds) {
@@ -356,7 +373,14 @@ public class ScriptExecution {
         }
 
         Set<String> resolved = new LinkedHashSet<>();
-        Map<String, ObjModel.Bounds> bounds = model.partBounds();
+        Map<String, ObjModel.Bounds> bounds = new HashMap<>(model.partBounds());
+        for (TrainScriptRuntime.ScriptObj object : objects) {
+            ObjModel objModel = ObjBlockModelRegistry.get(object.modelId());
+            if (objModel != null) {
+                bounds.put(object.name(), objModel.bounds());
+            }
+        }
+
         boolean hasWildcard = pattern.indexOf('*') >= 0 || pattern.indexOf('?') >= 0;
         if (!hasWildcard && bounds.containsKey(pattern)) {
             resolved.add(pattern);
