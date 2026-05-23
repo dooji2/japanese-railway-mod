@@ -8,6 +8,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class TrainScriptSourceLoader {
     private TrainScriptSourceLoader() {
@@ -64,7 +66,24 @@ public final class TrainScriptSourceLoader {
 
         String currentPath = current.getPath();
         int slash = currentPath.lastIndexOf('/');
-        String folder = slash >= 0 ? currentPath.substring(0, slash + 1) : "";
-        return ResourceLocation.fromNamespaceAndPath(current.getNamespace(), folder + path);
+        path = (slash >= 0 ? currentPath.substring(0, slash + 1) : "") + path;
+        List<String> parts = new ArrayList<>();
+        for (String part : path.split("/")) {
+            if (part.isEmpty() || part.equals(".")) {
+                continue;
+            }
+
+            if (part.equals("..")) {
+                if (!parts.isEmpty()) {
+                    parts.remove(parts.size() - 1);
+                }
+
+                continue;
+            }
+
+            parts.add(part);
+        }
+
+        return ResourceLocation.fromNamespaceAndPath(current.getNamespace(), String.join("/", parts));
     }
 }
