@@ -2,14 +2,11 @@ package com.dooji.jrm.client.script;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.train.script.TrainScriptDefinition;
+import com.dooji.jrm.train.script.TrainScriptSourceLoader;
 import com.dooji.jrm.train.script.TrainScriptTarget;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,20 +61,8 @@ public class TrainScriptRegistry {
     }
 
     private static TrainScript loadScript(ResourceManager manager, TrainScriptDefinition scriptDefinition) {
-        Resource scriptResource = manager.getResource(scriptDefinition.script()).orElse(null);
-        if (scriptResource == null) {
-            Constants.LOGGER.warn("Missing script {}", scriptDefinition.script());
-            return null;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(scriptResource.open(), StandardCharsets.UTF_8))) {
-            StringBuilder scriptText = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                scriptText.append(line).append('\n');
-            }
-            
-            return TrainScriptParser.parse(scriptDefinition.scriptId(), scriptText.toString());
+        try {
+            return TrainScriptParser.parse(scriptDefinition.scriptId(), TrainScriptSourceLoader.load(manager, scriptDefinition.script()));
         } catch (Exception exception) {
             Constants.LOGGER.warn("Failed to load script {}", scriptDefinition.script(), exception);
             return null;

@@ -216,23 +216,12 @@ public class ServerTrainScriptRegistry implements ResourceManagerReloadListener 
     }
 
     private static ServerTrainScript loadScript(ResourceManager manager, ResourceLocation scriptId, String callback) {
-        Resource resource = manager.getResource(scriptId).orElse(null);
-        if (resource == null) {
-            Constants.LOGGER.warn("Missing server train script {}", scriptId);
-            return null;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.open(), StandardCharsets.UTF_8))) {
-            StringBuilder source = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                source.append(line).append('\n');
-            }
-
+        try {
+            String source = TrainScriptSourceLoader.load(manager, scriptId);
             Context context = Context.enter();
             try {
                 context.setLanguageVersion(Context.VERSION_ES6);
-                Script program = context.compileString(source.toString(), scriptId.toString(), 1, null);
+                Script program = context.compileString(source, scriptId.toString(), 1, null);
                 return new ServerTrainScript(scriptId, callback, program);
             } finally {
                 Context.exit();
