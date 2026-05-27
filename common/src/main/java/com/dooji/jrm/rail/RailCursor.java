@@ -6,7 +6,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public class RailCursor {
-    private static final int junctionSearchRadius = 1;
+    private static final double connectionToleranceSqr = 1.0e-4;
 
     private final Level level;
     private RailSegment railSegment;
@@ -45,7 +45,9 @@ public class RailCursor {
             remainingDistance -= Math.copySign(distanceToEdge, remainingDistance);
 
             BlockPos junction = movingTowardSegmentEnd ? railSegment.endPos() : railSegment.startPos();
-            Vec3 exitTangent = railTrace.sampleAtDistance(movingTowardSegmentEnd ? length : 0.0).tangent();
+            RailGeometry.RailSample exitSample = railTrace.sampleAtDistance(movingTowardSegmentEnd ? length : 0.0);
+            Vec3 exitPosition = exitSample.position();
+            Vec3 exitTangent = exitSample.tangent();
             if (!movingTowardSegmentEnd) {
                 exitTangent = exitTangent.scale(-1.0);
             }
@@ -57,10 +59,19 @@ public class RailCursor {
                 return;
             }
 
-            boolean entersNextSegmentAtStart = nextSegment.startPos().distManhattan(junction) <= junctionSearchRadius;
-            railSegment = nextSegment;
+            RailTrace nextTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
+            double startDistanceSqr = nextTrace.sampleAtDistance(0.0).position().distanceToSqr(exitPosition);
+            double endDistanceSqr = nextTrace.sampleAtDistance(nextTrace.length()).position().distanceToSqr(exitPosition);
+            boolean entersNextSegmentAtStart = startDistanceSqr <= endDistanceSqr;
+            if (Math.min(startDistanceSqr, endDistanceSqr) > connectionToleranceSqr) {
+                distanceAlong = Mth.clamp(distanceAlong, 0.0, length);
+                blocked = true;
+                return;
+            }
 
-            rebuildTrace();
+            railSegment = nextSegment;
+            railTrace = nextTrace;
+
             if (movingTowardSegmentEnd != entersNextSegmentAtStart) {
                 motionDirection = -motionDirection;
             }
