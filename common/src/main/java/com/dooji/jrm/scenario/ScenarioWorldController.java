@@ -193,6 +193,7 @@ public final class ScenarioWorldController {
         state.resetSession(level);
         stopDrivers(level, true);
         started.clear();
+        playerStates.clear();
         runs.remove(level.dimension());
         completed.remove(level.dimension());
         playModeRules(level);
