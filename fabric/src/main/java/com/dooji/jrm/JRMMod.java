@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.minecraft.commands.Commands;
 import net.minecraft.server.packs.PackType;
 
 public class JRMMod implements ModInitializer {
@@ -28,7 +29,7 @@ public class JRMMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(RailLinkManager::tick);
         ServerTickEvents.START_SERVER_TICK.register(ScenarioWorldController::syncTime);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioWorldController::tick);
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> JRMCommands.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> JRMCommands.register(dispatcher, environment == Commands.CommandSelection.INTEGRATED));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new FabricServerTrainScriptReloadListener());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ScenarioTrainAiController.clearAllState();

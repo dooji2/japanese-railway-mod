@@ -1,6 +1,7 @@
 package com.dooji.jrm;
 
 import com.dooji.jrm.command.JRMCommands;
+import net.minecraft.commands.Commands;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -13,6 +14,6 @@ public class JRMMod {
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
-        JRMCommands.register(event.getDispatcher());
+        JRMCommands.register(event.getDispatcher(), event.getCommandSelection() == Commands.CommandSelection.INTEGRATED);
     }
 }

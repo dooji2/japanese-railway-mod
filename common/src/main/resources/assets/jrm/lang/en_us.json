@@ -223,7 +223,6 @@
   "hud.jrm.scenario_editor.player_train.help": "Use /jrm scenario player_train",
   "hud.jrm.scenario_editor.start_time": "Start time: %s",
   "hud.jrm.scenario_editor.start": "Start scenario: /jrm scenario enable",
-  "command.jrm.scenario.singleplayer_only": "Scenario mode is singleplayer-only.",
   "command.jrm.scenario.invalid_time": "Invalid scenario time '%s'. Use HH:MM:SS.",
   "command.jrm.scenario.not_enabled": "Scenario mode is not enabled for this world.",
   "command.jrm.scenario.start_time": "Scenario start time set to %s.",

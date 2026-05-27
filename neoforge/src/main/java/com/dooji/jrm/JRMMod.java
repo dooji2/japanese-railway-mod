@@ -11,6 +11,7 @@ import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.scenario.ScenarioWorldController;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
+import net.minecraft.commands.Commands;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
@@ -51,6 +52,6 @@ public class JRMMod {
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
-        JRMCommands.register(event.getDispatcher());
+        JRMCommands.register(event.getDispatcher(), event.getCommandSelection() == Commands.CommandSelection.INTEGRATED);
     }
 }

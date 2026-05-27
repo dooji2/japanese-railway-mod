@@ -21,6 +21,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
@@ -41,10 +42,12 @@ public final class JRMCommands {
     private JRMCommands() {
     }
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("jrm")
-                .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("scenario")
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, boolean scenarioCommands) {
+        LiteralArgumentBuilder<CommandSourceStack> jrm = Commands.literal("jrm")
+                .requires(source -> source.hasPermission(2));
+
+        if (scenarioCommands) {
+            jrm.then(Commands.literal("scenario")
                         .then(Commands.literal("enable")
                                 .executes(JRMCommands::enableScenario))
                         .then(Commands.literal("disable")
@@ -53,24 +56,24 @@ public final class JRMCommands {
                                 .then(Commands.argument("time", StringArgumentType.greedyString())
                                         .executes(JRMCommands::setScenarioStartTime)))
                         .then(Commands.literal("player_train")
-                                .executes(JRMCommands::setScenarioPlayerTrain)))
-                .then(Commands.literal("station")
-                        .then(Commands.literal("tp")
-                                .then(Commands.argument("station", StringArgumentType.greedyString())
-                                        .suggests((context, builder) -> suggestStationNames(context, builder, false))
-                                        .executes(JRMCommands::teleportToStation)))
-                        .then(Commands.literal("set")
-                                .then(Commands.argument("station", StringArgumentType.string())
-                                        .suggests((context, builder) -> suggestStationNames(context, builder, true))
-                                        .then(Commands.argument("pos", Vec3Argument.vec3())
-                                                .executes(JRMCommands::setStationPosition))))));
+                                .executes(JRMCommands::setScenarioPlayerTrain)));
+        }
+
+        jrm.then(Commands.literal("station")
+                .then(Commands.literal("tp")
+                        .then(Commands.argument("station", StringArgumentType.greedyString())
+                                .suggests((context, builder) -> suggestStationNames(context, builder, false))
+                                .executes(JRMCommands::teleportToStation)))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("station", StringArgumentType.string())
+                                .suggests((context, builder) -> suggestStationNames(context, builder, true))
+                                .then(Commands.argument("pos", Vec3Argument.vec3())
+                                        .executes(JRMCommands::setStationPosition)))));
+
+        dispatcher.register(jrm);
     }
 
     private static int enableScenario(CommandContext<CommandSourceStack> context) {
-        if (!requireSingleplayer(context)) {
-            return 0;
-        }
-
         ServerLevel level = context.getSource().getLevel();
         ScenarioWorldState state = ScenarioWorldState.get(level);
         int startSeconds = state.scenarioWorld() ? state.startSeconds() : ScenarioWorldMetadata.defaultStartSeconds;
@@ -94,10 +97,6 @@ public final class JRMCommands {
     }
 
     private static int disableScenario(CommandContext<CommandSourceStack> context) {
-        if (!requireSingleplayer(context)) {
-            return 0;
-        }
-
         ServerLevel level = context.getSource().getLevel();
         ScenarioWorldState state = ScenarioWorldState.get(level);
         if (!state.scenarioWorld()) {
@@ -122,10 +121,6 @@ public final class JRMCommands {
     }
 
     private static int setScenarioStartTime(CommandContext<CommandSourceStack> context) {
-        if (!requireSingleplayer(context)) {
-            return 0;
-        }
-
         String rawTime = StringArgumentType.getString(context, "time").trim();
         int startSeconds = ScenarioWorldMetadata.parseClockSeconds(rawTime);
         if (startSeconds < 0) {
@@ -154,10 +149,6 @@ public final class JRMCommands {
     }
 
     private static int setScenarioPlayerTrain(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        if (!requireSingleplayer(context)) {
-            return 0;
-        }
-
         ServerPlayer player = context.getSource().getPlayerOrException();
         TrainEntity train = TrainControlHandlers.resolveDriverTrain(player);
         if (train == null) {
@@ -174,15 +165,6 @@ public final class JRMCommands {
         ScenarioWorldState.get(player.serverLevel()).setPlayerConsistId(consistId);
         context.getSource().sendSuccess(() -> Component.translatable("command.jrm.scenario.player_train.set", consistId.toString()), true);
         return 1;
-    }
-
-    private static boolean requireSingleplayer(CommandContext<CommandSourceStack> context) {
-        if (context.getSource().getServer().isSingleplayer()) {
-            return true;
-        }
-
-        context.getSource().sendFailure(Component.translatable("command.jrm.scenario.singleplayer_only"));
-        return false;
     }
 
     private static int teleportToStation(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
