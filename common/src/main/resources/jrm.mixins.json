@@ -4,7 +4,9 @@
   "package": "com.dooji.jrm.mixin",
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "MinecraftServerMixin"
+  ],
   "client": [
     "EntityModelAccessor",
     "MinecraftMixin",
@@ -13,7 +15,11 @@
     "MouseHandlerMixin",
     "OptionsMixin",
     "LivingEntityRendererMixin",
-    "CameraMixin"
+    "CameraMixin",
+    "CreateWorldScreenMixin",
+    "PauseScreenMixin",
+    "WorldOpenFlowsMixin",
+    "WorldSelectionListWorldListEntryMixin"
   ],
   "server": [],
   "injectors": {

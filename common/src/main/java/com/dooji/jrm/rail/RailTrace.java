@@ -3,6 +3,8 @@ package com.dooji.jrm.rail;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 public final class RailTrace {
     private final RailSegment railSegment;
     private final double[] progressValues;
@@ -27,11 +29,12 @@ public final class RailTrace {
         Vec3[] points = new Vec3[sampleCount + 1];
         Vec3[] tangents = new Vec3[sampleCount + 1];
         double[] distances = new double[sampleCount + 1];
+        List<Vec3> sampledPoints = RailGeometry.samplePoints(railSegment, sampleCount);
 
         for (int i = 0; i <= sampleCount; i++) {
             double progress = (double) i / sampleCount;
             progressValues[i] = progress;
-            points[i] = RailGeometry.sampleAtProgress(railSegment, progress);
+            points[i] = sampledPoints.get(i);
 
             if (i > 0) {
                 distances[i] = distances[i - 1] + points[i].distanceTo(points[i - 1]);

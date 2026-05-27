@@ -79,7 +79,7 @@ public final class ScenarioPidsArrivalsService {
         Map<UUID, List<ScenarioAssignedRouteStops.AssignedStop>> assignedStopsByConsistId = new HashMap<>();
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
-        long scheduleBaseTimeMillis = System.currentTimeMillis() + scheduleDelayMinutes * 60_000L;
+        long scheduleBaseTimeMillis = ScenarioWorldState.nowMillis(level) + scheduleDelayMinutes * 60_000L;
 
         for (UUID consistId : routeRegistry.consistIds()) {
             ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);

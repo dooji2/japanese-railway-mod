@@ -1,10 +1,13 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.hud.ScenarioEditorHud;
 import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
+import com.dooji.jrm.client.scenario.ScenarioCompleteClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioRejoinClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.render.RailWorldRenderer;
@@ -103,6 +106,9 @@ public final class JRMNetworking {
         registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
         registrar.playToClient(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDynamicClient);
         registrar.playToClient(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectedTrainSyncClient);
+        registrar.playToClient(ScenarioEditorHudPayload.TYPE, ScenarioEditorHudPayload.STREAM_CODEC, JRMNetworking::handleScenarioEditorHudClient);
+        registrar.playToClient(ScenarioRejoinPayload.TYPE, ScenarioRejoinPayload.STREAM_CODEC, JRMNetworking::handleScenarioRejoinClient);
+        registrar.playToClient(ScenarioCompletePayload.TYPE, ScenarioCompletePayload.STREAM_CODEC, JRMNetworking::handleScenarioCompleteClient);
     }
 
     public static void sendThrottleDelta(int throttleDelta) {
@@ -693,6 +699,18 @@ public final class JRMNetworking {
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
+    }
+
+    private static void handleScenarioEditorHudClient(ScenarioEditorHudPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioEditorHud.apply(payload));
+    }
+
+    private static void handleScenarioRejoinClient(ScenarioRejoinPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioRejoinClient.rejoin(payload));
+    }
+
+    private static void handleScenarioCompleteClient(ScenarioCompletePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioCompleteClient.show(payload));
     }
 
     private static void handleScriptTrainSyncClient(ScriptTrainSyncPayload payload, IPayloadContext context) {

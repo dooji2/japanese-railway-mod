@@ -1,10 +1,13 @@
 package com.dooji.jrm.client.network;
 
 import com.dooji.jrm.client.gui.ModelPickerScreen;
+import com.dooji.jrm.client.hud.ScenarioEditorHud;
 import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.client.scenario.ScenarioCompleteClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
+import com.dooji.jrm.client.scenario.ScenarioRejoinClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
@@ -14,6 +17,9 @@ import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioMapDynamicPayload;
+import com.dooji.jrm.network.ScenarioCompletePayload;
+import com.dooji.jrm.network.ScenarioEditorHudPayload;
+import com.dooji.jrm.network.ScenarioRejoinPayload;
 import com.dooji.jrm.network.ScenarioMarkerDeletePayload;
 import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
 import com.dooji.jrm.network.ScenarioMarkerCreatePayload;
@@ -74,6 +80,9 @@ public final class JRMClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDynamicPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyDynamicData(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioSelectedTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor())));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioEditorHudPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorHud.apply(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioRejoinPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioRejoinClient.rejoin(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ScenarioCompletePayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioCompleteClient.show(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScriptTrainSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {
             if (Minecraft.getInstance().level != null) {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);

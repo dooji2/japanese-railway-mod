@@ -99,11 +99,12 @@ public final class ScenarioTrainDriverController {
         }
 
         boolean started = ScenarioTrainAiController.start(serverLevel, searchCenter, consistId);
-        if (!started && ScenarioTrainDriverRegistry.get(serverLevel).state(consistId).running()) {
+        driverState = ScenarioTrainDriverRegistry.get(serverLevel).state(consistId);
+        if (!started && driverState.running()) {
             ScenarioTrainAiController.dispatchWaiting(serverLevel);
         }
 
-        return started || ScenarioTrainAiController.isRunning(serverLevel, consistId);
+        return started || driverState.running();
     }
 
     public static boolean startSchedule(Level level, UUID consistId) {
@@ -142,7 +143,7 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
-        ScenarioTrainAiController.stop(level, consistId);
+        ScenarioTrainAiController.stop(level, consistId, true);
     }
 
     public static void onRouteChanged(Level level, UUID consistId) {
@@ -177,6 +178,10 @@ public final class ScenarioTrainDriverController {
             return;
         }
 
+        if (ScenarioWorldState.isEditMode(serverLevel)) {
+            return;
+        }
+
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
         ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
         if (!driverState.scheduleActive()) {
@@ -187,6 +192,14 @@ public final class ScenarioTrainDriverController {
         }
 
         if (!driverState.running()) {
+            if (driverState.enabled()) {
+                startNow(serverLevel, consistId);
+                driverState = driverRegistry.state(consistId);
+                if (driverState.running()) {
+                    return;
+                }
+            }
+
             if (ScenarioTrainAiController.isRunning(level, consistId)) {
                 stop(level, consistId);
             }

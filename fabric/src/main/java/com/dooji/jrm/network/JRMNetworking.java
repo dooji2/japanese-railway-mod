@@ -89,6 +89,9 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioEditorHudPayload.TYPE, ScenarioEditorHudPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioRejoinPayload.TYPE, ScenarioRejoinPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioCompletePayload.TYPE, ScenarioCompletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC);
     }
 

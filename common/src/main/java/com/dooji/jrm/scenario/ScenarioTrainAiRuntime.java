@@ -395,7 +395,7 @@ final class ScenarioTrainAiRuntime {
             return 0L;
         }
 
-        long actualElapsedTicks = Math.max(0L, (System.currentTimeMillis() - activeRoute.scheduledTaskStartTimeMillis) / 50L);
+        long actualElapsedTicks = Math.max(0L, (ScenarioWorldState.nowMillis(level) - activeRoute.scheduledTaskStartTimeMillis) / 50L);
         long plannedElapsedTicks = activeRoute.plannedElapsedBeforeTargetTicks + plannedElapsedInCurrentLegTicks(level, activeRoute, leadTrain, gameTime);
         return Math.max(0L, actualElapsedTicks - plannedElapsedTicks);
     }

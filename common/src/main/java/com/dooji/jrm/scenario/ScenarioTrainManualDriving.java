@@ -52,7 +52,7 @@ final class ScenarioTrainManualDriving {
         ScenarioTrainInterlocking.updateAuthorityProgress(level, consistId, activeRoute.leadTrainId, activeRoute.lastProgress, activeRoute.commitProgress, releaseProgress);
 
         if (activeRoute.dwellUntilTick > 0L) {
-            if (tickDwell(level, train, activeRoute, gameTime)) {
+            if (tickDwell(level, consistId, train, activeRoute, gameTime)) {
                 ScenarioTrainAiRuntime.saveRuntime(level, consistId, activeRoute, gameTime);
                 return;
             }
@@ -84,7 +84,7 @@ final class ScenarioTrainManualDriving {
             activeRoute.finalStopRecoveryActive = false;
             activeRoute.nextStopIndex++;
             if (stopPlan.isPlatform()) {
-                beginPlatformDwell(level, train, activeRoute, stopPlan, gameTime);
+                beginPlatformDwell(level, consistId, train, activeRoute, stopPlan, gameTime);
             }
 
             ScenarioTrainAiRuntime.saveRuntime(level, consistId, activeRoute, gameTime);
@@ -95,7 +95,7 @@ final class ScenarioTrainManualDriving {
     }
 
     private static boolean hasReachedStop(TrainEntity train, ActiveRoute activeRoute, StopPlan stopPlan, double speedMs) {
-        if (train == null || activeRoute == null || stopPlan == null || speedMs > ScenarioTrainAiRuntime.stationArrivalSpeedMs) {
+        if (speedMs > ScenarioTrainAiRuntime.stationArrivalSpeedMs) {
             return false;
         }
 
@@ -103,7 +103,8 @@ final class ScenarioTrainManualDriving {
         return stopPlan.overlapsConsist(leadEndProgress, ScenarioTrainAiRuntime.consistLength(train));
     }
 
-    private static void beginPlatformDwell(ServerLevel level, TrainEntity train, ActiveRoute activeRoute, StopPlan stopPlan, long gameTime) {
+    private static void beginPlatformDwell(ServerLevel level, UUID consistId, TrainEntity train, ActiveRoute activeRoute, StopPlan stopPlan, long gameTime) {
+        ScenarioWorldController.arrive(level, consistId, train, activeRoute, stopPlan);
         activeRoute.dwellUntilTick = gameTime;
         PlatformMarker platformMarker = stopPlan.isPlatform() ? ScenarioTrainAiRuntime.platformMarkerById(level, stopPlan.markerId) : null;
         long delayTicks = ScenarioTrainAiRuntime.currentDelayTicks(level, activeRoute, gameTime);
@@ -122,11 +123,20 @@ final class ScenarioTrainManualDriving {
         }
     }
 
-    private static boolean tickDwell(ServerLevel level, TrainEntity train, ActiveRoute activeRoute, long gameTime) {
+    private static boolean tickDwell(ServerLevel level, UUID consistId, TrainEntity train, ActiveRoute activeRoute, long gameTime) {
         PlatformMarker platformMarker = ScenarioTrainAiRuntime.currentDwellMarker(level, activeRoute);
         if (platformMarker == null) {
             clearDwell(activeRoute);
             return false;
+        }
+
+        double speedMs = Math.abs(train.getSpeed() * 20.0);
+        if (speedMs > 0.25) {
+            StopPlan stopPlan = activeRoute.stops.get(activeRoute.nextStopIndex - 1);
+            long plannedDepartureTick = activeRoute.doorsCloseTick > 0L
+                    ? activeRoute.doorsCloseTick
+                    : activeRoute.dwellUntilTick + ScenarioTrainScheduling.scheduledDwellTicks(platformMarker);
+            ScenarioWorldController.leaveEarly(level, consistId, activeRoute, stopPlan, plannedDepartureTick - gameTime);
         }
 
         TrainDoorSide requiredDoorSide = ScenarioTrainAiDriving.resolvePlatformDoorSide(level, train, platformMarker);

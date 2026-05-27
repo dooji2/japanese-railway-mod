@@ -142,7 +142,26 @@ public final class RailGraph {
                 }
 
                 if (straight != null && sameSegment(ignoredSegment, straight)) {
-                    return divergingSelected ? null : stem;
+                    if (!divergingSelected) {
+                        return stem;
+                    }
+
+                    RailSegment best = null;
+                    double bestAlignment = 0.05;
+                    for (RailSegment candidate : connections) {
+                        if (sameSegment(candidate, ignoredSegment) || sameSegment(candidate, stem)) {
+                            continue;
+                        }
+
+                        Vec3 tangent = tangentAwayFromJunction(candidate, junctionAnchor);
+                        double alignment = dot(exitDirection, tangent);
+                        if (alignment > bestAlignment) {
+                            bestAlignment = alignment;
+                            best = candidate;
+                        }
+                    }
+
+                    return best;
                 }
 
                 if (diverging != null && sameSegment(ignoredSegment, diverging)) {
@@ -173,42 +192,23 @@ public final class RailGraph {
     }
 
     public static Boolean junctionSelectionForTransition(Level level, BlockPos junction, Vec3 exitDirection, RailSegment currentSegment, RailSegment nextSegment) {
-        BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
-        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
-        if (junctionState == null || currentSegment == null || nextSegment == null) {
+        if (level == null || junction == null || currentSegment == null || nextSegment == null) {
             return null;
         }
 
-        List<RailSegment> junctionConnections = getConnections(level, junctionState.nodePos(), null);
-        JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), false);
-        RailSegment straight = junctionChoice.straight();
-        RailSegment stem = junctionChoice.stem();
-        RailSegment diverging = junctionChoice.diverging();
-        if (sameSegment(currentSegment, stem)) {
-            if (sameSegment(nextSegment, straight)) {
-                return Boolean.FALSE;
-            }
-
-            if (sameSegment(nextSegment, diverging)) {
-                return Boolean.TRUE;
-            }
+        BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
+        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
+        if (junctionState == null) {
+            return null;
         }
 
-        if (sameSegment(nextSegment, stem)) {
-            if (sameSegment(currentSegment, straight)) {
-                return Boolean.FALSE;
-            }
-
-            if (sameSegment(currentSegment, diverging)) {
-                return Boolean.TRUE;
-            }
-        }
-
-        if (sameSegment(currentSegment, straight) && sameSegment(nextSegment, straight)) {
+        RailSegment falseSelection = chooseConnection(level, junction, currentSegment, exitDirection, Boolean.FALSE);
+        if (sameSegment(nextSegment, falseSelection)) {
             return Boolean.FALSE;
         }
 
-        if (sameSegment(currentSegment, diverging) && sameSegment(nextSegment, diverging)) {
+        RailSegment trueSelection = chooseConnection(level, junction, currentSegment, exitDirection, Boolean.TRUE);
+        if (sameSegment(nextSegment, trueSelection)) {
             return Boolean.TRUE;
         }
 

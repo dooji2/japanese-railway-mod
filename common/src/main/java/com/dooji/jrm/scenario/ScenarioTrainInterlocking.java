@@ -28,11 +28,11 @@ public final class ScenarioTrainInterlocking {
     private ScenarioTrainInterlocking() {
     }
 
-    public static void clear() {
+    static void clear() {
         authoritiesByDimension.clear();
     }
 
-    public static boolean tryGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan) {
+    static boolean tryGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan) {
         if (level == null || authorityPlan == null || authorityPlan.consistId() == null) {
             return false;
         }
@@ -49,7 +49,7 @@ public final class ScenarioTrainInterlocking {
         return true;
     }
 
-    public static boolean canGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan, UUID ignoredConsistId) {
+    static boolean canGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan, UUID ignoredConsistId) {
         if (level == null || authorityPlan == null) {
             return false;
         }
@@ -57,7 +57,7 @@ public final class ScenarioTrainInterlocking {
         return canGrantAuthority(level, authorityPlan, ignoredConsistId, List.of());
     }
 
-    public static boolean canGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan, UUID ignoredConsistId, List<AuthorityPlan> otherPlannedAuthorities) {
+    static boolean canGrantAuthority(ServerLevel level, AuthorityPlan authorityPlan, UUID ignoredConsistId, List<AuthorityPlan> otherPlannedAuthorities) {
         if (level == null || authorityPlan == null) {
             return false;
         }
@@ -84,7 +84,7 @@ public final class ScenarioTrainInterlocking {
         return true;
     }
 
-    public static void updateAuthorityProgress(ServerLevel level, UUID consistId, UUID leadTrainId, double lastProgress, double commitProgress, double releaseProgress) {
+    static void updateAuthorityProgress(ServerLevel level, UUID consistId, UUID leadTrainId, double lastProgress, double commitProgress, double releaseProgress) {
         if (level == null || consistId == null || leadTrainId == null) {
             return;
         }
@@ -103,7 +103,7 @@ public final class ScenarioTrainInterlocking {
         }
     }
 
-    public static boolean isCommitted(Level level, UUID consistId) {
+    static boolean isCommitted(Level level, UUID consistId) {
         if (level == null || consistId == null) {
             return false;
         }
@@ -112,11 +112,11 @@ public final class ScenarioTrainInterlocking {
         return authority != null && authority.committed;
     }
 
-    public static boolean hasAuthority(Level level, UUID consistId) {
+    static boolean hasAuthority(Level level, UUID consistId) {
         return level != null && consistId != null && authorities(level).containsKey(consistId);
     }
 
-    public static void releaseAuthority(Level level, UUID consistId) {
+    static void releaseAuthority(Level level, UUID consistId) {
         if (!(level instanceof ServerLevel serverLevel) || consistId == null) {
             return;
         }
@@ -125,7 +125,7 @@ public final class ScenarioTrainInterlocking {
         clearAuthority(serverLevel, authority);
     }
 
-    public static void cleanup(ServerLevel level) {
+    static void cleanup(ServerLevel level) {
         if (level == null) {
             return;
         }
@@ -205,17 +205,17 @@ public final class ScenarioTrainInterlocking {
                 reservedSections.add(new ReservedSection(segmentKey, routeSection.routeStart + sectionLength));
             }
 
-            Set<BlockPos> reservedControlPointNodes = new HashSet<>();
+            Map<BlockPos, Double> reservedControlPointProgressByNode = new HashMap<>();
             for (Map.Entry<BlockPos, Double> controlPoint : controlPoints) {
                 if (controlPoint.getValue() > authorityTarget.progress + 1.0e-6) {
                     break;
                 }
 
-                reservedControlPointNodes.add(controlPoint.getKey());
+                reservedControlPointProgressByNode.merge(controlPoint.getKey(), controlPoint.getValue(), Math::min);
             }
 
-            Set<String> conflictAreaKeys = new HashSet<>();
-            addConflictAreaKeys(plannedRoute.sections, boundaries, authorityTarget.progress, conflictAreaKeys);
+            Map<String, Double> conflictAreaReleaseProgressByKey = new HashMap<>();
+            addConflictAreaReservations(plannedRoute.sections, boundaries, authorityTarget.progress, conflictAreaReleaseProgressByKey);
 
             List<JunctionLock> junctionLocks = new ArrayList<>();
             for (JunctionPlan junctionPlan : plannedRoute.junctions) {
@@ -224,7 +224,7 @@ public final class ScenarioTrainInterlocking {
                 }
 
                 junctionLocks.add(new JunctionLock(junctionPlan.nodePos, junctionPlan.divergingSelected, junctionPlan.progress));
-                reservedControlPointNodes.add(junctionPlan.nodePos);
+                reservedControlPointProgressByNode.merge(junctionPlan.nodePos, junctionPlan.progress, Math::min);
             }
 
             authorityPlans.add(new AuthorityPlan(
@@ -234,8 +234,8 @@ public final class ScenarioTrainInterlocking {
                     authorityTarget.progress,
                     List.copyOf(reservedSections),
                     List.copyOf(junctionLocks),
-                    Set.copyOf(reservedControlPointNodes),
-                    Set.copyOf(conflictAreaKeys)
+                    Map.copyOf(reservedControlPointProgressByNode),
+                    Map.copyOf(conflictAreaReleaseProgressByKey)
             ));
         }
 
@@ -267,8 +267,8 @@ public final class ScenarioTrainInterlocking {
 
         return firstAuthorityPlan.destinationKey().equals(secondAuthorityPlan.destinationKey())
                 || sharesReservedSection(firstAuthorityPlan.reservedSections(), secondAuthorityPlan.reservedSections())
-                || sharesControlPoint(firstAuthorityPlan.controlPointNodes(), secondAuthorityPlan.controlPointNodes())
-                || sharesConflictArea(firstAuthorityPlan.conflictAreaKeys(), secondAuthorityPlan.conflictAreaKeys());
+                || shares(firstAuthorityPlan.controlPoints().keySet(), secondAuthorityPlan.controlPoints().keySet())
+                || shares(firstAuthorityPlan.conflictAreas().keySet(), secondAuthorityPlan.conflictAreas().keySet());
     }
 
     private static boolean conflicts(MovementAuthority authority, AuthorityPlan authorityPlan) {
@@ -286,11 +286,11 @@ public final class ScenarioTrainInterlocking {
             }
         }
 
-        if (sharesControlPoint(authority.controlPointNodes, authorityPlan.controlPointNodes())) {
+        if (shares(authority.controlPoints.keySet(), authorityPlan.controlPoints().keySet())) {
             return true;
         }
 
-        return sharesConflictArea(authority.conflictAreaKeys, authorityPlan.conflictAreaKeys());
+        return shares(authority.conflictAreas.keySet(), authorityPlan.conflictAreas().keySet());
     }
 
     private static boolean sharesReservedSection(List<ReservedSection> firstSections, List<ReservedSection> secondSections) {
@@ -305,19 +305,9 @@ public final class ScenarioTrainInterlocking {
         return false;
     }
 
-    private static boolean sharesControlPoint(Set<BlockPos> firstNodes, Set<BlockPos> secondNodes) {
-        for (BlockPos nodePos : firstNodes) {
-            if (secondNodes.contains(nodePos)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static boolean sharesConflictArea(Set<String> firstConflictAreaKeys, Set<String> secondConflictAreaKeys) {
-        for (String conflictAreaKey : firstConflictAreaKeys) {
-            if (secondConflictAreaKeys.contains(conflictAreaKey)) {
+    private static <T> boolean shares(Set<T> first, Set<T> second) {
+        for (T value : second) {
+            if (first.contains(value)) {
                 return true;
             }
         }
@@ -363,8 +353,13 @@ public final class ScenarioTrainInterlocking {
                 if (authority.releasedJunctions.add(junctionLock.nodePos())) {
                     railNetworkRegistry.clearJunctionOverride(level, junctionLock.nodePos());
                 }
+
+                authority.controlPoints.remove(junctionLock.nodePos());
             }
         }
+
+        authority.controlPoints.entrySet().removeIf(entry -> entry.getValue() <= releaseProgress);
+        authority.conflictAreas.entrySet().removeIf(entry -> entry.getValue() <= releaseProgress);
 
         for (ReservedSection reservedSection : authority.reservedSections) {
             if (reservedSection.releaseProgress() <= releaseProgress) {
@@ -421,8 +416,9 @@ public final class ScenarioTrainInterlocking {
         for (RouteSection routeSection : routeSections) {
             double sectionLength = Math.abs(routeSection.endDistanceAlong - routeSection.startDistanceAlong);
             double routeEnd = routeSection.routeStart + sectionLength;
-            addControlPointNode(level, controlPointProgressByNode, routeSection.railSegment.startPos(), routeSection.routeStart);
-            addControlPointNode(level, controlPointProgressByNode, routeSection.railSegment.endPos(), routeEnd);
+            boolean traversesTowardSegmentEnd = routeSection.endDistanceAlong >= routeSection.startDistanceAlong;
+            addControlPointNode(level, controlPointProgressByNode, routeSection.railSegment.startPos(), traversesTowardSegmentEnd ? routeSection.routeStart : routeEnd);
+            addControlPointNode(level, controlPointProgressByNode, routeSection.railSegment.endPos(), traversesTowardSegmentEnd ? routeEnd : routeSection.routeStart);
         }
 
         for (JunctionPlan junctionPlan : junctionPlans) {
@@ -474,16 +470,17 @@ public final class ScenarioTrainInterlocking {
         return List.copyOf(normalizedBoundaries);
     }
 
-    private static void addConflictAreaKeys(List<RouteSection> routeSections, List<Double> boundaries, double authorityProgress, Set<String> conflictAreaKeys) {
+    private static void addConflictAreaReservations(List<RouteSection> routeSections, List<Double> boundaries, double authorityProgress, Map<String, Double> conflictAreaReleaseProgressByKey) {
         for (int boundaryIndex = 0; boundaryIndex + 1 < boundaries.size(); boundaryIndex++) {
             double startProgress = boundaries.get(boundaryIndex);
             if (startProgress >= authorityProgress + 1.0e-6) {
                 break;
             }
 
-            String conflictAreaKey = conflictAreaKey(routeSections, startProgress, boundaries.get(boundaryIndex + 1));
+            double endProgress = Math.min(boundaries.get(boundaryIndex + 1), authorityProgress);
+            String conflictAreaKey = conflictAreaKey(routeSections, startProgress, endProgress);
             if (conflictAreaKey != null) {
-                conflictAreaKeys.add(conflictAreaKey);
+                conflictAreaReleaseProgressByKey.merge(conflictAreaKey, endProgress, Math::max);
             }
         }
     }
@@ -571,9 +568,9 @@ public final class ScenarioTrainInterlocking {
         }
     }
 
-    public record AuthorityPlan(UUID consistId, UUID leadTrainId, String destinationKey, double limitProgress, List<ReservedSection> reservedSections, List<JunctionLock> junctionLocks, Set<BlockPos> controlPointNodes, Set<String> conflictAreaKeys) {}
-    public record ReservedSection(long segmentKey, double releaseProgress) {}
-    public record JunctionLock(BlockPos nodePos, boolean divergingSelected, double progress) {}
+    record AuthorityPlan(UUID consistId, UUID leadTrainId, String destinationKey, double limitProgress, List<ReservedSection> reservedSections, List<JunctionLock> junctionLocks, Map<BlockPos, Double> controlPoints, Map<String, Double> conflictAreas) {}
+    private record ReservedSection(long segmentKey, double releaseProgress) {}
+    private record JunctionLock(BlockPos nodePos, boolean divergingSelected, double progress) {}
 
     private static final class MovementAuthority {
         private final UUID leadTrainId;
@@ -581,8 +578,8 @@ public final class ScenarioTrainInterlocking {
         private final List<ReservedSection> reservedSections;
         private final Set<Long> reservedSegmentKeys;
         private final List<JunctionLock> junctionLocks;
-        private final Set<BlockPos> controlPointNodes;
-        private final Set<String> conflictAreaKeys;
+        private final Map<BlockPos, Double> controlPoints;
+        private final Map<String, Double> conflictAreas;
         private final Set<BlockPos> releasedJunctions;
         private boolean committed;
 
@@ -596,8 +593,8 @@ public final class ScenarioTrainInterlocking {
             }
             reservedSegmentKeys = segmentKeys;
             junctionLocks = List.copyOf(authorityPlan.junctionLocks());
-            controlPointNodes = Set.copyOf(authorityPlan.controlPointNodes());
-            conflictAreaKeys = Set.copyOf(authorityPlan.conflictAreaKeys());
+            controlPoints = new HashMap<>(authorityPlan.controlPoints());
+            conflictAreas = new HashMap<>(authorityPlan.conflictAreas());
             releasedJunctions = new HashSet<>();
             committed = false;
         }

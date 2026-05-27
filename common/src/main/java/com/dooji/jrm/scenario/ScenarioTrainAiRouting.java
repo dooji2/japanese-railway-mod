@@ -244,7 +244,7 @@ final class ScenarioTrainAiRouting {
             return previousRoute != null ? carryScheduleContext(level, previousRoute) : carryScheduleContext(runtime);
         }
 
-        long nowMillis = System.currentTimeMillis();
+        long nowMillis = ScenarioWorldState.nowMillis(level);
         if (previousRoute != null) {
             if (loopRoute && targetIndex <= previousRoute.globalTargetIndex) {
                 return new ScenarioTrainScheduling.ScheduleContext(

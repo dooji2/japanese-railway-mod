@@ -42,7 +42,7 @@ public final class ScenarioTrainAiController {
             if (driverState.manualScheduleActive()) {
                 ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
             }
-            stop(level, consistId);
+            stop(level, consistId, true);
             return false;
         }
 
@@ -51,7 +51,7 @@ public final class ScenarioTrainAiController {
             if (driverState.manualScheduleActive()) {
                 ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
             }
-            stop(level, consistId);
+            stop(level, consistId, true);
             return false;
         }
 
@@ -61,14 +61,14 @@ public final class ScenarioTrainAiController {
             if (driverState.manualScheduleActive()) {
                 ScenarioTrainDriverRegistry.get(level).setManualScheduleActive(consistId, false);
             }
-            stop(level, consistId);
+            stop(level, consistId, true);
             return false;
         }
 
         ScenarioTrainDriverRegistry.DriverRuntime persistedRuntime = restoredRuntime != null ? restoredRuntime : driverState.runtime();
         AssignedTarget target = routeTargets.get(normalizedTargetIndex);
         ScenarioTrainScheduling.ScheduleContext scheduleContext = ScenarioTrainAiRouting.resolveScheduleContext(level, consistId, routeTargets, normalizedTargetIndex, persistedRuntime, previousRoute, driverState.loopRoute());
-        if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && System.currentTimeMillis() < scheduleContext.scheduledTaskStartTimeMillis()) {
+        if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && ScenarioWorldState.nowMillis(level) < scheduleContext.scheduledTaskStartTimeMillis()) {
             UUID leadTrainId = previousRoute != null ? previousRoute.leadTrainId : (restoredRuntime != null ? restoredRuntime.leadTrainId() : ScenarioTrainAiRouting.findLeadTrainId(level, consistId));
             ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, preferredRearAnchor, searchCenter, normalizedTargetIndex, leadTrainId, scheduleContext);
             return false;
@@ -174,20 +174,20 @@ public final class ScenarioTrainAiController {
 
             List<AssignedTarget> routeTargets = ScenarioTrainAiRuntime.enabledRouteTargets(level, consistId);
             if (routeTargets.isEmpty()) {
-                stop(level, consistId);
+                stop(level, consistId, true);
                 continue;
             }
 
             int requestedTargetIndex = ScenarioTrainAiRouting.normalizeRequestedTargetIndex(routeTargets, driverState.loopRoute(), driverRuntime.globalTargetIndex());
             int normalizedTargetIndex = ScenarioTrainAiRouting.normalizeTargetIndex(routeTargets, driverState.loopRoute(), requestedTargetIndex);
             if (normalizedTargetIndex < 0) {
-                stop(level, consistId);
+                stop(level, consistId, true);
                 continue;
             }
 
             AssignedTarget target = routeTargets.get(normalizedTargetIndex);
             ScenarioTrainScheduling.ScheduleContext scheduleContext = ScenarioTrainAiRouting.resolveScheduleContext(level, consistId, routeTargets, normalizedTargetIndex, driverRuntime, null, driverState.loopRoute());
-            if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && System.currentTimeMillis() < scheduleContext.scheduledTaskStartTimeMillis()) {
+            if (target != null && target.isPlatform() && target.scheduledStart() && scheduleContext.scheduledTaskStartTimeMillis() > 0L && ScenarioWorldState.nowMillis(level) < scheduleContext.scheduledTaskStartTimeMillis()) {
                 ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, driverRuntime.useRearAnchor(), searchCenter, normalizedTargetIndex, driverRuntime.leadTrainId(), scheduleContext);
                 continue;
             }
@@ -262,7 +262,7 @@ public final class ScenarioTrainAiController {
         ScenarioTrainInterlocking.clear();
     }
 
-    public static void stop(Level level, UUID consistId) {
+    static void stop(Level level, UUID consistId, boolean clearRuntime) {
         if (!(level instanceof ServerLevel serverLevel) || consistId == null) {
             return;
         }
@@ -271,9 +271,11 @@ public final class ScenarioTrainAiController {
         if (activeRoute == null) {
             ScenarioTrainInterlocking.releaseAuthority(serverLevel, consistId);
             ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
-            ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+            if (clearRuntime) {
+                ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+            }
             ScenarioTrainAiRuntime.clearScriptState(serverLevel, consistId);
-            if (driverState.runtime() != null) {
+            if (clearRuntime && driverState.runtime() != null) {
                 ScriptSync.broadcastTrain(serverLevel);
             }
             return;
@@ -292,10 +294,14 @@ public final class ScenarioTrainAiController {
             }
         }
 
-        ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+        if (clearRuntime) {
+            ScenarioTrainDriverRegistry.get(level).clearRuntime(consistId);
+        }
         ScenarioTrainAiRuntime.clearScriptState(serverLevel, consistId);
         ScriptSync.broadcastTrain(serverLevel);
-        dispatchWaiting(serverLevel);
+        if (clearRuntime) {
+            dispatchWaiting(serverLevel);
+        }
     }
 
     static boolean prepareConsistForStart(TrainEntity leadTrain, int desiredReverser) {

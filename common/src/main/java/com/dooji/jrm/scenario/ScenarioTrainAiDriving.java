@@ -31,7 +31,7 @@ final class ScenarioTrainAiDriving {
 
         UUID consistId = TrainConsistManager.getConsistId(train);
         if (!ScenarioTrainDriverRegistry.get(level).state(consistId).enabled()) {
-            ScenarioTrainAiController.stop(level, consistId);
+            ScenarioTrainAiController.stop(level, consistId, true);
             return;
         }
 
