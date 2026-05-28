@@ -82,6 +82,9 @@ public final class ScriptTrainData {
         vars.put("head_lights", 0.0);
         vars.put("tail_lights", 0.0);
         vars.put("service_brake_decel_kmh_per_sec", 0.0);
+        vars.put("brake_cylinder_service_max_kpa", 0.0);
+        vars.put("brake_cylinder_emergency_max_kpa", 0.0);
+        vars.put("brake_pipe_normal_kpa", 0.0);
         vars.put("front_head_lights", 0.0);
         vars.put("rear_head_lights", 0.0);
         vars.put("front_tail_lights", 0.0);
@@ -209,6 +212,9 @@ public final class ScriptTrainData {
 
         if (def != null) {
             vars.put("service_brake_decel_kmh_per_sec", def.serviceBrakeDecelKmhPerSec());
+            vars.put("brake_cylinder_service_max_kpa", def.pressure().brakeCylinderServiceMaxKpa());
+            vars.put("brake_cylinder_emergency_max_kpa", def.pressure().brakeCylinderEmergencyMaxKpa());
+            vars.put("brake_pipe_normal_kpa", def.pressure().brakePipeNormalKpa());
         }
 
         TrainConsist consist = TrainConsistManager.getConsist(train);
