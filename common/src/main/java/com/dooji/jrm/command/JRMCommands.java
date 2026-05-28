@@ -43,8 +43,7 @@ public final class JRMCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, boolean scenarioCommands) {
-        LiteralArgumentBuilder<CommandSourceStack> jrm = Commands.literal("jrm")
-                .requires(source -> source.hasPermission(2));
+        LiteralArgumentBuilder<CommandSourceStack> jrm = Commands.literal("jrm");
 
         if (scenarioCommands) {
             jrm.then(Commands.literal("scenario")
@@ -60,6 +59,7 @@ public final class JRMCommands {
         }
 
         jrm.then(Commands.literal("station")
+                .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("tp")
                         .then(Commands.argument("station", StringArgumentType.greedyString())
                                 .suggests((context, builder) -> suggestStationNames(context, builder, false))

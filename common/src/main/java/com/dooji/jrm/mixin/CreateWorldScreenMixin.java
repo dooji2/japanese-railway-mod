@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.LevelSettings;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -53,6 +54,7 @@ public abstract class CreateWorldScreenMixin extends Screen {
             return;
         }
 
+        uiState.setAllowCommands(true);
         String title = scenarioTab.title();
         if (title.isBlank()) {
             title = uiState.getName();
@@ -71,5 +73,21 @@ public abstract class CreateWorldScreenMixin extends Screen {
         if (iconPath != null) {
             ScenarioWorldMetadata.queueCreationIcon(uiState.getTargetFolder(), iconPath);
         }
+    }
+
+    @ModifyArg(
+            method = "createNewWorld",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/storage/PrimaryLevelData;<init>(Lnet/minecraft/world/level/LevelSettings;Lnet/minecraft/world/level/levelgen/WorldOptions;Lnet/minecraft/world/level/storage/PrimaryLevelData$SpecialWorldProperty;Lcom/mojang/serialization/Lifecycle;)V"
+            ),
+            index = 0
+    )
+    private LevelSettings forceScenarioCheats(LevelSettings settings) {
+        if (scenarioTab == null || !scenarioTab.enabled() || settings.allowCommands()) {
+            return settings;
+        }
+
+        return new LevelSettings(settings.levelName(), settings.gameType(), settings.hardcore(), settings.difficulty(), true, settings.gameRules(), settings.getDataConfiguration());
     }
 }

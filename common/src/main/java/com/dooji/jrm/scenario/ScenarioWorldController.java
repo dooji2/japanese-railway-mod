@@ -102,7 +102,6 @@ public final class ScenarioWorldController {
             if (!state.enabled()) {
                 state.setEditMode(true);
                 restoreRules(level);
-                editModeRules(level);
                 editorHud(level, state, true);
             } else {
                 state.setEditMode(false);
@@ -151,7 +150,6 @@ public final class ScenarioWorldController {
         runs.remove(level.dimension());
         completed.remove(level.dimension());
         restoreRules(level);
-        editModeRules(level);
     }
 
     private static void loadMetadata(MinecraftServer server, ServerLevel level, ScenarioWorldState state) {
@@ -488,14 +486,6 @@ public final class ScenarioWorldController {
 
         int penalty = (int) Math.ceil((stopError - stopGraceMeters) * stopPenaltyPerMeter);
         return Math.min(stopPenaltyCap, penalty);
-    }
-
-    private static void editModeRules(ServerLevel level) {
-        for (ServerPlayer player : level.players()) {
-            if (player.gameMode.getGameModeForPlayer() != GameType.CREATIVE) {
-                player.setGameMode(GameType.CREATIVE);
-            }
-        }
     }
 
     private static void playModeRules(ServerLevel level) {
