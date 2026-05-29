@@ -32,13 +32,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-public final class JRMApi {
+final class JRMApi {
     private static final Map<String, CompatibleModule> compatibleModulesById = new LinkedHashMap<>();
 
     private JRMApi() {
     }
 
-    public static void registerCompatibleModule(String modId, String name, String description, String iconPath) {
+    static void registerCompatibleModule(String modId, String name, String description, String iconPath) {
         if (modId == null) {
             return;
         }
@@ -61,23 +61,11 @@ public final class JRMApi {
         compatibleModulesById.put(normalizedModId, module);
     }
 
-    public static Snapshot snapshot(Level level) {
-        return new Snapshot(
-                rails(level),
-                trains(level),
-                stations(level),
-                routes(level),
-                platforms(level),
-                sidings(level),
-                services(level)
-        );
-    }
-
     static List<CompatibleModule> compatibleModules() {
         return List.copyOf(compatibleModulesById.values());
     }
 
-    public static String railKey(BlockPos startPos, BlockPos endPos) {
+    static String railKey(BlockPos startPos, BlockPos endPos) {
         if (startPos == null || endPos == null) {
             return "";
         }
@@ -85,21 +73,16 @@ public final class JRMApi {
         return Long.toUnsignedString(RailSegmentIndex.pairKey(startPos, endPos));
     }
 
-    public static List<Rail> rails(Level level) {
-        List<RailSegment> railSegments = RailClientSegmentCache.allSegments(level);
-        if (railSegments.isEmpty()) {
-            railSegments = RailNetworkRegistry.get(level).allSegments();
-        }
-
-        List<Rail> rails = new ArrayList<>(railSegments.size());
-        for (RailSegment railSegment : railSegments) {
-            rails.add(railSnapshot(railSegment));
-        }
-
-        return List.copyOf(rails);
+    static List<Rail> serverRails(Level level) {
+        return railsSnapshot(RailNetworkRegistry.get(level).allSegments());
     }
 
-    public static List<Train> trains(Level level) {
+    static List<Rail> clientRails(Level level) {
+        List<RailSegment> railSegments = RailClientSegmentCache.allSegments(level);
+        return railsSnapshot(railSegments);
+    }
+
+    static List<Train> trains(Level level) {
         AABB area = new AABB(-3.0E7, level.getMinBuildHeight(), -3.0E7, 3.0E7, level.getMaxBuildHeight(), 3.0E7);
         List<Train> trains = new ArrayList<>();
         for (TrainEntity train : level.getEntitiesOfClass(TrainEntity.class, area)) {
@@ -112,11 +95,11 @@ public final class JRMApi {
         return List.copyOf(trains);
     }
 
-    public static Train train(TrainEntity train) {
+    static Train train(TrainEntity train) {
         return trainSnapshot(train);
     }
 
-    public static Train train(Level level, UUID trainId) {
+    static Train train(Level level, UUID trainId) {
         if (level == null || trainId == null) {
             return null;
         }
@@ -129,7 +112,7 @@ public final class JRMApi {
         return null;
     }
 
-    public static List<Station> stations(Level level) {
+    static List<Station> stations(Level level) {
         List<Station> stations = new ArrayList<>();
         for (ScenarioNetworkRegistry.StationDefinition station : ScenarioNetworkRegistry.get(level).stations()) {
             stations.add(new Station(
@@ -143,7 +126,7 @@ public final class JRMApi {
         return List.copyOf(stations);
     }
 
-    public static List<Route> routes(Level level) {
+    static List<Route> routes(Level level) {
         List<Route> routes = new ArrayList<>();
         for (ScenarioNetworkRegistry.RouteDefinition route : ScenarioNetworkRegistry.get(level).routes()) {
             routes.add(new Route(route.routeId(), route.displayName(), List.copyOf(route.platformMarkerIds())));
@@ -152,7 +135,7 @@ public final class JRMApi {
         return List.copyOf(routes);
     }
 
-    public static List<Platform> platforms(Level level) {
+    static List<Platform> platforms(Level level) {
         List<Platform> platforms = new ArrayList<>();
         for (ScenarioPlatformMarkerRegistry.PlatformMarker platform : ScenarioPlatformMarkerRegistry.get(level).markers()) {
             platforms.add(new Platform(
@@ -173,7 +156,7 @@ public final class JRMApi {
         return List.copyOf(platforms);
     }
 
-    public static List<Siding> sidings(Level level) {
+    static List<Siding> sidings(Level level) {
         List<Siding> sidings = new ArrayList<>();
         for (ScenarioSidingMarkerRegistry.SidingMarker siding : ScenarioSidingMarkerRegistry.get(level).markers()) {
             sidings.add(new Siding(
@@ -188,7 +171,7 @@ public final class JRMApi {
         return List.copyOf(sidings);
     }
 
-    public static List<Service> services(Level level) {
+    static List<Service> services(Level level) {
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
         Map<UUID, ScenarioNetworkRegistry.RouteDefinition> routesById = routesById(level);
@@ -223,6 +206,15 @@ public final class JRMApi {
         }
 
         return List.copyOf(services);
+    }
+
+    private static List<Rail> railsSnapshot(List<RailSegment> railSegments) {
+        List<Rail> rails = new ArrayList<>(railSegments.size());
+        for (RailSegment railSegment : railSegments) {
+            rails.add(railSnapshot(railSegment));
+        }
+
+        return List.copyOf(rails);
     }
 
     private static List<Target> targets(
