@@ -2,7 +2,6 @@ package com.dooji.jrm.api;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.entity.TrainEntity;
-import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegment;
@@ -14,12 +13,9 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
-import com.dooji.jrm.train.TrainConsistManager;
-import com.dooji.jrm.train.TrainDefinition;
-import com.dooji.jrm.train.seat.TrainSeatDefinition;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -82,34 +78,32 @@ final class JRMApi {
         return railsSnapshot(railSegments);
     }
 
-    static List<Train> trains(Level level) {
-        AABB area = new AABB(-3.0E7, level.getMinBuildHeight(), -3.0E7, 3.0E7, level.getMaxBuildHeight(), 3.0E7);
-        List<Train> trains = new ArrayList<>();
-        for (TrainEntity train : level.getEntitiesOfClass(TrainEntity.class, area)) {
-            Train snapshotTrain = trainSnapshot(train);
-            if (snapshotTrain != null) {
-                trains.add(snapshotTrain);
-            }
-        }
+    static List<Train> serverTrains(Level level) {
+        return TrainSnapshotRegistry.get(level).trains();
+    }
 
-        return List.copyOf(trains);
+    static List<Train> clientTrains(Level level) {
+        return TrainSnapshotRegistry.get(level).trains();
     }
 
     static Train train(TrainEntity train) {
-        return trainSnapshot(train);
+        return TrainSnapshotRegistry.snapshot(train);
     }
 
-    static Train train(Level level, UUID trainId) {
+    static Train serverTrain(Level level, UUID trainId) {
         if (level == null || trainId == null) {
             return null;
         }
 
-        AABB area = new AABB(-3.0E7, level.getMinBuildHeight(), -3.0E7, 3.0E7, level.getMaxBuildHeight(), 3.0E7);
-        for (TrainEntity train : level.getEntitiesOfClass(TrainEntity.class, area, candidate -> trainId.equals(candidate.getUUID()))) {
-            return train(train);
+        return TrainSnapshotRegistry.get(level).train(trainId);
+    }
+
+    static Train clientTrain(Level level, UUID trainId) {
+        if (level == null || trainId == null) {
+            return null;
         }
 
-        return null;
+        return TrainSnapshotRegistry.get(level).train(trainId);
     }
 
     static List<Station> stations(Level level) {
@@ -405,47 +399,6 @@ final class JRMApi {
                 List.copyOf(polyline),
                 trace.length()
         );
-    }
-
-    private static Train trainSnapshot(TrainEntity train) {
-        RailAnchor anchor = train.getAnchor();
-        if (anchor == null || anchor.railSegment() == null) {
-            return null;
-        }
-
-        RailSegment rail = anchor.railSegment();
-        RailTrace trace = RailTrace.build(rail, RailTrace.sampleCount(rail));
-        double distance = anchor.distanceAlong();
-        double progress = trace.length() <= 1.0e-9 ? 0.0 : Math.clamp(distance / trace.length(), 0.0, 1.0);
-        TrainDefinition definition = train.getDefinition();
-
-        return new Train(
-                train.getUUID(),
-                TrainConsistManager.getConsistId(train),
-                train.getTrainType(),
-                railKey(rail.startPos(), rail.endPos()),
-                distance,
-                progress,
-                point(trace.pointAtDistance(distance)),
-                point(train.getRailDirection()),
-                train.getSpeed() * 20.0,
-                definition == null ? 0.0 : definition.bodyLength(),
-                hasDriverSeat(definition)
-        );
-    }
-
-    private static boolean hasDriverSeat(TrainDefinition definition) {
-        if (definition == null || definition.seats() == null) {
-            return false;
-        }
-
-        for (TrainSeatDefinition seat : definition.seats()) {
-            if (seat.isDriver()) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static Point point(Vec3 point) {

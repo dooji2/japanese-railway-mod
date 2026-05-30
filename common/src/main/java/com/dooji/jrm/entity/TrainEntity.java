@@ -18,6 +18,7 @@ import com.dooji.jrm.train.TrainChunkLoader;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainPersistence;
 import com.dooji.jrm.train.TrainRegistry;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import com.dooji.jrm.train.door.TrainDoorSystem;
 import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
 import com.dooji.jrm.train.simulation.TrainBrakeSystem;
@@ -248,6 +249,7 @@ public class TrainEntity extends Entity {
         }
 
         tickServerTrain();
+        TrainSnapshotRegistry.update(this);
     }
 
     private void syncConsistIdIfNeeded() {
@@ -480,6 +482,9 @@ public class TrainEntity extends Entity {
             ScenarioMapPushManager.markDirty(level());
             TrainChunkLoader.clear(this);
             TrainConsistManager.onTrainRemoved(this);
+            if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) {
+                TrainSnapshotRegistry.remove(level(), getUUID());
+            }
         }
 
         super.remove(reason);

@@ -32,6 +32,7 @@ import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import com.dooji.jrm.train.script.TrainScriptEvent;
@@ -101,6 +102,7 @@ public final class JRMNetworking {
         registrar.playToClient(ScenarioMarkersSyncPayload.TYPE, ScenarioMarkersSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioMarkersSyncClient);
         registrar.playToClient(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkSyncClient);
         registrar.playToClient(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrainSyncClient);
+        registrar.playToClient(TrainSnapshotSyncPayload.TYPE, TrainSnapshotSyncPayload.STREAM_CODEC, JRMNetworking::handleTrainSnapshotSyncClient);
         registrar.playToClient(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC, JRMNetworking::handleScriptTrackSyncClient);
         registrar.playToClient(RailSegmentsSyncPayload.TYPE, RailSegmentsSyncPayload.STREAM_CODEC, JRMNetworking::handleRailSegmentsSyncClient);
         registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
@@ -719,6 +721,14 @@ public final class JRMNetworking {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
                 ScriptTrainData.applyScriptVars(payload.scriptVarsByTrain());
                 TrainPartInteractionClient.applyInteractables(payload.interactionsByModelId());
+            }
+        });
+    }
+
+    private static void handleTrainSnapshotSyncClient(TrainSnapshotSyncPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (Minecraft.getInstance().level != null) {
+                TrainSnapshotRegistry.get(Minecraft.getInstance().level).setClientTrains(payload.trains());
             }
         });
     }

@@ -30,9 +30,11 @@ import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.network.ScriptTrackSyncPayload;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.ScenarioSelectedTrainSyncPayload;
+import com.dooji.jrm.network.TrainSnapshotSyncPayload;
 import com.dooji.jrm.network.TrainHornClientPayload;
 import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 
@@ -88,6 +90,11 @@ public final class JRMClientNetworking {
                 ScriptSync.applyTrain(Minecraft.getInstance().level, payload);
                 ScriptTrainData.applyScriptVars(payload.scriptVarsByTrain());
                 TrainPartInteractionClient.applyInteractables(payload.interactionsByModelId());
+            }
+        }));
+        ClientPlayNetworking.registerGlobalReceiver(TrainSnapshotSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (Minecraft.getInstance().level != null) {
+                TrainSnapshotRegistry.get(Minecraft.getInstance().level).setClientTrains(payload.trains());
             }
         }));
         ClientPlayNetworking.registerGlobalReceiver(ScriptTrackSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> {

@@ -35,6 +35,7 @@ public final class ScriptSync {
         Services.PLATFORM.sendToPlayer(player, new ScenarioMarkersSyncPayload(allMarkers(player.serverLevel())));
         Services.PLATFORM.sendToPlayer(player, ScriptTrainSyncPayload.build(player.serverLevel()));
         Services.PLATFORM.sendToPlayer(player, ScriptTrackSyncPayload.build(player.serverLevel()));
+        TrainSnapshotSync.send(player);
     }
 
     public static void broadcastTrain(ServerLevel level) {

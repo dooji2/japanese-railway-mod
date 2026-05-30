@@ -85,6 +85,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playS2C().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioNetworkSyncPayload.TYPE, ScenarioNetworkSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScriptTrainSyncPayload.TYPE, ScriptTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(TrainSnapshotSyncPayload.TYPE, TrainSnapshotSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScriptTrackSyncPayload.TYPE, ScriptTrackSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);

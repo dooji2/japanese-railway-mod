@@ -4,10 +4,12 @@ import com.dooji.jrm.command.JRMCommands;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.network.ScenarioMapPushManager;
+import com.dooji.jrm.network.TrainSnapshotSync;
 import com.dooji.jrm.rail.RailLinkManager;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.scenario.ScenarioWorldController;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import com.dooji.jrm.train.script.FabricServerTrainScriptReloadListener;
 import com.dooji.jrm.train.script.ServerTrainScriptRegistry;
 import net.fabricmc.api.ModInitializer;
@@ -26,6 +28,7 @@ public class JRMMod implements ModInitializer {
         JRMNetworking.registerPayloadTypes();
         ServerTickEvents.END_SERVER_TICK.register(RailSegmentsPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
+        ServerTickEvents.END_SERVER_TICK.register(TrainSnapshotSync::flush);
         ServerTickEvents.END_SERVER_TICK.register(RailLinkManager::tick);
         ServerTickEvents.START_SERVER_TICK.register(ScenarioWorldController::syncTime);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioWorldController::tick);
@@ -35,6 +38,7 @@ public class JRMMod implements ModInitializer {
             ScenarioTrainAiController.clearAllState();
             ScenarioWorldController.clear();
             TrainConsistManager.clear();
+            TrainSnapshotRegistry.clear();
             ServerTrainScriptRegistry.clear();
         });
         JRMNetworking.register();

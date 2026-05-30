@@ -13,13 +13,13 @@ public final class JRMApiServer {
 
     public static Snapshot snapshot(Level level) {
         return new Snapshot(
-                rails(level),
-                trains(level),
-                stations(level),
-                routes(level),
-                platforms(level),
-                sidings(level),
-                services(level)
+                JRMApi.serverRails(level),
+                JRMApi.serverTrains(level),
+                JRMApi.stations(level),
+                JRMApi.routes(level),
+                JRMApi.platforms(level),
+                JRMApi.sidings(level),
+                JRMApi.services(level)
         );
     }
 
@@ -28,7 +28,7 @@ public final class JRMApiServer {
     }
 
     public static List<Train> trains(Level level) {
-        return JRMApi.trains(level);
+        return JRMApi.serverTrains(level);
     }
 
     public static Train train(TrainEntity train) {
@@ -36,7 +36,7 @@ public final class JRMApiServer {
     }
 
     public static Train train(Level level, UUID trainId) {
-        return JRMApi.train(level, trainId);
+        return JRMApi.serverTrain(level, trainId);
     }
 
     public static String railKey(BlockPos startPos, BlockPos endPos) {
