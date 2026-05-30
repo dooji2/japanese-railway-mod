@@ -1,5 +1,6 @@
 package com.dooji.jrm.api;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.scenario.ScenarioPidsArrivalsService;
 import net.minecraft.core.BlockPos;
@@ -11,6 +12,15 @@ import java.util.UUID;
 
 public final class JRMApiServer {
     private JRMApiServer() {
+    }
+
+    public static void registerCompatibleModule(String modId, String name, String description, String iconPath) {
+        String normalizedModId = modId.trim();
+        if (normalizedModId.isEmpty() || Constants.MOD_ID.equals(normalizedModId)) {
+            return;
+        }
+
+        JRMApi.addServerCompatibleModule(new CompatibleModule(normalizedModId, name.trim(), description.trim(), iconPath.trim()));
     }
 
     public static Snapshot snapshot(Level level) {

@@ -1,10 +1,12 @@
 package com.dooji.jrm;
 
+import com.dooji.jrm.api.CompatibleModulesSyncPayload;
 import com.dooji.jrm.command.JRMCommands;
 import com.dooji.jrm.network.JRMNetworking;
 import com.dooji.jrm.network.RailSegmentsPushManager;
 import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.TrainSnapshotSync;
+import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailLinkManager;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import com.dooji.jrm.scenario.ScenarioWorldController;
@@ -16,6 +18,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.packs.PackType;
@@ -32,6 +35,7 @@ public class JRMMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(RailLinkManager::tick);
         ServerTickEvents.START_SERVER_TICK.register(ScenarioWorldController::syncTime);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioWorldController::tick);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Services.PLATFORM.sendToPlayer(handler.player, CompatibleModulesSyncPayload.buildServer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> JRMCommands.register(dispatcher, environment == Commands.CommandSelection.INTEGRATED));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new FabricServerTrainScriptReloadListener());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

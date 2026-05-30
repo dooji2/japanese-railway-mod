@@ -1,5 +1,6 @@
 package com.dooji.jrm.api;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.script.ScriptClientSync;
 import com.dooji.jrm.entity.TrainEntity;
 import net.minecraft.core.BlockPos;
@@ -13,7 +14,12 @@ public final class JRMApiClient {
     }
 
     public static void registerCompatibleModule(String modId, String name, String description, String iconPath) {
-        JRMApi.registerCompatibleModule(modId, name, description, iconPath);
+        String normalizedModId = modId.trim();
+        if (normalizedModId.isEmpty() || Constants.MOD_ID.equals(normalizedModId)) {
+            return;
+        }
+
+        JRMApi.addClientCompatibleModule(new CompatibleModule(normalizedModId, name.trim(), description.trim(), iconPath.trim()));
     }
 
     public static Snapshot snapshot(Level level) {

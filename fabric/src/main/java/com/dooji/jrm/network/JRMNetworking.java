@@ -1,5 +1,6 @@
 package com.dooji.jrm.network;
 
+import com.dooji.jrm.api.CompatibleModulesSyncPayload;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
@@ -55,6 +56,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(TrainWalkingSyncPayload.TYPE, TrainWalkingSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SelectionHintPayload.TYPE, SelectionHintPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(CompatibleModulesSyncPayload.TYPE, CompatibleModulesSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(OpenModelPickerScreenPayload.TYPE, OpenModelPickerScreenPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ApplyModelOptionPayload.TYPE, ApplyModelOptionPayload.STREAM_CODEC);

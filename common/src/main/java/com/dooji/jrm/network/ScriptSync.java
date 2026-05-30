@@ -1,5 +1,6 @@
 package com.dooji.jrm.network;
 
+import com.dooji.jrm.api.CompatibleModulesSyncPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailNetworkRegistry;
@@ -30,6 +31,7 @@ public final class ScriptSync {
     }
 
     public static void sendAll(ServerPlayer player) {
+        Services.PLATFORM.sendToPlayer(player, CompatibleModulesSyncPayload.buildServer());
         ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
         Services.PLATFORM.sendToPlayer(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
         Services.PLATFORM.sendToPlayer(player, new ScenarioMarkersSyncPayload(allMarkers(player.serverLevel())));

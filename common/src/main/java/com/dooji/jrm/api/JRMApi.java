@@ -1,6 +1,5 @@
 package com.dooji.jrm.api;
 
-import com.dooji.jrm.Constants;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailNetworkRegistry;
@@ -31,36 +30,48 @@ import java.util.Set;
 import java.util.UUID;
 
 final class JRMApi {
-    private static final Map<String, CompatibleModule> compatibleModulesById = new LinkedHashMap<>();
+    private static final Map<String, CompatibleModule> clientModules = new LinkedHashMap<>();
+    private static final Map<String, CompatibleModule> serverModules = new LinkedHashMap<>();
+    private static final Map<String, CompatibleModule> syncedServerModules = new LinkedHashMap<>();
 
     private JRMApi() {
     }
 
-    static void registerCompatibleModule(String modId, String name, String description, String iconPath) {
-        if (modId == null) {
-            return;
-        }
+    static void addClientCompatibleModule(CompatibleModule module) {
+        clientModules.put(module.modId(), module);
+    }
 
-        String normalizedModId = modId.trim();
-        if (normalizedModId.isEmpty()) {
-            return;
-        }
+    static void addServerCompatibleModule(CompatibleModule module) {
+        serverModules.put(module.modId(), module);
+    }
 
-        if (Constants.MOD_ID.equals(normalizedModId)) {
-            return;
-        }
+    static List<CompatibleModule> serverCompatibleModules() {
+        return List.copyOf(serverModules.values());
+    }
 
-        String normalizedName = name == null ? normalizedModId : name.trim();
-        if (normalizedName.isEmpty()) {
-            normalizedName = normalizedModId;
-        }
+    static void setSyncedServerCompatibleModules(List<CompatibleModule> modules) {
+        syncedServerModules.clear();
 
-        CompatibleModule module = new CompatibleModule(normalizedModId, normalizedName, normalizeText(description), normalizeText(iconPath));
-        compatibleModulesById.put(normalizedModId, module);
+        for (CompatibleModule module : modules) {
+            if (module == null || module.modId() == null || module.modId().isBlank()) {
+                continue;
+            }
+
+            syncedServerModules.put(module.modId(), module);
+        }
     }
 
     static List<CompatibleModule> compatibleModules() {
-        return List.copyOf(compatibleModulesById.values());
+        if (syncedServerModules.isEmpty()) {
+            return List.copyOf(clientModules.values());
+        }
+
+        Map<String, CompatibleModule> mergedModules = new LinkedHashMap<>(syncedServerModules);
+        for (CompatibleModule module : clientModules.values()) {
+            mergedModules.putIfAbsent(module.modId(), module);
+        }
+
+        return List.copyOf(mergedModules.values());
     }
 
     static String railKey(BlockPos startPos, BlockPos endPos) {
