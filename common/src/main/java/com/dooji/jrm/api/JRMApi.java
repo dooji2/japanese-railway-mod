@@ -10,6 +10,8 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioPidsArrivalsService;
+import com.dooji.jrm.scenario.ScenarioRailPathing;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
@@ -121,9 +123,50 @@ final class JRMApi {
     }
 
     static List<Route> routes(Level level) {
+        Map<Integer, ScenarioPlatformMarkerRegistry.PlatformMarker> platformsById = platformsById(level);
         List<Route> routes = new ArrayList<>();
         for (ScenarioNetworkRegistry.RouteDefinition route : ScenarioNetworkRegistry.get(level).routes()) {
-            routes.add(new Route(route.routeId(), route.displayName(), List.copyOf(route.platformMarkerIds())));
+            List<ScenarioMarkerPaths.PathSection> sections = new ArrayList<>();
+            ScenarioMarkerPaths.SegmentPoint previousPoint = null;
+
+            for (Integer platformId : route.platformMarkerIds()) {
+                ScenarioPlatformMarkerRegistry.PlatformMarker platform = platformsById.get(platformId);
+                if (platform == null) {
+                    continue;
+                }
+
+                ScenarioMarkerPaths.SegmentPoint point = ScenarioRailPathing.midpoint(platform.pathSections());
+                if (point == null) {
+                    point = platform.startPoint();
+                }
+
+                if (point == null) {
+                    point = platform.endPoint();
+                }
+
+                if (point == null || point.railSegment() == null) {
+                    continue;
+                }
+
+                if (previousPoint != null && previousPoint.railSegment() != null) {
+                    sections.addAll(ScenarioRailPathing.buildPathSections(
+                            level,
+                            previousPoint.railSegment(),
+                            previousPoint.distanceAlong(),
+                            point.railSegment(),
+                            point.distanceAlong()
+                    ));
+                }
+
+                previousPoint = point;
+            }
+
+            routes.add(new Route(
+                    route.routeId(),
+                    route.displayName(),
+                    List.copyOf(route.platformMarkerIds()),
+                    paths(sections)
+            ));
         }
 
         return List.copyOf(routes);
@@ -347,10 +390,6 @@ final class JRMApi {
     }
 
     private static List<Path> paths(List<ScenarioMarkerPaths.PathSection> sections) {
-        if (sections.isEmpty()) {
-            return List.of();
-        }
-
         List<Path> paths = new ArrayList<>(sections.size());
         for (ScenarioMarkerPaths.PathSection section : sections) {
             RailSegment rail = section.railSegment();
@@ -364,6 +403,38 @@ final class JRMApi {
         }
 
         return List.copyOf(paths);
+    }
+
+    static List<Arrival> arrivals(List<ScenarioPidsArrivalsService.PlatformArrival> arrivals) {
+        List<Arrival> results = new ArrayList<>(arrivals.size());
+        for (ScenarioPidsArrivalsService.PlatformArrival arrival : arrivals) {
+            results.add(new Arrival(
+                    arrival.getConsistId(),
+                    arrival.getLeadTrainId(),
+                    arrival.getRouteId(),
+                    arrival.getRouteName(),
+                    arrival.getPlatformMarkerId(),
+                    arrival.getPlatformName(),
+                    arrival.getPlatformNumber(),
+                    arrival.getPlatformStationName(),
+                    arrival.getDestinationStationName(),
+                    arrival.getEstimatedArrivalTicks(),
+                    arrival.isLive(),
+                    arrival.isBoarding(),
+                    arrival.getStopsAway(),
+                    arrival.getCurrentSpeed(),
+                    arrival.getCruiseSpeed(),
+                    arrival.getRemainingDistance(),
+                    arrival.getDwellTicksRemaining(),
+                    arrival.getScheduledArrivalTimeMillis(),
+                    arrival.getServiceType(),
+                    arrival.getServiceName(),
+                    arrival.getServiceBackgroundColor(),
+                    arrival.getServiceTextColor()
+            ));
+        }
+
+        return List.copyOf(results);
     }
 
     private static RailPoint railPoint(ScenarioMarkerPaths.SegmentPoint point) {

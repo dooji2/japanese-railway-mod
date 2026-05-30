@@ -1,9 +1,12 @@
 package com.dooji.jrm.api;
 
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.scenario.ScenarioPidsArrivalsService;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -61,5 +64,21 @@ public final class JRMApiServer {
 
     public static List<Service> services(Level level) {
         return JRMApi.services(level);
+    }
+
+    public static List<Arrival> platformArrivals(ServerLevel level, int platformId) {
+        if (platformId <= 0) {
+            return List.of();
+        }
+
+        return JRMApi.arrivals(ScenarioPidsArrivalsService.getPlatformArrivals(level, platformId));
+    }
+
+    public static List<Arrival> stationArrivals(ServerLevel level, UUID stationId) {
+        if (stationId == null) {
+            return List.of();
+        }
+
+        return JRMApi.arrivals(ScenarioPidsArrivalsService.getStationArrivals(level, stationId));
     }
 }
