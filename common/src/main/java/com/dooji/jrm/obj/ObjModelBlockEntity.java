@@ -8,6 +8,8 @@ import com.dooji.jrm.rail.menu.RailwayPidsMenu;
 import com.dooji.jrm.rail.menu.RailwaySignOverlayMenu;
 import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -26,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -63,7 +66,11 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private final List<Integer> railwayPidsWatchedPlatformIds = new ArrayList<>();
 
     public ObjModelBlockEntity(BlockPos blockPos, BlockState state) {
-        super(JRMBlockEntities.objModel, blockPos, state);
+        this(resolveBlockEntityType(state), blockPos, state);
+    }
+
+    public ObjModelBlockEntity(BlockEntityType<? extends ObjModelBlockEntity> blockEntityType, BlockPos blockPos, BlockState state) {
+        super(blockEntityType, blockPos, state);
 
         ObjModelBlock modelBlock = (ObjModelBlock) state.getBlock();
         modelId = modelBlock.getModelId();
@@ -169,6 +176,26 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         this.railAnchor = railAnchor;
         behavior.onRailAnchorChanged(this, railAnchor);
         syncToClient();
+    }
+
+    public boolean supportsLinkMarkers() {
+        return getBlockState().getBlock() instanceof ObjModelBlock modelBlock && modelBlock.supportsLinkMarkers();
+    }
+
+    public boolean allowsMultipleLinkMarkers() {
+        return getBlockState().getBlock() instanceof ObjModelBlock modelBlock && modelBlock.allowsMultipleLinkMarkers();
+    }
+
+    public List<LinkMarker> linkMarkers() {
+        if (level == null) {
+            return List.of();
+        }
+
+        return ScenarioLinkMarkerRegistry.get(level).findAllByLinkedBlockPos(worldPosition);
+    }
+
+    public void onLinkMarkersChanged(List<LinkMarker> linkMarkers) {
+        behavior.onLinkMarkersChanged(this, linkMarkers);
     }
 
     public boolean isCrossingActive() {
@@ -314,6 +341,9 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
 
         if (level != null) {
             behavior.onLevelSet(this, level);
+            if (supportsLinkMarkers()) {
+                onLinkMarkersChanged(linkMarkers());
+            }
         }
     }
 
@@ -452,6 +482,14 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         return yaw;
+    }
+
+    private static BlockEntityType<? extends ObjModelBlockEntity> resolveBlockEntityType(BlockState state) {
+        if (state.getBlock() instanceof ObjModelBlock modelBlock && modelBlock.blockEntityType() != null) {
+            return modelBlock.blockEntityType();
+        }
+
+        return JRMBlockEntities.objModel;
     }
 
     private static AttachFace loadAttachFace(String value) {

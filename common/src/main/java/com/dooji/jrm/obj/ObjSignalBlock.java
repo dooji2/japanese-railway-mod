@@ -6,7 +6,6 @@ import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.obj.behavior.SignalBehavior;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
-import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -74,6 +73,11 @@ public class ObjSignalBlock extends ObjModelBlock {
     }
 
     @Override
+    public boolean supportsLinkMarkers() {
+        return true;
+    }
+
+    @Override
     public ObjBlockBehavior createBehavior() {
         return new SignalBehavior(this);
     }
@@ -100,7 +104,7 @@ public class ObjSignalBlock extends ObjModelBlock {
             return null;
         }
 
-        if (blockEntityType != JRMBlockEntities.objModel) {
+        if (blockEntityType != blockEntityType()) {
             return null;
         }
 

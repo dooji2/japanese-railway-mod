@@ -1,10 +1,7 @@
 package com.dooji.jrm.scenario;
 
-import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.network.ScriptSync;
-import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
-import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.rail.RailCrossingRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailSegment;
@@ -27,8 +24,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-
 public final class ScenarioLinkMarkerRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_link_markers";
     private static final Map<ResourceKey<Level>, ScenarioLinkMarkerRegistry> clientRegistryByDimension = new HashMap<>();
@@ -54,9 +49,22 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
             return true;
         }
 
-        return blockEntity instanceof ObjModelBlockEntity
-                && (level.getBlockState(blockPos).getBlock() instanceof ObjSignalBlock
-                || level.getBlockState(blockPos).getBlock() instanceof ObjCrossingBlock);
+        if (blockEntity instanceof ObjModelBlockEntity objModel && objModel.supportsLinkMarkers()) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static boolean allowsMultipleMarkers(Level level, BlockPos blockPos) {
+        if (level == null || blockPos == null || !level.isLoaded(blockPos)) {
+            return false;
+        }
+
+        BlockEntity blockEntity = level.getBlockEntity(blockPos);
+        return blockEntity instanceof ObjModelBlockEntity objModel
+                && objModel.supportsLinkMarkers()
+                && objModel.allowsMultipleLinkMarkers();
     }
 
     public static void refreshLinkedBlock(Level level, BlockPos linkedBlockPos) {
@@ -70,19 +78,8 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
             return;
         }
 
-        if (blockEntity instanceof ObjModelBlockEntity objModel && level.getBlockState(linkedBlockPos).getBlock() instanceof ObjSignalBlock) {
-            RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
-            RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(linkedBlockPos);
-            railSignalRegistry.updateSignal(level, linkedBlockPos, objModel.getPlacementYaw());
-            ScenarioMapPushManager.markDirty(level);
-            if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(linkedBlockPos))) {
-                ScriptSync.broadcastTrack((ServerLevel) level);
-            }
-            return;
-        }
-
-        if (blockEntity instanceof ObjModelBlockEntity && level.getBlockState(linkedBlockPos).getBlock() instanceof ObjCrossingBlock) {
-            RailCrossingRegistry.get(level).updateCrossing(level, linkedBlockPos);
+        if (blockEntity instanceof ObjModelBlockEntity objModel && objModel.supportsLinkMarkers()) {
+            objModel.onLinkMarkersChanged(get(level).findAllByLinkedBlockPos(linkedBlockPos));
             return;
         }
 
@@ -111,7 +108,7 @@ public final class ScenarioLinkMarkerRegistry extends SavedData {
 
     public LinkMarker addAndReturn(Level level, LinkMarker marker) {
         LinkMarker normalized = normalizeMarker(marker);
-        if (level == null || normalized.linkedBlockPos() == null || !level.isLoaded(normalized.linkedBlockPos()) || !(level.getBlockState(normalized.linkedBlockPos()).getBlock() instanceof ObjCrossingBlock)) {
+        if (!allowsMultipleMarkers(level, normalized.linkedBlockPos())) {
             for (int markerIndex = 0; markerIndex < markers.size(); markerIndex++) {
                 LinkMarker existing = markers.get(markerIndex);
                 if (!existing.linkedBlockPos().equals(normalized.linkedBlockPos())) {

@@ -5,12 +5,14 @@ import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 
 public interface ObjBlockBehavior {
@@ -26,6 +28,9 @@ public interface ObjBlockBehavior {
     }
 
     default void onRailAnchorChanged(ObjModelBlockEntity blockEntity, @Nullable RailAnchor railAnchor) {
+    }
+
+    default void onLinkMarkersChanged(ObjModelBlockEntity blockEntity, List<LinkMarker> linkMarkers) {
     }
 
     default void onLevelSet(ObjModelBlockEntity blockEntity, Level level) {

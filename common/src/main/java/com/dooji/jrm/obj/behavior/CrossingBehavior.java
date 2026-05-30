@@ -7,12 +7,14 @@ import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailCrossingRegistry;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -60,6 +62,18 @@ public class CrossingBehavior implements ObjBlockBehavior {
     }
 
     @Override
+    public void onLinkMarkersChanged(ObjModelBlockEntity blockEntity, List<LinkMarker> linkMarkers) {
+        pendingCrossingRegister = false;
+
+        Level level = blockEntity.getLevel();
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        RailCrossingRegistry.get(level).updateCrossing(level, blockEntity.getBlockPos());
+    }
+
+    @Override
     public void tickServer(ObjModelBlockEntity blockEntity) {
         Level level = blockEntity.getLevel();
         if (level == null || level.isClientSide) {
@@ -67,8 +81,7 @@ public class CrossingBehavior implements ObjBlockBehavior {
         }
 
         if (pendingCrossingRegister) {
-            pendingCrossingRegister = false;
-            RailCrossingRegistry.get(level).updateCrossing(level, blockEntity.getBlockPos());
+            onLinkMarkersChanged(blockEntity, blockEntity.linkMarkers());
         }
 
         boolean nextCrossingActive = RailCrossingRegistry.get(level).isActive(level, blockEntity.getBlockPos());

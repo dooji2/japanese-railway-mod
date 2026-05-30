@@ -13,7 +13,6 @@ import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.script.ScriptTrainData;
 import com.dooji.jrm.entity.TrainEntity;
-import com.dooji.jrm.obj.ObjCrossingBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
@@ -365,8 +364,9 @@ public final class JRMNetworking {
     private static void handleScenarioMarkerCreate(ScenarioMarkerCreatePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> {
-            boolean crossingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null && player.serverLevel().isLoaded(payload.marker().linkedBlockPos()) && player.serverLevel().getBlockState(payload.marker().linkedBlockPos()).getBlock() instanceof ObjCrossingBlock;
-            ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null && !crossingLinkMarker
+            boolean multipleLinkMarkers = payload.marker().markerType() == MarkerType.LINK
+                    && ScenarioLinkMarkerRegistry.allowsMultipleMarkers(player.serverLevel(), payload.marker().linkedBlockPos());
+            ScenarioLinkMarkerRegistry.LinkMarker existingLinkMarker = payload.marker().markerType() == MarkerType.LINK && payload.marker().linkedBlockPos() != null && !multipleLinkMarkers
                     ? ScenarioLinkMarkerRegistry.get(player.serverLevel()).findByLinkedBlockPos(payload.marker().linkedBlockPos())
                     : null;
             PlatformDoorMarker existingPlatformDoorMarker = payload.marker().markerType() == MarkerType.PLATFORM_DOOR && payload.marker().platformMarkerId() > 0 && !payload.marker().stopAreaSide().isBlank()

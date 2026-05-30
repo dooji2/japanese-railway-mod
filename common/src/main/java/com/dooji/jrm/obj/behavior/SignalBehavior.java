@@ -5,12 +5,14 @@ import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
 
+import java.util.List;
 import java.util.Objects;
 
 public class SignalBehavior implements ObjBlockBehavior {
@@ -37,6 +39,23 @@ public class SignalBehavior implements ObjBlockBehavior {
     @Override
     public void onPlacementYawChanged(ObjModelBlockEntity blockEntity) {
         pendingSignalRegister = true;
+    }
+
+    @Override
+    public void onLinkMarkersChanged(ObjModelBlockEntity blockEntity, List<LinkMarker> linkMarkers) {
+        pendingSignalRegister = false;
+
+        Level level = blockEntity.getLevel();
+        if (level == null || level.isClientSide) {
+            return;
+        }
+
+        RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
+        RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(blockEntity.getBlockPos());
+        railSignalRegistry.updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
+        if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(blockEntity.getBlockPos()))) {
+            ScriptSync.broadcastTrack((ServerLevel) level);
+        }
     }
 
     @Override
@@ -82,18 +101,7 @@ public class SignalBehavior implements ObjBlockBehavior {
             return;
         }
 
-        Level level = blockEntity.getLevel();
-        if (level == null || level.isClientSide) {
-            return;
-        }
-
-        pendingSignalRegister = false;
-        RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
-        RailSignalRegistry.SignalMarkerState previousMarkerState = railSignalRegistry.markerState(blockEntity.getBlockPos());
-        railSignalRegistry.updateSignal(level, blockEntity.getBlockPos(), blockEntity.getPlacementYaw());
-        if (!Objects.equals(previousMarkerState, railSignalRegistry.markerState(blockEntity.getBlockPos()))) {
-            ScriptSync.broadcastTrack((ServerLevel) level);
-        }
+        onLinkMarkersChanged(blockEntity, blockEntity.linkMarkers());
     }
 
     final boolean applyHeadAspect(ObjModelBlockEntity blockEntity, int offset, SignalAspect aspect) {

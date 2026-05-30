@@ -3,7 +3,6 @@ package com.dooji.jrm.obj;
 import com.dooji.jrm.obj.behavior.CrossingBehavior;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import com.dooji.jrm.rail.RailCrossingRegistry;
-import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
@@ -88,6 +87,16 @@ public class ObjCrossingBlock extends ObjModelBlock {
     }
 
     @Override
+    public boolean supportsLinkMarkers() {
+        return true;
+    }
+
+    @Override
+    public boolean allowsMultipleLinkMarkers() {
+        return true;
+    }
+
+    @Override
     public ObjBlockBehavior createBehavior() {
         return new CrossingBehavior(this);
     }
@@ -104,7 +113,7 @@ public class ObjCrossingBlock extends ObjModelBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        if (blockEntityType != JRMBlockEntities.objModel) {
+        if (blockEntityType != blockEntityType()) {
             return null;
         }
 

@@ -27,6 +27,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Supplier;
+
 public class ObjModelBlock extends Block implements EntityBlock {
     private static final DirectionProperty facing = BlockStateProperties.HORIZONTAL_FACING;
     private static final EnumProperty<AttachFace> attachFace = BlockStateProperties.ATTACH_FACE;
@@ -42,12 +44,25 @@ public class ObjModelBlock extends Block implements EntityBlock {
     private final boolean anchorToFloor;
     private final boolean autoFitToBlock;
     private final PlacementMode placementMode;
+    private final Supplier<? extends BlockEntityType<? extends ObjModelBlockEntity>> blockEntityTypeSupplier;
 
     public ObjModelBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
         this(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock, PlacementMode.PLAYER_YAW);
     }
 
     public ObjModelBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock, PlacementMode placementMode) {
+        this(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock, placementMode, () -> JRMBlockEntities.objModel);
+    }
+
+    public ObjModelBlock(Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix, boolean anchorToFloor, boolean autoFitToBlock, Supplier<? extends BlockEntityType<? extends ObjModelBlockEntity>> blockEntityTypeSupplier) {
+        this(properties, modelId, modelScale, anchorPartPrefix, anchorToFloor, autoFitToBlock, PlacementMode.PLAYER_YAW, blockEntityTypeSupplier);
+    }
+
+    public ObjModelBlock(
+            Properties properties, ResourceLocation modelId, float modelScale, String anchorPartPrefix,
+            boolean anchorToFloor, boolean autoFitToBlock, PlacementMode placementMode,
+            Supplier<? extends BlockEntityType<? extends ObjModelBlockEntity>> blockEntityTypeSupplier
+    ) {
         super(properties);
         this.modelId = modelId;
         this.modelScale = modelScale;
@@ -55,6 +70,7 @@ public class ObjModelBlock extends Block implements EntityBlock {
         this.anchorToFloor = anchorToFloor;
         this.autoFitToBlock = autoFitToBlock;
         this.placementMode = placementMode;
+        this.blockEntityTypeSupplier = blockEntityTypeSupplier;
         registerDefaultState(defaultBlockState().setValue(facing, Direction.NORTH).setValue(attachFace, AttachFace.FLOOR));
     }
 
@@ -80,6 +96,18 @@ public class ObjModelBlock extends Block implements EntityBlock {
 
     public PlacementMode placementMode() {
         return placementMode;
+    }
+
+    public BlockEntityType<? extends ObjModelBlockEntity> blockEntityType() {
+        return blockEntityTypeSupplier.get();
+    }
+
+    public boolean supportsLinkMarkers() {
+        return false;
+    }
+
+    public boolean allowsMultipleLinkMarkers() {
+        return false;
     }
 
     public ObjBlockBehavior createBehavior() {
@@ -118,7 +146,7 @@ public class ObjModelBlock extends Block implements EntityBlock {
 
     @Override
     public @Nullable ObjModelBlockEntity newBlockEntity(BlockPos blockPos, BlockState state) {
-        return new ObjModelBlockEntity(blockPos, state);
+        return new ObjModelBlockEntity(blockEntityType(), blockPos, state);
     }
 
     @Override
@@ -141,7 +169,7 @@ public class ObjModelBlock extends Block implements EntityBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType) {
-        if (blockEntityType != JRMBlockEntities.objModel) {
+        if (blockEntityType != blockEntityType()) {
             return null;
         }
 
