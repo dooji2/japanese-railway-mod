@@ -4,7 +4,6 @@ import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.behavior.ObjBlockBehavior;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -53,10 +52,6 @@ public final class JRMObjApi {
     public static <T extends ObjModelBlock> T registerObjBlock(ResourceLocation blockId, T block) {
         registeredBlocks.put(blockId, block);
         return block;
-    }
-
-    public static BlockEntityType<ObjModelBlockEntity> createBlockEntityType(Block... blocks) {
-        return BlockEntityType.Builder.of(ObjModelBlockEntity::new, blocks).build(null);
     }
 
     public static Collection<ObjModelBlock> registeredObjBlocks() {
