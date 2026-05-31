@@ -137,6 +137,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     options.put(trainId, new TrainModelOption(trainId, icon, details, descriptionText));
 
                     TrainDefinition fallback = TrainRegistry.getDefault();
+                    String displayName = GsonHelper.getAsString(train, "displayName", trainId.toString());
                     double length = GsonHelper.getAsDouble(train, "length", fallback.bodyLength());
                     double width = GsonHelper.getAsDouble(train, "width", fallback.bodyWidth());
                     double height = GsonHelper.getAsDouble(train, "height", fallback.bodyHeight());
@@ -361,7 +362,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     boolean hasCompressor = GsonHelper.getAsBoolean(train, "hasCompressor", motorized);
 
                     TrainDefinition definition = new TrainDefinition(
-                            trainId, bogieSpacing, frontInset, rearInset,
+                            trainId, displayName, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
                             (float) bogieWidth, (float) bogieHeight, (float) trackHeightOffset,
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,

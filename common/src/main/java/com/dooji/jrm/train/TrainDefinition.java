@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 public record TrainDefinition(
-        ResourceLocation id, double bogieSpacing, double frontBogieOffset, double rearBogieOffset,
+        ResourceLocation id, String displayName, double bogieSpacing, double frontBogieOffset, double rearBogieOffset,
         float bodyLength, float bodyWidth, float bodyHeight, float bogieLength,
         float bogieWidth, float bogieHeight, float trackHeightOffset,
         double maxSpeedKmh, double accelerationKmhPerSec, double mass, double serviceBrakeDecelKmhPerSec,

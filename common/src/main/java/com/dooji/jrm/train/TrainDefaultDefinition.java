@@ -33,7 +33,7 @@ final class TrainDefaultDefinition {
         double maxBrakeForcePerCarN = 0.0;
 
         return new TrainDefinition(
-                trainId, 14.14726, 2.9, 2.9,
+                trainId, trainId.toString(), 14.14726, 2.9, 2.9,
                 19.94726f, 2.825f, 3.190002f, 3.64f,
                 1.80214f, 1.07432f, 0.32432f,
                 100.0, 2.0, 30.6, serviceBrakeDecelKmhPerSec,

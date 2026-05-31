@@ -25,6 +25,7 @@ public class TrainRuntimeProfile {
     public static CompoundTag save(TrainDefinition train) {
         CompoundTag tag = new CompoundTag();
         tag.putString("Id", train.id().toString());
+        tag.putString("DisplayName", train.displayName());
         tag.putDouble("BogieSpacing", train.bogieSpacing());
         tag.putDouble("FrontBogieOffset", train.frontBogieOffset());
         tag.putDouble("RearBogieOffset", train.rearBogieOffset());
@@ -127,6 +128,7 @@ public class TrainRuntimeProfile {
 
         return new TrainDefinition(
                 id,
+                tag.contains("DisplayName") ? tag.getString("DisplayName") : fallback.displayName(),
                 readDouble(tag, "BogieSpacing", fallback.bogieSpacing()),
                 readDouble(tag, "FrontBogieOffset", fallback.frontBogieOffset()),
                 readDouble(tag, "RearBogieOffset", fallback.rearBogieOffset()),
