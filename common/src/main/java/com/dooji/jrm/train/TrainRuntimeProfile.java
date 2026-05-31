@@ -43,6 +43,10 @@ public class TrainRuntimeProfile {
         tag.putDouble("EmergencyBrakeDecelKmhPerSec", train.emergencyBrakeDecelKmhPerSec());
         tag.putInt("PowerNotches", train.powerNotches());
         tag.putInt("BrakeNotches", train.brakeNotches());
+        tag.putInt("BrakeType", train.brakeType());
+        tag.putInt("BrakeControlSystem", train.brakeControlSystem());
+        tag.putDouble("BrakeControlSpeedKmh", train.brakeControlSpeedKmh());
+        tag.putDouble("StaticFriction", train.staticFriction());
         tag.putDouble("RollingResistance", train.rollingResistance());
         tag.putDouble("AeroDrag", train.aeroDrag());
         tag.put("Pressure", savePressure(train.pressure()));
@@ -146,6 +150,10 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "EmergencyBrakeDecelKmhPerSec", fallback.emergencyBrakeDecelKmhPerSec()),
                 readInt(tag, "PowerNotches", fallback.powerNotches()),
                 readInt(tag, "BrakeNotches", fallback.brakeNotches()),
+                readInt(tag, "BrakeType", fallback.brakeType()),
+                readInt(tag, "BrakeControlSystem", fallback.brakeControlSystem()),
+                readDouble(tag, "BrakeControlSpeedKmh", fallback.brakeControlSpeedKmh()),
+                readDouble(tag, "StaticFriction", fallback.staticFriction()),
                 readDouble(tag, "RollingResistance", fallback.rollingResistance()),
                 readDouble(tag, "AeroDrag", fallback.aeroDrag()),
                 pressure,

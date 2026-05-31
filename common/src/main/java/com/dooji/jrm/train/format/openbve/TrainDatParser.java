@@ -51,6 +51,7 @@ public class TrainDatParser {
         List<Double> pressure = new ArrayList<>();
         List<Double> handle = new ArrayList<>();
         List<Double> car = new ArrayList<>();
+        List<Double> brake = new ArrayList<>();
         String line;
         while ((line = reader.readLine()) != null) {
             String cleaned = stripComment(line).trim();
@@ -96,6 +97,7 @@ public class TrainDatParser {
                 case "PRESSURE" -> addNumber(pressure, cleaned);
                 case "HANDLE" -> addNumber(handle, cleaned);
                 case "CAR" -> addNumber(car, cleaned);
+                case "BRAKE" -> addNumber(brake, cleaned);
                 case "MOTOR_P1" -> addMotor(motorPowerPrimary, cleaned);
                 case "MOTOR_P2" -> addMotor(motorPowerSecondary, cleaned);
                 case "MOTOR_B1" -> addMotor(motorBrakePrimary, cleaned);
@@ -106,6 +108,7 @@ public class TrainDatParser {
         }
 
         double serviceDecel = valueAtIndex(performance, 0, 1.0);
+        double staticFriction = valueAtIndex(performance, 1, 0.35);
         double rolling = valueAtIndex(performance, 3, 0.0025);
         double aero = valueAtIndex(performance, 4, 1.1);
         int powerNotches = (int) Math.round(valueAtIndex(handle, 1, accelCurves.size()));
@@ -114,6 +117,9 @@ public class TrainDatParser {
         int motorCars = (int) Math.round(valueAtIndex(car, 1, 1.0));
         double trailerMass = valueAtIndex(car, 2, 0.0);
         int trailerCars = (int) Math.round(valueAtIndex(car, 3, 0.0));
+        int brakeType = (int) Math.round(valueAtIndex(brake, 0, 0.0));
+        int brakeControlSystem = (int) Math.round(valueAtIndex(brake, 1, 0.0));
+        double brakeControlSpeedKmh = valueAtIndex(brake, 2, 0.0);
 
         TrainPressureConfig pressureCfg = new TrainPressureConfig(valueAtIndex(pressure, 0, 500.0), valueAtIndex(pressure, 1, 500.0), valueAtIndex(pressure, 2, 690.0), valueAtIndex(pressure, 3, 780.0), valueAtIndex(pressure, 4, 490.0));
         TrainMotorTable motorTable = new TrainMotorTable(
@@ -125,9 +131,9 @@ public class TrainDatParser {
         
         return new TrainDatDefinition(
                 List.copyOf(accelCurves), serviceDecel, rolling,
-                aero, powerNotches, brakeNotches, motorMass,
+                aero, staticFriction, powerNotches, brakeNotches, motorMass,
                 motorCars, trailerMass, trailerCars, pressureCfg,
-                motorTable
+                motorTable, brakeType, brakeControlSystem, brakeControlSpeedKmh
         );
     }
 

@@ -23,19 +23,38 @@ public class TrainBrakeSystem {
 
         double pipeNormalKpa = Math.max(1.0, pressure.brakePipeNormalKpa());
         boolean emergencyHandle = notch <= train.getEmergencyBrakeNotch();
+        double targetPipeKpa = pipeNormalKpa;
+        if (emergencyHandle) {
+            targetPipeKpa = 0.0;
+        } else if (def.brakeType() == 2 && notch < 0) {
+            int maxBrake = Math.max(1, train.getMaxBrakeNotch());
+            double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+            double fullServicePipeKpa = Math.max(0.0, def.emergencyBpAbsoluteKpa() + 25.0);
+            double servicePipeDropKpa = Math.max(1.0, pipeNormalKpa - fullServicePipeKpa);
+            targetPipeKpa = pipeNormalKpa - servicePipeDropKpa * ratio;
+        }
+
         if (brakePipe != null) {
-            double targetPipeKpa = emergencyHandle ? 0.0 : pipeNormalKpa;
+            if (def.brakeType() == 2 && !emergencyHandle) {
+                double headKpa = brakePipe.headKpa();
+                double pipeRateKpaPerSec = targetPipeKpa < headKpa ? 45.0 : 60.0;
+                double maxDeltaKpa = pipeRateKpaPerSec * tickSeconds;
+                double deltaKpa = Math.max(-maxDeltaKpa, Math.min(maxDeltaKpa, targetPipeKpa - headKpa));
+                targetPipeKpa = headKpa + deltaKpa;
+            }
+
             brakePipe.step(tickSeconds, targetPipeKpa);
         }
 
         double localPipeKpa = brakePipe != null ? brakePipe.localKpa(def.bodyLength() * 0.5) : pipeNormalKpa;
         if (!Double.isFinite(localPipeKpa) || !Double.isFinite(pipeNormalKpa)) {
+            double resetPipeKpa = Math.max(0.0, targetPipeKpa);
             if (brakePipe != null) {
-                brakePipe.reset(pipeNormalKpa);
+                brakePipe.reset(resetPipeKpa);
             }
 
-            localPipeKpa = pipeNormalKpa;
-            brakes.setLastBrakePipeKpa(pipeNormalKpa);
+            localPipeKpa = resetPipeKpa;
+            brakes.setLastBrakePipeKpa(resetPipeKpa);
         }
 
         brakes.setBrakePipeRefKpa(pipeNormalKpa);
@@ -49,13 +68,26 @@ public class TrainBrakeSystem {
         double serviceMax = pressure.brakeCylinderServiceMaxKpa();
         double emergencyMax = pressure.brakeCylinderEmergencyMaxKpa();
         boolean emergencyCommand = emergencyHandle || localPipeKpa <= def.emergencyBpAbsoluteKpa() || brakes.getBrakePipeDropRateKpaPerSec() >= def.emergencyBpDropRateKpaPerS();
+        double speedKmh = Math.abs(train.getSpeed() * 72.0);
+        boolean motorBrakeControl = def.motorized() && def.brakeType() != 2 && notch < 0 && !emergencyHandle;
+        boolean motorBrakeCutsAir = motorBrakeControl && def.brakeControlSystem() == 1 && speedKmh >= def.brakeControlSpeedKmh();
         double targetBcKpa = 0.0;
 
         if (emergencyCommand) {
             targetBcKpa = emergencyMax;
-        } else if (notch < 0) {
+        } else if (def.brakeType() == 2) {
+            double fullServicePipeKpa = Math.max(0.0, def.emergencyBpAbsoluteKpa() + 25.0);
+            double servicePipeDropKpa = Math.max(1.0, pipeNormalKpa - fullServicePipeKpa);
+            double ratio = Math.min(1.0, Math.max(0.0, (pipeNormalKpa - localPipeKpa) / servicePipeDropKpa));
+            targetBcKpa = serviceMax * ratio;
+        } else if (notch < 0 && !motorBrakeCutsAir) {
             int maxBrake = Math.max(1, train.getMaxBrakeNotch());
             double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+            if (motorBrakeControl && def.brakeControlSystem() == 2 && speedKmh >= def.brakeControlSpeedKmh()) {
+                double dynamicDecel = 0.5 * (def.maxAccelKmhPerSec() + def.serviceBrakeDecelKmhPerSec());
+                ratio *= Math.max(0.0, def.serviceBrakeDecelKmhPerSec() - dynamicDecel) / Math.max(1.0e-6, def.serviceBrakeDecelKmhPerSec());
+            }
+
             targetBcKpa = serviceMax * ratio;
         }
 

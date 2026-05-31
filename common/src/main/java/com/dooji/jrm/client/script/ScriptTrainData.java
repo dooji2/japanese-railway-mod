@@ -212,6 +212,10 @@ public final class ScriptTrainData {
 
         if (def != null) {
             vars.put("service_brake_decel_kmh_per_sec", def.serviceBrakeDecelKmhPerSec());
+            vars.put("brake_type", (double) def.brakeType());
+            vars.put("brake_control_system", (double) def.brakeControlSystem());
+            vars.put("brake_control_speed_kmh", def.brakeControlSpeedKmh());
+            vars.put("static_friction", def.staticFriction());
             vars.put("brake_cylinder_service_max_kpa", def.pressure().brakeCylinderServiceMaxKpa());
             vars.put("brake_cylinder_emergency_max_kpa", def.pressure().brakeCylinderEmergencyMaxKpa());
             vars.put("brake_pipe_normal_kpa", def.pressure().brakePipeNormalKpa());

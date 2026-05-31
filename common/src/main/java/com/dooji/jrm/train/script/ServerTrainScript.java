@@ -272,6 +272,10 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "accelerationKmhPerSec", definition.accelerationKmhPerSec());
         ScriptableObject.putProperty(object, "serviceBrakeDecelKmhPerSec", definition.serviceBrakeDecelKmhPerSec());
         ScriptableObject.putProperty(object, "emergencyBrakeDecelKmhPerSec", definition.emergencyBrakeDecelKmhPerSec());
+        ScriptableObject.putProperty(object, "brakeType", definition.brakeType());
+        ScriptableObject.putProperty(object, "brakeControlSystem", definition.brakeControlSystem());
+        ScriptableObject.putProperty(object, "brakeControlSpeedKmh", definition.brakeControlSpeedKmh());
+        ScriptableObject.putProperty(object, "staticFriction", definition.staticFriction());
         ScriptableObject.putProperty(object, "rollingResistance", definition.rollingResistance());
         ScriptableObject.putProperty(object, "aeroDrag", definition.aeroDrag());
         ScriptableObject.putProperty(object, "brakeCylinderServiceMaxKpa", pressure.brakeCylinderServiceMaxKpa());

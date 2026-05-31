@@ -15,7 +15,8 @@ public class TrainPhysics {
             double massKg, double massTons, int reverser, Vec3 railDir,
             double tractionCurrentA, int emergencyNotch, int driveSign, int forwardSign) {
         double tractionForce = computeTractionForce(def, notch, speedMs, massKg, massTons, reverser, railDir, tractionCurrentA);
-        double brakeForce = computeBrakeForce(def, brakePressureKpa, notch, massKg, massTons, emergencyNotch, def.brakeForcePerKpaN(), def.brakeEfficiency(), def.maxBrakeForcePerCarN());
+        double brakeForce = computeBrakeForce(def, brakePressureKpa, notch, massKg, massTons, emergencyNotch, def.brakeForcePerKpaN(), def.brakeEfficiency(), def.maxBrakeForcePerCarN(), railDir);
+        brakeForce += computeMotorBrakeForce(def, notch, speedMs, massKg, emergencyNotch, railDir, brakeForce);
 
         if (Math.abs(speedMs) > 1.0e-4) {
             brakeForce = Math.copySign(brakeForce, speedMs);
@@ -24,13 +25,17 @@ public class TrainPhysics {
         }
 
         int speedAxisSign = driveSign * forwardSign;
-        double gradeForce = computeGradeForce(massKg, railDir) * speedAxisSign;
+        double gradeForce = computeGradeForce(massKg, railDir.y * speedAxisSign);
         double rollingResistanceForce = computeRollingResistance(def, speedMs, massKg, railDir);
         double aerodynamicDragForce = computeAeroDrag(def, speedMs);
         return tractionForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
     }
 
     public static double updateTractionCurrent(TrainDefinition def, int notch, int reverser, double massKg, double currentA, double deltaTimeSeconds) {
+        if (!def.motorized()) {
+            return 0.0;
+        }
+
         TrainElectricConfig electric = def.electric();
         if (electric == null || !electric.isValid()) {
             return 0.0;
@@ -47,7 +52,7 @@ public class TrainPhysics {
 
     public static double computeTractionForce(TrainDefinition def, int notch, double speedMs, double massKg,
             double massTons, int reverser, Vec3 railDir, double currentA) {
-        if (notch <= 0 || reverser == 0) {
+        if (!def.motorized() || notch <= 0 || reverser == 0) {
             return 0.0;
         }
 
@@ -68,7 +73,7 @@ public class TrainPhysics {
             tractionForce = massKg * accelMs2;
         }
 
-        double maxAdhesionForce = 0.25 * normalForce(massKg, railDir);
+        double maxAdhesionForce = def.staticFriction() * normalForce(massKg, railDir);
         return Math.min(tractionForce, maxAdhesionForce);
     }
 
@@ -101,14 +106,15 @@ public class TrainPhysics {
 
     public static double computeBrakeForce(TrainDefinition def, double pressureKpa, int notch, double massKg,
             double massTons, int emergencyNotch, double brakeForcePerKpaN, double brakeEfficiency,
-            double maxBrakeForceN) {
+            double maxBrakeForceN, Vec3 railDir) {
+        double force;
         if (brakeForcePerKpaN > 0.0) {
-            double force = brakeForcePerKpaN * pressureKpa * Math.max(0.0, brakeEfficiency);
+            force = brakeForcePerKpaN * pressureKpa * Math.max(0.0, brakeEfficiency);
             if (maxBrakeForceN > 0.0) {
                 force = Math.min(force, maxBrakeForceN);
             }
 
-            return force;
+            return Math.min(force, def.staticFriction() * normalForce(massKg, railDir));
         }
 
         TrainPressureConfig pressure = def.pressure();
@@ -126,11 +132,36 @@ public class TrainPhysics {
 
         double maxDecelMs2 = maxDecelKmhPerSec / 3.6;
         double kBrake = (massKg * maxDecelMs2) / maxPressureKpa;
-        return kBrake * pressureKpa;
+        force = kBrake * pressureKpa;
+        return Math.min(force, def.staticFriction() * normalForce(massKg, railDir));
     }
 
-    public static double computeGradeForce(double massKg, Vec3 railDir) {
-        return massKg * gravity * railDir.y;
+    public static double computeMotorBrakeForce(TrainDefinition def, int notch, double speedMs, double massKg, int emergencyNotch, Vec3 railDir, double physicalBrakeForce) {
+        if (!def.motorized() || def.brakeType() == 2 || notch >= 0 || notch <= emergencyNotch) {
+            return 0.0;
+        }
+
+        int brakeControlSystem = def.brakeControlSystem();
+        double speedKmh = Math.abs(speedMs) * 3.6;
+        if (brakeControlSystem == 1 && speedKmh < def.brakeControlSpeedKmh()) {
+            return 0.0;
+        }
+
+        int maxBrake = Math.max(1, def.brakeNotches());
+        double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+        double decelKmhPerSec = 0.5 * (def.maxAccelKmhPerSec() + def.serviceBrakeDecelKmhPerSec());
+        double force = massKg * (decelKmhPerSec / 3.6) * ratio;
+        if (brakeControlSystem == 2) {
+            double requestedForce = massKg * ((def.serviceBrakeDecelKmhPerSec() * ratio) / 3.6);
+            force = Math.min(force, Math.max(0.0, requestedForce - physicalBrakeForce));
+        }
+
+        double adhesionLeft = Math.max(0.0, def.staticFriction() * normalForce(massKg, railDir) - physicalBrakeForce);
+        return Math.min(force, adhesionLeft);
+    }
+
+    public static double computeGradeForce(double massKg, double slopeY) {
+        return massKg * gravity * slopeY;
     }
 
     public static double computeRollingResistance(TrainDefinition def, double speedMs, double massKg, Vec3 railDir) {
@@ -159,7 +190,7 @@ public class TrainPhysics {
         return Math.copySign(dragForce, speedMs);
     }
 
-    private static double normalForce(double massKg, Vec3 railDir) {
+    public static double normalForce(double massKg, Vec3 railDir) {
         double sinTheta = railDir.y;
         double cosTheta = Math.sqrt(Math.max(0.0, 1.0 - sinTheta * sinTheta));
         return massKg * gravity * cosTheta;

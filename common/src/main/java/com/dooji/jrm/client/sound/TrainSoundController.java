@@ -83,7 +83,7 @@ public class TrainSoundController {
     }
 
     public void tick(Minecraft client) {
-        double speedKmh = train.getSpeed() * 72.0;
+        double speedKmh = Math.max(Math.abs(train.getSpeed() * 72.0), train.getDeltaMovement().length() * 72.0);
         updateRunLoop(client, speedKmh);
         updateMotorLoop(client, speedKmh);
         updateNoiseLoop(client, speedKmh);
@@ -541,7 +541,7 @@ public class TrainSoundController {
             return;
         }
 
-        double speedKmh = train.getSpeed() * 72.0;
+        double speedKmh = Math.max(Math.abs(train.getSpeed() * 72.0), train.getDeltaMovement().length() * 72.0);
         int notch = control.getThrottleNotch();
         if (notch == lastBrakeNotch || speedKmh <= 2.0) {
             lastBrakeNotch = notch;

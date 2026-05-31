@@ -15,8 +15,9 @@ public record TrainDefinition(
         float bodyLength, float bodyWidth, float bodyHeight, float bogieLength,
         float bogieWidth, float bogieHeight, float trackHeightOffset,
         double maxSpeedKmh, double accelerationKmhPerSec, double mass, double serviceBrakeDecelKmhPerSec,
-        double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, double rollingResistance,
-        double aeroDrag, TrainPressureConfig pressure,
+        double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, int brakeType,
+        int brakeControlSystem, double brakeControlSpeedKmh, double staticFriction, double rollingResistance, double aeroDrag,
+        TrainPressureConfig pressure,
         TrainMotorTable motorTable, List<TrainAccelCurve> accelCurves, ResourceLocation soundConfig, TrainDoorConfig doors,
         List<TrainSeatDefinition> seats, List<String> interiorLights, List<TrainScriptDefinition> scripts, double carLengthMeters,
         double carMassKg, double couplerFrontOffset, double couplerRearOffset, double brakeForcePerKpaN,
@@ -44,6 +45,22 @@ public record TrainDefinition(
 
         if (pressure == null) {
             pressure = new TrainPressureConfig(500.0, 500.0, 690.0, 780.0, 490.0);
+        }
+
+        if (brakeType < 0 || brakeType > 2) {
+            brakeType = 0;
+        }
+
+        if (brakeControlSystem < 0 || brakeControlSystem > 2) {
+            brakeControlSystem = 0;
+        }
+
+        if (!Double.isFinite(brakeControlSpeedKmh) || brakeControlSpeedKmh < 0.0) {
+            brakeControlSpeedKmh = 0.0;
+        }
+
+        if (!Double.isFinite(staticFriction) || staticFriction <= 0.0) {
+            staticFriction = 0.35;
         }
 
         if (doors == null) {
@@ -215,6 +232,10 @@ public record TrainDefinition(
     }
 
     public double maxAccelKmhPerSec() {
+        if (!motorized) {
+            return 0.0;
+        }
+
         if (electric != null && electric.isValid()) {
             double massKg = carMassKg > 0.0 ? carMassKg : mass * 1000.0;
             double current = electric.currentLimitA(carMassKg, carMassKg);

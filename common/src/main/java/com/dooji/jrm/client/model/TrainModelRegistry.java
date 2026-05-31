@@ -243,6 +243,10 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                         brakeNotches = fallback.brakeNotches();
                     }
 
+                    int brakeType = train.has("brakeType") ? GsonHelper.getAsInt(train, "brakeType") : (trainDat != null ? trainDat.brakeType() : fallback.brakeType());
+                    int brakeControlSystem = train.has("brakeControlSystem") ? GsonHelper.getAsInt(train, "brakeControlSystem") : (trainDat != null ? trainDat.brakeControlSystem() : fallback.brakeControlSystem());
+                    double brakeControlSpeedKmh = train.has("brakeControlSpeedKmh") ? GsonHelper.getAsDouble(train, "brakeControlSpeedKmh") : (trainDat != null ? trainDat.brakeControlSpeedKmh() : fallback.brakeControlSpeedKmh());
+                    double staticFriction = train.has("staticFriction") ? GsonHelper.getAsDouble(train, "staticFriction") : (trainDat != null ? trainDat.staticFriction() : fallback.staticFriction());
                     double rollingResistance = trainDat != null ? trainDat.rollingResistance() : (train.has("rollingResistance") ? GsonHelper.getAsDouble(train, "rollingResistance") : fallback.rollingResistance());
                     double aeroDrag = trainDat != null ? trainDat.aeroDrag() : (train.has("aeroDrag") ? GsonHelper.getAsDouble(train, "aeroDrag") : fallback.aeroDrag());
                     TrainPressureConfig pressure = parsePressure(train, trainDat != null ? trainDat.pressure() : fallback.pressure());
@@ -366,7 +370,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             (float) length, (float) width, (float) height, (float) bogieLength,
                             (float) bogieWidth, (float) bogieHeight, (float) trackHeightOffset,
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
-                            emergencyBrake, powerNotches, brakeNotches, rollingResistance,
+                            emergencyBrake, powerNotches, brakeNotches, brakeType,
+                            brakeControlSystem, brakeControlSpeedKmh, staticFriction, rollingResistance,
                             aeroDrag, pressure,
                             motorTable, accelCurves, soundConfigPath, doors,
                             seats, interiorLights, scripts, carLengthMeters,

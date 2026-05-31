@@ -36,8 +36,14 @@ public class TrainMotionSystem {
 
         double tractiveForceAtStop = TrainPhysics.computeTractionForce(def, notch, 0.0, massKg, brakes.getMass(), control.getReverser(), train.getRailDirection(), control.getTractionCurrentA());
         int speedAxisSign = control.getDriveSign() * control.getForwardSign();
-        double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection()) * speedAxisSign;
-        double brakeForceCurrent = TrainPhysics.computeBrakeForce(def, brakes.getBrakeCylinderKpa(), notch, massKg, brakes.getMass(), train.getEmergencyBrakeNotch(), def.brakeForcePerKpaN(), def.brakeEfficiency(), def.maxBrakeForcePerCarN());
+        double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection().y * speedAxisSign);
+        double brakeForceCurrent = TrainPhysics.computeBrakeForce(
+                def, brakes.getBrakeCylinderKpa(), notch, massKg,
+                brakes.getMass(), train.getEmergencyBrakeNotch(), def.brakeForcePerKpaN(), def.brakeEfficiency(),
+                def.maxBrakeForcePerCarN(), train.getRailDirection()
+        );
+
+        brakeForceCurrent += TrainPhysics.computeMotorBrakeForce(def, notch, speedMs, massKg, train.getEmergencyBrakeNotch(), train.getRailDirection(), brakeForceCurrent);
 
         if (shouldHoldAtZero(train, speedMs, tractiveForceAtStop, gradeForce, brakeForceCurrent, massKg)) {
             train.setSpeed(0.0);
@@ -117,10 +123,7 @@ public class TrainMotionSystem {
         }
         
         Vec3 railDir = train.getRailDirection();
-        double sinTheta = railDir.y;
-        double cosTheta = Math.sqrt(Math.max(0.0, 1.0 - sinTheta * sinTheta));
-        double normalForce = massKg * 9.80665 * cosTheta;
-        double maxAdhesionForce = 0.30 * normalForce;
+        double maxAdhesionForce = train.getDefinition().staticFriction() * TrainPhysics.normalForce(massKg, railDir);
         double maxHoldForce = Math.min(Math.max(0.0, brakeForceN), maxAdhesionForce);
         double unbalancedAtStop = tractiveForceN - gradeForceN;
         return Math.abs(unbalancedAtStop) <= maxHoldForce;

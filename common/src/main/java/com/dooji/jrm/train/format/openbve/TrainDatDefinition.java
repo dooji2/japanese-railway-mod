@@ -8,9 +8,9 @@ import java.util.List;
 
 public record TrainDatDefinition(
         List<TrainAccelCurve> accelCurves, double serviceDecelKmhPerSec, double rollingResistance,
-        double aeroDrag, int powerNotches, int brakeNotches, double motorCarMass,
+        double aeroDrag, double staticFriction, int powerNotches, int brakeNotches, double motorCarMass,
         int motorCars, double trailerCarMass, int trailerCars, TrainPressureConfig pressure,
-        TrainMotorTable motorTable
+        TrainMotorTable motorTable, int brakeType, int brakeControlSystem, double brakeControlSpeedKmh
 ) {
     public double totalMass() {
         double motor = motorCarMass * Math.max(0, motorCars);
