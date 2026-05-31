@@ -3,7 +3,6 @@
     {
       "id": "jrm:jnr_101_car",
       "displayName": "JNR 101 Series",
-      "description": "JNR 101 car.",
       "ui": {
         "icon": "trains/jnr_101/icon.png",
         "details": "trains/jnr_101/details.png",

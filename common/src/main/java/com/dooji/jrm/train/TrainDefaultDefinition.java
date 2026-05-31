@@ -35,7 +35,7 @@ final class TrainDefaultDefinition {
         return new TrainDefinition(
                 trainId, 14.14726, 2.9, 2.9,
                 19.94726f, 2.825f, 3.190002f, 3.64f,
-                1.80214f, 1.07432f, 0.32432f, 0.0625f,
+                1.80214f, 1.07432f, 0.32432f,
                 100.0, 2.0, 30.6, serviceBrakeDecelKmhPerSec,
                 emergencyBrakeDecelKmhPerSec, 4, 8, 0.0025,
                 1.2, new TrainPressureConfig(500.0, 500.0, 730.0, 830.0, 672.5),

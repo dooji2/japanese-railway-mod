@@ -3,7 +3,6 @@
     {
       "id": "jrm:jnr_101_motor_car",
       "displayName": "JNR 101 Series (Motor)",
-      "description": "JNR 101 Motor car.",
       "ui": {
         "icon": "trains/jnr_101/icon.png",
         "details": "trains/jnr_101_motor/details.png",

@@ -7,7 +7,7 @@ import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import java.util.List;
 
 public record TrainDatDefinition(
-        TrainDatVersion version, List<TrainAccelCurve> accelCurves, double serviceDecelKmhPerSec, double rollingResistance,
+        List<TrainAccelCurve> accelCurves, double serviceDecelKmhPerSec, double rollingResistance,
         double aeroDrag, int powerNotches, int brakeNotches, double motorCarMass,
         int motorCars, double trailerCarMass, int trailerCars, TrainPressureConfig pressure,
         TrainMotorTable motorTable

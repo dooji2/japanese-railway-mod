@@ -363,7 +363,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     TrainDefinition definition = new TrainDefinition(
                             trainId, bogieSpacing, frontInset, rearInset,
                             (float) length, (float) width, (float) height, (float) bogieLength,
-                            (float) bogieWidth, (float) bogieHeight, (float) trackHeightOffset, fallback.railOffset(),
+                            (float) bogieWidth, (float) bogieHeight, (float) trackHeightOffset,
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
                             emergencyBrake, powerNotches, brakeNotches, rollingResistance,
                             aeroDrag, pressure,

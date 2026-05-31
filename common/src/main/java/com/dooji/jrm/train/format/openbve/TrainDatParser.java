@@ -124,7 +124,7 @@ public class TrainDatParser {
         );
         
         return new TrainDatDefinition(
-                version, List.copyOf(accelCurves), serviceDecel, rolling,
+                List.copyOf(accelCurves), serviceDecel, rolling,
                 aero, powerNotches, brakeNotches, motorMass,
                 motorCars, trailerMass, trailerCars, pressureCfg,
                 motorTable
