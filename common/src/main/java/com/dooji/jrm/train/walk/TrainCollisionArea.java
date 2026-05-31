@@ -57,7 +57,7 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
                 continue;
             }
 
-            boxes.add(new TrainCollisionBox(GsonHelper.getAsString(box, "id", ""), min, max));
+            boxes.add(new TrainCollisionBox(GsonHelper.getAsString(box, "id", ""), new Vec3(-min.x, min.y, -min.z), new Vec3(-max.x, max.y, -max.z)));
         }
 
         return boxes.isEmpty() ? List.of() : List.copyOf(boxes);
@@ -86,8 +86,8 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
             doorways.add(new TrainDoorway(
                     GsonHelper.getAsString(doorway, "id", ""),
                     side,
-                    min,
-                    max
+                    new Vec3(-min.x, min.y, -min.z),
+                    new Vec3(-max.x, max.y, -max.z)
             ));
         }
 
@@ -117,8 +117,8 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
                     GsonHelper.getAsString(ramp, "id", ""),
                     GsonHelper.getAsString(ramp, "from", ""),
                     GsonHelper.getAsString(ramp, "to", ""),
-                    min,
-                    max,
+                    new Vec3(-min.x, min.y, -min.z),
+                    new Vec3(-max.x, max.y, -max.z),
                     TrainRamp.Axis.fromString(GsonHelper.getAsString(ramp, "axis", "z"))
             ));
         }
