@@ -80,7 +80,7 @@ final class ScenarioTrainManualDriving {
             return;
         }
 
-        if (hasReachedStop(train, activeRoute, stopPlan, speedMs)) {
+        if (hasReachedStop(level, consistId, activeRoute, stopPlan, speedMs)) {
             activeRoute.finalStopRecoveryActive = false;
             activeRoute.nextStopIndex++;
             if (stopPlan.isPlatform()) {
@@ -94,13 +94,34 @@ final class ScenarioTrainManualDriving {
         ScenarioTrainAiRuntime.saveRuntime(level, consistId, activeRoute, gameTime);
     }
 
-    private static boolean hasReachedStop(TrainEntity train, ActiveRoute activeRoute, StopPlan stopPlan, double speedMs) {
+    private static boolean hasReachedStop(ServerLevel level, UUID consistId, ActiveRoute activeRoute, StopPlan stopPlan, double speedMs) {
         if (speedMs > ScenarioTrainAiRuntime.stationArrivalSpeedMs) {
             return false;
         }
 
-        double leadEndProgress = activeRoute.lastProgress + ScenarioTrainAiRuntime.leadEndOffset(train, activeRoute.useRearAnchor);
-        return stopPlan.overlapsConsist(leadEndProgress, ScenarioTrainAiRuntime.consistLength(train));
+        for (TrainEntity consistTrain : ScenarioTrainAiRuntime.trainsInConsist(level, consistId)) {
+            double length = consistTrain.getDefinition().bodyLength();
+            double frontProgress = progressNearStop(activeRoute, ScenarioTrainAiRuntime.bogieAnchor(level, consistTrain.getFrontBogieEntityId()), stopPlan, length);
+            double rearProgress = progressNearStop(activeRoute, ScenarioTrainAiRuntime.bogieAnchor(level, consistTrain.getRearBogieEntityId()), stopPlan, length);
+            if (Double.isNaN(frontProgress) || Double.isNaN(rearProgress)) {
+                continue;
+            }
+
+            double minProgress = Math.min(frontProgress, rearProgress);
+            double maxProgress = Math.max(frontProgress, rearProgress);
+            double halfLength = length * 0.5;
+            double overhang = Math.max(halfLength - Math.abs(consistTrain.getDefinition().resolvedFrontOffset()), halfLength - Math.abs(consistTrain.getDefinition().resolvedRearOffset()));
+            if (maxProgress + overhang + 1.0e-6 >= stopPlan.markerStartProgress && minProgress - overhang <= stopPlan.markerEndProgress + 1.0e-6) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static double progressNearStop(ActiveRoute activeRoute, RailAnchor anchor, StopPlan stopPlan, double length) {
+        ProgressResolution progress = ScenarioTrainAiDriving.resolveProgressInRange(activeRoute, anchor, stopPlan.markerStartProgress - length, stopPlan.markerEndProgress + length, 0, activeRoute.sections.size() - 1);
+        return progress == null ? Double.NaN : progress.progress;
     }
 
     private static void beginPlatformDwell(ServerLevel level, UUID consistId, TrainEntity train, ActiveRoute activeRoute, StopPlan stopPlan, long gameTime) {
@@ -137,6 +158,8 @@ final class ScenarioTrainManualDriving {
                     ? activeRoute.doorsCloseTick
                     : activeRoute.dwellUntilTick + ScenarioTrainScheduling.scheduledDwellTicks(platformMarker);
             ScenarioWorldController.leaveEarly(level, consistId, activeRoute, stopPlan, plannedDepartureTick - gameTime);
+            clearDwell(activeRoute);
+            return false;
         }
 
         TrainDoorSide requiredDoorSide = ScenarioTrainAiDriving.resolvePlatformDoorSide(level, train, platformMarker);

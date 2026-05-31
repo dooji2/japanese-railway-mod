@@ -194,7 +194,7 @@ final class ScenarioTrainAiDriving {
         return activeRoute.lastProgress;
     }
 
-    private static ProgressResolution resolveProgressInRange(ActiveRoute activeRoute, RailAnchor anchor, double minAllowedProgress, double maxAllowedProgress, int minSectionIndex, int maxSectionIndex) {
+    static ProgressResolution resolveProgressInRange(ActiveRoute activeRoute, RailAnchor anchor, double minAllowedProgress, double maxAllowedProgress, int minSectionIndex, int maxSectionIndex) {
         double bestProgress = activeRoute.lastProgress;
         int bestSectionIndex = activeRoute.currentSectionIndex;
         double bestScore = Double.MAX_VALUE;

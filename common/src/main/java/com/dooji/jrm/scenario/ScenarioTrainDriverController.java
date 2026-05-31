@@ -250,7 +250,7 @@ public final class ScenarioTrainDriverController {
 
         ScenarioTrainDriverRegistry.DriverState driverState = ScenarioTrainDriverRegistry.get(level).state(consistId);
         ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
-        if (!driverState.manualScheduleActive() || driverRuntime == null) {
+        if (!driverState.manualScheduleActive() || driverRuntime == null || !driverRuntime.dwelling()) {
             return true;
         }
 
