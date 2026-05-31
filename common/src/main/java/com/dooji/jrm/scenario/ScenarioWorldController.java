@@ -17,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +44,7 @@ public final class ScenarioWorldController {
     private static final Set<ResourceKey<Level>> initialized = new HashSet<>();
     private static final Set<UUID> started = new HashSet<>();
     private static final Set<UUID> suppressed = new HashSet<>();
+    private static final Set<UUID> startTeleported = new HashSet<>();
     private static final Set<ResourceKey<Level>> completed = new HashSet<>();
     private static final Set<ResourceKey<Level>> deferredPlayMode = new HashSet<>();
     private static final Map<UUID, PlayerState> playerStates = new HashMap<>();
@@ -55,6 +57,7 @@ public final class ScenarioWorldController {
         initialized.clear();
         started.clear();
         suppressed.clear();
+        startTeleported.clear();
         completed.clear();
         deferredPlayMode.clear();
         playerStates.clear();
@@ -117,6 +120,7 @@ public final class ScenarioWorldController {
             state.resetSession(level);
             stopDrivers(level, state.enabled());
             started.clear();
+            startTeleported.clear();
             runs.remove(level.dimension());
         }
     }
@@ -147,6 +151,7 @@ public final class ScenarioWorldController {
         state.resetSession(level);
         stopDrivers(level, false);
         started.clear();
+        startTeleported.clear();
         runs.remove(level.dimension());
         completed.remove(level.dimension());
         restoreRules(level);
@@ -191,6 +196,7 @@ public final class ScenarioWorldController {
         state.resetSession(level);
         stopDrivers(level, true);
         started.clear();
+        startTeleported.clear();
         playerStates.clear();
         runs.remove(level.dimension());
         completed.remove(level.dimension());
@@ -213,6 +219,28 @@ public final class ScenarioWorldController {
         }
 
         restoreAi(level);
+    }
+
+    public static void saveStartSeatPosition(ServerLevel level) {
+        ScenarioWorldState state = ScenarioWorldState.get(level);
+        UUID consist = state.playerConsistId();
+        if (consist == null) {
+            return;
+        }
+
+        TrainEntity train = TrainConsistManager.getLead(level, consist);
+        if (train == null) {
+            train = findTrain(level, consist);
+        }
+
+        if (train == null) {
+            return;
+        }
+
+        TrainSeatEntity seat = driverSeat(train);
+        if (seat != null) {
+            state.setStartSeatPosition(seat.position());
+        }
     }
 
     static void arrive(ServerLevel level, UUID consist, TrainEntity train, ActiveRoute route, StopPlan stop) {
@@ -353,9 +381,19 @@ public final class ScenarioWorldController {
 
         for (ServerPlayer player : level.players()) {
             if (!player.isSpectator()) {
+                teleportToStartSeat(state, player);
                 seat(level, player, consist);
             }
         }
+    }
+
+    private static void teleportToStartSeat(ScenarioWorldState state, ServerPlayer player) {
+        Vec3 pos = state.startSeatPosition();
+        if (pos == null || !startTeleported.add(player.getUUID())) {
+            return;
+        }
+
+        player.teleportTo(player.serverLevel(), pos.x, pos.y, pos.z, player.getYRot(), player.getXRot());
     }
 
     private static void tickScore(ServerLevel level, UUID consist) {
@@ -569,10 +607,7 @@ public final class ScenarioWorldController {
             return;
         }
 
-        TrainSeatEntity seat = train.seats().findDriverSeat(TrainSeatFacing.FRONT);
-        if (seat == null) {
-            seat = train.seats().findDriverSeat(TrainSeatFacing.BACK);
-        }
+        TrainSeatEntity seat = driverSeat(train);
 
         if (seat == null) {
             train.seats().scheduleSpawn();
@@ -580,6 +615,11 @@ public final class ScenarioWorldController {
         }
 
         player.startRiding(seat, true);
+    }
+
+    private static TrainSeatEntity driverSeat(TrainEntity train) {
+        TrainSeatEntity seat = train.seats().findDriverSeat(TrainSeatFacing.FRONT);
+        return seat != null ? seat : train.seats().findDriverSeat(TrainSeatFacing.BACK);
     }
 
     private static TrainEntity findTrain(ServerLevel level, UUID consist) {

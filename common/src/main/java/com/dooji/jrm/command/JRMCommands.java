@@ -81,6 +81,7 @@ public final class JRMCommands {
         if (!state.enabled()) {
             state.disable();
             state.setStartSeconds(startSeconds);
+            ScenarioWorldController.saveStartSeatPosition(level);
             state.resetSession(level);
             ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, false, startSeconds, state.title(), state.description()));
             ScenarioWorldController.editMode(level);

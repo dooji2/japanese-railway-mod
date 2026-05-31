@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public final class ScenarioWorldState extends SavedData {
     private UUID playerConsistId;
     private String title = "";
     private String description = "";
+    private Vec3 startSeatPosition;
     private long sessionStartGameTime = Long.MIN_VALUE;
     private long sessionStartTimeMillis = -1L;
     private long sessionStartRealTimeMillis = -1L;
@@ -76,6 +78,10 @@ public final class ScenarioWorldState extends SavedData {
         return description;
     }
 
+    Vec3 startSeatPosition() {
+        return startSeatPosition;
+    }
+
     public void enable(int startSeconds) {
         this.scenarioWorld = true;
         this.enabled = true;
@@ -119,6 +125,12 @@ public final class ScenarioWorldState extends SavedData {
         }
 
         this.playerConsistId = playerConsistId;
+        startSeatPosition = null;
+        setDirty();
+    }
+
+    public void setStartSeatPosition(Vec3 startSeatPosition) {
+        this.startSeatPosition = startSeatPosition;
         setDirty();
     }
 
@@ -178,6 +190,11 @@ public final class ScenarioWorldState extends SavedData {
         if (playerConsistId != null) {
             tag.putUUID("PlayerConsistId", playerConsistId);
         }
+        if (startSeatPosition != null) {
+            tag.putDouble("StartSeatX", startSeatPosition.x);
+            tag.putDouble("StartSeatY", startSeatPosition.y);
+            tag.putDouble("StartSeatZ", startSeatPosition.z);
+        }
 
         return tag;
     }
@@ -196,6 +213,7 @@ public final class ScenarioWorldState extends SavedData {
         if (tag.hasUUID("PlayerConsistId")) {
             state.playerConsistId = tag.getUUID("PlayerConsistId");
         }
+        state.startSeatPosition = new Vec3(tag.getDouble("StartSeatX"), tag.getDouble("StartSeatY"), tag.getDouble("StartSeatZ"));
 
         return state;
     }
