@@ -34,11 +34,14 @@ public class TrainHudScript {
         Minecraft client = Minecraft.getInstance();
         int width = Math.max(1, client.getWindow().getGuiScaledWidth());
         int height = Math.max(1, client.getWindow().getGuiScaledHeight());
+        int textureWidth = Math.max(width, client.getWindow().getWidth());
+        int textureHeight = Math.max(height, client.getWindow().getHeight());
         double guiScale = client.getWindow().getGuiScale();
 
-        ScriptDrawSurface surface = ScriptDrawSurface.get("hud:" + train.getId(), "hud", width, height);
+        ScriptDrawSurface surface = ScriptDrawSurface.get("hud:" + train.getId(), "hud", textureWidth, textureHeight);
         surface.rawGraphics().setTransform(new AffineTransform());
         surface.clear();
+        surface.rawGraphics().setTransform(AffineTransform.getScaleInstance(textureWidth / (double) width, textureHeight / (double) height));
         surface.rawGraphics().setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         surface.rawGraphics().setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
@@ -66,7 +69,7 @@ public class TrainHudScript {
         }
 
         surface.upload();
-        guiGraphics.blit(surface.texture(), 0, 0, width, height, 0, 0, width, height, width, height);
+        guiGraphics.blit(surface.texture(), 0, 0, width, height, 0, 0, textureWidth, textureHeight, textureWidth, textureHeight);
         return true;
     }
 }
