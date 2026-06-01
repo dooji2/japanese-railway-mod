@@ -61,13 +61,13 @@ public abstract class WorldOpenFlowsMixin {
     }
 
     @Inject(method = "openWorld", at = @At("HEAD"))
-    private void restoreTemplate(String levelId, Runnable onFail, CallbackInfo ci) {
+    private void restoreRoute(String levelId, Runnable onFail, CallbackInfo ci) {
         Path worldRoot = levelSource.getLevelPath(levelId);
         ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.read(worldRoot);
         if (!metadata.enabled() || (!metadata.playEnabled() && !metadata.resetPending())) {
             return;
         }
 
-        ScenarioWorldSnapshot.restoreTemplate(worldRoot, metadata);
+        ScenarioWorldSnapshot.restoreRoute(worldRoot, metadata);
     }
 }

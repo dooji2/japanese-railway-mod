@@ -78,18 +78,20 @@ public final class JRMCommands {
         ScenarioWorldState state = ScenarioWorldState.get(level);
         int startSeconds = state.scenarioWorld() ? state.startSeconds() : ScenarioWorldMetadata.defaultStartSeconds;
         Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
-        if (!state.enabled()) {
-            state.disable();
-            state.setStartSeconds(startSeconds);
-            ScenarioWorldController.saveStartSeatPosition(level);
-            state.resetSession(level);
-            ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, false, startSeconds, state.title(), state.description()));
-            ScenarioWorldController.editMode(level);
-            context.getSource().getServer().saveEverything(true, true, true);
-            ScenarioWorldSnapshot.saveTemplate(worldRoot);
+        if (state.enabled()) {
+            return 1;
         }
 
+        state.disable();
+        state.setStartSeconds(startSeconds);
+        ScenarioWorldController.saveStartSeatPosition(level);
+        state.resetSession(level);
+        ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, false, startSeconds, state.title(), state.description()));
+        ScenarioWorldController.editMode(level);
+        context.getSource().getServer().saveEverything(true, true, true);
+        ScenarioWorldSnapshot.saveRoute(worldRoot);
         ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, true, false, startSeconds, state.title(), state.description()));
+        state.enable(startSeconds);
         ScenarioRejoinPayload payload = new ScenarioRejoinPayload(worldRoot.toAbsolutePath().normalize().getFileName().toString());
         for (ServerPlayer player : level.players()) {
             Services.PLATFORM.sendToPlayer(player, payload);
@@ -109,6 +111,7 @@ public final class JRMCommands {
         if (wasPlaying) {
             Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
             ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, true, state.startSeconds(), state.title(), state.description()));
+            state.disable();
             ScenarioRejoinPayload payload = new ScenarioRejoinPayload(worldRoot.toAbsolutePath().normalize().getFileName().toString());
             for (ServerPlayer player : level.players()) {
                 Services.PLATFORM.sendToPlayer(player, payload);
