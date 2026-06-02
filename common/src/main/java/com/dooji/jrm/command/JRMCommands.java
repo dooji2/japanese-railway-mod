@@ -47,15 +47,16 @@ public final class JRMCommands {
 
         if (scenarioCommands) {
             jrm.then(Commands.literal("scenario")
-                        .then(Commands.literal("enable")
-                                .executes(JRMCommands::enableScenario))
-                        .then(Commands.literal("disable")
-                                .executes(JRMCommands::disableScenario))
-                        .then(Commands.literal("start_time")
-                                .then(Commands.argument("time", StringArgumentType.greedyString())
-                                        .executes(JRMCommands::setScenarioStartTime)))
-                        .then(Commands.literal("player_train")
-                                .executes(JRMCommands::setScenarioPlayerTrain)));
+                    .requires(source -> ScenarioWorldMetadata.hasSelectedScenario(source.getServer().getWorldPath(LevelResource.ROOT)))
+                    .then(Commands.literal("enable")
+                            .executes(JRMCommands::enableScenario))
+                    .then(Commands.literal("disable")
+                            .executes(JRMCommands::disableScenario))
+                    .then(Commands.literal("start_time")
+                            .then(Commands.argument("time", StringArgumentType.greedyString())
+                                    .executes(JRMCommands::setScenarioStartTime)))
+                    .then(Commands.literal("player_train")
+                            .executes(JRMCommands::setScenarioPlayerTrain)));
         }
 
         jrm.then(Commands.literal("station")
@@ -78,6 +79,7 @@ public final class JRMCommands {
         ScenarioWorldState state = ScenarioWorldState.get(level);
         int startSeconds = state.scenarioWorld() ? state.startSeconds() : ScenarioWorldMetadata.defaultStartSeconds;
         Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
+
         if (state.enabled()) {
             return 1;
         }
@@ -86,22 +88,35 @@ public final class JRMCommands {
         state.setStartSeconds(startSeconds);
         ScenarioWorldController.saveStartSeatPosition(level);
         state.resetSession(level);
-        ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, false, startSeconds, state.title(), state.description()));
+        ScenarioWorldMetadata.writeSelectedScenario(worldRoot, new ScenarioWorldMetadata.Metadata(
+                true,
+                false,
+                false,
+                startSeconds,
+                state.title(),
+                state.description()
+        ));
         ScenarioWorldController.editMode(level);
         context.getSource().getServer().saveEverything(true, true, true);
         ScenarioWorldSnapshot.saveRoute(worldRoot);
-        ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, true, false, startSeconds, state.title(), state.description()));
+        ScenarioWorldMetadata.writeSelectedScenario(worldRoot, new ScenarioWorldMetadata.Metadata(
+                true,
+                true,
+                false,
+                startSeconds,
+                state.title(),
+                state.description()
+        ));
         state.enable(startSeconds);
-        ScenarioRejoinPayload payload = new ScenarioRejoinPayload(worldRoot.toAbsolutePath().normalize().getFileName().toString());
-        for (ServerPlayer player : level.players()) {
-            Services.PLATFORM.sendToPlayer(player, payload);
-        }
+        rejoin(level, worldRoot);
         return 1;
     }
 
     private static int disableScenario(CommandContext<CommandSourceStack> context) {
         ServerLevel level = context.getSource().getLevel();
         ScenarioWorldState state = ScenarioWorldState.get(level);
+        Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
+
         if (!state.scenarioWorld()) {
             context.getSource().sendFailure(Component.translatable("command.jrm.scenario.not_enabled"));
             return 0;
@@ -109,19 +124,37 @@ public final class JRMCommands {
 
         boolean wasPlaying = state.enabled();
         if (wasPlaying) {
-            Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
-            ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, false, true, state.startSeconds(), state.title(), state.description()));
+            ScenarioWorldMetadata.writeSelectedScenario(worldRoot, new ScenarioWorldMetadata.Metadata(
+                    true,
+                    false,
+                    true,
+                    state.startSeconds(),
+                    state.title(),
+                    state.description()
+            ));
             state.disable();
-            ScenarioRejoinPayload payload = new ScenarioRejoinPayload(worldRoot.toAbsolutePath().normalize().getFileName().toString());
-            for (ServerPlayer player : level.players()) {
-                Services.PLATFORM.sendToPlayer(player, payload);
-            }
+            rejoin(level, worldRoot);
             return 1;
         }
 
         ScenarioWorldController.editMode(level);
-        ScenarioWorldMetadata.write(context.getSource().getServer().getWorldPath(LevelResource.ROOT), new ScenarioWorldMetadata.Metadata(true, false, false, state.startSeconds(), state.title(), state.description()));
+        ScenarioWorldMetadata.writeSelectedScenario(worldRoot, new ScenarioWorldMetadata.Metadata(
+                true,
+                false,
+                false,
+                state.startSeconds(),
+                state.title(),
+                state.description()
+        ));
         return 1;
+    }
+
+    private static void rejoin(ServerLevel level, Path worldRoot) {
+        ScenarioWorldMetadata.markRejoin(worldRoot);
+        ScenarioRejoinPayload payload = new ScenarioRejoinPayload(worldRoot.toAbsolutePath().normalize().getFileName().toString());
+        for (ServerPlayer player : level.players()) {
+            Services.PLATFORM.sendToPlayer(player, payload);
+        }
     }
 
     private static int setScenarioStartTime(CommandContext<CommandSourceStack> context) {
@@ -133,6 +166,8 @@ public final class JRMCommands {
         }
 
         ServerLevel level = context.getSource().getLevel();
+        Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
+
         ScenarioWorldState state = ScenarioWorldState.get(level);
         if (!state.scenarioWorld()) {
             state.disable();
@@ -140,10 +175,16 @@ public final class JRMCommands {
 
         state.setStartSeconds(startSeconds);
         state.resetSession(level);
-        Path worldRoot = context.getSource().getServer().getWorldPath(LevelResource.ROOT);
-        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.read(worldRoot);
+        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.readSelectedScenario(worldRoot);
         boolean playEnabled = state.enabled() || metadata.playEnabled();
-        ScenarioWorldMetadata.write(worldRoot, new ScenarioWorldMetadata.Metadata(true, playEnabled, false, startSeconds, state.title(), state.description()));
+        ScenarioWorldMetadata.writeSelectedScenario(worldRoot, new ScenarioWorldMetadata.Metadata(
+                true,
+                playEnabled,
+                false,
+                startSeconds,
+                state.title(),
+                state.description()
+        ));
         if (playEnabled && !state.enabled()) {
             ScenarioWorldController.deferPlayMode(level);
         }

@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.scenario;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.scenario.ScenarioWorldMetadata;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -29,14 +30,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ScenarioWorldCreationTab extends GridLayoutTab {
-    private static final Component title = Component.translatable("screen.jrm.create_world.tab.scenario");
-    private static final Component modeText = Component.translatable("screen.jrm.create_world.scenario_mode");
-    private static final Component modeInfo = Component.translatable("screen.jrm.create_world.scenario_mode.info");
-    private static final Component titleText = Component.translatable("screen.jrm.create_world.scenario_title");
-    private static final Component descriptionText = Component.translatable("screen.jrm.create_world.scenario_description");
+    private static final Component routeTabTitle = Component.translatable("screen.jrm.create_world.tab.route");
+    private static final Component scenarioTabTitle = Component.translatable("screen.jrm.create_world.tab.scenario");
+    private static final Component routeModeText = Component.translatable("screen.jrm.create_world.route_mode");
+    private static final Component routeModeInfo = Component.translatable("screen.jrm.create_world.route_mode.info");
+    private static final Component routeTitleText = Component.translatable("screen.jrm.create_world.route_title");
+    private static final Component routeDescriptionText = Component.translatable("screen.jrm.create_world.route_description");
+    private static final Component routeIconText = Component.translatable("screen.jrm.create_world.route_icon");
+    private static final Component routeAddIconText = Component.translatable("screen.jrm.create_world.route_add_icon");
+    private static final Component scenarioTitleText = Component.translatable("screen.jrm.create_world.scenario_title");
+    private static final Component scenarioDescriptionText = Component.translatable("screen.jrm.create_world.scenario_description");
     private static final Component startTimeText = Component.translatable("screen.jrm.create_world.scenario_start_time");
-    private static final Component iconText = Component.translatable("screen.jrm.create_world.scenario_icon");
-    private static final Component addIconText = Component.translatable("screen.jrm.create_world.scenario_add_icon");
+    private static final Component scenarioIconText = Component.translatable("screen.jrm.create_world.scenario_icon");
+    private static final Component scenarioAddIconText = Component.translatable("screen.jrm.create_world.scenario_add_icon");
     private static final Component pngText = Component.translatable("screen.jrm.create_world.scenario_icon_png");
     private static final ResourceLocation unknownPackTexture = ResourceLocation.withDefaultNamespace("textures/misc/unknown_pack.png");
     private static int nextPreviewTextureId;
@@ -50,17 +56,34 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
     private final EditBox secondBox;
     private final IconPreview iconPreview;
     private final Button iconButton;
+    private final Component titleText;
+    private final Component descriptionText;
+    private final Component iconText;
+    private final boolean showStartTime;
     private Path iconPath;
     private DynamicTexture iconTexture;
 
     public ScenarioWorldCreationTab(Font font) {
-        super(title);
+        this(font, true);
+    }
+
+    ScenarioWorldCreationTab(Font font, boolean routeTab) {
+        super(routeTab ? routeTabTitle : scenarioTabTitle);
+        this.titleText = routeTab ? routeTitleText : scenarioTitleText;
+        this.descriptionText = routeTab ? routeDescriptionText : scenarioDescriptionText;
+        this.iconText = routeTab ? routeIconText : scenarioIconText;
+        this.showStartTime = !routeTab;
+
         GridLayout.RowHelper rowHelper = layout.rowSpacing(8).createRowHelper(1);
         LayoutSettings centered = rowHelper.newCellSettings().alignHorizontallyCenter();
 
-        modeButton = rowHelper.addChild(CycleButton.onOffBuilder(false)
-                .withTooltip(value -> Tooltip.create(modeInfo))
-                .create(0, 0, 208, 20, modeText, (button, value) -> updateWidgets()), centered);
+        if (routeTab) {
+            modeButton = rowHelper.addChild(CycleButton.onOffBuilder(false)
+                    .withTooltip(value -> Tooltip.create(routeModeInfo))
+                    .create(0, 0, 208, 20, routeModeText, (button, value) -> updateWidgets()), centered);
+        } else {
+            modeButton = null;
+        }
 
         titleBox = new EditBox(font, 208, 20, titleText);
         titleBox.setMaxLength(64);
@@ -74,21 +97,39 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
         descriptionBox.setResponder(value -> descriptionBox.setSuggestion(value.isEmpty() ? descriptionText.getString() : null));
         rowHelper.addChild(descriptionBox, centered);
 
-        hourBox = timeBox(font, 64, "08");
-        minuteBox = timeBox(font, 64, "00");
-        secondBox = timeBox(font, 64, "00");
-        startTimeLabel = new StringWidget(startTimeText, font);
-        rowHelper.addChild(timeField(), centered);
+        if (showStartTime) {
+            hourBox = timeBox(font, 64, "08");
+            minuteBox = timeBox(font, 64, "00");
+            secondBox = timeBox(font, 64, "00");
+            startTimeLabel = new StringWidget(startTimeText, font);
+            LinearLayout timeLayout = LinearLayout.vertical().spacing(4);
+            LinearLayout boxes = LinearLayout.horizontal().spacing(8);
+            timeLayout.addChild(startTimeLabel);
+            boxes.addChild(hourBox);
+            boxes.addChild(minuteBox);
+            boxes.addChild(secondBox);
+            timeLayout.addChild(boxes);
+            rowHelper.addChild(timeLayout, centered);
+        } else {
+            hourBox = null;
+            minuteBox = null;
+            secondBox = null;
+            startTimeLabel = null;
+        }
 
-        iconPreview = new IconPreview(32, 32, this::pickIcon);
-        iconButton = Button.builder(addIconText, button -> pickIcon()).bounds(0, 0, 168, 34).build();
-        rowHelper.addChild(iconPicker(), centered);
+        iconPreview = new IconPreview(32, 32, iconText, this::pickIcon);
+        iconButton = Button.builder(routeTab ? routeAddIconText : scenarioAddIconText, button -> pickIcon()).bounds(0, 0, 168, 34).build();
+        LinearLayout iconLayout = LinearLayout.horizontal().spacing(8);
+        LayoutSettings middle = LayoutSettings.defaults().alignVerticallyMiddle();
+        iconLayout.addChild(iconPreview, middle);
+        iconLayout.addChild(iconButton, middle);
+        rowHelper.addChild(iconLayout, centered);
 
         updateWidgets();
     }
 
     public boolean enabled() {
-        return modeButton.getValue();
+        return modeButton == null || modeButton.getValue();
     }
 
     public String title() {
@@ -100,6 +141,10 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
     }
 
     public int startSeconds() {
+        if (!showStartTime) {
+            return ScenarioWorldMetadata.defaultStartSeconds;
+        }
+
         return timePart(hourBox, 23) * 3600 + timePart(minuteBox, 59) * 60 + timePart(secondBox, 59);
     }
 
@@ -108,20 +153,25 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
     }
 
     private void updateWidgets() {
-        boolean enabled = modeButton.getValue();
+        boolean enabled = enabled();
         int labelColor = enabled ? 0xFFFFFF : 0x707070;
-        startTimeLabel.setColor(labelColor);
+        if (showStartTime) {
+            startTimeLabel.setColor(labelColor);
+        }
 
         titleBox.active = enabled;
         titleBox.setEditable(enabled);
         descriptionBox.active = enabled;
         descriptionBox.setEditable(enabled);
-        hourBox.active = enabled;
-        hourBox.setEditable(enabled);
-        minuteBox.active = enabled;
-        minuteBox.setEditable(enabled);
-        secondBox.active = enabled;
-        secondBox.setEditable(enabled);
+        if (showStartTime) {
+            hourBox.active = enabled;
+            hourBox.setEditable(enabled);
+            minuteBox.active = enabled;
+            minuteBox.setEditable(enabled);
+            secondBox.active = enabled;
+            secondBox.setEditable(enabled);
+        }
+
         iconPreview.active = enabled;
         iconButton.active = enabled;
     }
@@ -132,25 +182,6 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
         box.setFilter(ScenarioWorldCreationTab::timeInput);
         box.setValue(value);
         return box;
-    }
-
-    private LinearLayout timeField() {
-        LinearLayout layout = LinearLayout.vertical().spacing(4);
-        LinearLayout boxes = LinearLayout.horizontal().spacing(8);
-        layout.addChild(startTimeLabel);
-        boxes.addChild(hourBox);
-        boxes.addChild(minuteBox);
-        boxes.addChild(secondBox);
-        layout.addChild(boxes);
-        return layout;
-    }
-
-    private LinearLayout iconPicker() {
-        LinearLayout layout = LinearLayout.horizontal().spacing(8);
-        LayoutSettings middle = LayoutSettings.defaults().alignVerticallyMiddle();
-        layout.addChild(iconPreview, middle);
-        layout.addChild(iconButton, middle);
-        return layout;
     }
 
     private void pickIcon() {
@@ -225,8 +256,8 @@ public class ScenarioWorldCreationTab extends GridLayoutTab {
         private int textureHeight = 32;
         private final Runnable onPress;
 
-        private IconPreview(int width, int height, Runnable onPress) {
-            super(0, 0, width, height, iconText);
+        private IconPreview(int width, int height, Component message, Runnable onPress) {
+            super(0, 0, width, height, message);
             this.onPress = onPress;
         }
 

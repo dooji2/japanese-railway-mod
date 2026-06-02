@@ -32,32 +32,47 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ScenarioWorldSnapshot {
-    private static final String routeDir = "jrm_route";
     private static final String tmpRouteDir = "jrm_route.tmp";
     private static final String routeManifest = ".jrm_route.properties";
     private static final String scenarioManifest = ".jrm_scenario.properties";
-    private static final String scenariosDir = "scenarios";
-    private static final String scenario = "1";
     private static final String routeFilesDir = "route_files";
     private static final String routeChunksDir = "route_chunks";
     private static final String scenarioFilesDir = "scenario_files";
     private static final String scenarioChunksDir = "scenario_chunks";
     private static final String sessionLock = "session.lock";
     private static final Pattern regionFile = Pattern.compile("r\\.(-?\\d+)\\.(-?\\d+)\\.mca");
+    private static final Set<String> scenarioRuntimeStateFiles = Set.of(
+            "jrm_scenario_world.dat",
+            "jrm_scenario_train_driver.dat",
+            "jrm_scenario_train_routes.dat",
+            "jrm_train_snapshots.dat"
+    );
 
     private ScenarioWorldSnapshot() {
     }
 
     public static void saveRoute(Path worldRoot) {
         Path root = worldRoot.toAbsolutePath().normalize();
-        Path route = root.resolve(routeDir);
+        Path route = root.resolve(ScenarioWorldMetadata.routeDir);
         Path tmpRoute = root.resolve(tmpRouteDir);
         try {
             delete(tmpRoute);
             if (Files.isRegularFile(route.resolve(routeManifest))) {
-                Path scenarioPath = route.resolve(scenariosDir).resolve(scenario);
-                Path tmpScenario = tmpRoute.resolve(scenariosDir).resolve(scenario);
+                String scenarioId = ScenarioWorldMetadata.hasSelectedScenario(root) ? ScenarioWorldMetadata.selectedScenario(root) : "";
+                if (scenarioId.isBlank()) {
+                    ScenarioWorldMetadata.selectScenario(root, "");
+                    writeWorld(root, tmpRoute, routeManifest, routeFilesDir, routeChunksDir, null);
+                    copyScenarios(route, tmpRoute);
+                    delete(route);
+                    Files.move(tmpRoute, route, StandardCopyOption.REPLACE_EXISTING);
+                    return;
+                }
+
+                Path scenarioPath = ScenarioWorldMetadata.scenarioPath(root, scenarioId);
+                Path tmpScenario = tmpRoute.resolve(ScenarioWorldMetadata.scenariosDir).resolve(scenarioId);
                 writeWorld(root, tmpScenario, scenarioManifest, scenarioFilesDir, scenarioChunksDir, route);
+                copyScenarioFile(scenarioPath, tmpScenario, ScenarioWorldMetadata.fileName);
+                copyScenarioFile(scenarioPath, tmpScenario, ScenarioWorldMetadata.iconFileName);
                 delete(scenarioPath);
                 Files.createDirectories(scenarioPath.getParent());
                 Files.move(tmpScenario, scenarioPath, StandardCopyOption.REPLACE_EXISTING);
@@ -72,15 +87,63 @@ public final class ScenarioWorldSnapshot {
         }
     }
 
+    private static void copyScenarios(Path route, Path tmpRoute) throws IOException {
+        Path scenarios = route.resolve(ScenarioWorldMetadata.scenariosDir);
+        if (!Files.isDirectory(scenarios)) {
+            return;
+        }
+
+        Path target = tmpRoute.resolve(ScenarioWorldMetadata.scenariosDir);
+        Files.walkFileTree(scenarios, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) throws IOException {
+                Path relative = scenarios.relativize(directory);
+                if (!keepScenarioPath(relative, true)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+
+                Files.createDirectories(target.resolve(relative));
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) throws IOException {
+                Path relative = scenarios.relativize(file);
+                if (keepScenarioPath(relative, false)) {
+                    Files.copy(file, target.resolve(relative), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(target)) {
+            for (Path scenario : stream) {
+                if (Files.isDirectory(scenario)) {
+                    pruneScenarioManifest(scenario.resolve(scenarioManifest));
+                }
+            }
+        }
+    }
+
+    private static void copyScenarioFile(Path sourceRoot, Path targetRoot, String fileName) throws IOException {
+        Path source = sourceRoot.resolve(fileName);
+        if (!Files.isRegularFile(source)) {
+            return;
+        }
+
+        Files.copy(source, targetRoot.resolve(fileName), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+    }
+
     public static void restoreRoute(Path worldRoot, ScenarioWorldMetadata.Metadata metadata) {
         Path root = worldRoot.toAbsolutePath().normalize();
-        Path route = root.resolve(routeDir);
+        Path route = root.resolve(ScenarioWorldMetadata.routeDir);
         if (!Files.isDirectory(route)) {
             throw new IllegalStateException("Missing JRM route " + route);
         }
 
         try {
-            Path scenarioPath = route.resolve(scenariosDir).resolve(scenario);
+            String scenarioId = ScenarioWorldMetadata.selectedScenario(root);
+            Path scenarioPath = scenarioId.isBlank() ? null : ScenarioWorldMetadata.scenarioPath(root, scenarioId);
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
                 for (Path child : stream) {
                     if (keepWorldFile(root.relativize(child))) {
@@ -92,11 +155,17 @@ public final class ScenarioWorldSnapshot {
             }
 
             applyWorld(route, root, routeManifest, routeFilesDir, routeChunksDir);
-            if (Files.isRegularFile(scenarioPath.resolve(scenarioManifest))) {
+            if (scenarioPath != null && Files.isRegularFile(scenarioPath.resolve(scenarioManifest))) {
+                pruneScenarioManifest(scenarioPath.resolve(scenarioManifest));
                 applyWorld(scenarioPath, root, scenarioManifest, scenarioFilesDir, scenarioChunksDir);
             }
 
-            ScenarioWorldMetadata.write(root, metadata.withResetPending(false));
+            if (ScenarioWorldMetadata.hasSelectedScenario(root)) {
+                ScenarioWorldMetadata.writeRoute(root, ScenarioWorldMetadata.read(root).withResetPending(false));
+                ScenarioWorldMetadata.writeSelectedScenario(root, metadata.withResetPending(false));
+            } else {
+                ScenarioWorldMetadata.writeRoute(root, metadata.withResetPending(false));
+            }
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
@@ -109,7 +178,7 @@ public final class ScenarioWorldSnapshot {
 
         String first = path.getName(0).toString();
         String name = path.getFileName().toString();
-        return routeDir.equals(first)
+        return ScenarioWorldMetadata.routeDir.equals(first)
                 || tmpRouteDir.equals(first)
                 || sessionLock.equals(name)
                 || ScenarioWorldMetadata.fileName.equals(name);
@@ -142,10 +211,18 @@ public final class ScenarioWorldSnapshot {
                 String parent = relative.getNameCount() > 1 ? relative.getParent().getFileName().toString() : "";
                 boolean regionFolder = "region".equals(parent) || "entities".equals(parent) || "poi".equals(parent);
                 if (regionFolder && regionFile.matcher(relative.getFileName().toString()).matches()) {
+                    if (routeRoot != null && !scenarioTrainEntityChunk(relative.getParent())) {
+                        return FileVisitResult.CONTINUE;
+                    }
+
                     writeRegionFile(worldRoot, dataRoot, chunksDir, relative, chunks, currentChunks, routeRoot);
                 } else if (regionFolder && relative.getFileName().toString().endsWith(".mcc")) {
                     return FileVisitResult.CONTINUE;
                 } else {
+                    if (routeRoot != null && !scenarioRuntimeStateFile(relative)) {
+                        return FileVisitResult.CONTINUE;
+                    }
+
                     Path routeFile = routeRoot == null ? null : routeRoot.resolve(routeFilesDir).resolve(relative);
                     if (routeFile == null || !Files.isRegularFile(routeFile) || Files.mismatch(file, routeFile) >= 0) {
                         Path target = dataRoot.resolve(filesDir).resolve(relative);
@@ -168,7 +245,7 @@ public final class ScenarioWorldSnapshot {
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
                         Path relative = routeFiles.relativize(file);
-                        if (!Files.isRegularFile(worldRoot.resolve(relative))) {
+                        if (scenarioRuntimeStateFile(relative) && !Files.isRegularFile(worldRoot.resolve(relative))) {
                             deletedFiles.add(relative);
                         }
 
@@ -183,7 +260,7 @@ public final class ScenarioWorldSnapshot {
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
                         Path relative = routeChunks.relativize(file);
-                        if (!currentChunks.contains(pathText(relative))) {
+                        if (scenarioTrainEntityChunk(relative) && !currentChunks.contains(pathText(relative))) {
                             deletedChunks.add(relative);
                         }
                         return FileVisitResult.CONTINUE;
@@ -342,6 +419,79 @@ public final class ScenarioWorldSnapshot {
         return paths;
     }
 
+    private static void pruneScenarioManifest(Path path) throws IOException {
+        if (!Files.isRegularFile(path)) {
+            return;
+        }
+
+        Properties manifest = new Properties();
+        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            manifest.load(reader);
+        }
+
+        boolean changed = false;
+        changed |= keepRuntimePathEntries(manifest, "file", true);
+        changed |= keepRuntimePathEntries(manifest, "deletedFile", true);
+        changed |= keepRuntimePathEntries(manifest, "chunk", false);
+        changed |= keepRuntimePathEntries(manifest, "deletedChunk", false);
+        if (changed) {
+            try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+                manifest.store(writer, null);
+            }
+        }
+    }
+
+    private static boolean keepRuntimePathEntries(Properties manifest, String key, boolean files) {
+        int count = Integer.parseInt(manifest.getProperty(key + "Count", "0"));
+        List<Path> paths = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Path path = Path.of(manifest.getProperty(key + "." + i));
+            boolean runtimePath = files ? scenarioRuntimeStateFile(path) : scenarioTrainEntityChunk(path);
+            if (runtimePath) {
+                paths.add(path);
+            }
+
+            manifest.remove(key + "." + i);
+        }
+
+        writePathEntries(manifest, key, paths);
+        return paths.size() != count;
+    }
+
+    private static boolean keepScenarioPath(Path path, boolean directory) {
+        if (path.getNameCount() < 3) {
+            return true;
+        }
+
+        String name = path.getName(1).toString();
+        Path relative = path.subpath(2, path.getNameCount());
+        if (scenarioFilesDir.equals(name)) {
+            return directory && path.getNameCount() <= 3 || scenarioRuntimeStateFile(relative);
+        }
+
+        if (scenarioChunksDir.equals(name)) {
+            return directory && relative.getNameCount() == 1 || scenarioTrainEntityChunk(relative);
+        }
+
+        return true;
+    }
+
+    private static boolean scenarioRuntimeStateFile(Path path) {
+        return path.getNameCount() >= 2
+                && "data".equals(path.getName(path.getNameCount() - 2).toString())
+                && scenarioRuntimeStateFiles.contains(path.getFileName().toString());
+    }
+
+    private static boolean scenarioTrainEntityChunk(Path path) {
+        for (Path part : path) {
+            if ("entities".equals(part.toString())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static ChunkPos chunkPos(Path file) {
         String name = file.getFileName().toString();
         int dot = name.indexOf('.');
@@ -350,7 +500,7 @@ public final class ScenarioWorldSnapshot {
         return new ChunkPos(x, z);
     }
 
-    private static void delete(Path path) throws IOException {
+    static void delete(Path path) throws IOException {
         if (!Files.exists(path)) {
             return;
         }

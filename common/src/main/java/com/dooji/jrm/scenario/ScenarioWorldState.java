@@ -99,6 +99,18 @@ public final class ScenarioWorldState extends SavedData {
         setDirty();
     }
 
+    public void clearScenarioWorld() {
+        if (!scenarioWorld && !enabled && !editMode) {
+            return;
+        }
+
+        scenarioWorld = false;
+        enabled = false;
+        editMode = false;
+        clearSession();
+        setDirty();
+    }
+
     void setEditMode(boolean editMode) {
         if (this.editMode == editMode) {
             return;

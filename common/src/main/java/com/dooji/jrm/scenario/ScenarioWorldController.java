@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -86,30 +87,31 @@ public final class ScenarioWorldController {
             return;
         }
 
+        boolean editingRoute = routeMode(server);
         for (ServerLevel level : server.getAllLevels()) {
             ScenarioWorldState state = ScenarioWorldState.get(level);
             loadMetadata(server, level, state);
             if (!state.scenarioWorld()) {
                 restoreRules(level);
-                editorHud(level, state, false);
+                editorHud(level, state, editingRoute, editingRoute);
                 continue;
             }
 
             init(level, state);
             setTime(level, state);
             if (completed.contains(level.dimension())) {
-                editorHud(level, state, false);
+                editorHud(level, state, false, false);
                 continue;
             }
 
             if (!state.enabled()) {
                 state.setEditMode(true);
                 restoreRules(level);
-                editorHud(level, state, true);
+                editorHud(level, state, true, false);
             } else {
                 state.setEditMode(false);
                 playModeRules(level);
-                editorHud(level, state, false);
+                editorHud(level, state, false, false);
                 tickPlayer(level, state);
             }
         }
@@ -133,8 +135,13 @@ public final class ScenarioWorldController {
         level.setDayTime(state.minecraftDayTime(level));
     }
 
-    private static void editorHud(ServerLevel level, ScenarioWorldState state, boolean visible) {
-        ScenarioEditorHudPayload payload = new ScenarioEditorHudPayload(visible, state.playerConsistId() != null, state.startSeconds());
+    private static boolean routeMode(MinecraftServer server) {
+        Path worldRoot = server.getWorldPath(LevelResource.ROOT);
+        return ScenarioWorldMetadata.read(worldRoot).enabled() && ScenarioWorldMetadata.selectedScenario(worldRoot).isBlank();
+    }
+
+    private static void editorHud(ServerLevel level, ScenarioWorldState state, boolean visible, boolean routeMode) {
+        ScenarioEditorHudPayload payload = new ScenarioEditorHudPayload(visible, routeMode, state.playerConsistId() != null, state.startSeconds());
         for (ServerPlayer player : level.players()) {
             Services.PLATFORM.sendToPlayer(player, payload);
         }
@@ -158,8 +165,16 @@ public final class ScenarioWorldController {
     }
 
     private static void loadMetadata(MinecraftServer server, ServerLevel level, ScenarioWorldState state) {
-        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.read(server.getWorldPath(LevelResource.ROOT));
+        Path worldRoot = server.getWorldPath(LevelResource.ROOT);
+        String scenarioId = ScenarioWorldMetadata.selectedScenario(worldRoot);
+        if (scenarioId.isBlank()) {
+            state.clearScenarioWorld();
+            return;
+        }
+
+        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.readScenario(worldRoot, scenarioId);
         if (!metadata.enabled()) {
+            state.clearScenarioWorld();
             return;
         }
 

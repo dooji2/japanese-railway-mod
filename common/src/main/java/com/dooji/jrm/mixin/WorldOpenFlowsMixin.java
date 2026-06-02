@@ -54,7 +54,7 @@ public abstract class WorldOpenFlowsMixin {
 
         Path icon = ScenarioWorldMetadata.consumeCreationIcon(levelId);
         Path worldRoot = levelSource.getLevelPath(levelId);
-        ScenarioWorldMetadata.write(worldRoot, metadata);
+        ScenarioWorldMetadata.writeRoute(worldRoot, metadata);
         if (icon != null) {
             ScenarioWorldMetadata.copyIcon(worldRoot, icon);
         }
@@ -63,11 +63,12 @@ public abstract class WorldOpenFlowsMixin {
     @Inject(method = "openWorld", at = @At("HEAD"))
     private void restoreRoute(String levelId, Runnable onFail, CallbackInfo ci) {
         Path worldRoot = levelSource.getLevelPath(levelId);
-        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.read(worldRoot);
-        if (!metadata.enabled() || (!metadata.playEnabled() && !metadata.resetPending())) {
+        ScenarioWorldMetadata.Metadata route = ScenarioWorldMetadata.read(worldRoot);
+        if (!route.enabled() || (!ScenarioWorldMetadata.hasSelectedScenario(worldRoot) && !route.resetPending())) {
             return;
         }
 
+        ScenarioWorldMetadata.Metadata metadata = ScenarioWorldMetadata.hasSelectedScenario(worldRoot) ? ScenarioWorldMetadata.readSelectedScenario(worldRoot) : route;
         ScenarioWorldSnapshot.restoreRoute(worldRoot, metadata);
     }
 }
