@@ -466,7 +466,9 @@ public final class ScenarioWorldSnapshot {
         String name = path.getName(1).toString();
         Path relative = path.subpath(2, path.getNameCount());
         if (scenarioFilesDir.equals(name)) {
-            return directory && path.getNameCount() <= 3 || scenarioRuntimeStateFile(relative);
+            return directory
+                    ? relative.getNameCount() == 1 || relative.getNameCount() == 2 && "data".equals(relative.getName(1).toString())
+                    : scenarioRuntimeStateFile(relative);
         }
 
         if (scenarioChunksDir.equals(name)) {
