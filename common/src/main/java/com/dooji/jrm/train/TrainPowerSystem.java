@@ -12,7 +12,7 @@ public final class TrainPowerSystem {
     public static void updateSolo(TrainEntity train, int notch, double deltaTimeSeconds) {
         TrainDefinition def = train.getDefinition();
         TrainControlState control = train.control();
-        boolean linePowered = hasPantographContact(train, def);
+        boolean linePowered = hasPantographContact(train, def) || hasOnboardPower(def);
         control.setLinePowered(linePowered);
         boolean forward = control.getReverser() >= 0;
         control.setLightFaces(
@@ -35,13 +35,13 @@ public final class TrainPowerSystem {
         }
 
         // TODO should add a HV thing in config for other configs
-        boolean linePowered = availableSourceCurrentA > 0.0;
+        boolean electricLinePowered = availableSourceCurrentA > 0.0;
         double totalCommandedCurrentA = 0.0;
         double[] commandedTargetsA = new double[consist.mutableCars().size()];
         for (int carIndex = 0; carIndex < consist.mutableCars().size(); carIndex++) {
             TrainConsist.CarState car = consist.mutableCars().get(carIndex);
-            car.setLinePowered(linePowered);
-            double targetCurrentA = linePowered ? commandedCurrentTargetA(car.definition(), notch, lead.control().getReverser(), car.massKg(), car.massKg()) : 0.0;
+            car.setLinePowered(electricLinePowered || hasOnboardPower(car.definition()));
+            double targetCurrentA = electricLinePowered ? commandedCurrentTargetA(car.definition(), notch, lead.control().getReverser(), car.massKg(), car.massKg()) : 0.0;
             commandedTargetsA[carIndex] = targetCurrentA;
             totalCommandedCurrentA += targetCurrentA;
         }
@@ -78,5 +78,10 @@ public final class TrainPowerSystem {
 
     private static boolean hasPantographContact(TrainEntity train, TrainDefinition def) {
         return def.hasPantograph() && train.control().getPantographProgress() >= pantographContactProgress;
+    }
+
+    private static boolean hasOnboardPower(TrainDefinition def) {
+        TrainElectricConfig electric = def.electric();
+        return def.motorized() && !def.hasPantograph() && (electric == null || !electric.isValid());
     }
 }

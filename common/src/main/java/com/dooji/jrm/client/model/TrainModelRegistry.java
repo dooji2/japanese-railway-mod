@@ -320,48 +320,53 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     }
 
                     TrainElectricConfig electric = fallback.electric();
-                    if (train.has("electric") && train.get("electric").isJsonObject()) {
-                        JsonObject electricData = train.getAsJsonObject("electric");
-                        double lineVoltageV = GsonHelper.getAsDouble(electricData, "lineVoltage_V", electric != null ? electric.lineVoltageV() : 1500.0);
-                        double motorRatedPowerKw = GsonHelper.getAsDouble(electricData, "motorRatedPower_kW", electric != null ? electric.motorRatedPowerKw() : 0.0);
-                        double motorRatedCurrentA = GsonHelper.getAsDouble(electricData, "motorRatedCurrent_A", electric != null ? electric.motorRatedCurrentA() : 0.0);
-                        double motorRatedSpeedRpm = GsonHelper.getAsDouble(electricData, "motorRatedSpeed_rpm", electric != null ? electric.motorRatedSpeedRpm() : 0.0);
-                        double gearRatio = GsonHelper.getAsDouble(electricData, "gearRatio", electric != null ? electric.gearRatio() : 5.6);
-                        double wheelRadiusM = GsonHelper.getAsDouble(electricData, "wheelRadius_m", electric != null ? electric.wheelRadiusM() : 0.43);
-                        int motorCount = GsonHelper.getAsInt(electricData, "motorCount", electric != null ? electric.motorCount() : 4);
-                        double currentLimitA = GsonHelper.getAsDouble(electricData, "currentLimit_A", electric != null ? electric.currentLimitA() : 0.0);
-                        double currentLimitEmptyA = GsonHelper.getAsDouble(electricData, "currentLimitEmpty_A", electric != null ? electric.currentLimitEmptyA() : 0.0);
-                        double currentLimitFullA = GsonHelper.getAsDouble(electricData, "currentLimitFull_A", electric != null ? electric.currentLimitFullA() : 0.0);
-                        double fullLoadMassKg = GsonHelper.getAsDouble(electricData, "fullLoadMass_kg", electric != null ? electric.fullLoadMassKg() : 0.0);
-                        double efficiency = GsonHelper.getAsDouble(electricData, "efficiency", electric != null ? electric.efficiency() : 0.9);
-                        List<Double> notchCurrentA = electric != null ? electric.notchCurrentA() : List.of();
-                        if (electricData.has("notchCurrent_A") && electricData.get("notchCurrent_A").isJsonArray()) {
-                            JsonArray notchCurrent = electricData.getAsJsonArray("notchCurrent_A");
-                            List<Double> values = new ArrayList<>();
-                            for (JsonElement notchEl : notchCurrent) {
-                                if (notchEl != null && notchEl.isJsonPrimitive()) {
-                                    double value = notchEl.getAsDouble();
-                                    if (Double.isFinite(value) && value >= 0.0) {
-                                        values.add(value);
+                    if (train.has("electric")) {
+                        JsonElement electricElement = train.get("electric");
+                        if (disablesElectric(electricElement)) {
+                            electric = null;
+                        } else if (electricElement.isJsonObject()) {
+                            JsonObject electricData = electricElement.getAsJsonObject();
+                            double lineVoltageV = GsonHelper.getAsDouble(electricData, "lineVoltage_V", electric != null ? electric.lineVoltageV() : 1500.0);
+                            double motorRatedPowerKw = GsonHelper.getAsDouble(electricData, "motorRatedPower_kW", electric != null ? electric.motorRatedPowerKw() : 0.0);
+                            double motorRatedCurrentA = GsonHelper.getAsDouble(electricData, "motorRatedCurrent_A", electric != null ? electric.motorRatedCurrentA() : 0.0);
+                            double motorRatedSpeedRpm = GsonHelper.getAsDouble(electricData, "motorRatedSpeed_rpm", electric != null ? electric.motorRatedSpeedRpm() : 0.0);
+                            double gearRatio = GsonHelper.getAsDouble(electricData, "gearRatio", electric != null ? electric.gearRatio() : 5.6);
+                            double wheelRadiusM = GsonHelper.getAsDouble(electricData, "wheelRadius_m", electric != null ? electric.wheelRadiusM() : 0.43);
+                            int motorCount = GsonHelper.getAsInt(electricData, "motorCount", electric != null ? electric.motorCount() : 4);
+                            double currentLimitA = GsonHelper.getAsDouble(electricData, "currentLimit_A", electric != null ? electric.currentLimitA() : 0.0);
+                            double currentLimitEmptyA = GsonHelper.getAsDouble(electricData, "currentLimitEmpty_A", electric != null ? electric.currentLimitEmptyA() : 0.0);
+                            double currentLimitFullA = GsonHelper.getAsDouble(electricData, "currentLimitFull_A", electric != null ? electric.currentLimitFullA() : 0.0);
+                            double fullLoadMassKg = GsonHelper.getAsDouble(electricData, "fullLoadMass_kg", electric != null ? electric.fullLoadMassKg() : 0.0);
+                            double efficiency = GsonHelper.getAsDouble(electricData, "efficiency", electric != null ? electric.efficiency() : 0.9);
+                            List<Double> notchCurrentA = electric != null ? electric.notchCurrentA() : List.of();
+                            if (electricData.has("notchCurrent_A") && electricData.get("notchCurrent_A").isJsonArray()) {
+                                JsonArray notchCurrent = electricData.getAsJsonArray("notchCurrent_A");
+                                List<Double> values = new ArrayList<>();
+                                for (JsonElement notchEl : notchCurrent) {
+                                    if (notchEl != null && notchEl.isJsonPrimitive()) {
+                                        double value = notchEl.getAsDouble();
+                                        if (Double.isFinite(value) && value >= 0.0) {
+                                            values.add(value);
+                                        }
                                     }
                                 }
+
+                                notchCurrentA = values;
                             }
 
-                            notchCurrentA = values;
+                            double currentRiseRateAps = GsonHelper.getAsDouble(electricData, "currentRiseRate_Aps", electric != null ? electric.currentRiseRateAps() : 0.0);
+                            double currentFallRateAps = GsonHelper.getAsDouble(electricData, "currentFallRate_Aps", electric != null ? electric.currentFallRateAps() : 0.0);
+                            electric = new TrainElectricConfig(
+                                    lineVoltageV, motorRatedPowerKw, motorRatedCurrentA, motorRatedSpeedRpm,
+                                    gearRatio, wheelRadiusM, motorCount, currentLimitA,
+                                    currentLimitEmptyA, currentLimitFullA, fullLoadMassKg, efficiency,
+                                    notchCurrentA, currentRiseRateAps, currentFallRateAps
+                            );
                         }
-
-                        double currentRiseRateAps = GsonHelper.getAsDouble(electricData, "currentRiseRate_Aps", electric != null ? electric.currentRiseRateAps() : 0.0);
-                        double currentFallRateAps = GsonHelper.getAsDouble(electricData, "currentFallRate_Aps", electric != null ? electric.currentFallRateAps() : 0.0);
-                        electric = new TrainElectricConfig(
-                                lineVoltageV, motorRatedPowerKw, motorRatedCurrentA, motorRatedSpeedRpm,
-                                gearRatio, wheelRadiusM, motorCount, currentLimitA,
-                                currentLimitEmptyA, currentLimitFullA, fullLoadMassKg, efficiency,
-                                notchCurrentA, currentRiseRateAps, currentFallRateAps
-                        );
                     }
 
-                    boolean motorized = GsonHelper.getAsBoolean(train, "motorized", electric != null && electric.isValid());
-                    boolean hasPantograph = GsonHelper.getAsBoolean(train, "hasPantograph", motorized);
+                    boolean motorized = GsonHelper.getAsBoolean(train, "motorized", (electric != null && electric.isValid()) || (trainDat != null && trainDat.motorCars() > 0));
+                    boolean hasPantograph = GsonHelper.getAsBoolean(train, "hasPantograph", motorized && electric != null && electric.isValid());
                     double collectorCurrentLimitA = GsonHelper.getAsDouble(train, "collectorCurrentLimit_A", hasPantograph && electric != null ? electric.currentLimitA(carMassKg, carMassKg) : 0.0);
                     boolean hasCompressor = GsonHelper.getAsBoolean(train, "hasCompressor", motorized);
 
@@ -551,6 +556,19 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         }
 
         return fallback.mass();
+    }
+
+    private static boolean disablesElectric(JsonElement electricElement) {
+        if (electricElement == null || electricElement.isJsonNull()) {
+            return true;
+        }
+
+        if (!electricElement.isJsonPrimitive()) {
+            return false;
+        }
+
+        String value = electricElement.getAsString();
+        return "0".equals(value) || "false".equalsIgnoreCase(value) || "none".equalsIgnoreCase(value) || "null".equalsIgnoreCase(value);
     }
 
     private static TrainPressureConfig parsePressure(JsonObject train, TrainPressureConfig fallback) {

@@ -77,6 +77,7 @@ public class TrainRuntimeProfile {
             tag.put("AtsPConfig", saveAtsPConfig(train.atsPConfig()));
         }
 
+        tag.putBoolean("HasElectric", train.electric() != null);
         if (train.electric() != null) {
             tag.put("Electric", saveElectric(train.electric()));
         }
@@ -118,9 +119,11 @@ public class TrainRuntimeProfile {
         TrainAtsPConfig atsPConfig = tag.contains("AtsPConfig", Tag.TAG_COMPOUND)
                 ? loadAtsPConfig(tag.getCompound("AtsPConfig"), fallback.atsPConfig())
                 : fallback.atsPConfig();
-        TrainElectricConfig electric = tag.contains("Electric", Tag.TAG_COMPOUND)
+        TrainElectricConfig electric = tag.contains("HasElectric") && !tag.getBoolean("HasElectric")
+                ? null
+                : (tag.contains("Electric", Tag.TAG_COMPOUND)
                 ? loadElectric(tag.getCompound("Electric"), fallback.electric())
-                : fallback.electric();
+                : fallback.electric());
         TrainSuspensionConfig suspension = tag.contains("Suspension", Tag.TAG_COMPOUND)
                 ? loadSuspension(tag.getCompound("Suspension"), fallback.suspension())
                 : fallback.suspension();
