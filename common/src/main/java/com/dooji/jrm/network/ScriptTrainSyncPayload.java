@@ -47,6 +47,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                         buffer.writeBoolean(driverState.runtime().dwelling());
                         buffer.writeUtf(driverState.runtime().platformDoorSide(), 16);
                         buffer.writeVarInt(driverState.runtime().occupiedPassengerSeatCount());
+                        buffer.writeLong(driverState.runtime().scheduledTargetArrivalTimeMillis());
                     }
                 }
 
@@ -103,7 +104,8 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                                 buffer.readVarInt(),
                                 buffer.readBoolean(),
                                 buffer.readUtf(16),
-                                buffer.readVarInt()
+                                buffer.readVarInt(),
+                                buffer.readLong()
                         );
                     }
 
@@ -158,7 +160,8 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     driverRuntime.globalTargetIndex(),
                     driverRuntime.dwelling(),
                     driverRuntime.platformDoorSide(),
-                    driverRuntime.occupiedPassengerSeatCount()
+                    driverRuntime.occupiedPassengerSeatCount(),
+                    driverRuntime.scheduledTargetArrivalTimeMillis()
             );
             driverStatesByConsist.add(new DriverState(
                     consistId,
@@ -218,7 +221,8 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                             runtime.globalTargetIndex(),
                             runtime.dwelling(),
                             runtime.platformDoorSide(),
-                            runtime.occupiedPassengerSeatCount()
+                            runtime.occupiedPassengerSeatCount(),
+                            runtime.scheduledTargetArrivalTimeMillis()
                     ),
                     serviceType,
                     serviceName,
@@ -228,7 +232,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         }
     }
 
-    public record DriverRuntime(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount) {}
+    public record DriverRuntime(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount, long scheduledTargetArrivalTimeMillis) {}
 
     public record ScriptVarState(UUID trainId, List<ScriptVar> vars) {}
 

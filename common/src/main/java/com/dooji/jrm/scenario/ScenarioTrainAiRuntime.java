@@ -165,6 +165,7 @@ final class ScenarioTrainAiRuntime {
                 scheduleContext.scheduledTaskEntryIndex(),
                 scheduleContext.scheduledTaskStartTimeMillis(),
                 scheduleContext.plannedElapsedBeforeTargetTicks(),
+                -1L,
                 scheduleContext.cycleAnchorTimeMillis(),
                 scheduleContext.cycleAnchorScheduledMinutes(),
                 scheduleContext.relativeCycleScheduling(),
@@ -205,6 +206,9 @@ final class ScenarioTrainAiRuntime {
         double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
         int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
         long delayTicks = currentDelayTicks(level, activeRoute, gameTime);
+        Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
+        long legTicks = leadEntity instanceof TrainEntity leadTrain ? ScenarioTrainScheduling.fullLegRunTicks(activeRoute.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain)) : -1L;
+        long scheduledArrival = activeRoute.scheduledTaskStartTimeMillis > 0L && legTicks >= 0L ? activeRoute.scheduledTaskStartTimeMillis + (activeRoute.plannedElapsedBeforeTargetTicks + legTicks) * 50L : -1L;
         applyScriptState(level, consistId, remainingDistance, dwellTicksRemaining);
         Vec3 persistedSearchCenter = resolveSearchCenter(level, consistId, activeRoute.leadTrainId, activeRoute.searchCenter);
         if (persistedSearchCenter == null) {
@@ -219,6 +223,7 @@ final class ScenarioTrainAiRuntime {
                 activeRoute.scheduledTaskEntryIndex,
                 activeRoute.scheduledTaskStartTimeMillis,
                 activeRoute.plannedElapsedBeforeTargetTicks,
+                scheduledArrival,
                 activeRoute.cycleAnchorTimeMillis,
                 activeRoute.cycleAnchorScheduledMinutes,
                 activeRoute.relativeCycleScheduling,

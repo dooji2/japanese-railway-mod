@@ -149,6 +149,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putInt("ScheduledTaskEntryIndex", driverState.runtime().scheduledTaskEntryIndex());
                 runtimeTag.putLong("ScheduledTaskStartTimeMillis", driverState.runtime().scheduledTaskStartTimeMillis());
                 runtimeTag.putLong("PlannedElapsedBeforeTargetTicks", driverState.runtime().plannedElapsedBeforeTargetTicks());
+                runtimeTag.putLong("ScheduledTargetArrivalTimeMillis", driverState.runtime().scheduledTargetArrivalTimeMillis());
                 runtimeTag.putLong("CycleAnchorTimeMillis", driverState.runtime().cycleAnchorTimeMillis());
                 runtimeTag.putInt("CycleAnchorScheduledMinutes", driverState.runtime().cycleAnchorScheduledMinutes());
                 runtimeTag.putBoolean("RelativeCycleScheduling", driverState.runtime().relativeCycleScheduling());
@@ -216,6 +217,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.contains("ScheduledTaskEntryIndex", Tag.TAG_INT) ? runtimeTag.getInt("ScheduledTaskEntryIndex") : -1,
                 runtimeTag.contains("ScheduledTaskStartTimeMillis", Tag.TAG_LONG) ? runtimeTag.getLong("ScheduledTaskStartTimeMillis") : -1L,
                 Math.max(0L, runtimeTag.contains("PlannedElapsedBeforeTargetTicks", Tag.TAG_LONG) ? runtimeTag.getLong("PlannedElapsedBeforeTargetTicks") : 0L),
+                runtimeTag.contains("ScheduledTargetArrivalTimeMillis", Tag.TAG_LONG) ? runtimeTag.getLong("ScheduledTargetArrivalTimeMillis") : -1L,
                 runtimeTag.contains("CycleAnchorTimeMillis", Tag.TAG_LONG) ? runtimeTag.getLong("CycleAnchorTimeMillis") : -1L,
                 runtimeTag.contains("CycleAnchorScheduledMinutes", Tag.TAG_INT) ? runtimeTag.getInt("CycleAnchorScheduledMinutes") : 0,
                 runtimeTag.contains("RelativeCycleScheduling", Tag.TAG_BYTE) && runtimeTag.getBoolean("RelativeCycleScheduling"),
@@ -261,6 +263,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                         runtime.scheduledTaskEntryIndex(),
                         runtime.scheduledTaskStartTimeMillis(),
                         runtime.plannedElapsedBeforeTargetTicks(),
+                        runtime.scheduledTargetArrivalTimeMillis(),
                         runtime.cycleAnchorTimeMillis(),
                         runtime.cycleAnchorScheduledMinutes(),
                         runtime.relativeCycleScheduling(),
@@ -286,6 +289,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             int scheduledTaskEntryIndex,
             long scheduledTaskStartTimeMillis,
             long plannedElapsedBeforeTargetTicks,
+            long scheduledTargetArrivalTimeMillis,
             long cycleAnchorTimeMillis,
             int cycleAnchorScheduledMinutes,
             boolean relativeCycleScheduling,
@@ -297,7 +301,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             int occupiedPassengerSeatCount,
             boolean requiredPlatformDoorsOpened
     ) {
-        public static DriverRuntime script(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount) {
+        public static DriverRuntime script(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount, long scheduledTargetArrivalTimeMillis) {
             return new DriverRuntime(
                     null,
                     false,
@@ -306,6 +310,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                     -1,
                     -1L,
                     0L,
+                    scheduledTargetArrivalTimeMillis,
                     -1L,
                     0,
                     false,

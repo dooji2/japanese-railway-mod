@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 public class TrainScriptRegistry {
+    private static final TrainScriptDefinition defaultHudScript = new TrainScriptDefinition("default_hud", ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "trains/hud/hud.js"), TrainScriptTarget.HUD);
     private static final Map<ResourceLocation, List<ScriptEntry>> scriptsByTrain = new LinkedHashMap<>();
 
     public static void clear() {
@@ -20,13 +21,9 @@ public class TrainScriptRegistry {
     }
 
     public static void load(ResourceManager manager, ResourceLocation trainId, List<TrainScriptDefinition> scripts) {
-        if (scripts == null || scripts.isEmpty()) {
-            scriptsByTrain.remove(trainId);
-            return;
-        }
-
+        boolean hasHudScript = scripts != null && scripts.stream().anyMatch(script -> script != null && script.target() == TrainScriptTarget.HUD);
         List<ScriptEntry> loaded = new ArrayList<>();
-        for (TrainScriptDefinition scriptDefinition : scripts) {
+        for (TrainScriptDefinition scriptDefinition : scripts == null ? List.<TrainScriptDefinition>of() : scripts) {
             if (scriptDefinition == null || scriptDefinition.script() == null) {
                 continue;
             }
@@ -34,6 +31,13 @@ public class TrainScriptRegistry {
             TrainScript script = loadScript(manager, scriptDefinition);
             if (script != null) {
                 loaded.add(new ScriptEntry(scriptDefinition.target(), script));
+            }
+        }
+
+        if (!hasHudScript) {
+            TrainScript script = loadScript(manager, defaultHudScript);
+            if (script != null) {
+                loaded.add(new ScriptEntry(defaultHudScript.target(), script));
             }
         }
 

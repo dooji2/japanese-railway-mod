@@ -106,6 +106,7 @@ public final class ScriptTrainData {
         vars.put("dwell_ticks_remaining", 0.0);
         vars.put("dwelling", 0.0);
         vars.put("remaining_distance", Double.POSITIVE_INFINITY);
+        vars.put("target_scheduled_arrival_time_ms", -1.0);
         vars.put("next_signal_distance_m", Double.POSITIVE_INFINITY);
         vars.put("next_speed_limit_distance_m", Double.POSITIVE_INFINITY);
         vars.put("next_speed_limit_kmh", 0.0);
@@ -312,6 +313,7 @@ public final class ScriptTrainData {
             vars.put("dwell_ticks_remaining", (double) control.getScenarioDwellTicksRemaining());
             vars.put("dwelling", scriptBool(driverRuntime.dwelling()));
             vars.put("remaining_distance", control.getScenarioRemainingDistance());
+            vars.put("target_scheduled_arrival_time_ms", (double) driverRuntime.scheduledTargetArrivalTimeMillis());
             vars.put("driver_use_rear_anchor", scriptBool(driverRuntime.useRearAnchor()));
             vars.put("occupied_passenger_seat_count", (double) driverRuntime.occupiedPassengerSeatCount());
             stringVars.put("target_platform_side", normalizePlatformSide(driverRuntime.platformDoorSide()));
@@ -426,6 +428,7 @@ public final class ScriptTrainData {
             case "emergency_brake_active" -> scriptBool(train.safety().isEmergencyBrakeActive());
             case "current_speed_limit" -> (double) ats.getCurrentSpeedLimit();
             case "ats_state" -> (double) ats.getAtsState();
+            case "ats_type" -> train.getDefinition().atsType().name();
             case "ats_p_pattern_target_speed_kmh" -> ats.getAtsPPatternTargetSpeedKmh();
             case "ats_p_pattern_distance_m" -> ats.getAtsPPatternDistanceM();
             case "ats_p_service_pattern_speed_kmh" -> ats.getAtsPServicePatternSpeedKmh();
@@ -478,6 +481,7 @@ public final class ScriptTrainData {
             case "dwell_ticks_remaining" -> getVar("dwell_ticks_remaining");
             case "dwelling" -> getVar("dwelling");
             case "remaining_distance" -> getVar("remaining_distance");
+            case "target_scheduled_arrival_time_ms" -> getVar("target_scheduled_arrival_time_ms");
             case "next_signal_distance_m" -> getVar("next_signal_distance_m");
             case "next_speed_limit_distance_m" -> getVar("next_speed_limit_distance_m");
             case "next_speed_limit_kmh" -> getVar("next_speed_limit_kmh");
