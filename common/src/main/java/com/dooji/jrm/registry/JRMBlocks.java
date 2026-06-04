@@ -54,6 +54,7 @@ public class JRMBlocks {
     public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
     public static final Block stationSignTop = registerCeilingSignBlock("station_sign_top", 1.0f, "", false);
+    public static final Block stationSignEntrance = registerWallStationSignBlock("station_sign_entrance", 1.0f, "", false);
     public static final Block fluorescentLightCeiling = registerFluorescentLightCeilingBlock("fluorescent_light_ceiling", 1.0f, "", false);
     public static final Block railwaySign = registerRailwaySignBlock("railway_sign", 1.0f, "pole", true, false);
     public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
@@ -76,12 +77,20 @@ public class JRMBlocks {
     public static final Block canopyFasciaCross = registerLightPassDirectionalBlock();
     public static final Block stationFence = registerLightPassDirectionalBlock();
     public static final Block stationFenceCorner = registerLightPassDirectionalBlock();
+    public static final Block bench1 = registerLightPassDirectionalBlock();
+    public static final Block bench2 = registerLightPassDirectionalBlock();
+    public static final Block bench3 = registerLightPassDirectionalBlock();
     public static final Block platformBlock1 = registerDirectionalBlock();
     public static final Block platformBlock2 = registerDirectionalBlock();
     public static final Block platformBlock3 = registerDirectionalBlock();
     public static final Block platformBlock4 = registerDirectionalBlock();
     public static final Block concrete1 = registerDirectionalBlock();
     public static final Block concrete2 = registerDirectionalBlock();
+    public static final Block concrete3 = registerDirectionalBlock();
+    public static final Block concreteBottom = registerDirectionalBlock();
+    public static final Block interiorCeiling = registerDirectionalBlock();
+    public static final Block interiorCeilingRoof = registerDirectionalBlock();
+    public static final Block stationCeiling = registerDirectionalBlock();
 
     private static ObjModelBlock registerSignStandBlock(String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock) {
         ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
@@ -115,6 +124,24 @@ public class JRMBlocks {
             @Override
             public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
                 return context.getClickedFace() == Direction.DOWN
+                        ? super.getStateForPlacement(context)
+                        : null;
+            }
+        };
+        objBlocks.put(id, block);
+        return block;
+    }
+
+    private static ObjModelBlock registerWallStationSignBlock(String id, float scale, String anchorPrefix, boolean autoFitToBlock) {
+        ObjModelBlock block = new SignStandBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                scale, anchorPrefix, false, autoFitToBlock) {
+            @Override
+            public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+                return context.getClickedFace().getAxis().isHorizontal()
                         ? super.getStateForPlacement(context)
                         : null;
             }

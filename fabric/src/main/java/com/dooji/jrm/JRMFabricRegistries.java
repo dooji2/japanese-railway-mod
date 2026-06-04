@@ -60,6 +60,9 @@ public class JRMFabricRegistries {
         ResourceLocation stationSignTopId = resourceId("station_sign_top");
         registerBlockWithItem(stationSignTopId, JRMBlocks.stationSignTop, JRMItems.stationSignTop);
 
+        ResourceLocation stationSignEntranceId = resourceId("station_sign_entrance");
+        registerBlockWithItem(stationSignEntranceId, JRMBlocks.stationSignEntrance, JRMItems.stationSignEntrance);
+
         ResourceLocation fluorescentLightCeilingId = resourceId("fluorescent_light_ceiling");
         registerBlockWithItem(fluorescentLightCeilingId, JRMBlocks.fluorescentLightCeiling, JRMItems.fluorescentLightCeiling);
 
@@ -126,6 +129,15 @@ public class JRMFabricRegistries {
         ResourceLocation stationFenceCornerId = resourceId("station_fence_corner");
         registerBlockWithItem(stationFenceCornerId, JRMBlocks.stationFenceCorner, JRMItems.stationFenceCorner);
 
+        ResourceLocation bench1Id = resourceId("bench_1");
+        registerBlockWithItem(bench1Id, JRMBlocks.bench1, JRMItems.bench1);
+
+        ResourceLocation bench2Id = resourceId("bench_2");
+        registerBlockWithItem(bench2Id, JRMBlocks.bench2, JRMItems.bench2);
+
+        ResourceLocation bench3Id = resourceId("bench_3");
+        registerBlockWithItem(bench3Id, JRMBlocks.bench3, JRMItems.bench3);
+
         ResourceLocation platformBlock1Id = resourceId("platform_block_1");
         registerBlockWithItem(platformBlock1Id, JRMBlocks.platformBlock1, JRMItems.platformBlock1);
 
@@ -143,6 +155,21 @@ public class JRMFabricRegistries {
 
         ResourceLocation concrete2Id = resourceId("concrete_2");
         registerBlockWithItem(concrete2Id, JRMBlocks.concrete2, JRMItems.concrete2);
+
+        ResourceLocation concrete3Id = resourceId("concrete_3");
+        registerBlockWithItem(concrete3Id, JRMBlocks.concrete3, JRMItems.concrete3);
+
+        ResourceLocation concreteBottomId = resourceId("concrete_bottom");
+        registerBlockWithItem(concreteBottomId, JRMBlocks.concreteBottom, JRMItems.concreteBottom);
+
+        ResourceLocation interiorCeilingId = resourceId("interior_ceiling");
+        registerBlockWithItem(interiorCeilingId, JRMBlocks.interiorCeiling, JRMItems.interiorCeiling);
+
+        ResourceLocation interiorCeilingRoofId = resourceId("interior_ceiling_roof");
+        registerBlockWithItem(interiorCeilingRoofId, JRMBlocks.interiorCeilingRoof, JRMItems.interiorCeilingRoof);
+
+        ResourceLocation stationCeilingId = resourceId("station_ceiling");
+        registerBlockWithItem(stationCeilingId, JRMBlocks.stationCeiling, JRMItems.stationCeiling);
 
         Registry.register(BuiltInRegistries.ITEM, resourceId("train"), JRMItems.train);
         Registry.register(BuiltInRegistries.ITEM, resourceId("wrench"), JRMItems.wrench);
@@ -221,6 +248,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.atsSBeacon);
                     output.accept(JRMItems.sign1);
                     output.accept(JRMItems.stationSignTop);
+                    output.accept(JRMItems.stationSignEntrance);
                     output.accept(JRMItems.fluorescentLightCeiling);
                     output.accept(JRMItems.railwaySign);
                     output.accept(JRMItems.railwayPids1980);
@@ -243,12 +271,20 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.canopyFasciaCross);
                     output.accept(JRMItems.stationFence);
                     output.accept(JRMItems.stationFenceCorner);
+                    output.accept(JRMItems.bench1);
+                    output.accept(JRMItems.bench2);
+                    output.accept(JRMItems.bench3);
                     output.accept(JRMItems.platformBlock1);
                     output.accept(JRMItems.platformBlock2);
                     output.accept(JRMItems.platformBlock3);
                     output.accept(JRMItems.platformBlock4);
                     output.accept(JRMItems.concrete1);
                     output.accept(JRMItems.concrete2);
+                    output.accept(JRMItems.concrete3);
+                    output.accept(JRMItems.concreteBottom);
+                    output.accept(JRMItems.interiorCeiling);
+                    output.accept(JRMItems.interiorCeilingRoof);
+                    output.accept(JRMItems.stationCeiling);
                     output.accept(JRMItems.train);
                     output.accept(JRMItems.wrench);
                     output.accept(JRMItems.scenarioEditor);

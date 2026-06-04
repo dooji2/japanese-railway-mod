@@ -16,6 +16,7 @@
     "OptionsMixin",
     "LivingEntityRendererMixin",
     "CameraMixin",
+    "BlockElementDeserializerMixin",
     "CreateWorldScreenMixin",
     "PauseScreenMixin",
     "WorldOpenFlowsMixin",

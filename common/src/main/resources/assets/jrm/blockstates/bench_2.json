@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "jrm:block/bench_2"
+    },
+    "facing=south": {
+      "model": "jrm:block/bench_2",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "jrm:block/bench_2",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "jrm:block/bench_2",
+      "y": 90
+    }
+  }
+}
