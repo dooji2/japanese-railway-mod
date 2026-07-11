@@ -141,11 +141,11 @@ public class RailLinkManager {
     }
 
     private static void showHint(ServerPlayer player, String messageKey) {
-        Services.PLATFORM.sendToPlayer(player, new SelectionHintPayload(messageKey));
+        Services.PLATFORM.sendToPlayer(player, new SelectionHintPayload(SelectionHintPayload.Source.RAIL_LINK, messageKey));
     }
 
     private static void clearHint(ServerPlayer player) {
-        Services.PLATFORM.sendToPlayer(player, SelectionHintPayload.clear());
+        Services.PLATFORM.sendToPlayer(player, SelectionHintPayload.clear(SelectionHintPayload.Source.RAIL_LINK));
     }
 
     private record Selection(ResourceKey<Level> dimension, BlockPos blockPos) {}

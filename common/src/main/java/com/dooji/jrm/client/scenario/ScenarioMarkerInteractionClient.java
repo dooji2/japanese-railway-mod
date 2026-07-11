@@ -131,7 +131,7 @@ final class ScenarioMarkerInteractionClient {
         }
 
         if ((ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM || ScenarioEditorClient.activeMarkerType() == MarkerType.SIDING) && ScenarioMarkerClient.startRailSegment != null) {
-            return Component.translatable("message.jrm.scenario.marker.first_point");
+            return Component.translatable(ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM ? "message.jrm.scenario.marker.platform_start_selected" : "message.jrm.scenario.marker.siding_start_selected");
         }
 
         return switch (ScenarioEditorClient.activeMarkerType()) {

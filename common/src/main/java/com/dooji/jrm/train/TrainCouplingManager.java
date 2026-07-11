@@ -173,11 +173,11 @@ public class TrainCouplingManager {
     }
 
     private static void showHint(Player player, String messageKey) {
-        Services.PLATFORM.sendToPlayer((ServerPlayer) player, new SelectionHintPayload(messageKey));
+        Services.PLATFORM.sendToPlayer((ServerPlayer) player, new SelectionHintPayload(SelectionHintPayload.Source.COUPLING, messageKey));
     }
 
     private static void clearHint(Player player) {
-        Services.PLATFORM.sendToPlayer((ServerPlayer) player, SelectionHintPayload.clear());
+        Services.PLATFORM.sendToPlayer((ServerPlayer) player, SelectionHintPayload.clear(SelectionHintPayload.Source.COUPLING));
     }
 
     private record PendingSelection(TrainEntity train, TrainCouplerEnd end) {}

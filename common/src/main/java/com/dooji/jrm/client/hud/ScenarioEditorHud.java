@@ -9,6 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 public final class ScenarioEditorHud {
+    private static final int margin = 8;
+    private static final int lineGap = 3;
+    private static final int descriptionWidth = 180;
+
     private static boolean visible;
     private static boolean routeMode;
     private static boolean playerTrain;
@@ -37,16 +41,16 @@ public final class ScenarioEditorHud {
         }
 
         Font font = client.font;
-        int y = 8;
-        int line = font.lineHeight + 3;
+        int y = margin;
+        int line = font.lineHeight + lineGap;
 
-        int right = client.getWindow().getGuiScaledWidth() - 8;
+        int right = client.getWindow().getGuiScaledWidth() - margin;
         if (routeMode) {
             Component routeTitle = Component.translatable("hud.jrm.route_editor.title");
             guiGraphics.drawString(font, routeTitle, right - font.width(routeTitle), y, 0xFFFFFF, true);
 
             int textY = y + line;
-            for (FormattedCharSequence descriptionLine : font.split(Component.translatable("hud.jrm.route_editor.description"), 180)) {
+            for (FormattedCharSequence descriptionLine : font.split(Component.translatable("hud.jrm.route_editor.description"), descriptionWidth)) {
                 guiGraphics.drawString(font, descriptionLine, right - font.width(descriptionLine), textY, 0xFFFFFF, true);
                 textY += line;
             }
@@ -72,5 +76,16 @@ public final class ScenarioEditorHud {
         }
 
         guiGraphics.drawString(font, startText, right - font.width(startText), textY, 0xFFFFFF, true);
+    }
+
+    public static int bottom() {
+        Minecraft client = Minecraft.getInstance();
+        if (!visible || client.player == null || client.options.hideGui) {
+            return 0;
+        }
+
+        Font font = client.font;
+        int lines = routeMode ? 1 + font.split(Component.translatable("hud.jrm.route_editor.description"), descriptionWidth).size() : playerTrain ? 4 : 5;
+        return margin + (lines - 1) * (font.lineHeight + lineGap) + font.lineHeight;
     }
 }

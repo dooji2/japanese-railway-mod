@@ -1,17 +1,32 @@
 package com.dooji.jrm.client.gui;
 
+import com.dooji.jrm.Constants;
 import com.dooji.jrm.network.ScenarioMarkerDeletePayload;
 import com.dooji.jrm.network.ScenarioMarkerUpdatePayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 public class ScenarioMarkerNameScreen extends Screen {
+    private static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/scenario_screen_base.png");
+    private static final int textureWidth = 600;
+    private static final int textureHeight = 600;
+    private static final int screenWidth = 289;
+    private static final int padding = 4;
+    private static final int columnGap = 1;
+    private static final int fieldStartY = 8;
+    private static final int fieldRowHeight = 36;
+    private static final int inputOffsetY = 11;
+    private static final int inputHeight = 20;
+    private static final int actionButtonHeight = 16;
+    private static final int actionButtonGap = 1;
+    private static final int actionButtonStartY = 11;
+
     private final ScenarioMarkerData marker;
     private final String initialName;
     private final boolean showDisplayName;
@@ -74,119 +89,55 @@ public class ScenarioMarkerNameScreen extends Screen {
     protected void init() {
         super.init();
 
-        int imageWidth = 176;
-        int imageHeight = imageHeight();
-        int left = (width - imageWidth) / 2;
-        int top = (height - imageHeight) / 2;
-
-        int padding = 12;
-        int centerX = left + imageWidth / 2;
-        int contentY = top + padding + 12;
-        int inputWidth = 96;
-        int inputHeight = 20;
-        int buttonWidth = 52;
-        int buttonHeight = 20;
-        int gap = 8;
-        int buttonStartX;
+        int left = (width - screenWidth) / 2;
+        int top = (height - imageHeight()) / 2;
+        int contentWidth = screenWidth - padding * 2;
+        int columnWidth = (contentWidth - columnGap) / 2;
+        int leftColumnX = left + padding;
+        int rightColumnX = leftColumnX + columnWidth + columnGap;
+        int row = 0;
 
         if (showDisplayName) {
-            nameInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            nameInput.setMaxLength(64);
-            nameInput.setValue(initialName);
-            nameInput.setFocused(true);
-            addRenderableWidget(nameInput);
-            contentY += 42;
+            nameInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, contentWidth, 64, initialName);
+            row++;
         }
 
         if (showDwellSeconds) {
-            dwellInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            dwellInput.setMaxLength(5);
-            dwellInput.setValue(Integer.toString(initialDwellSeconds));
-            addRenderableWidget(dwellInput);
-            contentY += 42;
-
-            minDwellInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            minDwellInput.setMaxLength(5);
-            minDwellInput.setValue(Integer.toString(initialMinDwellSeconds));
-            addRenderableWidget(minDwellInput);
-            contentY += 42;
-
-            platformNumberInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            platformNumberInput.setMaxLength(32);
-            platformNumberInput.setValue(initialPlatformNumber);
-            addRenderableWidget(platformNumberInput);
-            contentY += 42;
-
-            stopOffsetInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            stopOffsetInput.setMaxLength(16);
-            stopOffsetInput.setValue(Double.toString(initialStopOffsetMeters));
-            addRenderableWidget(stopOffsetInput);
-            contentY += 42;
+            dwellInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 5, Integer.toString(initialDwellSeconds));
+            minDwellInput = addInput(rightColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 5, Integer.toString(initialMinDwellSeconds));
+            row++;
+            platformNumberInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 32, initialPlatformNumber);
+            stopOffsetInput = addInput(rightColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 16, Double.toString(initialStopOffsetMeters));
+            row++;
         }
 
         if (showSoundId) {
-            soundIdInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            soundIdInput.setMaxLength(256);
-            soundIdInput.setValue(initialSoundId);
-            addRenderableWidget(soundIdInput);
-            contentY += 42;
+            soundIdInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, contentWidth, 256, initialSoundId);
+            row++;
         }
 
         if (showSoundInterval) {
-            soundIntervalInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            soundIntervalInput.setMaxLength(16);
-            soundIntervalInput.setValue(Double.toString(initialSoundIntervalSeconds));
-            addRenderableWidget(soundIntervalInput);
-            contentY += 42;
-        }
-
-        if (showSoundHorizontalRadius) {
-            soundHorizontalRadiusInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            soundHorizontalRadiusInput.setMaxLength(16);
-            soundHorizontalRadiusInput.setValue(Double.toString(initialSoundHorizontalRadius));
-            addRenderableWidget(soundHorizontalRadiusInput);
-            contentY += 42;
+            soundIntervalInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 16, Double.toString(initialSoundIntervalSeconds));
+            soundHorizontalRadiusInput = addInput(rightColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 16, Double.toString(initialSoundHorizontalRadius));
+            row++;
         }
 
         if (showSoundVerticalTop) {
-            soundVerticalTopInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            soundVerticalTopInput.setMaxLength(16);
-            soundVerticalTopInput.setValue(Double.toString(initialSoundVerticalTop));
-            addRenderableWidget(soundVerticalTopInput);
-            contentY += 42;
+            soundVerticalTopInput = addInput(leftColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 16, Double.toString(initialSoundVerticalTop));
+            soundVerticalBottomInput = addInput(rightColumnX, top + fieldStartY + row * fieldRowHeight + inputOffsetY, columnWidth, 16, Double.toString(initialSoundVerticalBottom));
         }
-
-        if (showSoundVerticalBottom) {
-            soundVerticalBottomInput = new EditBox(font, centerX - inputWidth / 2, contentY + 14, inputWidth, inputHeight, Component.empty());
-            soundVerticalBottomInput.setMaxLength(16);
-            soundVerticalBottomInput.setValue(Double.toString(initialSoundVerticalBottom));
-            addRenderableWidget(soundVerticalBottomInput);
-            contentY += 42;
-        }
-
-        int buttonY = contentY;
-        buttonStartX = centerX - (buttonWidth * 3 + gap * 2) / 2;
-
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.save"), button -> {
-            save();
-            onClose();
-        }).bounds(buttonStartX, buttonY, buttonWidth, buttonHeight).build());
-
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_marker_name.cancel"), button -> {
-            cancelled = true;
-            onClose();
-        }).bounds(buttonStartX + buttonWidth + gap, buttonY, buttonWidth, buttonHeight).build());
-
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.scenario_platform_marker_name.delete"), button -> {
-            cancelled = true;
-            deleted = true;
-            Services.PLATFORM.sendToServer(new ScenarioMarkerDeletePayload(marker.markerType(), marker.markerId()));
-            onClose();
-        }).bounds(buttonStartX + (buttonWidth + gap) * 2, buttonY, buttonWidth, buttonHeight).build());
 
         if (showDisplayName) {
             setInitialFocus(nameInput);
         }
+    }
+
+    private EditBox addInput(int x, int y, int width, int maxLength, String value) {
+        EditBox input = new EditBox(font, x, y, width, inputHeight, Component.empty());
+        input.setMaxLength(maxLength);
+        input.setValue(value);
+        addWidget(input);
+        return input;
     }
 
     private void save() {
@@ -194,7 +145,7 @@ public class ScenarioMarkerNameScreen extends Screen {
             return;
         }
 
-        String displayName = showDisplayName && nameInput != null ? nameInput.getValue().trim() : marker.displayName();
+        String displayName = showDisplayName ? nameInput.getValue().trim() : marker.displayName();
         Services.PLATFORM.sendToServer(new ScenarioMarkerUpdatePayload(new ScenarioMarkerData(
                 marker.markerType(),
                 marker.markerId(),
@@ -249,7 +200,7 @@ public class ScenarioMarkerNameScreen extends Screen {
     }
 
     private String parsePlatformNumber() {
-        return platformNumberInput == null ? initialPlatformNumber : platformNumberInput.getValue().trim();
+        return platformNumberInput.getValue().trim();
     }
 
     private double parseStopOffsetMeters() {
@@ -257,14 +208,10 @@ public class ScenarioMarkerNameScreen extends Screen {
     }
 
     private String parseSoundId() {
-        return soundIdInput == null ? initialSoundId : soundIdInput.getValue().trim();
+        return soundIdInput.getValue().trim();
     }
 
     private double parseDouble(EditBox input, double fallback, boolean clampToZero) {
-        if (input == null) {
-            return fallback;
-        }
-
         String raw = input.getValue().trim();
         if (raw.isEmpty()) {
             return fallback;
@@ -297,47 +244,156 @@ public class ScenarioMarkerNameScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int left = (width - screenWidth) / 2;
+            int top = (height - imageHeight()) / 2;
+            int contentWidth = screenWidth - padding * 2;
+            int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
+            int buttonY = top + actionButtonY();
+            int saveX = left + padding;
+            int cancelX = saveX + buttonWidth + actionButtonGap;
+            int deleteX = cancelX + buttonWidth + actionButtonGap;
+            int deleteWidth = left + screenWidth - padding - deleteX;
 
-        int imageWidth = 176;
-        int imageHeight = imageHeight();
-        int left = (width - imageWidth) / 2;
-        int top = (height - imageHeight) / 2;
-        guiGraphics.drawCenteredString(font, title, left + imageWidth / 2, top + 8, 0xFFFFFF);
-        int contentY = top + 24;
+            if (hover(mouseX, mouseY, saveX, buttonY, buttonWidth, actionButtonHeight)) {
+                save();
+                onClose();
+                return true;
+            }
+
+            if (hover(mouseX, mouseY, cancelX, buttonY, buttonWidth, actionButtonHeight)) {
+                cancelled = true;
+                onClose();
+                return true;
+            }
+
+            if (hover(mouseX, mouseY, deleteX, buttonY, deleteWidth, actionButtonHeight)) {
+                cancelled = true;
+                deleted = true;
+                Services.PLATFORM.sendToServer(new ScenarioMarkerDeletePayload(marker.markerType(), marker.markerId()));
+                onClose();
+                return true;
+            }
+        }
+
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        int left = (width - screenWidth) / 2;
+        int top = (height - imageHeight()) / 2;
+        int contentWidth = screenWidth - padding * 2;
+        int columnWidth = (contentWidth - columnGap) / 2;
+        int leftColumnX = left + padding;
+        int rightColumnX = leftColumnX + columnWidth + columnGap;
+        int row = 0;
+
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+        drawNine(guiGraphics, left, top, screenWidth, imageHeight(), 0, 0, 291, 141, 5);
+
         if (showDisplayName) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_platform_marker_name.label"), leftColumnX, contentWidth, top, row);
+            row++;
         }
+
         if (showDwellSeconds) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.min_dwell"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_platform_marker_name.dwell"), leftColumnX, columnWidth, top, row);
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_platform_marker_name.min_dwell"), rightColumnX, columnWidth, top, row);
+            row++;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_platform_marker_name.platform_number"), leftColumnX, columnWidth, top, row);
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_platform_marker_name.stop_offset"), rightColumnX, columnWidth, top, row);
+            row++;
         }
+
         if (showSoundId) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.sound_id"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_sound_marker_name.sound_id"), leftColumnX, contentWidth, top, row);
+            row++;
         }
+
         if (showSoundInterval) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.interval"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_sound_marker_name.interval"), leftColumnX, columnWidth, top, row);
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_sound_marker_name.horizontal_radius"), rightColumnX, columnWidth, top, row);
+            row++;
         }
-        if (showSoundHorizontalRadius) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.horizontal_radius"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
-        }
+
         if (showSoundVerticalTop) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_top"), left + imageWidth / 2, contentY, 0xAAAAAA);
-            contentY += 42;
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_top"), leftColumnX, columnWidth, top, row);
+            drawFieldLabel(guiGraphics, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_bottom"), rightColumnX, columnWidth, top, row);
         }
-        if (showSoundVerticalBottom) {
-            guiGraphics.drawCenteredString(font, Component.translatable("screen.jrm.scenario_sound_marker_name.vertical_bottom"), left + imageWidth / 2, contentY, 0xAAAAAA);
+
+        if (showDisplayName) {
+            nameInput.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (showDwellSeconds) {
+            dwellInput.render(guiGraphics, mouseX, mouseY, partialTick);
+            minDwellInput.render(guiGraphics, mouseX, mouseY, partialTick);
+            platformNumberInput.render(guiGraphics, mouseX, mouseY, partialTick);
+            stopOffsetInput.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (showSoundId) {
+            soundIdInput.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (showSoundInterval) {
+            soundIntervalInput.render(guiGraphics, mouseX, mouseY, partialTick);
+            soundHorizontalRadiusInput.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (showSoundVerticalTop) {
+            soundVerticalTopInput.render(guiGraphics, mouseX, mouseY, partialTick);
+            soundVerticalBottomInput.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
+        int buttonY = top + actionButtonY();
+        int saveX = left + padding;
+        int cancelX = saveX + buttonWidth + actionButtonGap;
+        int deleteX = cancelX + buttonWidth + actionButtonGap;
+        int deleteWidth = left + screenWidth - padding - deleteX;
+        renderActionButton(guiGraphics, saveX, buttonY, buttonWidth, hover(mouseX, mouseY, saveX, buttonY, buttonWidth, actionButtonHeight), Component.translatable("screen.jrm.scenario_marker_name.save"));
+        renderActionButton(guiGraphics, cancelX, buttonY, buttonWidth, hover(mouseX, mouseY, cancelX, buttonY, buttonWidth, actionButtonHeight), Component.translatable("screen.jrm.scenario_marker_name.cancel"));
+        renderActionButton(guiGraphics, deleteX, buttonY, deleteWidth, hover(mouseX, mouseY, deleteX, buttonY, deleteWidth, actionButtonHeight), Component.translatable("screen.jrm.scenario_platform_marker_name.delete"));
+    }
+
+    private void drawFieldLabel(GuiGraphics guiGraphics, Component label, int x, int width, int top, int row) {
+        guiGraphics.drawCenteredString(font, label, x + width / 2, top + fieldStartY + row * fieldRowHeight, 0xFFFFFFFF);
+    }
+
+    private void renderActionButton(GuiGraphics guiGraphics, int x, int y, int width, boolean hovered, Component text) {
+        drawNine(guiGraphics, x, y, width, actionButtonHeight, hovered ? 365 : 291, 54, 74, 22, 2);
+        guiGraphics.drawString(font, text, x + (width - font.width(text)) / 2, y + 4, 0xFFFFFFFF, true);
+    }
+
+    private static boolean hover(double mouseX, double mouseY, int x, int y, int width, int height) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    private static void drawNine(GuiGraphics guiGraphics, int x, int y, int width, int height, int u, int v, int textureRegionWidth, int textureRegionHeight, int corner) {
+        int edgeWidth = Math.max(0, width - corner * 2);
+        int edgeHeight = Math.max(0, height - corner * 2);
+        int centerU = u + Math.min(corner, textureRegionWidth - 1);
+        int centerV = v + Math.min(corner, textureRegionHeight - 1);
+
+        guiGraphics.blit(texture, x, y, u, v, corner, corner, textureWidth, textureHeight);
+        guiGraphics.blit(texture, x + width - corner, y, u + textureRegionWidth - corner, v, corner, corner, textureWidth, textureHeight);
+        guiGraphics.blit(texture, x, y + height - corner, u, v + textureRegionHeight - corner, corner, corner, textureWidth, textureHeight);
+        guiGraphics.blit(texture, x + width - corner, y + height - corner, u + textureRegionWidth - corner, v + textureRegionHeight - corner, corner, corner, textureWidth, textureHeight);
+        if (edgeWidth > 0) {
+            guiGraphics.blit(texture, x + corner, y, edgeWidth, corner, centerU, v, 1, corner, textureWidth, textureHeight);
+            guiGraphics.blit(texture, x + corner, y + height - corner, edgeWidth, corner, centerU, v + textureRegionHeight - corner, 1, corner, textureWidth, textureHeight);
+        }
+
+        if (edgeHeight > 0) {
+            guiGraphics.blit(texture, x, y + corner, corner, edgeHeight, u, centerV, corner, 1, textureWidth, textureHeight);
+            guiGraphics.blit(texture, x + width - corner, y + corner, corner, edgeHeight, u + textureRegionWidth - corner, centerV, corner, 1, textureWidth, textureHeight);
+        }
+
+        if (edgeWidth > 0 && edgeHeight > 0) {
+            guiGraphics.blit(texture, x + corner, y + corner, edgeWidth, edgeHeight, centerU, centerV, 1, 1, textureWidth, textureHeight);
         }
     }
 
@@ -352,29 +408,35 @@ public class ScenarioMarkerNameScreen extends Screen {
     }
 
     private int imageHeight() {
-        int fieldCount = 0;
+        return actionButtonY() + actionButtonHeight + padding;
+    }
+
+    private int actionButtonY() {
+        return actionButtonStartY + fieldRowCount() * fieldRowHeight;
+    }
+
+    private int fieldRowCount() {
+        int rows = 0;
         if (showDisplayName) {
-            fieldCount++;
-        }
-        if (showDwellSeconds) {
-            fieldCount += 4;
-        }
-        if (showSoundId) {
-            fieldCount++;
-        }
-        if (showSoundInterval) {
-            fieldCount++;
-        }
-        if (showSoundHorizontalRadius) {
-            fieldCount++;
-        }
-        if (showSoundVerticalTop) {
-            fieldCount++;
-        }
-        if (showSoundVerticalBottom) {
-            fieldCount++;
+            rows++;
         }
 
-        return 76 + fieldCount * 42;
+        if (showDwellSeconds) {
+            rows += 2;
+        }
+
+        if (showSoundId) {
+            rows++;
+        }
+
+        if (showSoundInterval) {
+            rows++;
+        }
+
+        if (showSoundVerticalTop) {
+            rows++;
+        }
+
+        return rows;
     }
 }
