@@ -152,13 +152,6 @@ public final class TrainWalkingController {
                 continue;
             }
 
-            if (state.consumeMountTick()) {
-                place(player, pose.localToWorld(state.body().feetPos()));
-                stop(player);
-                sendBody(player, state.body());
-                continue;
-            }
-
             Vec3 move = getMove(player, pose);
             TrainCollisionResolver.MoveResult moveResult = TrainCollisionResolver.tryMove(state.body(), move, getCollisionContext());
             if (moveResult.mountState() == TrainCollisionResolver.MountState.UNMOUNT) {
@@ -689,7 +682,6 @@ public final class TrainWalkingController {
     private static final class PlayerState {
         private final UUID playerUuid;
         private TrainCollisionResolver.LocalBody body;
-        private int mountTicks = 1;
 
         private PlayerState(UUID playerUuid, TrainCollisionResolver.LocalBody body) {
             this.playerUuid = playerUuid;
@@ -706,15 +698,6 @@ public final class TrainWalkingController {
 
         private void setBody(TrainCollisionResolver.LocalBody body) {
             this.body = body;
-        }
-
-        private boolean consumeMountTick() {
-            if (mountTicks <= 0) {
-                return false;
-            }
-
-            mountTicks--;
-            return true;
         }
     }
 }
