@@ -139,6 +139,11 @@ final class ScenarioMarkerRenderer {
                 if (ScenarioMarkerClient.currentBlockPoint != null) {
                     renderSoundPreview(bufferSource, markerRenderType, translucentRenderType, pose, cameraPosition, ScenarioMarkerClient.currentBlockPoint, 10.0, 10.0, 0.0, 0.25f);
                 }
+            } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
+                if (ScenarioMarkerClient.pendingLinkBlockPos != null && ScenarioMarkerClient.currentRailPoint != null) {
+                    VertexConsumer markerVertexConsumer = bufferSource.getBuffer(markerRenderType);
+                    drawCircle(markerVertexConsumer, pose, cameraPosition, MarkerType.LINK, ScenarioMarkerClient.currentRailPoint, previewHeight, 0.36, 1.0f);
+                }
             } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.PLATFORM || ScenarioEditorClient.activeMarkerType() == MarkerType.SIDING) {
                 VertexConsumer markerVertexConsumer = bufferSource.getBuffer(markerRenderType);
                 if (ScenarioMarkerClient.startRailSegment != null) {
