@@ -132,7 +132,7 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> stationCeilingItem = items.register("station_ceiling", () -> JRMItems.stationCeiling);
     private static final DeferredHolder<Item, Item> trainItem = items.register("train", () -> JRMItems.train);
     private static final DeferredHolder<Item, Item> wrenchItem = items.register("wrench", () -> JRMItems.wrench);
-    private static final DeferredHolder<Item, Item> scenarioEditorItem = items.register("scenario_editor", () -> JRMItems.scenarioEditor);
+    private static final DeferredHolder<Item, Item> scenarioEditorItem = items.register("railway_manager", () -> JRMItems.scenarioEditor);
 
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailNodeBlockEntity>> railNodeEntity =
             blockEntities.register("rail_node", () -> {
