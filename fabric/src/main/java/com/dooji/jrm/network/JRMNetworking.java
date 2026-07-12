@@ -30,6 +30,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,8 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(TrainHeadTailLightsPayload.TYPE, TrainHeadTailLightsPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(TrainPartInteractPayload.TYPE, TrainPartInteractPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainWalkingEnterPayload.TYPE, TrainWalkingEnterPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(TrainWalkingInputPayload.TYPE, TrainWalkingInputPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(TrainHornClientPayload.TYPE, TrainHornClientPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(TrainWalkingSyncPayload.TYPE, TrainWalkingSyncPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SelectionHintPayload.TYPE, SelectionHintPayload.STREAM_CODEC);
@@ -108,6 +111,8 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(TrainPantographPayload.TYPE, JRMNetworking::handlePantograph);
         ServerPlayNetworking.registerGlobalReceiver(TrainTakeLeadPayload.TYPE, JRMNetworking::handleTakeLead);
         ServerPlayNetworking.registerGlobalReceiver(TrainPartInteractPayload.TYPE, JRMNetworking::handleTrainPartInteract);
+        ServerPlayNetworking.registerGlobalReceiver(TrainWalkingEnterPayload.TYPE, JRMNetworking::handleTrainWalkingEnter);
+        ServerPlayNetworking.registerGlobalReceiver(TrainWalkingInputPayload.TYPE, JRMNetworking::handleTrainWalkingInput);
         ServerPlayNetworking.registerGlobalReceiver(SpeedLimitSignPayload.TYPE, JRMNetworking::handleSpeedLimit);
         ServerPlayNetworking.registerGlobalReceiver(SpeedSignOverlayPayload.TYPE, JRMNetworking::handleSpeedSignOverlay);
         ServerPlayNetworking.registerGlobalReceiver(StationSignOverlayPayload.TYPE, JRMNetworking::handleStationSignOverlay);
@@ -187,6 +192,27 @@ public final class JRMNetworking {
             Entity entity = player.level().getEntity(payload.trainEntityId());
             if (entity instanceof TrainEntity train && Math.sqrt(player.distanceToSqr(train)) <= 100.0) {
                 ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
+            }
+        });
+    }
+
+    private static void handleTrainWalkingEnter(TrainWalkingEnterPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (!(entity instanceof TrainEntity train)
+                    || !train.walking().enterPlayer(player, new Vec3(payload.localX(), payload.localY(), payload.localZ()), payload.strafe(), payload.forward())) {
+                ServerPlayNetworking.send(player, TrainWalkingSyncPayload.clear());
+            }
+        });
+    }
+
+    private static void handleTrainWalkingInput(TrainWalkingInputPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (entity instanceof TrainEntity train) {
+                train.walking().setInput(player, payload.strafe(), payload.forward());
             }
         });
     }

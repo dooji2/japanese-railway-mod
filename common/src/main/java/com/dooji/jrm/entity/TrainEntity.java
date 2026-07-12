@@ -24,8 +24,6 @@ import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
 import com.dooji.jrm.train.simulation.TrainBrakeSystem;
 import com.dooji.jrm.train.simulation.TrainMotionSystem;
 import com.dooji.jrm.train.walk.TrainWalkingController;
-import com.dooji.jrm.train.walk.TrainWalkingManager;
-import com.dooji.jrm.train.walk.TrainCollisionResolver;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
@@ -36,7 +34,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -556,54 +553,6 @@ public class TrainEntity extends Entity {
     @Override
     public boolean canBeCollidedWith() {
         return false;
-    }
-
-    @Override
-    protected boolean canAddPassenger(Entity passenger) {
-        return walking.canAddPassenger(passenger);
-    }
-
-    @Override
-    protected void removePassenger(Entity passenger) {
-        super.removePassenger(passenger);
-        walking.onPassengerRemoved(passenger);
-    }
-
-    @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
-        TrainCollisionResolver.LocalBody walkingBody = walking.localBodyForPassenger(passenger);
-        if (walkingBody == null) {
-            super.positionRider(passenger, callback);
-            return;
-        }
-
-        TrainBodyPose bodyPose = walkingBodyPose();
-        Vec3 worldFeet = bodyPose.localToWorld(walkingBody.feetPos());
-        Vec3 attachment = passenger.getVehicleAttachmentPoint(this);
-        callback.accept(passenger, worldFeet.x + attachment.x, worldFeet.y + attachment.y, worldFeet.z + attachment.z);
-
-        float yawDelta = TrainWalkingManager.rotatePassengerWithBodyYaw(passenger, bodyPose.bodyYawDegrees());
-        if (Math.abs(yawDelta) > 1.0e-5F) {
-            passenger.setYRot(passenger.getYRot() + yawDelta);
-            if (passenger instanceof LivingEntity living) {
-                living.setYHeadRot(living.getYHeadRot() + yawDelta);
-                living.setYBodyRot(living.yBodyRot + yawDelta);
-            }
-        }
-    }
-
-    private TrainBodyPose walkingBodyPose() {
-        if (level() != null && level().isClientSide) {
-            Entity front = level().getEntity(getFrontBogieEntityId());
-            Entity rear = level().getEntity(getRearBogieEntityId());
-            if (front instanceof TrainBogieEntity frontBogie && rear instanceof TrainBogieEntity rearBogie) {
-                frontBogie.updateClientRailPoseForSeatSampling();
-                rearBogie.updateClientRailPoseForSeatSampling();
-                return TrainBodyPose.ofBogies(this, frontBogie, rearBogie, 1.0f);
-            }
-        }
-
-        return TrainBodyPose.ofBogieEntityIds(this, 1.0f);
     }
 
     public TrainWalkingController walking() {

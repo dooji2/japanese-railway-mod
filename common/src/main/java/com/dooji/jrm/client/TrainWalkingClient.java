@@ -1,10 +1,15 @@
 package com.dooji.jrm.client;
 
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.network.TrainWalkingEnterPayload;
+import com.dooji.jrm.network.TrainWalkingInputPayload;
+import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainBodyPose;
+import com.dooji.jrm.train.walk.TrainCollisionResolver;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 public final class TrainWalkingClient {
@@ -12,51 +17,80 @@ public final class TrainWalkingClient {
     }
 
     public static void onClientTick(Minecraft client) {
-        if (client.level == null) {
-            TrainWalkingManager.reset();
+        if (client.level == null || client.player == null) {
+            TrainWalkingManager.resetClient();
             return;
         }
 
         LocalPlayer player = client.player;
-        if (player == null || !(player.getVehicle() instanceof TrainEntity train)) {
-            TrainWalkingManager.reset(player);
+        TrainEntity train = TrainWalkingManager.clientTrain(player);
+        if (train == null) {
+            TrainWalkingManager.clearClientState();
+            findTrain(player);
             return;
         }
 
-        if (TrainWalkingManager.clientLocalBody(player) == null) {
-            TrainWalkingManager.reset(player);
+        if (player.isPassenger() || player.isSpectator() || !TrainWalkingManager.tickClientWalking()) {
+            TrainWalkingManager.clearClientState();
             return;
         }
 
-        Vec3 movementDelta = getInputMovement(player, TrainBodyPose.ofBogieEntityIds(train, 1.0f));
-        if (movementDelta.lengthSqr() > 1.0e-12) {
-            TrainWalkingManager.updateClientMovement(player, train, movementDelta);
+        TrainCollisionResolver.LocalBody body = TrainWalkingManager.clientBody();
+        TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
+        place(player, pose, body);
+        if (TrainWalkingManager.isClientConfirmed()) {
+            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza));
         }
     }
 
-    private static Vec3 getInputMovement(LocalPlayer player, TrainBodyPose pose) {
-        double strafe = player.xxa;
-        double forward = player.zza;
-        if (Math.abs(strafe) < 1.0e-4 && Math.abs(forward) < 1.0e-4) {
-            return Vec3.ZERO;
+    private static void findTrain(LocalPlayer player) {
+        if (player.isPassenger() || player.isSpectator() || !TrainWalkingManager.tickClientEnterCooldown()) {
+            return;
         }
 
-        double yaw = player.getYRot() * Math.PI / 180.0;
-        Vec3 forwardWorld = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
-        Vec3 rightWorld = new Vec3(Math.cos(yaw), 0.0, Math.sin(yaw));
-        Vec3 worldDelta = forwardWorld.scale(forward).add(rightWorld.scale(strafe)).scale(0.18);
-        if (worldDelta.length() > 1.2) {
-            worldDelta = worldDelta.normalize().scale(1.2);
+        TrainEntity nearestTrain = null;
+        TrainCollisionResolver.LocalBody nearestBody = null;
+        double nearestDistance = Double.POSITIVE_INFINITY;
+        for (Entity entity : player.clientLevel.entitiesForRendering()) {
+            if (!(entity instanceof TrainEntity train)) {
+                continue;
+            }
+
+            TrainCollisionResolver.LocalBody body = train.walking().findEntryBody(player);
+            if (body == null) {
+                continue;
+            }
+
+            double distance = player.distanceToSqr(train);
+            if (distance < nearestDistance) {
+                nearestTrain = train;
+                nearestBody = body;
+                nearestDistance = distance;
+            }
         }
 
-        Vec3 localDelta = pose.worldDirectionToLocal(worldDelta);
-        Vec3 horizontalLocalDelta = new Vec3(localDelta.x, 0.0, localDelta.z);
-        double targetLength = worldDelta.horizontalDistance();
-        double localLength = horizontalLocalDelta.length();
-        if (targetLength > 1.0e-8 && localLength > 1.0e-8) {
-            horizontalLocalDelta = horizontalLocalDelta.scale(targetLength / localLength);
+        if (nearestTrain == null) {
+            return;
         }
 
-        return horizontalLocalDelta;
+        TrainWalkingManager.beginClientWalking(nearestTrain, nearestBody);
+        TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(nearestTrain, 1.0f);
+        place(player, pose, nearestBody);
+        Vec3 feetPos = nearestBody.feetPos();
+        Services.PLATFORM.sendToServer(new TrainWalkingEnterPayload(nearestTrain.getId(), feetPos.x, feetPos.y, feetPos.z, player.xxa, player.zza));
+    }
+
+    private static void place(LocalPlayer player, TrainBodyPose pose, TrainCollisionResolver.LocalBody body) {
+        Vec3 worldFeet = pose.localToWorld(body.feetPos());
+        player.setPos(worldFeet.x, worldFeet.y, worldFeet.z);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.fallDistance = 0.0f;
+
+        float yawDelta = TrainWalkingManager.clientBodyYawDelta(pose.bodyYawDegrees());
+        if (Math.abs(yawDelta) > 1.0e-5F) {
+            player.setYRot(player.getYRot() + yawDelta);
+            player.setYHeadRot(player.getYHeadRot() + yawDelta);
+            player.setYBodyRot(player.yBodyRot + yawDelta);
+        }
     }
 }

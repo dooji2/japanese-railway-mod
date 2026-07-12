@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 public final class TrainCollisionResolver {
+    static final double playerBodyWidth = 0.6;
+    static final double playerBodyHeight = 1.8;
     private static final double supportEdgeTolerance = 0.2;
     private static final double maxStepUpHeight = 0.45;
     private static final double rampEndThreshold = 0.15;
@@ -19,20 +21,12 @@ public final class TrainCollisionResolver {
         LocalBody beforeMoveBodyValidated = beforeMoveCollision != null ? beforeMoveBody.withFeetY(beforeMoveCollision.y()) : beforeMoveBody;
 
         MoveResultAttempt moveResult = moveAsMuchAsPossible(beforeMoveBodyValidated, movementDelta, trainCollisionContext, beforeMoveCollision);
-        if (moveResult.mountState() == MountState.UNMOUNT) {
-            return new MoveResult(moveResult.body(), null, MountState.UNMOUNT, moveResult.doorway());
-        } else {
-            return moveResultStay(moveResult.body(), moveResult.collision());
-        }
-    }
-
-    public static Collision findCollisionSurface(TrainCollisionContext trainCollisionContext, LocalBody body, double referenceY) {
-        return findCollisionSurface(trainCollisionContext, body, referenceY, null);
+        return new MoveResult(moveResult.body(), moveResult.doorway());
     }
 
     public static Collision findCollisionSurface(TrainCollisionContext trainCollisionContext, LocalBody body, double referenceY, Collision previousCollision) {
         TrainDoorway openDoorwayCollision = openDoorwayAtBody(trainCollisionContext, body);
-        Collision standableSurface = findRampAndFloorCollisionSurface(trainCollisionContext, body.feetPos(), body.width(), referenceY, previousCollision);
+        Collision standableSurface = findRampAndFloorCollisionSurface(trainCollisionContext, body.feetPos(), playerBodyWidth, referenceY, previousCollision);
         if (standableSurface != null) {
             return standableSurface;
         }
@@ -44,7 +38,7 @@ public final class TrainCollisionResolver {
             }
         }
 
-        return standableSurface;
+        return null;
     }
 
     public static TrainDoorway openDoorwayAtBody(TrainCollisionContext trainCollisionContext, LocalBody body) {
@@ -59,15 +53,11 @@ public final class TrainCollisionResolver {
         return null;
     }
 
-    private static MoveResult moveResultStay(LocalBody body, Collision collision) {
-        return new MoveResult(body, collision, MountState.STAY_MOUNTED, null);
-    }
-
     private static MoveResultAttempt moveAsMuchAsPossible(LocalBody beforeMoveBody, Vec3 movementDelta, TrainCollisionContext trainCollisionContext, Collision originalCollision) {
         Vec3 horizontalMovementDelta = new Vec3(movementDelta.x, 0.0, movementDelta.z);
         if (horizontalMovementDelta.lengthSqr() <= 1.0e-12) { // Not moving
             Collision collision = findCollisionSurface(trainCollisionContext, beforeMoveBody, beforeMoveBody.feetPos().y, originalCollision);
-            return MoveResultAttempt.mounted(beforeMoveBody.withFeetY(collision != null ? collision.y() : beforeMoveBody.feetPos().y), collision != null ? collision : originalCollision);
+            return MoveResultAttempt.inside(beforeMoveBody.withFeetY(collision != null ? collision.y() : beforeMoveBody.feetPos().y), collision != null ? collision : originalCollision);
         }
 
         int checkCount = Math.max(1, (int) Math.ceil(horizontalMovementDelta.length() / 0.08));
@@ -77,7 +67,7 @@ public final class TrainCollisionResolver {
 
         for (int i = 0; i < checkCount; i++) {
             MoveResultAttempt moveInterpolateResult = moveInterpolatedStep(newBody, checkDelta, trainCollisionContext, newCollision);
-            if (moveInterpolateResult.mountState() == MountState.UNMOUNT) {
+            if (moveInterpolateResult.doorway() != null) {
                 return moveInterpolateResult;
             }
 
@@ -85,18 +75,18 @@ public final class TrainCollisionResolver {
             newCollision = moveInterpolateResult.collision();
         }
 
-        return MoveResultAttempt.mounted(newBody, newCollision);
+        return MoveResultAttempt.inside(newBody, newCollision);
     }
 
     private static MoveResultAttempt moveInterpolatedStep(LocalBody body, Vec3 delta, TrainCollisionContext trainCollisionContext, Collision fallbackCollision) {
         boolean xFirst = Math.abs(delta.x) >= Math.abs(delta.z);
         MoveResultAttempt moveFirstAxis = tryMoveToAxis(body, xFirst ? new Vec3(delta.x, 0.0, 0.0) : new Vec3(0.0, 0.0, delta.z), trainCollisionContext, fallbackCollision);
-        if (moveFirstAxis.mountState() == MountState.UNMOUNT) {
+        if (moveFirstAxis.doorway() != null) {
             return moveFirstAxis;
         }
 
         MoveResultAttempt moveSecondAxis = tryMoveToAxis(moveFirstAxis.body(), xFirst ? new Vec3(0.0, 0.0, delta.z) : new Vec3(delta.x, 0.0, 0.0), trainCollisionContext, moveFirstAxis.collision());
-        if (moveSecondAxis.mountState() == MountState.UNMOUNT) {
+        if (moveSecondAxis.doorway() != null) {
             return moveSecondAxis;
         }
 
@@ -105,7 +95,7 @@ public final class TrainCollisionResolver {
 
     private static MoveResultAttempt tryMoveToAxis(LocalBody bodyBeforeMove, Vec3 delta, TrainCollisionContext trainCollisionContext, Collision fallbackCollision) {
         if (delta.lengthSqr() <= 1.0e-12) {
-            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+            return MoveResultAttempt.inside(bodyBeforeMove, fallbackCollision);
         }
 
         Vec3 attemptedFeet = bodyBeforeMove.feetPos().add(delta);
@@ -114,29 +104,29 @@ public final class TrainCollisionResolver {
         if (attemptedCollision == null) {
             TrainDoorway doorway = findOpenDoorwayForExit(trainCollisionContext, bodyBeforeMove, attemptedBody);
             if (doorway != null) {
-                return MoveResultAttempt.unmounted(bodyBeforeMove.withFeetPos(attemptedFeet), doorway);
+                return MoveResultAttempt.exit(bodyBeforeMove.withFeetPos(attemptedFeet), doorway);
             }
 
-            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+            return MoveResultAttempt.inside(bodyBeforeMove, fallbackCollision);
         }
 
         if (attemptedCollision.type() == Collision.Type.RAMP
                 && attemptedCollision.y() - bodyBeforeMove.feetPos().y > maxStepUpHeight) {
-            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+            return MoveResultAttempt.inside(bodyBeforeMove, fallbackCollision);
         }
 
         LocalBody supportedAttemptedBody = attemptedBody.withFeetY(attemptedCollision.y());
         LocalBody newBody = resolveSolids(supportedAttemptedBody, trainCollisionContext);
         if (intersectsAnySolid(newBody, trainCollisionContext)) {
-            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+            return MoveResultAttempt.inside(bodyBeforeMove, fallbackCollision);
         }
 
         Collision newCollision = findCollisionSurface(trainCollisionContext, newBody, attemptedCollision.y(), attemptedCollision);
         if (newCollision == null) {
-            return MoveResultAttempt.mounted(bodyBeforeMove, fallbackCollision);
+            return MoveResultAttempt.inside(bodyBeforeMove, fallbackCollision);
         }
 
-        return MoveResultAttempt.mounted(newBody.withFeetY(newCollision.y()), newCollision);
+        return MoveResultAttempt.inside(newBody.withFeetY(newCollision.y()), newCollision);
     }
 
     private static Collision findDoorwayAndFloorCollisions(TrainCollisionContext trainCollisionContext, LocalBody body, TrainDoorway doorway, double referenceY, Collision previousCollision) {
@@ -449,11 +439,11 @@ public final class TrainCollisionResolver {
             return true;
         }
 
-        if (containsDoorwayPoint(box, feet.add(0.0, body.height() * 0.5, 0.0))) {
+        if (containsDoorwayPoint(box, feet.add(0.0, playerBodyHeight * 0.5, 0.0))) {
             return true;
         }
 
-        return containsDoorwayPoint(box, feet.add(0.0, body.height() * 0.9, 0.0));
+        return containsDoorwayPoint(box, feet.add(0.0, playerBodyHeight * 0.9, 0.0));
     }
 
     private static boolean containsDoorwayPoint(TrainCollisionBox box, Vec3 point) {
@@ -466,7 +456,7 @@ public final class TrainCollisionResolver {
         TrainCollisionBox box = doorway.asBox();
         double outwardDirectionX = exteriorDirectionX(box);
         double planeX = outwardDirectionX < 0.0 ? box.min().x : box.max().x;
-        double leadingEdgeX = body.feetPos().x + outwardDirectionX * body.width() * 0.5;
+        double leadingEdgeX = body.feetPos().x + outwardDirectionX * playerBodyWidth * 0.5;
         return (leadingEdgeX - planeX) * outwardDirectionX > 1.0e-6;
     }
 
@@ -572,32 +562,16 @@ public final class TrainCollisionResolver {
         }
     }
 
-    public enum MountState {
-        STAY_MOUNTED,
-        UNMOUNT
-    }
-
     public record Collision(String id, Type type, double y) {
         public enum Type {
             FLOOR,
-            RAMP,
-            DOORWAY
+            RAMP
         }
     }
 
-    public record LocalBody(Vec3 feetPos, double width, double height) {
-        public LocalBody {
-            if (!Double.isFinite(width) || width <= 0.0) {
-                width = 0.6;
-            }
-
-            if (!Double.isFinite(height) || height <= 0.0) {
-                height = 1.8;
-            }
-        }
-
+    public record LocalBody(Vec3 feetPos) {
         public LocalBody withFeetPos(Vec3 nextFeet) {
-            return new LocalBody(nextFeet, width, height);
+            return new LocalBody(nextFeet);
         }
 
         public LocalBody withFeetY(double y) {
@@ -605,21 +579,21 @@ public final class TrainCollisionResolver {
         }
 
         public AABB bounds() {
-            double radius = width * 0.5;
-            return new AABB(feetPos.x - radius, feetPos.y, feetPos.z - radius, feetPos.x + radius, feetPos.y + height, feetPos.z + radius);
+            double radius = playerBodyWidth * 0.5;
+            return new AABB(feetPos.x - radius, feetPos.y, feetPos.z - radius, feetPos.x + radius, feetPos.y + playerBodyHeight, feetPos.z + radius);
         }
     }
 
-    public record MoveResult(LocalBody body, Collision collision, MountState mountState, TrainDoorway doorway) {
+    public record MoveResult(LocalBody body, TrainDoorway doorway) {
     }
 
-    private record MoveResultAttempt(LocalBody body, Collision collision, MountState mountState, TrainDoorway doorway) {
-        static MoveResultAttempt mounted(LocalBody body, Collision collision) {
-            return new MoveResultAttempt(body, collision, MountState.STAY_MOUNTED, null);
+    private record MoveResultAttempt(LocalBody body, Collision collision, TrainDoorway doorway) {
+        static MoveResultAttempt inside(LocalBody body, Collision collision) {
+            return new MoveResultAttempt(body, collision, null);
         }
 
-        static MoveResultAttempt unmounted(LocalBody body, TrainDoorway doorway) {
-            return new MoveResultAttempt(body, null, MountState.UNMOUNT, doorway);
+        static MoveResultAttempt exit(LocalBody body, TrainDoorway doorway) {
+            return new MoveResultAttempt(body, null, doorway);
         }
     }
 }

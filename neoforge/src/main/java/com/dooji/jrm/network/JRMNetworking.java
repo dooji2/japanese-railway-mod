@@ -43,6 +43,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.DirectionalPayloadHandler;
@@ -69,6 +70,8 @@ public final class JRMNetworking {
         registrar.playToServer(TrainPantographPayload.TYPE, TrainPantographPayload.STREAM_CODEC, JRMNetworking::handlePantograph);
         registrar.playToServer(TrainTakeLeadPayload.TYPE, TrainTakeLeadPayload.STREAM_CODEC, JRMNetworking::handleTakeLead);
         registrar.playToServer(TrainPartInteractPayload.TYPE, TrainPartInteractPayload.STREAM_CODEC, JRMNetworking::handleTrainPartInteract);
+        registrar.playToServer(TrainWalkingEnterPayload.TYPE, TrainWalkingEnterPayload.STREAM_CODEC, JRMNetworking::handleTrainWalkingEnter);
+        registrar.playToServer(TrainWalkingInputPayload.TYPE, TrainWalkingInputPayload.STREAM_CODEC, JRMNetworking::handleTrainWalkingInput);
         registrar.playToServer(SpeedLimitSignPayload.TYPE, SpeedLimitSignPayload.STREAM_CODEC, JRMNetworking::handleSpeedLimit);
         registrar.playToServer(SpeedSignOverlayPayload.TYPE, SpeedSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleSpeedSignOverlay);
         registrar.playToServer(StationSignOverlayPayload.TYPE, StationSignOverlayPayload.STREAM_CODEC, JRMNetworking::handleStationSignOverlay);
@@ -214,6 +217,27 @@ public final class JRMNetworking {
             Entity entity = player.level().getEntity(payload.trainEntityId());
             if (entity instanceof TrainEntity train && Math.sqrt(player.distanceToSqr(train)) <= 100.0) {
                 ServerTrainScriptRegistry.interact(player, train, payload.part(), new TrainScriptEvent(payload.action(), payload.hitX(), payload.hitY(), payload.hitZ(), payload.delta()));
+            }
+        });
+    }
+
+    private static void handleTrainWalkingEnter(TrainWalkingEnterPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (!(entity instanceof TrainEntity train)
+                    || !train.walking().enterPlayer(player, new Vec3(payload.localX(), payload.localY(), payload.localZ()), payload.strafe(), payload.forward())) {
+                PacketDistributor.sendToPlayer(player, TrainWalkingSyncPayload.clear());
+            }
+        });
+    }
+
+    private static void handleTrainWalkingInput(TrainWalkingInputPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            Entity entity = player.level().getEntity(payload.trainEntityId());
+            if (entity instanceof TrainEntity train) {
+                train.walking().setInput(player, payload.strafe(), payload.forward());
             }
         });
     }

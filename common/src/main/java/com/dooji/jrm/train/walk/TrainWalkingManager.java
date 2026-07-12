@@ -11,145 +11,119 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class TrainWalkingManager {
-    private static final Map<Integer, WalkingState> clientStates = new HashMap<>();
-    private static final Map<UUID, Float> serverBodyYaws = new HashMap<>();
-    private static final Map<Integer, Float> clientBodyYaws = new HashMap<>();
+    private static final Map<UUID, UUID> serverTrains = new HashMap<>();
+    private static ClientState clientState;
+    private static int clientEnterCooldown;
 
     private TrainWalkingManager() {
     }
 
-    public static TrainCollisionResolver.LocalBody clientLocalBody(Entity entity) {
-        return clientLocalBody(entity, 1.0f);
-    }
-
-    public static TrainCollisionResolver.LocalBody clientLocalBody(Entity entity, float partialTicks) {
-        if (entity == null || !(entity.getVehicle() instanceof TrainEntity train)) {
+    public static TrainEntity clientTrain(Entity player) {
+        if (clientState == null || !(player.level().getEntity(clientState.trainEntityId) instanceof TrainEntity train)) {
             return null;
         }
 
-        return train.walking().localBodyForPassenger(entity, partialTicks);
+        return train;
     }
 
-    public static boolean isClientWalking(Entity entity) {
-        return entity != null
-                && entity.getVehicle() instanceof TrainEntity train
-                && train.walking().isWalkingPassenger(entity);
+    public static TrainCollisionResolver.LocalBody clientBody() {
+        return clientState.body;
+    }
+
+    public static boolean isClientWalking() {
+        return clientState != null;
+    }
+
+    public static boolean isClientConfirmed() {
+        return clientState.confirmed;
+    }
+
+    public static boolean tickClientEnterCooldown() {
+        if (clientEnterCooldown <= 0) {
+            return true;
+        }
+
+        clientEnterCooldown--;
+        return false;
+    }
+
+    public static void beginClientWalking(TrainEntity train, TrainCollisionResolver.LocalBody body) {
+        clientState = new ClientState(train.getId(), body);
+    }
+
+    public static boolean tickClientWalking() {
+        if (clientState.confirmed) {
+            return true;
+        }
+
+        if (clientState.pendingTicks >= 40) {
+            clientEnterCooldown = 10;
+            return false;
+        }
+
+        clientState.pendingTicks++;
+        return true;
     }
 
     public static void updateClientStateFromPacket(TrainWalkingSyncPayload payload) {
-        if (!payload.mounted()) {
-            clientStates.remove(payload.playerEntityId());
-            clientBodyYaws.remove(payload.playerEntityId());
+        if (payload.trainEntityId() < 0) {
+            clientState = null;
+            clientEnterCooldown = 10;
             return;
         }
 
         TrainCollisionResolver.LocalBody body = new TrainCollisionResolver.LocalBody(
-                new Vec3(payload.localX(), payload.localY(), payload.localZ()),
-                payload.width(),
-                payload.height()
+                new Vec3(payload.localX(), payload.localY(), payload.localZ())
         );
-        WalkingState oldState = clientStates.get(payload.playerEntityId());
-        clientStates.put(payload.playerEntityId(), new WalkingState(
-                payload.trainEntityId(),
-                oldState == null || oldState.trainEntityId() != payload.trainEntityId() ? body : oldState.localBody(),
-                body
-        ));
-    }
 
-    public static void updateClientMovement(Entity passenger, TrainEntity train, Vec3 inputMovement) {
-        if (passenger == null || train == null || inputMovement == null || !passenger.level().isClientSide) {
-            return;
-        }
-
-        WalkingState state = getWalkingState(passenger, train);
-        if (state == null) {
-            return;
-        }
-
-        TrainCollisionResolver.TrainCollisionContext trainCollisionContext = new TrainCollisionResolver.TrainCollisionContext(train, train.getDefinition().collisionArea());
-        TrainCollisionResolver.MoveResult moveResult = TrainCollisionResolver.tryMove(state.localBody(), inputMovement, trainCollisionContext);
-        if (moveResult.mountState() != TrainCollisionResolver.MountState.STAY_MOUNTED) {
-            return;
-        }
-
-        clientStates.put(passenger.getId(), new WalkingState(train.getId(), state.localBody(), moveResult.body()));
-    }
-
-    public static void reset() {
-        clientStates.clear();
-        clientBodyYaws.clear();
-    }
-
-    public static void reset(Entity entity) {
-        if (entity == null) {
-            return;
-        }
-
-        clientStates.remove(entity.getId());
-        clientBodyYaws.remove(entity.getId());
-    }
-
-    public static float rotatePassengerWithBodyYaw(Entity passenger, float bodyYawDeg) {
-        if (passenger == null) {
-            return 0.0f;
-        }
-
-        Float previousYawDeg;
-        if (passenger.level().isClientSide) {
-            previousYawDeg = clientBodyYaws.put(passenger.getId(), bodyYawDeg);
+        if (clientState == null || clientState.trainEntityId != payload.trainEntityId()) {
+            clientState = new ClientState(payload.trainEntityId(), body);
         } else {
-            previousYawDeg = serverBodyYaws.put(passenger.getUUID(), bodyYawDeg);
-        }
-        if (previousYawDeg == null) {
-            return 0.0f;
+            clientState.body = body;
         }
 
-        return Mth.wrapDegrees(bodyYawDeg - previousYawDeg);
+        clientState.confirmed = true;
+        clientState.pendingTicks = 0;
     }
 
-    static TrainCollisionResolver.LocalBody syncedClientLocalBody(Entity entity, TrainEntity train, float partialTicks) {
-        WalkingState state = getWalkingState(entity, train);
-        if (state == null) {
-            return null;
-        }
-
-        Vec3 previousFeet = state.previousLocalBody().feetPos();
-        Vec3 feet = state.localBody().feetPos();
-        return state.localBody().withFeetPos(previousFeet.lerp(feet, partialTicks));
+    public static void resetClient() {
+        clientState = null;
+        clientEnterCooldown = 0;
     }
 
-    static void clearRotation(Entity entity) {
-        if (entity == null) {
-            return;
-        }
-
-        if (entity.level().isClientSide) {
-            clientBodyYaws.remove(entity.getId());
-            return;
-        }
-
-        serverBodyYaws.remove(entity.getUUID());
+    public static void clearClientState() {
+        clientState = null;
     }
 
-    static void clearServerRotationState(UUID playerUuid) {
-        if (playerUuid != null) {
-            serverBodyYaws.remove(playerUuid);
-        }
+    public static boolean claimServerPlayer(UUID playerUuid, UUID trainUuid) {
+        UUID currentTrain = serverTrains.putIfAbsent(playerUuid, trainUuid);
+        return currentTrain == null || currentTrain.equals(trainUuid);
     }
 
-    private static WalkingState getWalkingState(Entity entity, TrainEntity train) {
-        if (entity == null || train == null) {
-            return null;
-        }
-
-        WalkingState state = clientStates.get(entity.getId());
-        if (state == null || state.trainEntityId() != train.getId()) {
-            return null;
-        }
-
-        return state;
+    public static boolean isServerWalking(UUID playerUuid) {
+        return serverTrains.containsKey(playerUuid);
     }
 
-    private record WalkingState(int trainEntityId, TrainCollisionResolver.LocalBody previousLocalBody, TrainCollisionResolver.LocalBody localBody) {
+    public static void releaseServerPlayer(UUID playerUuid, UUID trainUuid) {
+        serverTrains.remove(playerUuid, trainUuid);
+    }
+
+    public static float clientBodyYawDelta(float bodyYaw) {
+        Float previousBodyYaw = clientState.bodyYaw;
+        clientState.bodyYaw = bodyYaw;
+        return previousBodyYaw == null ? 0.0f : Mth.wrapDegrees(bodyYaw - previousBodyYaw);
+    }
+
+    private static final class ClientState {
+        private final int trainEntityId;
+        private TrainCollisionResolver.LocalBody body;
+        private boolean confirmed;
+        private int pendingTicks;
+        private Float bodyYaw;
+
+        private ClientState(int trainEntityId, TrainCollisionResolver.LocalBody body) {
+            this.trainEntityId = trainEntityId;
+            this.body = body;
+        }
     }
 }

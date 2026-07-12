@@ -95,8 +95,8 @@ public final class TrainPartInteractionClient {
                 train = seat.getTrain();
             }
 
-            if (train == null && client.player.getVehicle() instanceof TrainEntity walkingTrain && TrainWalkingManager.isClientWalking(client.player)) {
-                train = walkingTrain;
+            if (train == null) {
+                train = TrainWalkingManager.clientTrain(client.player);
             }
 
             if (train != null) {
