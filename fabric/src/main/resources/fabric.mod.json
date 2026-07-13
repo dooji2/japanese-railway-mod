@@ -21,6 +21,9 @@
         ],
         "client": [
             "com.dooji.jrm.client.JRMClient"
+        ],
+        "modmenu": [
+            "com.dooji.jrm.client.JRMModMenu"
         ]
     },
     "mixins": [

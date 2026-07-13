@@ -5,6 +5,7 @@ import com.dooji.jrm.client.hud.ScenarioEditorHud;
 import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.hud.TrainManualScheduleHud;
+import com.dooji.jrm.client.gui.JRMConfigScreen;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
@@ -37,7 +38,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
@@ -47,6 +52,8 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+
+import java.util.function.Supplier;
 
 @EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class JRMClient {
@@ -80,6 +87,13 @@ public class JRMClient {
             ScenarioEditorHud.onClientTick(client);
             SelectionHintHud.onClientTick(client);
         });
+    }
+
+    @SubscribeEvent
+    public static void onLoadComplete(FMLLoadCompleteEvent event) {
+        ModContainer modContainer = ModList.get().getModContainerById(Constants.MOD_ID).orElseThrow();
+        Supplier<IConfigScreenFactory> configScreen = () -> (minecraft, previousScreen) -> new JRMConfigScreen(previousScreen);
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, configScreen);
     }
 
     @SubscribeEvent
