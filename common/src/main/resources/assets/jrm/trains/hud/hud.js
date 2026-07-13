@@ -1,22 +1,17 @@
 const latinFont = new Font("SansSerif", Font.PLAIN, 1);
 const HUD_CORNER_RADIUS = 15;
 
-var hudScale = Number(gui_scale);
-hudScale = hudScale > 2 ? 2 / hudScale : 1;
+var showSchedule = Number(train.has_next_stop) > 0;
+var w = showSchedule ? 711 : 482;
+var mainH = 64;
+var tallH = 86;
+var margin = 12;
+var hudScale = Math.min(0.8, (width - margin * 2) / w, (height - margin * 2) / tallH);
 var hudTransform = graphics.getTransform();
 graphics.scale(hudScale, hudScale);
 
-var showSchedule = Number(train.has_next_stop) > 0;
-var w = showSchedule ? 711 : 482;
-var x = width / hudScale - w - 12;
-var y = 12;
-
-function color(r, g, b, a) {
-    return new Color(r / 255.0, g / 255.0, b / 255.0, a / 255.0);
-}
-
-var mainH = 64;
-var tallH = 86;
+var x = (width - margin) / hudScale - w;
+var y = margin / hudScale;
 var rightW = 128;
 var rightX = x + w - rightW;
 var heightTransX = rightX - 10;
@@ -24,6 +19,10 @@ var gap = 6;
 var blockH = mainH - gap * 2;
 var bx = x + gap;
 var by = y + gap;
+
+function color(r, g, b, a) {
+    return new Color(r / 255.0, g / 255.0, b / 255.0, a / 255.0);
+}
 
 /* Background Start */
 graphics.setColor(color(18, 18, 18, 255));

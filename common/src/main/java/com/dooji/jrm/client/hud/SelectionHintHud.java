@@ -3,6 +3,7 @@ package com.dooji.jrm.client.hud;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.network.SelectionHintPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -57,7 +58,7 @@ public final class SelectionHintHud {
 
     public static void render(GuiGraphics guiGraphics) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui || client.screen != null) {
+        if (client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
             return;
         }
 
@@ -66,6 +67,12 @@ public final class SelectionHintHud {
             return;
         }
 
+        int y = Math.max(margin, ScenarioEditorHud.bottom() + scenarioEditorHudGap);
+        renderHint(guiGraphics, hint, y);
+    }
+
+    static void renderHint(GuiGraphics guiGraphics, Component hint, int y) {
+        Minecraft client = Minecraft.getInstance();
         Font font = client.font;
         String[] parts = hint.getString().split("\n", 2);
         Component title = Component.literal(parts[0]).withStyle(ChatFormatting.BOLD);
@@ -81,7 +88,6 @@ public final class SelectionHintHud {
         int boxWidth = textWidth + horizontalPadding * 2;
         int boxHeight = verticalPadding * 2 + titleHeight + titleGap + descriptionHeight;
         int x = screenWidth - margin - boxWidth;
-        int y = Math.max(margin, ScenarioEditorHud.bottom() + scenarioEditorHudGap);
         y = Math.min(y, Math.max(margin, screenHeight - margin - boxHeight));
 
         drawNine(guiGraphics, x, y, boxWidth, boxHeight);
@@ -96,6 +102,14 @@ public final class SelectionHintHud {
             guiGraphics.drawString(font, line, x + horizontalPadding, textY, 0xFFFFFFFF, true);
             textY += font.lineHeight + lineGap;
         }
+    }
+
+    static int hintHeight(Component hint) {
+        Minecraft client = Minecraft.getInstance();
+        Font font = client.font;
+        String[] parts = hint.getString().split("\n", 2);
+        int textWrapWidth = Math.min(maxTextWidth, client.getWindow().getGuiScaledWidth() - margin * 2 - horizontalPadding * 2);
+        return verticalPadding * 2 + textHeight(font, font.split(Component.literal(parts[0]).withStyle(ChatFormatting.BOLD), textWrapWidth)) + titleGap + textHeight(font, font.split(Component.literal(parts[1]), textWrapWidth));
     }
 
     private static Component currentHint() {
