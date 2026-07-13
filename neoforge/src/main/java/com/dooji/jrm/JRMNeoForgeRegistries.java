@@ -224,12 +224,15 @@ public class JRMNeoForgeRegistries {
                 return type;
             });
 
-    private static final DeferredHolder<CreativeModeTab, CreativeModeTab> mainTab =
-            tabs.register("main", () -> CreativeModeTab.builder()
-                    .title(Component.translatable("itemGroup.jrm"))
+    private static final DeferredHolder<CreativeModeTab, CreativeModeTab> railwayTab =
+            tabs.register("railway", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.jrm.railway"))
                     .icon(() -> new ItemStack(JRMItems.train))
                     .displayItems((params, output) -> {
                         output.accept(JRMItems.railNode);
+                        output.accept(JRMItems.train);
+                        output.accept(JRMItems.wrench);
+                        output.accept(JRMItems.scenarioEditor);
                         output.accept(JRMItems.directionalSpeedLimitSign);
                         output.accept(JRMItems.signalLed1);
                         output.accept(JRMItems.signalLed2);
@@ -238,9 +241,21 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.sign1);
                         output.accept(JRMItems.stationSignTop);
                         output.accept(JRMItems.stationSignEntrance);
-                        output.accept(JRMItems.fluorescentLightCeiling);
                         output.accept(JRMItems.railwaySign);
                         output.accept(JRMItems.railwayPids1980);
+                        output.accept(JRMItems.stationFence);
+                        output.accept(JRMItems.stationFenceCorner);
+                        output.accept(JRMItems.bench1);
+                        output.accept(JRMItems.bench2);
+                        output.accept(JRMItems.bench3);
+                    })
+                    .build());
+
+    private static final DeferredHolder<CreativeModeTab, CreativeModeTab> buildingTab =
+            tabs.register("building", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.jrm.building"))
+                    .icon(() -> new ItemStack(JRMItems.platformBlock1))
+                    .displayItems((params, output) -> {
                         output.accept(JRMItems.canopyPole);
                         output.accept(JRMItems.canopyPoleFascia);
                         output.accept(JRMItems.canopyPoleFasciaTeeSouth);
@@ -258,11 +273,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.canopyFasciaTeeSouthShort);
                         output.accept(JRMItems.canopyFasciaTeeNorthShort);
                         output.accept(JRMItems.canopyFasciaCross);
-                        output.accept(JRMItems.stationFence);
-                        output.accept(JRMItems.stationFenceCorner);
-                        output.accept(JRMItems.bench1);
-                        output.accept(JRMItems.bench2);
-                        output.accept(JRMItems.bench3);
+                        output.accept(JRMItems.fluorescentLightCeiling);
                         output.accept(JRMItems.platformBlock1);
                         output.accept(JRMItems.platformBlock2);
                         output.accept(JRMItems.platformBlock3);
@@ -274,9 +285,6 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.interiorCeiling);
                         output.accept(JRMItems.interiorCeilingRoof);
                         output.accept(JRMItems.stationCeiling);
-                        output.accept(JRMItems.train);
-                        output.accept(JRMItems.wrench);
-                        output.accept(JRMItems.scenarioEditor);
                     })
                     .build());
 

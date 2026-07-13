@@ -33,7 +33,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 public class JRMFabricRegistries {
-    private static final ResourceLocation tabId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "main");
+    private static final ResourceLocation railwayTabId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "railway");
+    private static final ResourceLocation buildingTabId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "building");
 
     public static void init() {
         ResourceLocation railId = resourceId("rail_node");
@@ -236,11 +237,14 @@ public class JRMFabricRegistries {
         Registry.register(BuiltInRegistries.ENTITY_TYPE, resourceId("train_driver"), driverType);
         FabricDefaultAttributeRegistry.register(driverType, TrainDriverEntity.createAttributes());
 
-        CreativeModeTab mainTab = FabricItemGroup.builder()
-                .title(Component.translatable("itemGroup.jrm"))
+        CreativeModeTab railwayTab = FabricItemGroup.builder()
+                .title(Component.translatable("itemGroup.jrm.railway"))
                 .icon(() -> new ItemStack(JRMItems.train))
                 .displayItems((params, output) -> {
                     output.accept(JRMItems.railNode);
+                    output.accept(JRMItems.train);
+                    output.accept(JRMItems.wrench);
+                    output.accept(JRMItems.scenarioEditor);
                     output.accept(JRMItems.directionalSpeedLimitSign);
                     output.accept(JRMItems.signalLed1);
                     output.accept(JRMItems.signalLed2);
@@ -249,9 +253,20 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.sign1);
                     output.accept(JRMItems.stationSignTop);
                     output.accept(JRMItems.stationSignEntrance);
-                    output.accept(JRMItems.fluorescentLightCeiling);
                     output.accept(JRMItems.railwaySign);
                     output.accept(JRMItems.railwayPids1980);
+                    output.accept(JRMItems.stationFence);
+                    output.accept(JRMItems.stationFenceCorner);
+                    output.accept(JRMItems.bench1);
+                    output.accept(JRMItems.bench2);
+                    output.accept(JRMItems.bench3);
+                })
+                .build();
+
+        CreativeModeTab buildingTab = FabricItemGroup.builder()
+                .title(Component.translatable("itemGroup.jrm.building"))
+                .icon(() -> new ItemStack(JRMItems.platformBlock1))
+                .displayItems((params, output) -> {
                     output.accept(JRMItems.canopyPole);
                     output.accept(JRMItems.canopyPoleFascia);
                     output.accept(JRMItems.canopyPoleFasciaTeeSouth);
@@ -269,11 +284,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.canopyFasciaTeeSouthShort);
                     output.accept(JRMItems.canopyFasciaTeeNorthShort);
                     output.accept(JRMItems.canopyFasciaCross);
-                    output.accept(JRMItems.stationFence);
-                    output.accept(JRMItems.stationFenceCorner);
-                    output.accept(JRMItems.bench1);
-                    output.accept(JRMItems.bench2);
-                    output.accept(JRMItems.bench3);
+                    output.accept(JRMItems.fluorescentLightCeiling);
                     output.accept(JRMItems.platformBlock1);
                     output.accept(JRMItems.platformBlock2);
                     output.accept(JRMItems.platformBlock3);
@@ -285,13 +296,11 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.interiorCeiling);
                     output.accept(JRMItems.interiorCeilingRoof);
                     output.accept(JRMItems.stationCeiling);
-                    output.accept(JRMItems.train);
-                    output.accept(JRMItems.wrench);
-                    output.accept(JRMItems.scenarioEditor);
                 })
                 .build();
 
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, tabId, mainTab);
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, railwayTabId, railwayTab);
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, buildingTabId, buildingTab);
     }
 
     private static void registerBlockWithItem(ResourceLocation resourceId, Block block, Item item) {
