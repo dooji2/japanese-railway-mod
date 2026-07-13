@@ -26,6 +26,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -62,7 +65,7 @@ public class JRMBlocks {
     public static final Block canopyPoleFascia = registerLightPassDirectionalBlock();
     public static final Block canopyPoleFasciaTeeSouth = registerLightPassDirectionalBlock();
     public static final Block canopyPoleFasciaCross = registerLightPassDirectionalBlock();
-    public static final Block canopyRoof = registerLightPassDirectionalBlock();
+    public static final Block canopyRoof = registerCanopyRoofBlock();
     public static final Block canopySoffitTall = registerLightPassDirectionalBlock();
     public static final Block canopySoffitShort = registerLightPassDirectionalBlock();
     public static final Block canopyFascia = registerLightPassDirectionalBlock();
@@ -75,8 +78,8 @@ public class JRMBlocks {
     public static final Block canopyFasciaTeeSouthShort = registerLightPassDirectionalBlock();
     public static final Block canopyFasciaTeeNorthShort = registerLightPassDirectionalBlock();
     public static final Block canopyFasciaCross = registerLightPassDirectionalBlock();
-    public static final Block stationFence = registerLightPassDirectionalBlock();
-    public static final Block stationFenceCorner = registerLightPassDirectionalBlock();
+    public static final Block stationFence = registerStationFenceBlock();
+    public static final Block stationFenceCorner = registerStationFenceCornerBlock();
     public static final Block bench1 = registerLightPassDirectionalBlock();
     public static final Block bench2 = registerLightPassDirectionalBlock();
     public static final Block bench3 = registerLightPassDirectionalBlock();
@@ -270,10 +273,41 @@ public class JRMBlocks {
     }
 
     private static Block registerLightPassDirectionalBlock() {
+        VoxelShape shape = Shapes.block();
+        return registerLightPassDirectionalBlock(shape, shape, shape, shape);
+    }
+
+    private static Block registerLightPassDirectionalBlock(VoxelShape northShape, VoxelShape southShape, VoxelShape westShape, VoxelShape eastShape) {
+        return registerLightPassDirectionalBlock(northShape, southShape, westShape, eastShape, northShape, southShape, westShape, eastShape);
+    }
+
+    private static Block registerLightPassDirectionalBlock(VoxelShape northShape, VoxelShape southShape, VoxelShape westShape, VoxelShape eastShape, VoxelShape northCollisionShape, VoxelShape southCollisionShape, VoxelShape westCollisionShape, VoxelShape eastCollisionShape) {
         return new DirectionalBlock(BlockBehaviour.Properties.of()
                 .strength(0.5f)
                 .sound(SoundType.METAL)
                 .noOcclusion()) {
+            @Override
+            public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos blockPos, CollisionContext context) {
+                return switch (state.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
+                    case NORTH -> northShape;
+                    case SOUTH -> southShape;
+                    case WEST -> westShape;
+                    case EAST -> eastShape;
+                    default -> throw new IllegalStateException();
+                };
+            }
+
+            @Override
+            public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos blockPos, CollisionContext context) {
+                return switch (state.getValue(BlockStateProperties.HORIZONTAL_FACING)) {
+                    case NORTH -> northCollisionShape;
+                    case SOUTH -> southCollisionShape;
+                    case WEST -> westCollisionShape;
+                    case EAST -> eastCollisionShape;
+                    default -> throw new IllegalStateException();
+                };
+            }
+
             @Override
             public boolean propagatesSkylightDown(BlockState state, BlockGetter reader, BlockPos blockPos) {
                 return true;
@@ -294,6 +328,39 @@ public class JRMBlocks {
                 return false;
             }
         };
+    }
+
+    private static Block registerStationFenceBlock() {
+        VoxelShape northShape = Block.box(0, 0, 15, 16, 16, 16);
+        VoxelShape southShape = Block.box(0, 0, 0, 16, 16, 1);
+        VoxelShape westShape = Block.box(15, 0, 0, 16, 16, 16);
+        VoxelShape eastShape = Block.box(0, 0, 0, 1, 16, 16);
+        return registerLightPassDirectionalBlock(
+                northShape, southShape, westShape, eastShape,
+                Block.box(0, 0, 15, 16, 24, 16),
+                Block.box(0, 0, 0, 16, 24, 1),
+                Block.box(15, 0, 0, 16, 24, 16),
+                Block.box(0, 0, 0, 1, 24, 16)
+        );
+    }
+
+    private static Block registerStationFenceCornerBlock() {
+        VoxelShape northShape = Shapes.or(Block.box(0, 0, 15, 16, 16, 16), Block.box(0, 0, 0, 1, 16, 16));
+        VoxelShape southShape = Shapes.or(Block.box(0, 0, 0, 16, 16, 1), Block.box(15, 0, 0, 16, 16, 16));
+        VoxelShape westShape = Shapes.or(Block.box(15, 0, 0, 16, 16, 16), Block.box(0, 0, 15, 16, 16, 16));
+        VoxelShape eastShape = Shapes.or(Block.box(0, 0, 0, 1, 16, 16), Block.box(0, 0, 0, 16, 16, 1));
+        return registerLightPassDirectionalBlock(
+                northShape, southShape, westShape, eastShape,
+                Shapes.or(Block.box(0, 0, 15, 16, 24, 16), Block.box(0, 0, 0, 1, 24, 16)),
+                Shapes.or(Block.box(0, 0, 0, 16, 24, 1), Block.box(15, 0, 0, 16, 24, 16)),
+                Shapes.or(Block.box(15, 0, 0, 16, 24, 16), Block.box(0, 0, 15, 16, 24, 16)),
+                Shapes.or(Block.box(0, 0, 0, 1, 24, 16), Block.box(0, 0, 0, 16, 24, 1))
+        );
+    }
+
+    private static Block registerCanopyRoofBlock() {
+        VoxelShape canopyRoofShape = Block.box(0, 0, 0, 16, 4, 16);
+        return registerLightPassDirectionalBlock(canopyRoofShape, canopyRoofShape, canopyRoofShape, canopyRoofShape);
     }
 
     public static double ceilingMountedLightSurfaceY(Block block) {
