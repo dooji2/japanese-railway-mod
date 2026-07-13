@@ -92,7 +92,7 @@ public class JRMClient {
     @SubscribeEvent
     public static void onLoadComplete(FMLLoadCompleteEvent event) {
         ModContainer modContainer = ModList.get().getModContainerById(Constants.MOD_ID).orElseThrow();
-        Supplier<IConfigScreenFactory> configScreen = () -> (minecraft, previousScreen) -> new JRMConfigScreen(previousScreen);
+        Supplier<IConfigScreenFactory> configScreen = () -> (minecraft, previousScreen) -> new JRMConfigScreen(previousScreen, modContainer.getModInfo().getVersion().toString());
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, configScreen);
     }
 

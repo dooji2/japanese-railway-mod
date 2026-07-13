@@ -112,6 +112,8 @@
   "screen.jrm.station_sign_overlay.save": "Save",
   "screen.jrm.station_sign_overlay.cancel": "Cancel",
   "screen.jrm.model_picker.no_description": "No description provided.",
+  "screen.jrm.config.configuration": "Configuration",
+  "screen.jrm.config.learn": "Learn",
   "screen.jrm.scenario_editor": "Railway Manager",
   "screen.jrm.scenario_editor.tab.trains": "Trains",
   "screen.jrm.scenario_editor.tab.tracks": "Tracks",

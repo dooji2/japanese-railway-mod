@@ -22,6 +22,10 @@ public final class JRMApiClient {
         JRMApi.addClientCompatibleModule(new CompatibleModule(normalizedModId, name.trim(), description.trim(), iconPath.trim()));
     }
 
+    public static List<CompatibleModule> compatibleModules() {
+        return JRMApi.compatibleModules();
+    }
+
     public static Snapshot snapshot(Level level) {
         ScriptClientSync.ensureSynced(level);
         return new Snapshot(
