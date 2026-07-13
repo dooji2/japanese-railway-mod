@@ -2,6 +2,7 @@ package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.network.ScenarioCompletePayload;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -46,7 +47,7 @@ public class ScenarioCompleteScreen extends Screen {
         int rankColor = rankColor(payload.score());
 
         guiGraphics.drawCenteredString(font, title, centerX, 18, 0xFFFFFF);
-        drawLargeCentered(guiGraphics, rank(payload.score()), centerX, 36, 2.7F, rankColor);
+        drawLargeCentered(guiGraphics, Component.literal(rank(payload.score())).withStyle(ChatFormatting.BOLD), centerX, 36, 2.7F, rankColor);
         drawCenteredShadow(guiGraphics, I18n.get("screen.jrm.scenario_complete.points", payload.score()), centerX, 70, 0xFFFFFF);
 
         int scoreBarWidth = 186;
@@ -155,12 +156,11 @@ public class ScenarioCompleteScreen extends Screen {
         }
     }
 
-    private void drawLargeCentered(GuiGraphics guiGraphics, String text, int centerX, int y, float scale, int color) {
+    private void drawLargeCentered(GuiGraphics guiGraphics, Component text, int centerX, int y, float scale, int color) {
         guiGraphics.pose().pushPose();
         guiGraphics.pose().scale(scale, scale, 1.0F);
         int scaledX = Math.round(centerX / scale - font.width(text) / 2.0F);
         int scaledY = Math.round(y / scale);
-        guiGraphics.drawString(font, text, scaledX + 1, scaledY, color, true);
         guiGraphics.drawString(font, text, scaledX, scaledY, color, true);
         guiGraphics.pose().popPose();
     }
