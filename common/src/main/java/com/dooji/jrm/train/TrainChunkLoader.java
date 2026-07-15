@@ -1,6 +1,7 @@
 package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainBogieEntity;
+import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
 import net.minecraft.resources.ResourceKey;
@@ -68,7 +69,7 @@ public final class TrainChunkLoader {
     }
 
     private static boolean shouldForce(TrainEntity train) {
-        var control = train.control();
+        TrainControlState control = train.control();
         UUID consistId = TrainConsistManager.getConsistId(train);
         return Math.abs(train.getSpeed()) > 1.0e-4
                 || control.getThrottleNotch() != 0

@@ -3,6 +3,7 @@ package com.dooji.jrm.client.gui;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.api.CompatibleModule;
 import com.dooji.jrm.api.JRMApiClient;
+import com.dooji.trace.TraceScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -59,7 +60,12 @@ public class JRMConfigScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.configuration"), button -> {})
                 .bounds(buttonX, buttonY, buttonWidth, 20)
                 .build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.learn"), button -> minecraft.setScreen(new JRMLearnScreen(this)))
+        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.learn"), button -> minecraft.setScreen(new TraceScreen(
+                this,
+                Component.translatable("screen.jrm.learn.title"),
+                JRMLearnScenes.categories(),
+                Component.translatable("screen.jrm.learn.replay")
+        )))
                 .bounds(buttonX + buttonWidth + 4, buttonY, buttonWidth, 20)
                 .build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())

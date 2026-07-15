@@ -26,11 +26,20 @@ public class TrainScriptRuntime {
     }
 
     public static ScriptResult evaluate(TrainEntity train, TrainBogieEntity bogie, ObjModel model, List<TrainScript> scripts, float partialTicks) {
+        return evaluate(train, bogie, model, scripts, partialTicks, Map.of());
+    }
+
+    public static ScriptResult evaluate(ObjModel model, List<TrainScript> scripts, Map<String, Double> scriptVars) {
+        return evaluate(null, null, model, scripts, 0.0f, scriptVars);
+    }
+
+    private static ScriptResult evaluate(TrainEntity train, TrainBogieEntity bogie, ObjModel model, List<TrainScript> scripts, float partialTicks, Map<String, Double> scriptVars) {
         if (model == null || scripts == null || scripts.isEmpty()) {
             return ScriptResult.empty();
         }
 
         ScriptExecution execution = new ScriptExecution(train, bogie, model, partialTicks);
+        execution.vars().putAll(scriptVars);
         Context context = Context.enter();
         try {
             context.setLanguageVersion(Context.VERSION_ES6);

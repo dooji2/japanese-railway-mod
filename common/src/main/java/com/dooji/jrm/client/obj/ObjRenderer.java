@@ -7,8 +7,10 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -22,6 +24,7 @@ public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> cutoutRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> cutoutNoCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> translucentRenderTypes = new HashMap<>();
+    private static final Map<ResourceLocation, RenderType> translucentCullRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveRenderTypes = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> additiveNoCullRenderTypes = new HashMap<>();
     private static final Map<FullBrightRenderTypeKey, RenderType> fullBrightRenderTypes = new HashMap<>();
@@ -34,7 +37,15 @@ public class ObjRenderer {
             ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
             int packedOverlay, ObjRenderOptions options
     ) {
+        render(model, poseStack, bufferSource, packedLight, packedOverlay, options, 1.0f);
+    }
+
+    public static void render(
+            ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
+            int packedOverlay, ObjRenderOptions options, float opacity
+    ) {
         ObjRenderOptions resolvedOptions = options != null ? options : ObjRenderOptions.DEFAULT;
+        opacity = Mth.clamp(opacity, 0.0f, 1.0f);
         PoseStack.Pose pose = poseStack.last();
         Matrix4f poseMat = pose.pose();
         Vector3f pos = new Vector3f();
@@ -94,7 +105,7 @@ public class ObjRenderer {
             }
 
             boolean additive = resolvedOptions.additiveMaterials() != null && resolvedOptions.additiveMaterials().contains(mesh.material());
-            float alpha = Mth.clamp(mesh.materialOpacity(), 0.0f, 1.0f);
+            float alpha = Mth.clamp(mesh.materialOpacity() * opacity, 0.0f, 1.0f);
             boolean forcedTranslucent = resolvedOptions.translucentMaterials() != null && resolvedOptions.translucentMaterials().contains(mesh.material());
             boolean translucent = forcedTranslucent || alpha < 1.0f;
             if (alpha <= 0.0f) {
@@ -161,7 +172,8 @@ public class ObjRenderer {
                         green,
                         blue,
                         alphaByte,
-                        emissiveRender
+                        emissiveRender,
+                        resolvedOptions.ambientLighting()
                 );
             }
 
@@ -189,6 +201,11 @@ public class ObjRenderer {
         }
     }
 
+    public static void renderBoundsHighlight(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, float red, float green, float blue, float alpha) {
+        ObjModel.Bounds bounds = model.bounds();
+        DebugRenderer.renderFilledBox(poseStack, bufferSource, new AABB(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ()), red, green, blue, alpha);
+    }
+
     private static RenderType resolveRenderType(ResourceLocation texture, boolean backfaceCulling, boolean additive, boolean translucent, boolean fullBright) {
         if (fullBright) {
             FullBrightRenderTypeKey key = new FullBrightRenderTypeKey(texture, backfaceCulling);
@@ -204,7 +221,11 @@ public class ObjRenderer {
         }
 
         if (translucent) {
-            return translucentRenderTypes.computeIfAbsent(texture, RenderType::entityNoOutline);
+            if (backfaceCulling) {
+                return translucentCullRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucentCull);
+            }
+
+            return translucentRenderTypes.computeIfAbsent(texture, ignored -> RenderType.entityTranslucent(texture, false));
         }
 
         if (backfaceCulling) {
@@ -231,13 +252,16 @@ public class ObjRenderer {
             VertexConsumer vertexConsumer, Matrix4f poseMat, PoseStack.Pose pose,
             Vector3f pos, Vector3f normal, float x, float y, float z,
             float u, float v, float nx, float ny, float nz,
-            int packedLight, int packedOverlay, int red, int green, int blue, int alpha, boolean emissiveRender
+            int packedLight, int packedOverlay, int red, int green, int blue, int alpha, boolean emissiveRender, boolean ambientLighting
     ) {
         poseMat.transformPosition(x, y, z, pos);
         if (emissiveRender) {
             normal.set(0.0f, 1.0f, 0.0f);
         } else {
             pose.transformNormal(nx, ny, nz, normal);
+            if (ambientLighting) {
+                normal.add(0.0f, -0.5f, 0.0f).normalize();
+            }
         }
 
         vertexConsumer.addVertex(pos.x(), pos.y(), pos.z())
@@ -263,7 +287,8 @@ public class ObjRenderer {
             Map<String, Float> screenBrightness,
             Set<String> screenMaterials,
             Set<String> fullBrightParts,
-            Set<String> fullBrightMaterials
+            Set<String> fullBrightMaterials,
+            boolean ambientLighting
     ) {
         public static final ObjRenderOptions DEFAULT = builder().build();
 
@@ -287,6 +312,7 @@ public class ObjRenderer {
             private Set<String> screenMaterials;
             private Set<String> fullBrightParts;
             private Set<String> fullBrightMaterials;
+            private boolean ambientLighting;
 
             private Builder() {
             }
@@ -366,6 +392,11 @@ public class ObjRenderer {
                 return this;
             }
 
+            public Builder ambientLighting(boolean ambientLighting) {
+                this.ambientLighting = ambientLighting;
+                return this;
+            }
+
             public ObjRenderOptions build() {
                 return new ObjRenderOptions(
                         backfaceCulling,
@@ -382,12 +413,12 @@ public class ObjRenderer {
                         screenBrightness,
                         screenMaterials,
                         fullBrightParts,
-                        fullBrightMaterials
+                        fullBrightMaterials,
+                        ambientLighting
                 );
             }
         }
     }
 
-    private record FullBrightRenderTypeKey(ResourceLocation texture, boolean backfaceCulling) {
-    }
+    private record FullBrightRenderTypeKey(ResourceLocation texture, boolean backfaceCulling) {}
 }
