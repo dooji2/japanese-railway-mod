@@ -1,5 +1,6 @@
 package com.dooji.jrm.client;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
@@ -381,14 +382,26 @@ public final class TrainCameraHandler {
     }
 
     public static Vec3 getCameraOffset(float partialTicks) {
+        if (JRMClientConfig.reduceMotion()) {
+            return Vec3.ZERO;
+        }
+
         return new Vec3(0.0, 0.0, Mth.lerp(partialTicks, (float) surge.previousDisplacement(), (float) surge.displacement()));
     }
 
     public static float getHeadLagYaw(float partialTicks) {
+        if (JRMClientConfig.reduceMotion()) {
+            return 0.0f;
+        }
+
         return Mth.lerp(partialTicks, (float) headLag.previousDisplacement(), (float) headLag.displacement()) * (float) Mth.RAD_TO_DEG;
     }
 
     public static float getCamPitch(float partialTicks) {
+        if (JRMClientConfig.reduceMotion()) {
+            return 0.0f;
+        }
+
         return Mth.lerp(partialTicks, (float) camPitch.previousDisplacement(), (float) camPitch.displacement()) * (float) Mth.RAD_TO_DEG;
     }
 

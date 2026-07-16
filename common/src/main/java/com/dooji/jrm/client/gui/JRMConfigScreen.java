@@ -57,7 +57,7 @@ public class JRMConfigScreen extends Screen {
         int buttonX = width / 2 - contentWidth / 2;
         int buttonY = listTop + listHeight + (addons.isEmpty() ? 0 : buttonGap);
         actionButtonY = buttonY;
-        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.configuration"), button -> {})
+        addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.configuration"), button -> minecraft.setScreen(new JRMSettingsScreen(this)))
                 .bounds(buttonX, buttonY, buttonWidth, 20)
                 .build());
         addRenderableWidget(Button.builder(Component.translatable("screen.jrm.config.learn"), button -> minecraft.setScreen(new TraceScreen(

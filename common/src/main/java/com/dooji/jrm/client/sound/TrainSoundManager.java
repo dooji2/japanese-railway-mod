@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.sound;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.client.script.ScriptTrainData;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
@@ -250,6 +251,7 @@ public class TrainSoundManager {
 
             this.trigger = trigger;
             this.removeWhenStopped = false;
+            volume *= JRMClientConfig.scriptSoundVolume();
             SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
             if (train.level() != null) {
                 train.level().playLocalSound(source.x, source.y, source.z, event, SoundSource.NEUTRAL, volume, pitch, false);
@@ -278,7 +280,7 @@ public class TrainSoundManager {
             }
 
             if (loop != null) {
-                loop.update(volume, pitch, source.x, source.y, source.z);
+                loop.update(volume * JRMClientConfig.scriptSoundVolume(), pitch, source.x, source.y, source.z);
             }
 
             if (stopping && volume <= 0.001f) {

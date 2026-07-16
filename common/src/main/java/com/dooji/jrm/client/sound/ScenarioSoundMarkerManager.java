@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.sound;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry.SoundMarker;
 import net.minecraft.client.Minecraft;
@@ -90,7 +91,7 @@ public class ScenarioSoundMarkerManager {
                     client.getSoundManager().play(loop);
                 }
 
-                loop.update(strength, 1.0f, marker.position().x, marker.position().y, marker.position().z);
+                loop.update(strength * JRMClientConfig.soundMarkerVolume(), 1.0f, marker.position().x, marker.position().y, marker.position().z);
                 return;
             }
 
@@ -100,7 +101,7 @@ public class ScenarioSoundMarkerManager {
             }
 
             SoundEvent soundEvent = SoundEvent.createVariableRangeEvent(soundId);
-            client.getSoundManager().play(SimpleSoundInstance.forLocalAmbience(soundEvent, strength, 1.0f));
+            client.getSoundManager().play(SimpleSoundInstance.forLocalAmbience(soundEvent, strength * JRMClientConfig.soundMarkerVolume(), 1.0f));
             nextPlayTick = gameTime + Math.max(1L, Math.round(marker.intervalSeconds() * 20.0));
         }
 

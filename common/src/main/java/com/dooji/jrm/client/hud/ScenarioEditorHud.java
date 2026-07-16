@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.hud;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.network.ScenarioEditorHudPayload;
 import com.dooji.jrm.scenario.ScenarioWorldMetadata;
 import com.dooji.jrm.entity.TrainSeatEntity;
@@ -33,7 +34,7 @@ public final class ScenarioEditorHud {
 
     public static void render(GuiGraphics guiGraphics) {
         Minecraft client = Minecraft.getInstance();
-        if (!visible || client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
+        if (!JRMClientConfig.persistentHints() || !visible || client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
             return;
         }
 
@@ -42,7 +43,7 @@ public final class ScenarioEditorHud {
 
     public static int bottom() {
         Minecraft client = Minecraft.getInstance();
-        if (!visible || client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
+        if (!JRMClientConfig.persistentHints() || !visible || client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
             return 0;
         }
 

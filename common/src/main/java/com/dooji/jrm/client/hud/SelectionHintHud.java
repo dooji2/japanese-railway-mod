@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.hud;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.entity.TrainSeatEntity;
@@ -58,7 +59,7 @@ public final class SelectionHintHud {
 
     public static void render(GuiGraphics guiGraphics) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
+        if (!JRMClientConfig.persistentHints() || client.player == null || client.options.hideGui || client.screen != null || client.player.getVehicle() instanceof TrainSeatEntity seat && seat.getSeatType().isDriver()) {
             return;
         }
 

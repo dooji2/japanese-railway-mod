@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.sound;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -83,7 +84,7 @@ public class RailCrossingSoundManager {
 
         private void update(BlockPos blockPos, long tick) {
             if (sound != null) {
-                sound.update(1.0f, 1.0f, blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5);
+                sound.update(JRMClientConfig.railwayCrossingVolume(), 1.0f, blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5);
             }
             
             lastSeenTick = tick;

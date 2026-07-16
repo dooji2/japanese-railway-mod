@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.render;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
@@ -26,6 +27,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -33,7 +35,6 @@ import org.joml.Matrix4f;
 
 public final class RailWorldRenderer {
     private static final int minRenderDistanceChunks = 2;
-    private static final int maxRailRenderDistanceChunks = 10;
     private static final int subscriptionPaddingBlocks = 64;
     private static final int subscriptionRefreshMarginBlocks = 32;
     private static ResourceKey<Level> subscriptionDimension;
@@ -56,8 +57,8 @@ public final class RailWorldRenderer {
         }
 
         int renderDistanceChunks = client.options.renderDistance().get();
-        renderDistanceChunks = Math.min(renderDistanceChunks, maxRailRenderDistanceChunks);
-        double renderDistanceBlocks = Math.max(minRenderDistanceChunks, renderDistanceChunks) * 16.0;
+        renderDistanceChunks = Mth.clamp(renderDistanceChunks, minRenderDistanceChunks, JRMClientConfig.railRenderDistanceChunks());
+        double renderDistanceBlocks = renderDistanceChunks * 16.0;
         BlockPos cameraBlockPos = BlockPos.containing(cameraPosition);
         int viewRadius = (int) Math.ceil(renderDistanceBlocks);
         int viewMinX = cameraBlockPos.getX() - viewRadius;

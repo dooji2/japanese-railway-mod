@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.sound;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainAtsState;
@@ -176,7 +177,7 @@ public class TrainSoundController {
             }
 
             if (runLoops[i] != null) {
-                runLoops[i].update(volume, pitch, source.x, source.y, source.z);
+                runLoops[i].update(volume * JRMClientConfig.trainVolume(), pitch, source.x, source.y, source.z);
             }
         }
     }
@@ -237,7 +238,7 @@ public class TrainSoundController {
             float volume = (float) Mth.clamp(control.getThrottleNotch() / 5.0, 0.2, 1.0);
             float pitch = (float) (0.8 + Mth.clamp(speedKmh / 120.0, 0.0, 1.0) * 0.5);
             Vec3 source = sourceCenter();
-            motorLoop.update(volume, pitch, source.x, source.y, source.z);
+            motorLoop.update(volume * JRMClientConfig.trainVolume(), pitch, source.x, source.y, source.z);
         }
     }
 
@@ -321,7 +322,7 @@ public class TrainSoundController {
             float volume = (entry.volume() / 128.0f) * accelFactor;
             float pitch = entry.pitch() / 100.0f;
             Vec3 source = sourceCenter();
-            loop.update(volume, pitch, source.x, source.y, source.z);
+            loop.update(volume * JRMClientConfig.trainVolume(), pitch, source.x, source.y, source.z);
         }
     }
 
@@ -347,7 +348,7 @@ public class TrainSoundController {
 
         if (noiseLoop != null) {
             Vec3 source = sourceCenter();
-            noiseLoop.update(noiseVolume, 1.0f, source.x, source.y, source.z);
+            noiseLoop.update(noiseVolume * JRMClientConfig.trainVolume(), 1.0f, source.x, source.y, source.z);
         }
     }
 
@@ -400,7 +401,7 @@ public class TrainSoundController {
 
         if (compressorLoop != null) {
             Vec3 source = sourceCenter();
-            compressorLoop.update(0.4f, 1.0f, source.x, source.y, source.z);
+            compressorLoop.update(0.4f * JRMClientConfig.trainVolume(), 1.0f, source.x, source.y, source.z);
         }
     }
 
@@ -442,11 +443,11 @@ public class TrainSoundController {
         Vec3 frontSource = sourceFrontAxle();
         Vec3 rearSource = sourceRearAxle();
         if (flangeFrontLoop != null) {
-            flangeFrontLoop.update(volume, pitch, frontSource.x, frontSource.y, frontSource.z);
+            flangeFrontLoop.update(volume * JRMClientConfig.trainVolume(), pitch, frontSource.x, frontSource.y, frontSource.z);
         }
 
         if (flangeRearLoop != null) {
-            flangeRearLoop.update(volume, pitch, rearSource.x, rearSource.y, rearSource.z);
+            flangeRearLoop.update(volume * JRMClientConfig.trainVolume(), pitch, rearSource.x, rearSource.y, rearSource.z);
         }
     }
 
@@ -692,6 +693,7 @@ public class TrainSoundController {
             return;
         }
 
+        volume *= JRMClientConfig.trainVolume();
         SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
         Vec3 pos = source != null ? source : sourceCenter();
         if (train.level() != null) {

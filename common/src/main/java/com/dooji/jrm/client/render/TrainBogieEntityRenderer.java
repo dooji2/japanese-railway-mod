@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.render;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.client.model.ModelTransform;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
@@ -14,6 +15,7 @@ import com.dooji.jrm.train.script.TrainScriptTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -28,6 +30,18 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
 
     public TrainBogieEntityRenderer(EntityRendererProvider.Context context) {
         super(context);
+    }
+
+    @Override
+    public boolean shouldRender(TrainBogieEntity entity, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
+        int renderDistanceChunks = JRMClientConfig.trainRenderDistanceChunks();
+        if (renderDistanceChunks == 0) {
+            return super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ);
+        }
+
+        TrainEntity train = entity.getTrain();
+        int renderDistance = renderDistanceChunks * 16;
+        return (train == null ? entity : train).distanceToSqr(cameraX, cameraY, cameraZ) <= renderDistance * renderDistance && (entity.noCulling || frustum.isVisible(entity.getBoundingBoxForCulling().inflate(0.5)));
     }
 
     @Override
