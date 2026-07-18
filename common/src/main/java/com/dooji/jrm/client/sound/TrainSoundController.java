@@ -84,7 +84,7 @@ public class TrainSoundController {
     }
 
     public void tick(Minecraft client) {
-        double speedKmh = Math.max(Math.abs(train.getSpeed() * 72.0), train.getDeltaMovement().length() * 72.0);
+        double speedKmh = train.getSpeed() * 72.0;
         updateRunLoop(client, speedKmh);
         updateMotorLoop(client, speedKmh);
         updateNoiseLoop(client, speedKmh);
