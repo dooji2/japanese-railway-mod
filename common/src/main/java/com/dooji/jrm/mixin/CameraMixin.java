@@ -1,7 +1,9 @@
 package com.dooji.jrm.mixin;
 
 import com.dooji.jrm.client.TrainCameraHandler;
+import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.train.walk.TrainWalkingManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -53,6 +55,15 @@ public abstract class CameraMixin {
 
             this.yRot += lag;
             this.xRot += camPitch;
+
+            return;
+        }
+
+        TrainEntity train = TrainWalkingManager.clientTrain(entity);
+        Float yawDelta = TrainWalkingManager.clientLastBodyYawDelta(train);
+        if (yawDelta != null && Math.abs(yawDelta) > 1.0e-5F) {
+            float renderCorrection = -yawDelta * (1.0f - partialTicks);
+            invokeSetRotation(this.yRot + renderCorrection, this.xRot);
         }
     }
 }

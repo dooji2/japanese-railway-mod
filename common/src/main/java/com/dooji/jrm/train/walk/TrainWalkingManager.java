@@ -108,10 +108,19 @@ public final class TrainWalkingManager {
         serverTrains.remove(playerUuid, trainUuid);
     }
 
+    public static Float clientLastBodyYawDelta(TrainEntity train) {
+        if (clientState == null || train == null || clientState.trainEntityId != train.getId()) {
+            return null;
+        }
+
+        return clientState.bodyYawDelta;
+    }
+
     public static float clientBodyYawDelta(float bodyYaw) {
         Float previousBodyYaw = clientState.bodyYaw;
         clientState.bodyYaw = bodyYaw;
-        return previousBodyYaw == null ? 0.0f : Mth.wrapDegrees(bodyYaw - previousBodyYaw);
+        clientState.bodyYawDelta = previousBodyYaw == null ? 0.0f : Mth.wrapDegrees(bodyYaw - previousBodyYaw);
+        return clientState.bodyYawDelta;
     }
 
     private static final class ClientState {
@@ -120,6 +129,7 @@ public final class TrainWalkingManager {
         private boolean confirmed;
         private int pendingTicks;
         private Float bodyYaw;
+        public float bodyYawDelta = 0;
 
         private ClientState(int trainEntityId, TrainCollisionResolver.LocalBody body) {
             this.trainEntityId = trainEntityId;
