@@ -222,7 +222,7 @@ public class ObjRenderer {
 
         if (translucent) {
             if (backfaceCulling) {
-                return translucentCullRenderTypes.computeIfAbsent(texture, RenderType::entityTranslucentCull);
+                return translucentRenderTypes.computeIfAbsent(texture, RenderType::entityNoOutline);
             }
 
             return translucentRenderTypes.computeIfAbsent(texture, ignored -> RenderType.entityTranslucent(texture, false));
