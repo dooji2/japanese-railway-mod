@@ -128,6 +128,8 @@ public final class TrainWalkingController {
             stop(player);
             if (moved) {
                 sendBody(player, moveResult.body());
+            } else {
+                sendBodyToObservers(player, moveResult.body());
             }
         }
     }
@@ -470,6 +472,19 @@ public final class TrainWalkingController {
     private void sendBody(ServerPlayer player, TrainCollisionResolver.LocalBody body) {
         Vec3 feetPos = body.feetPos();
         Services.PLATFORM.sendToPlayer(player, new TrainWalkingSyncPayload(
+                player.getId(),
+                train.getId(),
+                feetPos.x,
+                feetPos.y,
+                feetPos.z
+        ));
+        sendBodyToObservers(player, body);
+    }
+
+    private void sendBodyToObservers(ServerPlayer player, TrainCollisionResolver.LocalBody body) {
+        Vec3 feetPos = body.feetPos();
+        Services.PLATFORM.sendToPlayersTrackingEntity(player, new TrainWalkingSyncPayload(
+                player.getId(),
                 train.getId(),
                 feetPos.x,
                 feetPos.y,
@@ -478,7 +493,9 @@ public final class TrainWalkingController {
     }
 
     private void sendClear(ServerPlayer player) {
-        Services.PLATFORM.sendToPlayer(player, TrainWalkingSyncPayload.clear());
+        TrainWalkingSyncPayload payload = TrainWalkingSyncPayload.clear(player.getId());
+        Services.PLATFORM.sendToPlayer(player, payload);
+        Services.PLATFORM.sendToPlayersTrackingEntity(player, payload);
     }
 
     private static final class PlayerState {

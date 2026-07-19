@@ -18,4 +18,9 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
         PacketDistributor.sendToPlayer(player, payload);
     }
+
+    @Override
+    public void sendToPlayersTrackingEntity(ServerPlayer player, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayersTrackingEntity(player, payload);
+    }
 }

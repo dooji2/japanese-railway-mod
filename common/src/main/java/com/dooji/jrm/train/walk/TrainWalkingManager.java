@@ -2,6 +2,7 @@ package com.dooji.jrm.train.walk;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.TrainWalkingSyncPayload;
+import com.dooji.jrm.train.TrainBodyPose;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -12,6 +13,7 @@ import java.util.UUID;
 
 public final class TrainWalkingManager {
     private static final Map<UUID, UUID> serverTrains = new HashMap<>();
+    private static final Map<Integer, RemoteState> remoteStates = new HashMap<>();
     private static ClientState clientState;
     private static int clientEnterCooldown;
 
@@ -65,7 +67,12 @@ public final class TrainWalkingManager {
         return true;
     }
 
-    public static void updateClientStateFromPacket(TrainWalkingSyncPayload payload) {
+    public static void updateClientStateFromPacket(TrainWalkingSyncPayload payload, Entity localPlayer) {
+        if (localPlayer == null || payload.playerEntityId() != localPlayer.getId()) {
+            updateRemoteState(payload);
+            return;
+        }
+
         if (payload.trainEntityId() < 0) {
             clientState = null;
             clientEnterCooldown = 10;
@@ -88,6 +95,7 @@ public final class TrainWalkingManager {
 
     public static void resetClient() {
         clientState = null;
+        remoteStates.clear();
         clientEnterCooldown = 0;
     }
 
@@ -123,6 +131,32 @@ public final class TrainWalkingManager {
         return clientState.bodyYawDelta;
     }
 
+    public static Vec3 remoteRenderOffset(Entity entity, float partialTicks) {
+        RemoteState state = remoteStates.get(entity.getId());
+        if (state == null || !(entity.level().getEntity(state.trainEntityId) instanceof TrainEntity train)) {
+            return null;
+        }
+
+        Vec3 localFeet = state.previousFeet.lerp(state.feet, partialTicks);
+        Vec3 worldFeet = TrainBodyPose.ofBogieEntityIds(train, partialTicks).localToWorld(localFeet);
+        return worldFeet.subtract(entity.getPosition(partialTicks));
+    }
+
+    private static void updateRemoteState(TrainWalkingSyncPayload payload) {
+        if (payload.trainEntityId() < 0) {
+            remoteStates.remove(payload.playerEntityId());
+            return;
+        }
+
+        Vec3 feet = new Vec3(payload.localX(), payload.localY(), payload.localZ());
+        RemoteState previous = remoteStates.get(payload.playerEntityId());
+        remoteStates.put(payload.playerEntityId(), new RemoteState(
+                payload.trainEntityId(),
+                previous == null || previous.trainEntityId != payload.trainEntityId() ? feet : previous.feet,
+                feet
+        ));
+    }
+
     private static final class ClientState {
         private final int trainEntityId;
         private TrainCollisionResolver.LocalBody body;
@@ -135,5 +169,8 @@ public final class TrainWalkingManager {
             this.trainEntityId = trainEntityId;
             this.body = body;
         }
+    }
+
+    private record RemoteState(int trainEntityId, Vec3 previousFeet, Vec3 feet) {
     }
 }

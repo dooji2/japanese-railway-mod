@@ -202,7 +202,7 @@ public final class JRMNetworking {
             Entity entity = player.level().getEntity(payload.trainEntityId());
             if (!(entity instanceof TrainEntity train)
                     || !train.walking().enterPlayer(player, new Vec3(payload.localX(), payload.localY(), payload.localZ()), payload.strafe(), payload.forward())) {
-                ServerPlayNetworking.send(player, TrainWalkingSyncPayload.clear());
+                ServerPlayNetworking.send(player, TrainWalkingSyncPayload.clear(player.getId()));
             }
         });
     }

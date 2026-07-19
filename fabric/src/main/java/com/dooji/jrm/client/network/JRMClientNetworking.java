@@ -51,7 +51,7 @@ public final class JRMClientNetworking {
                         TrainSoundManager.playHorn(context.player().level(), payload.trainId());
                     }
                 }));
-        ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.updateClientStateFromPacket(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(TrainWalkingSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> TrainWalkingManager.updateClientStateFromPacket(payload, context.player())));
         ClientPlayNetworking.registerGlobalReceiver(SelectionHintPayload.TYPE, (payload, context) -> context.client().execute(() -> SelectionHintHud.apply(payload)));
         ClientPlayNetworking.registerGlobalReceiver(CompatibleModulesSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> CompatibleModulesSyncPayload.applyClient(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, (payload, context) -> context.client().execute(() -> {

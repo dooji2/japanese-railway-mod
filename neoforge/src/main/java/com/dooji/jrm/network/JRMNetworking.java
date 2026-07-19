@@ -227,7 +227,7 @@ public final class JRMNetworking {
             Entity entity = player.level().getEntity(payload.trainEntityId());
             if (!(entity instanceof TrainEntity train)
                     || !train.walking().enterPlayer(player, new Vec3(payload.localX(), payload.localY(), payload.localZ()), payload.strafe(), payload.forward())) {
-                PacketDistributor.sendToPlayer(player, TrainWalkingSyncPayload.clear());
+                PacketDistributor.sendToPlayer(player, TrainWalkingSyncPayload.clear(player.getId()));
             }
         });
     }
@@ -373,7 +373,7 @@ public final class JRMNetworking {
     }
 
     private static void handleTrainWalkingSyncClient(TrainWalkingSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> TrainWalkingManager.updateClientStateFromPacket(payload));
+        context.enqueueWork(() -> TrainWalkingManager.updateClientStateFromPacket(payload, context.player()));
     }
 
     private static void handleSelectionHintClient(SelectionHintPayload payload, IPayloadContext context) {

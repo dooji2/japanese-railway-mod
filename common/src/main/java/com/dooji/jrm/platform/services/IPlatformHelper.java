@@ -6,4 +6,5 @@ import net.minecraft.server.level.ServerPlayer;
 public interface IPlatformHelper {
     void sendToServer(CustomPacketPayload payload);
     void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
+    void sendToPlayersTrackingEntity(ServerPlayer player, CustomPacketPayload payload);
 }
