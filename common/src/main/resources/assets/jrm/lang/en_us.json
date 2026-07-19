@@ -112,6 +112,7 @@
   "screen.jrm.station_sign_overlay.cancel": "Cancel",
   "screen.jrm.model_picker.no_description": "No description provided.",
   "screen.jrm.config.configuration": "Configuration",
+  "screen.jrm.config.configure": "Configure JRM",
   "screen.jrm.config.learn": "Learn",
   "screen.jrm.settings.title": "Configuration",
   "screen.jrm.settings.track_render_distance": "Track Render Distance",

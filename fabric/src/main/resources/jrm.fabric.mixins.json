@@ -6,10 +6,10 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
+    "FabricCreativeModeInventoryScreenMixin"
   ],
   "server": [],
   "injectors": {
     "defaultRequire": 1
   }
 }
-  
