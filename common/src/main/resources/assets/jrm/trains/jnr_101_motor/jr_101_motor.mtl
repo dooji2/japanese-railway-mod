@@ -1,4 +1,4 @@
-# Blender 5.1.1 MTL File: 'None'
+# Blender 5.1.2 MTL File: 'None'
 # www.blender.org
 
 newmtl front.001
@@ -9,7 +9,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd jrm:trains/jnr_101/textures/dpn.bmp
+map_Kd jrm:trains/jnr_101/textures/dpn_int.bmp
 
 newmtl mat_col_000.001
 Ns 0.000000
@@ -499,7 +499,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd jrm:trains/jnr_101/textures/side1.bmp
+map_Kd jrm:trains/jnr_101/textures/side1_int.bmp
 
 newmtl outside.002
 Ns 250.000000
@@ -509,4 +509,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd jrm:trains/jnr_101/textures/side1.bmp
+map_Kd jrm:trains/jnr_101/textures/side1_int.bmp
