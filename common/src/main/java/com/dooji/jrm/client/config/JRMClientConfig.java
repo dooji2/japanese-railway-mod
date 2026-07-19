@@ -62,6 +62,16 @@ public final class JRMClientConfig {
         config.reduceMotion = reduce;
     }
 
+    public static boolean showTrainCollisionBoxes() {
+        load();
+        return config.showTrainCollisionBoxes;
+    }
+
+    public static void setShowTrainCollisionBoxes(boolean show) {
+        load();
+        config.showTrainCollisionBoxes = show;
+    }
+
     public static float trainVolume() {
         load();
         return config.trainVolume;
@@ -146,6 +156,7 @@ public final class JRMClientConfig {
         private int trainRenderDistanceChunks;
         private boolean persistentHints = true;
         private boolean reduceMotion;
+        private boolean showTrainCollisionBoxes;
         private float trainVolume = 1.0f;
         private float scriptSoundVolume = 1.0f;
         private float soundMarkerVolume = 1.0f;

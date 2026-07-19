@@ -71,6 +71,11 @@ public class JRMSettingsScreen extends Screen {
                     Component.translatable("screen.jrm.settings.reduce_motion.description"),
                     JRMClientConfig.reduceMotion(), JRMClientConfig::setReduceMotion
             ));
+            addEntry(new ToggleEntry(
+                    Component.translatable("screen.jrm.settings.train_collision_boxes"),
+                    Component.translatable("screen.jrm.settings.train_collision_boxes.description"),
+                    JRMClientConfig.showTrainCollisionBoxes(), JRMClientConfig::setShowTrainCollisionBoxes
+            ));
             addEntry(new SliderEntry(
                     Component.translatable("screen.jrm.settings.train_volume"),
                     Component.translatable("screen.jrm.settings.train_volume.description"),

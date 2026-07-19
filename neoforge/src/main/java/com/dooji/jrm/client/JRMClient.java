@@ -7,7 +7,6 @@ import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.hud.TrainManualScheduleHud;
 import com.dooji.jrm.client.gui.JRMConfigScreen;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
-import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
 import com.dooji.jrm.client.input.TrainDriverInput;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
@@ -62,7 +61,6 @@ public class JRMClient {
     public static void onClientSetup(FMLClientSetupEvent event) {
         NeoForge.EVENT_BUS.addListener(TrainDriverInput::onClientTick);
         NeoForge.EVENT_BUS.addListener(ScenarioEditorInput::onClientTick);
-        NeoForge.EVENT_BUS.addListener(TrainCollisionBoxViewerInput::onClientTick);
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent renderEvent) -> {
             if (renderEvent.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
                 return;
@@ -137,6 +135,5 @@ public class JRMClient {
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         TrainDriverInput.register(event);
         ScenarioEditorInput.register(event);
-        TrainCollisionBoxViewerInput.register(event);
     }
 }

@@ -1,5 +1,6 @@
 package com.dooji.jrm.client.render;
 
+import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.walk.TrainCollisionArea;
@@ -20,8 +21,6 @@ import java.util.List;
 public final class TrainCollisionBoxViewerRenderer {
     private static final double nearbyTrainRange = 24.0;
     private static final double overlayExpand = 0.003;
-    private static boolean enabled = false;
-
     private static final DebugColor floorColor = DebugColor.of(0xE0DE1A);
     private static final DebugColor rampColor = DebugColor.of(0x1AE021);
     private static final DebugColor solidColor = DebugColor.of(0xE01A1A);
@@ -30,16 +29,8 @@ public final class TrainCollisionBoxViewerRenderer {
     private TrainCollisionBoxViewerRenderer() {
     }
 
-    public static boolean isEnabled() {
-        return enabled;
-    }
-
-    public static void setEnabled(boolean enabled) {
-        TrainCollisionBoxViewerRenderer.enabled = enabled;
-    }
-
     public static void render(PoseStack poseStack, MultiBufferSource buffers, Vec3 cameraPosition, float partialTicks) {
-        if (!enabled) {
+        if (!JRMClientConfig.showTrainCollisionBoxes()) {
             return;
         }
 

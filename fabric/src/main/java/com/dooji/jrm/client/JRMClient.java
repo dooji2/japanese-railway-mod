@@ -4,7 +4,6 @@ import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.hud.ScenarioEditorHud;
 import com.dooji.jrm.client.hud.TrainDrivingHud;
 import com.dooji.jrm.client.hud.TrainManualScheduleHud;
-import com.dooji.jrm.client.input.TrainCollisionBoxViewerInput;
 import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
@@ -80,7 +79,6 @@ public class JRMClient implements ClientModInitializer {
     private static void registerInput() {
         TrainDriverInput.register();
         ScenarioEditorInput.register();
-        TrainCollisionBoxViewerInput.register();
     }
 
     private static void registerHud() {
