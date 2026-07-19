@@ -122,7 +122,7 @@ public class TrainSeatEntity extends Entity {
 
     @Override
     public boolean canBeCollidedWith() {
-        return true;
+        return false;
     }
 
     @Override
