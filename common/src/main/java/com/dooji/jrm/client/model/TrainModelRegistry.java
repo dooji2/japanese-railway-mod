@@ -258,7 +258,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<String> interiorLights = parseInteriorLights(train, body);
                     List<TrainScriptDefinition> scripts = parseScripts(train, file.getKey());
                     List<TrainCabCamera> cabCameras = parseCabCameras(train);
-                    TrainCollisionArea collisionAreas = TrainCollisionArea.fromJson(train);
+                    double collisionOffsetY = bodyTransform.offset().y - body.bounds().minY();
+                    TrainCollisionArea collisionAreas = TrainCollisionArea.fromJson(train).translatedY(collisionOffsetY);
                     double carLengthMeters = train.has("carLength_m") ? GsonHelper.getAsDouble(train, "carLength_m") : length;
                     double carMassKg = train.has("carMass_kg") ? GsonHelper.getAsDouble(train, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;

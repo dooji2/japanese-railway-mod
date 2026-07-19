@@ -24,6 +24,20 @@ public record TrainCollisionArea(List<TrainCollisionBox> floors, List<TrainColli
         return floors.isEmpty() && solids.isEmpty() && doorways.isEmpty() && ramps.isEmpty();
     }
 
+    public TrainCollisionArea translatedY(double offset) {
+        if (offset == 0.0 || isEmpty()) {
+            return this;
+        }
+
+        Vec3 translation = new Vec3(0.0, offset, 0.0);
+        return new TrainCollisionArea(
+                floors.stream().map(box -> new TrainCollisionBox(box.id(), box.min().add(translation), box.max().add(translation))).toList(),
+                solids.stream().map(box -> new TrainCollisionBox(box.id(), box.min().add(translation), box.max().add(translation))).toList(),
+                doorways.stream().map(doorway -> new TrainDoorway(doorway.id(), doorway.side(), doorway.min().add(translation), doorway.max().add(translation))).toList(),
+                ramps.stream().map(ramp -> new TrainRamp(ramp.id(), ramp.fromFloorId(), ramp.toFloorId(), ramp.min().add(translation), ramp.max().add(translation), ramp.axis())).toList()
+        );
+    }
+
     public static TrainCollisionArea fromJson(JsonObject root) {
         if (root == null || !root.has("collisionArea") || !root.get("collisionArea").isJsonObject()) {
             return EMPTY;

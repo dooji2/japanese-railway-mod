@@ -1,6 +1,5 @@
 package com.dooji.jrm.client.render;
 
-import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.walk.TrainCollisionArea;
@@ -64,26 +63,25 @@ public final class TrainCollisionBoxViewerRenderer {
         }
 
         TrainBodyPose bodyPose = TrainBodyPose.ofBogieEntityIds(train, partialTicks);
-        double verticalOffset = previewVerticalOffset(train);
         VertexConsumer lineBuffer = buffers.getBuffer(RenderType.lines());
 
         poseStack.pushPose();
         poseStack.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 
         for (TrainCollisionBox floor : collisionArea.floors()) {
-            renderBox(poseStack, lineBuffer, bodyPose, floor, floorColor, verticalOffset);
+            renderBox(poseStack, lineBuffer, bodyPose, floor, floorColor);
         }
 
         for (TrainCollisionBox solid : collisionArea.solids()) {
-            renderBox(poseStack, lineBuffer, bodyPose, solid, solidColor, verticalOffset);
+            renderBox(poseStack, lineBuffer, bodyPose, solid, solidColor);
         }
 
         for (TrainDoorway doorway : collisionArea.doorways()) {
-            renderBox(poseStack, lineBuffer, bodyPose, doorway.asBox(), doorwayColor, verticalOffset);
+            renderBox(poseStack, lineBuffer, bodyPose, doorway.asBox(), doorwayColor);
         }
 
         for (TrainRamp ramp : collisionArea.ramps()) {
-            renderRamp(poseStack, lineBuffer, bodyPose, ramp, rampColor, verticalOffset);
+            renderRamp(poseStack, lineBuffer, bodyPose, ramp, rampColor);
         }
 
         poseStack.popPose();
@@ -103,23 +101,23 @@ public final class TrainCollisionBoxViewerRenderer {
         return nearest;
     }
 
-    private static void renderBox(PoseStack poseStack, VertexConsumer lineBuffer, TrainBodyPose bodyPose, TrainCollisionBox box, DebugColor color, double verticalOffset) {
+    private static void renderBox(PoseStack poseStack, VertexConsumer lineBuffer, TrainBodyPose bodyPose, TrainCollisionBox box, DebugColor color) {
         Vec3 min = box.min().subtract(overlayExpand, overlayExpand, overlayExpand);
         Vec3 max = box.max().add(overlayExpand, overlayExpand, overlayExpand);
         Vec3[] corners = new Vec3[]{
-                world(bodyPose, min.x, min.y, min.z, verticalOffset),
-                world(bodyPose, max.x, min.y, min.z, verticalOffset),
-                world(bodyPose, max.x, min.y, max.z, verticalOffset),
-                world(bodyPose, min.x, min.y, max.z, verticalOffset),
-                world(bodyPose, min.x, max.y, min.z, verticalOffset),
-                world(bodyPose, max.x, max.y, min.z, verticalOffset),
-                world(bodyPose, max.x, max.y, max.z, verticalOffset),
-                world(bodyPose, min.x, max.y, max.z, verticalOffset)
+                bodyPose.localToWorld(new Vec3(min.x, min.y, min.z)),
+                bodyPose.localToWorld(new Vec3(max.x, min.y, min.z)),
+                bodyPose.localToWorld(new Vec3(max.x, min.y, max.z)),
+                bodyPose.localToWorld(new Vec3(min.x, min.y, max.z)),
+                bodyPose.localToWorld(new Vec3(min.x, max.y, min.z)),
+                bodyPose.localToWorld(new Vec3(max.x, max.y, min.z)),
+                bodyPose.localToWorld(new Vec3(max.x, max.y, max.z)),
+                bodyPose.localToWorld(new Vec3(min.x, max.y, max.z))
         };
         renderOutline(poseStack, lineBuffer, corners, color);
     }
 
-    private static void renderRamp(PoseStack poseStack, VertexConsumer lineBuffer, TrainBodyPose bodyPose, TrainRamp ramp, DebugColor color, double verticalOffset) {
+    private static void renderRamp(PoseStack poseStack, VertexConsumer lineBuffer, TrainBodyPose bodyPose, TrainRamp ramp, DebugColor color) {
         double minX = ramp.min().x - overlayExpand;
         double maxX = ramp.max().x + overlayExpand;
         double minY = ramp.min().y - overlayExpand;
@@ -131,29 +129,16 @@ public final class TrainCollisionBoxViewerRenderer {
         Vec3 localTop2 = new Vec3(maxX, ramp.supportHeightAt(new Vec3(maxX, 0.0, maxZ)) + overlayExpand, maxZ);
         Vec3 localTop3 = new Vec3(minX, ramp.supportHeightAt(new Vec3(minX, 0.0, maxZ)) + overlayExpand, maxZ);
         Vec3[] corners = new Vec3[]{
-                world(bodyPose, minX, minY, minZ, verticalOffset),
-                world(bodyPose, maxX, minY, minZ, verticalOffset),
-                world(bodyPose, maxX, minY, maxZ, verticalOffset),
-                world(bodyPose, minX, minY, maxZ, verticalOffset),
-                world(bodyPose, localTop0.x, localTop0.y, localTop0.z, verticalOffset),
-                world(bodyPose, localTop1.x, localTop1.y, localTop1.z, verticalOffset),
-                world(bodyPose, localTop2.x, localTop2.y, localTop2.z, verticalOffset),
-                world(bodyPose, localTop3.x, localTop3.y, localTop3.z, verticalOffset)
+                bodyPose.localToWorld(new Vec3(minX, minY, minZ)),
+                bodyPose.localToWorld(new Vec3(maxX, minY, minZ)),
+                bodyPose.localToWorld(new Vec3(maxX, minY, maxZ)),
+                bodyPose.localToWorld(new Vec3(minX, minY, maxZ)),
+                bodyPose.localToWorld(localTop0),
+                bodyPose.localToWorld(localTop1),
+                bodyPose.localToWorld(localTop2),
+                bodyPose.localToWorld(localTop3)
         };
         renderOutline(poseStack, lineBuffer, corners, color);
-    }
-
-    private static Vec3 world(TrainBodyPose bodyPose, double x, double y, double z, double verticalOffset) {
-        return bodyPose.localToWorld(new Vec3(x, y, z)).add(0.0, verticalOffset, 0.0);
-    }
-
-    private static double previewVerticalOffset(TrainEntity train) {
-        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(train.getTrainType());
-        if (model == null || model.body() == null) {
-            return 0.0;
-        }
-
-        return model.bodyTransform().offset().y - model.body().bounds().minY();
     }
 
     private static void renderOutline(PoseStack poseStack, VertexConsumer lineBuffer, Vec3[] corners, DebugColor color) {
