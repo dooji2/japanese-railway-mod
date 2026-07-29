@@ -2,6 +2,7 @@ package com.dooji.jrm.client.render.cache;
 
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
@@ -18,9 +19,11 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class RailSegmentRenderCache {
     private static final int piecesPerChunk = 4;
@@ -49,13 +52,7 @@ public final class RailSegmentRenderCache {
         }
 
         private boolean isWithinDistance(Vec3 cameraPosition, double maxDistanceSquared) {
-            double closestX = Math.max(cullingBounds.minX, Math.min(cameraPosition.x, cullingBounds.maxX));
-            double closestY = Math.max(cullingBounds.minY, Math.min(cameraPosition.y, cullingBounds.maxY));
-            double closestZ = Math.max(cullingBounds.minZ, Math.min(cameraPosition.z, cullingBounds.maxZ));
-            double dx = closestX - cameraPosition.x;
-            double dy = closestY - cameraPosition.y;
-            double dz = closestZ - cameraPosition.z;
-            return dx * dx + dy * dy + dz * dz <= maxDistanceSquared;
+            return cullingBounds.distanceToSqr(cameraPosition) <= maxDistanceSquared;
         }
 
         private boolean isVisible(Frustum frustum) {
@@ -66,7 +63,7 @@ public final class RailSegmentRenderCache {
             double centerX = (cullingBounds.minX + cullingBounds.maxX) * 0.5;
             double centerY = (cullingBounds.minY + cullingBounds.maxY) * 0.5;
             double centerZ = (cullingBounds.minZ + cullingBounds.maxZ) * 0.5;
-            return Math.sqrt(distanceSquared(centerX, centerY, centerZ, cameraPosition));
+            return Math.sqrt(cameraPosition.distanceToSqr(centerX, centerY, centerZ));
         }
 
         @Override
@@ -117,14 +114,16 @@ public final class RailSegmentRenderCache {
         }
     }
 
-    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheBuffers.DrawQueue drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks) {
+    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheBuffers.DrawQueue drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks, double startTrim, double endTrim) {
         if (level == null || railSegment == null || railModel == null || railModel.model() == null) {
             return false;
         }
 
         long nowNanos = System.nanoTime();
         double pieceLength = Math.max(0.05, railModel.pieceLength());
-        SegmentKey key = new SegmentKey(level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(), railSegment.startFacing(), railSegment.endFacing(), System.identityHashCode(railModel.model()), Double.doubleToLongBits(pieceLength));
+        startTrim = Math.max(0.0, startTrim);
+        endTrim = Math.max(0.0, endTrim);
+        SegmentKey key = new SegmentKey(level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(), railSegment.startFacing(), railSegment.endFacing(), System.identityHashCode(railModel.model()), Double.doubleToLongBits(pieceLength), Double.doubleToLongBits(startTrim), Double.doubleToLongBits(endTrim));
         CachedRailSegment cachedRailSegment = railSegmentCache.get(key);
         if (cachedRailSegment != null && cachedRailSegment.lightingChanged(level, nowNanos)) {
             cachedRailSegment.close();
@@ -135,6 +134,28 @@ public final class RailSegmentRenderCache {
         if (cachedRailSegment == null) {
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
             double totalLength = railTrace.length();
+            double usableStart = Math.min(startTrim, totalLength);
+            double usableEnd = Math.max(usableStart, totalLength - endTrim);
+            double halfPieceLength = pieceLength * 0.5;
+            boolean replaceRail = startTrim > 0.0 || endTrim > 0.0;
+            boolean hasOrdinaryRail = usableEnd - usableStart >= 0.03;
+            ObjRenderer.ObjRenderOptions bedOnly = null;
+            RailModelRegistry.ProceduralJunction junction = railModel.proceduralJunction();
+            if (replaceRail && junction != null) {
+                Set<String> materials = new HashSet<>();
+                for (ObjModel.PreparedMesh mesh : railModel.model().preparedMeshes()) {
+                    if (!mesh.material().equals(junction.railMaterial())) {
+                        materials.add(mesh.material());
+                    }
+                }
+
+                if (!materials.isEmpty()) {
+                    bedOnly = ObjRenderer.ObjRenderOptions.builder()
+                            .includeMaterials(materials)
+                            .build();
+                }
+            }
+
             int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
             BlockPos[] lightSamplePositions = new BlockPos[pieceCount + 1];
             int[] lightValues = new int[pieceCount + 1];
@@ -183,7 +204,7 @@ public final class RailSegmentRenderCache {
 
                 Vec3 tangent = sample.tangent();
                 float yaw = (float) Math.toDegrees(Math.atan2(tangent.x, tangent.z));
-                double horizontalLength = Math.sqrt(tangent.x * tangent.x + tangent.z * tangent.z);
+                double horizontalLength = tangent.horizontalDistance();
                 float pitch = horizontalLength > 1e-6 ? (float) (-Math.toDegrees(Math.atan2(tangent.y, horizontalLength))) : 0.0f;
                 BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
                 int pieceLight = LevelRenderer.getLightColor(level, lightPos);
@@ -198,9 +219,13 @@ public final class RailSegmentRenderCache {
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
                 cachedPoseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
                 cachedPoseStack.scale(scaleX, scaleY, scaleAlongSegment);
-                railModel.model().render(cachedPoseStack, capture, pieceLight, packedOverlay);
-                cachedPoseStack.popPose();
+                if (!replaceRail || (hasOrdinaryRail && distanceAlong + halfPieceLength >= usableStart && distanceAlong - halfPieceLength <= usableEnd)) {
+                    railModel.model().render(cachedPoseStack, capture, pieceLight, packedOverlay);
+                } else if (bedOnly != null) {
+                    railModel.model().render(cachedPoseStack, capture, pieceLight, packedOverlay, bedOnly);
+                }
 
+                cachedPoseStack.popPose();
                 if ((pieceIndex + 1) % piecesPerChunk == 0 || pieceIndex == pieceCount) {
                     List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
                     if (!draws.isEmpty()) {
@@ -255,13 +280,6 @@ public final class RailSegmentRenderCache {
         return true;
     }
 
-    private static double distanceSquared(double x, double y, double z, Vec3 cameraPosition) {
-        double dx = x - cameraPosition.x;
-        double dy = y - cameraPosition.y;
-        double dz = z - cameraPosition.z;
-        return dx * dx + dy * dy + dz * dz;
-    }
-
     public static void clear() {
         for (CachedRailSegment cachedRailSegment : railSegmentCache.values()) {
             cachedRailSegment.close();
@@ -279,6 +297,6 @@ public final class RailSegmentRenderCache {
 
     private record SegmentKey(
             ResourceKey<Level> dimension, long start, long end, Direction startDir,
-            Direction endDir, int modelIdentity, long pieceLengthBits
+            Direction endDir, int modelIdentity, long pieceLengthBits, long startTrimBits, long endTrimBits
     ) {}
 }

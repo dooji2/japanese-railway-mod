@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +20,7 @@ import org.joml.Vector3f;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public class ObjRenderer {
     private static final Map<ResourceLocation, RenderType> cutoutRenderTypes = new HashMap<>();
@@ -127,9 +129,9 @@ public class ObjRenderer {
             if (resolvedOptions.tints() != null) {
                 tint = resolvedOptions.tints().getOrDefault(mesh.name(), resolvedOptions.tints().getOrDefault(mesh.material(), tint));
             }
-            int red = (tint >> 16) & 0xFF;
-            int green = (tint >> 8) & 0xFF;
-            int blue = tint & 0xFF;
+            int red = FastColor.ARGB32.red(tint);
+            int green = FastColor.ARGB32.green(tint);
+            int blue = FastColor.ARGB32.blue(tint);
             int alphaByte = (int) (alpha * 255.0f);
 
             int meshLight = packedLight;
@@ -199,6 +201,41 @@ public class ObjRenderer {
         if (renderGroups.hasDirect()) {
             render(model, poseStack, bufferSource, packedLight, packedOverlay, renderGroups.directOptions());
         }
+    }
+
+    public static void renderDeformed(ObjModel model, ObjModel.Mesh mesh, Iterable<ObjModel.Triangle> triangles, MultiBufferSource bufferSource, int packedLight, int packedOverlay, Function<ObjModel.Vertex, DeformedVertex> deformer) {
+        int tint = model.materialColor(mesh.material());
+        int red = FastColor.ARGB32.red(tint);
+        int green = FastColor.ARGB32.green(tint);
+        int blue = FastColor.ARGB32.blue(tint);
+        float opacity = Mth.clamp(model.materialOpacity(mesh.material()), 0.0f, 1.0f);
+        if (opacity <= 0.0f) {
+            return;
+        }
+
+        VertexConsumer vertices = bufferSource.getBuffer(resolveRenderType(mesh.texture(), false, false, opacity < 1.0f, false));
+        for (ObjModel.Triangle triangle : triangles) {
+            DeformedVertex a = deformer.apply(triangle.a());
+            DeformedVertex b = deformer.apply(triangle.b());
+            DeformedVertex c = deformer.apply(triangle.c());
+            Vec3 cross = b.position().subtract(a.position()).cross(c.position().subtract(a.position()));
+            if (cross.lengthSqr() < 1.0e-12) {
+                continue;
+            }
+
+            Vec3 normal = cross.normalize();
+            deformedVertex(vertices, a, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, b, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
+        }
+    }
+
+    private static void deformedVertex(VertexConsumer vertices, DeformedVertex vertex, Vec3 normal, int light, int overlay, int red, int green, int blue, float opacity) {
+        vertices.addVertex((float) vertex.position().x, (float) vertex.position().y, (float) vertex.position().z)
+                .setColor(red, green, blue, (int) (opacity * 255.0f))
+                .setUv(vertex.u(), vertex.v()).setOverlay(overlay).setLight(light)
+                .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     public static void renderBoundsHighlight(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, float red, float green, float blue, float alpha) {
@@ -271,6 +308,8 @@ public class ObjRenderer {
                 .setLight(packedLight)
                 .setNormal(normal.x(), normal.y(), normal.z());
     }
+
+    public record DeformedVertex(Vec3 position, float u, float v) {}
 
     public record ObjRenderOptions(
             boolean backfaceCulling,

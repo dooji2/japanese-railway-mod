@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
+import com.dooji.jrm.client.render.cache.RailJunctionRenderCache;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.util.JRMResources;
 import com.google.gson.JsonElement;
@@ -58,6 +59,7 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
         BmpTextureLoader.reset();
         ObjStaticRenderCache.clear();
         RailSegmentRenderCache.clear();
+        RailJunctionRenderCache.clear();
         models.clear();
         options.clear();
         Map<ResourceLocation, Resource> resources = resourceManager.listResources("tracks", path -> path.getPath().endsWith("default.json"));
@@ -87,6 +89,9 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                     double pieceLength = GsonHelper.getAsDouble(type, "pieceLength", 1.0);
                     double railHeight = GsonHelper.getAsDouble(type, "railHeight", 0.0);
                     double componentHeight = GsonHelper.getAsDouble(type, "componentHeight", 0.0);
+                    ProceduralJunction proceduralJunction = ProceduralJunction.fromJson(
+                            type.has("proceduralJunction") ? GsonHelper.getAsJsonObject(type, "proceduralJunction") : null
+                    );
                     ResourceLocation railModelId = JRMResources.parseId(typeId);
 
                     JsonObject uiObject = GsonHelper.getAsJsonObject(type, "ui");
@@ -94,7 +99,7 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                     ResourceLocation details = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "details"));
                     ResourceLocation descriptionText = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "descriptionText"));
 
-                    models.put(railModelId, new RailModel(model, transform, pieceLength, railHeight, componentHeight));
+                    models.put(railModelId, new RailModel(model, transform, pieceLength, railHeight, componentHeight, proceduralJunction));
                     options.put(railModelId, new RailModelOption(railModelId, icon, details, descriptionText));
                 }
             } catch (Exception e) {
@@ -107,6 +112,22 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
         return List.copyOf(options.values());
     }
 
-    public record RailModel(ObjModel model, ModelTransform transform, double pieceLength, double railHeight, double componentHeight) {}
+    public record RailModel(ObjModel model, ModelTransform transform, double pieceLength, double railHeight, double componentHeight, ProceduralJunction proceduralJunction) {}
     public record RailModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
+    public record ProceduralJunction(String railMaterial, double gauge, double railFootWidth, double railHeadWidth, double bladeLength, double bladeTaperLength, double bladeOpenGap, double flangewayWidth, double checkRailLength, double wingRailLength) {
+        private static ProceduralJunction fromJson(JsonObject json) {
+            if (json == null) {
+                return null;
+            }
+
+            return new ProceduralJunction(
+                    GsonHelper.getAsString(json, "railMaterial", "rail"),
+                    GsonHelper.getAsDouble(json, "gauge", 1.067), GsonHelper.getAsDouble(json, "railFootWidth", 0.1227),
+                    GsonHelper.getAsDouble(json, "railHeadWidth", 0.0615), GsonHelper.getAsDouble(json, "bladeLength", 4.2),
+                    GsonHelper.getAsDouble(json, "bladeTaperLength", 2.0), GsonHelper.getAsDouble(json, "bladeOpenGap", 0.105),
+                    GsonHelper.getAsDouble(json, "flangewayWidth", 0.045), GsonHelper.getAsDouble(json, "checkRailLength", 1.6),
+                    GsonHelper.getAsDouble(json, "wingRailLength", 1.5)
+            );
+        }
+    }
 }

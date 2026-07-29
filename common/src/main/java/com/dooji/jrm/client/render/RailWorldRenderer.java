@@ -6,6 +6,7 @@ import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.render.cache.RenderCacheBuffers;
+import com.dooji.jrm.client.render.cache.RailJunctionRenderCache;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
 import com.dooji.jrm.network.RailSegmentsSyncPayload;
 import com.dooji.jrm.network.RailSegmentsSubscriptionPayload;
@@ -32,6 +33,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+
+import java.util.List;
 
 public final class RailWorldRenderer {
     private static final int minRenderDistanceChunks = 2;
@@ -72,7 +75,9 @@ public final class RailWorldRenderer {
         RenderCacheBuffers.DrawQueue drawCollector = new RenderCacheBuffers.DrawQueue();
         Frustum frustum = new Frustum(new Matrix4f(RenderSystem.getModelViewMatrix()), new Matrix4f(RenderSystem.getProjectionMatrix()));
         frustum.prepare(cameraPosition.x, cameraPosition.y, cameraPosition.z);
-        for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
+        List<RailClientSegmentCache.CachedRailSegment> nearbySegments = RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks);
+        ProceduralJunctionGeometry.Frame junctionFrame = ProceduralJunctionGeometry.collect(level, nearbySegments);
+        for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : nearbySegments) {
             if (!frustum.isVisible(cachedRailSegment.cullingBounds())) {
                 continue;
             }
@@ -85,18 +90,26 @@ public final class RailWorldRenderer {
             }
 
             int packedOverlay = OverlayTexture.NO_OVERLAY;
-            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, drawCollector, frustum, cameraPosition, renderDistanceBlocks)) {
+            ProceduralJunctionGeometry.SegmentTrim trim = junctionFrame.trim(railSegment);
+            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, drawCollector, frustum, cameraPosition, renderDistanceBlocks, trim.start(), trim.end())) {
                 continue;
             }
 
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
             double totalLength = railTrace.length();
+            double usableStart = Math.min(trim.start(), totalLength);
+            double usableEnd = Math.max(usableStart, totalLength - trim.end());
+            double usableLength = usableEnd - usableStart;
+            if (usableLength < 0.03) {
+                continue;
+            }
+
             double pieceLength = Math.max(0.05, railModel.pieceLength());
-            int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
+            int pieceCount = Math.max(1, (int) Math.ceil(usableLength / pieceLength));
             double maxDistanceSquared = renderDistanceBlocks * renderDistanceBlocks;
             for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
                 double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
-                double distanceAlong = progress * totalLength;
+                double distanceAlong = usableStart + progress * usableLength;
                 RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
                 Vec3 position = sample.position();
                 if (position.distanceToSqr(cameraPosition) > maxDistanceSquared) {
@@ -106,7 +119,7 @@ public final class RailWorldRenderer {
                 BlockPos lightPos = BlockPos.containing(position.x, position.y, position.z);
                 Vec3 tangent = sample.tangent();
                 float yaw = (float) Math.toDegrees(Math.atan2(tangent.x, tangent.z));
-                double horizontalLength = Math.sqrt(tangent.x * tangent.x + tangent.z * tangent.z);
+                double horizontalLength = tangent.horizontalDistance();
                 float pitch = horizontalLength > 1.0e-6 ? (float) (-Math.toDegrees(Math.atan2(tangent.y, horizontalLength))) : 0.0f;
                 int packedLight = LevelRenderer.getLightColor(level, lightPos);
 
@@ -119,9 +132,10 @@ public final class RailWorldRenderer {
             }
         }
 
+        RailJunctionRenderCache.render(level, junctionFrame.layouts(), drawCollector, frustum, cameraPosition, renderDistanceBlocks);
         drawCollector.draw(poseStack);
         if (client.player.getMainHandItem().is(JRMItems.railNode) || client.player.getOffhandItem().is(JRMItems.railNode)) {
-            for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : RailClientSegmentCache.collectNearby(level, cameraPosition, renderDistanceBlocks)) {
+            for (RailClientSegmentCache.CachedRailSegment cachedRailSegment : nearbySegments) {
                 renderOverlayNode(poseStack, buffers, level, cameraPosition, cachedRailSegment.railSegment().startPos());
                 renderOverlayNode(poseStack, buffers, level, cameraPosition, cachedRailSegment.railSegment().endPos());
             }
@@ -144,6 +158,7 @@ public final class RailWorldRenderer {
             return;
         }
 
+        RailJunctionRenderCache.clear();
         RailClientSegmentCache.applySnapshot(level, payload);
     }
 
@@ -214,6 +229,8 @@ public final class RailWorldRenderer {
 
     private static void clearSubscription() {
         RailClientSegmentCache.clear();
+        RailSegmentRenderCache.clear();
+        RailJunctionRenderCache.clear();
         subscriptionDimension = null;
         subscriptionMinX = 0;
         subscriptionMaxX = 0;
