@@ -80,25 +80,61 @@
         "soundDelaySeconds": 0.0,
         "openDelaySeconds": 2.0,
         "closeDelaySeconds": 2.0,
-        "parts": [
+        "doors": [
           {
-            "pattern": "door_L_",
-            "count": 8,
-            "suffixMode": "number",
-            "includeBase": false,
+            "id": "left_1",
             "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
             "axis": "z",
-            "pairSize": 2,
             "direction": 1.0
           },
           {
-            "pattern": "door_R_",
-            "count": 8,
-            "suffixMode": "number",
-            "includeBase": false,
-            "side": "right",
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
             "axis": "z",
-            "pairSize": 2,
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
             "direction": -1.0
           }
         ]

@@ -105,8 +105,8 @@ final class TrainDefaultDefinition {
         return new TrainDoorConfig(
                 0.65, 1.0, 0.0, 2.0, 2.0,
                 List.of(
-                        new TrainDoorPart(TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 2, 1.0, numberedParts("door_L_", 8)),
-                        new TrainDoorPart(TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, 2, -1.0, numberedParts("door_R_", 8))
+                        new TrainDoorPart("left", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, numberedParts("door_L_", 8)),
+                        new TrainDoorPart("right", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, numberedParts("door_R_", 8))
                 )
         );
     }

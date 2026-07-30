@@ -12,6 +12,7 @@ import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainElectricConfig;
 import com.dooji.jrm.train.TrainMotorEntry;
+import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.safety.ats.TrainAtsPConfig;
 import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
@@ -242,6 +243,24 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
 
                 TrainScriptValue value = ServerTrainScriptVars.get(train, Context.toString(args[0]));
                 return value == null ? null : value.toJs(scope);
+            }
+        });
+        ScriptableObject.putProperty(object, "door", new BaseFunction() {
+            @Override
+            public Object call(Context context, Scriptable scope, Scriptable thisObj, Object[] args) {
+                if (args.length < 2) {
+                    return false;
+                }
+
+                String id = Context.toString(args[0]);
+                for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+                    if (door.id().equals(id)) {
+                        train.control().setDoorTarget(id, Context.toBoolean(args[1]));
+                        return true;
+                    }
+                }
+
+                return false;
             }
         });
         object.beginWriteTracking();

@@ -128,6 +128,11 @@ public class TrainPersistence {
             train.clearRuntimeDefinition();
         }
 
+        if (tag.contains("DoorStates")) {
+            control.loadDoorStates(tag.getString("DoorStates"));
+            control.syncDoorStatesToData();
+        }
+
         if (!train.level().isClientSide) {
             train.schedulePlacementRefresh();
             train.walking().readSavedStates(tag);
@@ -498,6 +503,11 @@ public class TrainPersistence {
 
         if (control.getDoorRightProgress() > 0.0f) {
             tag.putFloat("DoorRightProgress", control.getDoorRightProgress());
+        }
+
+        String doorStates = train.data().get(TrainEntityDataKeys.dataDoorStates);
+        if (!doorStates.isEmpty()) {
+            tag.putString("DoorStates", doorStates);
         }
 
         if (train.getTrainType() != null) {

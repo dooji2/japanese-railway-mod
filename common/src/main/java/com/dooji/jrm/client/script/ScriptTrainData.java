@@ -238,36 +238,31 @@ public final class ScriptTrainData {
                     continue;
                 }
 
-                int pairSize = part.pairSize();
-                List<String> materials = part.materials();
-                for (int materialIndex = 0; materialIndex < materials.size(); materialIndex += pairSize) {
-                    int pairEnd = Math.min(materialIndex + pairSize, materials.size());
-                    TrainDoorSide side = part.side();
-                    if (side == TrainDoorSide.BOTH) {
-                        double center = 0.0;
-                        int counted = 0;
-                        for (int pairIndex = materialIndex; pairIndex < pairEnd; pairIndex++) {
-                            ObjModel.Bounds meshBounds = bounds.get(materials.get(pairIndex));
-                            if (meshBounds == null) {
-                                continue;
-                            }
-
-                            center += (meshBounds.minX() + meshBounds.maxX()) * 0.5;
-                            counted++;
+                TrainDoorSide side = part.side();
+                if (side == TrainDoorSide.BOTH) {
+                    double center = 0.0;
+                    int counted = 0;
+                    for (String name : part.parts()) {
+                        ObjModel.Bounds meshBounds = bounds.get(name);
+                        if (meshBounds == null) {
+                            continue;
                         }
 
-                        if (counted > 0) {
-                            center /= counted;
-                        }
-
-                        side = center < 0.0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+                        center += (meshBounds.minX() + meshBounds.maxX()) * 0.5;
+                        counted++;
                     }
 
-                    if (side == TrainDoorSide.LEFT) {
-                        leftDoorCount++;
-                    } else if (side == TrainDoorSide.RIGHT) {
-                        rightDoorCount++;
+                    if (counted > 0) {
+                        center /= counted;
                     }
+
+                    side = center < 0.0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
+                }
+
+                if (side == TrainDoorSide.LEFT) {
+                    leftDoorCount++;
+                } else if (side == TrainDoorSide.RIGHT) {
+                    rightDoorCount++;
                 }
             }
 

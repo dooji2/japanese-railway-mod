@@ -15,6 +15,7 @@ public class TrainDoorSystem {
             control.setDoorRightTargetLocal(train.data().get(TrainEntityDataKeys.dataDoorRightTarget));
             control.setDoorLeftProgress(train.data().get(TrainEntityDataKeys.dataDoorLeftProgress));
             control.setDoorRightProgress(train.data().get(TrainEntityDataKeys.dataDoorRightProgress));
+            control.loadDoorStates(train.data().get(TrainEntityDataKeys.dataDoorStates));
             return;
         }
 
@@ -25,6 +26,7 @@ public class TrainDoorSystem {
 
         if (!control.isLinePowered()) {
             control.syncDoorProgressToData();
+            control.syncDoorStatesToData();
             return;
         }
 
@@ -46,7 +48,24 @@ public class TrainDoorSystem {
         control.setDoorLeftProgress(moveToward(control.getDoorLeftProgress(), control.isDoorLeftTargetOpen() ? 1.0f : 0.0f, leftStep));
         control.setDoorRightProgress(moveToward(control.getDoorRightProgress(), control.isDoorRightTargetOpen() ? 1.0f : 0.0f, rightStep));
 
+        for (TrainDoorPart door : config.parts()) {
+            if (door.isEmpty()) {
+                continue;
+            }
+
+            TrainControlState.DoorState state = control.doorState(door.id());
+            state.setProgressO(state.getProgress());
+            if (state.isTargetOpen() != state.isTargetPreviousOpen()) {
+                state.setDelayTicks((int) Math.round((state.isTargetOpen() ? openDelaySeconds : closeDelaySeconds) * 20.0));
+                state.setTargetPreviousOpen(state.isTargetOpen());
+            }
+
+            state.decrementDelayTicks();
+            state.setProgress(moveToward(state.getProgress(), state.isTargetOpen() ? 1.0f : 0.0f, resolveDoorStep(speedSeconds, state.getDelayTicks())));
+        }
+
         control.syncDoorProgressToData();
+        control.syncDoorStatesToData();
     }
 
     private static float resolveDoorStep(double speedSeconds, int delayTicks) {
@@ -65,7 +84,7 @@ public class TrainDoorSystem {
         if (value > target) {
             return Math.max(target, value - step);
         }
-        
+
         return value;
     }
 }

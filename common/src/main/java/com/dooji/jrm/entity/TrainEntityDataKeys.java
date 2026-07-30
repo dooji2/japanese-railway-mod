@@ -18,6 +18,7 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Boolean> dataDoorRightTarget = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Float> dataDoorLeftProgress = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataDoorRightProgress = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<String> dataDoorStates = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.STRING);
     public static final EntityDataAccessor<Float> dataBrakePipe = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataBrakePipeRef = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataBrakePipeDropRate = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
@@ -74,6 +75,7 @@ public class TrainEntityDataKeys {
         builder.define(dataDoorRightTarget, false);
         builder.define(dataDoorLeftProgress, 0.0f);
         builder.define(dataDoorRightProgress, 0.0f);
+        builder.define(dataDoorStates, "");
         builder.define(dataBrakePipe, 0.0f);
         builder.define(dataBrakePipeRef, 0.0f);
         builder.define(dataBrakePipeDropRate, 0.0f);

@@ -254,7 +254,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<TrainAccelCurve> accelCurves = parseAccelCurves(train, trainDat != null && !trainDat.accelCurves().isEmpty() ? trainDat.accelCurves() : fallback.accelCurves());
                     TrainSuspensionConfig suspension = parseSuspension(train, fallback.suspension());
                     List<TrainSeatDefinition> seats = parseSeats(train);
-                    TrainDoorConfig doors = parseDoors(train, body);
+                    TrainDoorConfig doors = parseDoors(train);
                     List<String> interiorLights = parseInteriorLights(train, body);
                     List<TrainScriptDefinition> scripts = parseScripts(train, file.getKey());
                     List<TrainCabCamera> cabCameras = parseCabCameras(train);
@@ -675,7 +675,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
     }
 
-    private static TrainDoorConfig parseDoors(JsonObject train, ObjModel model) {
+    private static TrainDoorConfig parseDoors(JsonObject train) {
         if (!train.has("doors") || !train.get("doors").isJsonObject()) {
             return new TrainDoorConfig(0.0, 0.0, 0.0, 0.0, 0.0, List.of());
         }
@@ -690,102 +690,67 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         double soundDelaySeconds = GsonHelper.getAsDouble(doors, "soundDelaySeconds", 0.0);
         double openDelaySeconds = GsonHelper.getAsDouble(doors, "openDelaySeconds", 0.0);
         double closeDelaySeconds = GsonHelper.getAsDouble(doors, "closeDelaySeconds", 0.0);
-        if (!doors.has("parts") || !doors.get("parts").isJsonArray()) {
+        if (!doors.has("doors") || !doors.get("doors").isJsonArray()) {
             return new TrainDoorConfig(slideDistance, speedSeconds, soundDelaySeconds, openDelaySeconds, closeDelaySeconds, List.of());
         }
 
-        JsonArray parts = doors.getAsJsonArray("parts");
-        if (parts.isEmpty()) {
+        JsonArray doorArray = doors.getAsJsonArray("doors");
+        if (doorArray.isEmpty()) {
             return new TrainDoorConfig(slideDistance, speedSeconds, soundDelaySeconds, openDelaySeconds, closeDelaySeconds, List.of());
         }
 
         List<TrainDoorPart> parsed = new ArrayList<>();
-        for (JsonElement partElement : parts) {
-            if (!partElement.isJsonObject()) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (JsonElement doorElement : doorArray) {
+            if (!doorElement.isJsonObject()) {
                 continue;
             }
 
-            JsonObject part = partElement.getAsJsonObject();
-            String pattern = GsonHelper.getAsString(part, "pattern", "");
-            if (pattern.isEmpty()) {
-                continue;
+            JsonObject door = doorElement.getAsJsonObject();
+            String id = GsonHelper.getAsString(door, "id", "");
+            if (id.isEmpty()) {
+                throw new JsonParseException("Door is missing required field \"id\"");
             }
 
-            int count = GsonHelper.getAsInt(part, "count", 0);
-            String suffixMode = GsonHelper.getAsString(part, "suffixMode", "number");
-            boolean includeBase = GsonHelper.getAsBoolean(part, "includeBase", true);
-            if (!part.has("side")) {
-                throw new JsonParseException("Door part \"" + pattern + "\" is missing required field \"side\"");
+            if (id.indexOf(',') >= 0 || id.indexOf(';') >= 0) {
+                throw new JsonParseException("Door id \"" + id + "\" contains an unsupported character");
             }
 
-            TrainDoorSide side;
-            try {
-                side = TrainDoorSide.fromString(GsonHelper.getAsString(part, "side"));
-            } catch (IllegalArgumentException exception) {
-                throw new JsonParseException("Door part \"" + pattern + "\" has invalid side", exception);
-            }
-            
-            TrainDoorAxis axis = TrainDoorAxis.fromString(GsonHelper.getAsString(part, "axis", "x"));
-            double distance = part.has("slideDistance") ? GsonHelper.getAsDouble(part, "slideDistance") : slideDistance;
-            int pairSize = GsonHelper.getAsInt(part, "pairSize", 1);
-            double slideDirection = GsonHelper.getAsDouble(part, "direction", 1.0);
-            List<String> materials = collectMaterials(model, pattern, count, suffixMode, includeBase);
-            if (materials.isEmpty()) {
-                continue;
+            if (!door.has("parts") || !door.get("parts").isJsonArray()) {
+                throw new JsonParseException("Door \"" + id + "\" is missing required field \"parts\"");
             }
 
-            parsed.add(new TrainDoorPart(side, axis, distance, pairSize, slideDirection, materials));
+            List<String> parts = new ArrayList<>();
+            for (JsonElement partElement : door.getAsJsonArray("parts")) {
+                if (partElement.isJsonPrimitive() && partElement.getAsJsonPrimitive().isString()) {
+                    parts.add(partElement.getAsString());
+                }
+            }
+
+            if (parts.isEmpty()) {
+                throw new JsonParseException("Door \"" + id + "\" has no parts");
+            }
+
+            if (!ids.add(id)) {
+                throw new JsonParseException("Duplicate door id \"" + id + "\"");
+            }
+
+            if (!door.has("side")) {
+                throw new JsonParseException("Door \"" + id + "\" is missing required field \"side\"");
+            }
+
+            TrainDoorSide side = TrainDoorSide.fromString(GsonHelper.getAsString(door, "side"));
+            if (side == TrainDoorSide.NONE) {
+                throw new JsonParseException("Door \"" + id + "\" has invalid side");
+            }
+
+            TrainDoorAxis axis = TrainDoorAxis.fromString(GsonHelper.getAsString(door, "axis", "x"));
+            double distance = door.has("slideDistance") ? GsonHelper.getAsDouble(door, "slideDistance") : slideDistance;
+            double slideDirection = GsonHelper.getAsDouble(door, "direction", 1.0);
+            parsed.add(new TrainDoorPart(id, side, axis, distance, slideDirection, List.copyOf(parts)));
         }
 
         return parsed.isEmpty() ? new TrainDoorConfig(0.0, 0.0, 0.0, 0.0, 0.0, List.of()) : new TrainDoorConfig(slideDistance, speedSeconds, soundDelaySeconds, openDelaySeconds, closeDelaySeconds, List.copyOf(parsed));
-    }
-
-    private static List<String> collectMaterials(ObjModel model, String pattern, int count, String suffixMode, boolean includeBase) {
-        if (model == null) {
-            return List.of();
-        }
-
-        List<String> candidates = new ArrayList<>();
-        boolean blender = "blender".equalsIgnoreCase(suffixMode);
-        if (includeBase || blender || count == 0) {
-            candidates.add(pattern);
-        }
-
-        if (count > 0) {
-            for (int i = 1; i <= count; i++) {
-                if (blender) {
-                    candidates.add(pattern + "." + String.format("%03d", i));
-                } else {
-                    candidates.add(pattern + i);
-                }
-            }
-        }
-
-        if (candidates.isEmpty()) {
-            return List.of();
-        }
-
-        List<String> resolved = new ArrayList<>();
-        Map<String, ObjModel.Bounds> bounds = model.partBounds();
-        for (String name : candidates) {
-            if (bounds.containsKey(name)) {
-                resolved.add(name);
-            }
-        }
-
-        if (!resolved.isEmpty()) {
-            return List.copyOf(resolved);
-        }
-
-        for (String name : candidates) {
-            for (String material : bounds.keySet()) {
-                if (material.startsWith(name)) {
-                    resolved.add(material);
-                }
-            }
-        }
-
-        return resolved.isEmpty() ? List.of() : List.copyOf(resolved);
     }
 
     private static List<TrainScriptDefinition> parseScripts(JsonObject train, ResourceLocation trainFile) {

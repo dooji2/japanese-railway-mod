@@ -91,11 +91,11 @@ public class TrainDriverInput {
         }
 
         if (doorLeft != null && doorLeft.consumeClick()) {
-            JRMNetworking.sendDoor((byte) 0);
+            JRMNetworking.sendDoor("left");
         }
 
         if (doorRight != null && doorRight.consumeClick()) {
-            JRMNetworking.sendDoor((byte) 1);
+            JRMNetworking.sendDoor("right");
         }
 
         if (atsAck != null && atsAck.consumeClick()) {

@@ -2,14 +2,14 @@ package com.dooji.jrm.train.door;
 
 import java.util.List;
 
-public record TrainDoorPart(TrainDoorSide side, TrainDoorAxis axis, double slideDistance, int pairSize, double direction, List<String> materials) {
+public record TrainDoorPart(String id, TrainDoorSide side, TrainDoorAxis axis, double slideDistance, double direction, List<String> parts) {
     public TrainDoorPart {
-        if (materials == null) {
-            materials = List.of();
+        if (id == null) {
+            id = "";
         }
 
-        if (pairSize < 1) {
-            pairSize = 1;
+        if (parts == null) {
+            parts = List.of();
         }
 
         if (direction == 0.0) {
@@ -18,6 +18,6 @@ public record TrainDoorPart(TrainDoorSide side, TrainDoorAxis axis, double slide
     }
 
     public boolean isEmpty() {
-        return materials.isEmpty();
+        return id.isEmpty() || parts.isEmpty();
     }
 }

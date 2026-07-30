@@ -158,7 +158,7 @@ public final class JRMNetworking {
 
     private static void handleDoor(TrainDoorPayload payload, ServerPlayNetworking.Context context) {
         ServerPlayer player = context.player();
-        context.server().execute(() -> TrainControlHandlers.applyDoor(player, payload.doorSide()));
+        context.server().execute(() -> TrainControlHandlers.applyDoor(player, payload.door(), payload.entireSide()));
     }
 
     private static void handleAtsAck(TrainAtsAckPayload payload, ServerPlayNetworking.Context context) {
@@ -630,8 +630,8 @@ public final class JRMNetworking {
         sendToServer(new TrainReverserPayload(reverserDirection));
     }
 
-    public static void sendDoor(byte doorSide) {
-        sendToServer(new TrainDoorPayload(doorSide));
+    public static void sendDoor(String door) {
+        sendToServer(new TrainDoorPayload(door, true));
     }
 
     public static void sendAtsAck() {

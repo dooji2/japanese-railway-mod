@@ -125,7 +125,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         TrainModelRegistry.TrainModel model = TrainModelRegistry.get(entity.getTrainType());
         if (model != null && model.body() != null) {
-            Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, def, model.body(), partialTicks);
+            Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, def, partialTicks);
             TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     model.backfaceCulling(), doorOffsets, null,
@@ -264,77 +264,46 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         poseStack.popPose();
     }
 
-    private static Map<String, Vec3> buildDoorOffsets(TrainEntity entity, TrainDefinition def, ObjModel model, float partialTicks) {
+    private static Map<String, Vec3> buildDoorOffsets(TrainEntity entity, TrainDefinition def, float partialTicks) {
         TrainDoorConfig doors = def.doors();
         if (doors == null || doors.isEmpty()) {
             return Map.of();
         }
 
-        float left = Mth.lerp(partialTicks, entity.control().getDoorLeftProgressO(), entity.control().getDoorLeftProgress());
-        float right = Mth.lerp(partialTicks, entity.control().getDoorRightProgressO(), entity.control().getDoorRightProgress());
-        left = smoothstep(left);
-        right = smoothstep(right);
-        if (left <= 0.0f && right <= 0.0f) {
-            return Map.of();
-        }
-
         Map<String, Vec3> offsets = new HashMap<>();
-        Map<String, ObjModel.Bounds> bounds = model.partBounds();
-        for (TrainDoorPart part : doors.parts()) {
-            if (part.isEmpty()) {
+        for (TrainDoorPart door : doors.parts()) {
+            if (door.isEmpty()) {
                 continue;
             }
 
-            double distance = part.slideDistance();
-            if (distance == 0.0) {
+            float progress = Mth.lerp(partialTicks, entity.control().getDoorProgressO(door.id()), entity.control().getDoorProgress(door.id()));
+            progress = smoothstep(progress);
+            double distance = door.slideDistance();
+            if (progress <= 0.0f || distance == 0.0) {
                 continue;
             }
 
-            int pairSize = part.pairSize();
-            int materialCount = part.materials().size();
-            for (int i = 0; i < materialCount; i++) {
-                String material = part.materials().get(i);
-                ObjModel.Bounds meshBounds = bounds.get(material);
-                double center = meshBounds != null ? (meshBounds.minX() + meshBounds.maxX()) * 0.5 : 0.0;
-                float progress = switch (part.side()) {
-                    case LEFT -> left;
-                    case RIGHT -> right;
-                    case BOTH -> Math.max(left, right);
-                    case NONE -> 0.0f;
-                };
-
-                if (progress <= 0.0f) {
-                    continue;
-                }
-
+            for (int i = 0; i < door.parts().size(); i++) {
+                String part = door.parts().get(i);
                 double signed = progress * distance;
-                double dir = 1.0;
-                if (part.side() == TrainDoorSide.LEFT) {
-                    dir = -1.0;
-                } else if (part.side() == TrainDoorSide.BOTH) {
-                    dir = center < 0.0 ? -1.0 : 1.0;
+                double dir = door.side() == TrainDoorSide.LEFT ? -1.0 : 1.0;
+                if (i % 2 == 1) {
+                    dir = -dir;
                 }
 
-                if (pairSize > 1) {
-                    int indexInPair = i % pairSize;
-                    if (indexInPair % 2 == 1) {
-                        dir = -dir;
-                    }
-                }
-
-                dir *= part.direction();
+                dir *= door.direction();
                 double dx = 0.0;
                 double dy = 0.0;
                 double dz = 0.0;
-                if (part.axis() == TrainDoorAxis.X) {
+                if (door.axis() == TrainDoorAxis.X) {
                     dx = signed * dir;
-                } else if (part.axis() == TrainDoorAxis.Y) {
+                } else if (door.axis() == TrainDoorAxis.Y) {
                     dy = signed * dir;
-                } else if (part.axis() == TrainDoorAxis.Z) {
+                } else if (door.axis() == TrainDoorAxis.Z) {
                     dz = signed * dir;
                 }
 
-                offsets.put(material, new Vec3(dx, dy, dz));
+                offsets.put(part, new Vec3(dx, dy, dz));
             }
         }
 

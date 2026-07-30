@@ -355,17 +355,17 @@ public class TrainRuntimeProfile {
         ListTag list = new ListTag();
         for (TrainDoorPart part : parts) {
             CompoundTag tag = new CompoundTag();
+            tag.putString("Id", part.id());
             tag.putString("Side", part.side().name());
             tag.putString("Axis", part.axis().name());
             tag.putDouble("SlideDistance", part.slideDistance());
-            tag.putInt("PairSize", part.pairSize());
             tag.putDouble("Direction", part.direction());
-            ListTag materials = new ListTag();
-            for (String material : part.materials()) {
-                materials.add(StringTag.valueOf(material));
+            ListTag names = new ListTag();
+            for (String name : part.parts()) {
+                names.add(StringTag.valueOf(name));
             }
 
-            tag.put("Materials", materials);
+            tag.put("Parts", names);
             list.add(tag);
         }
 
@@ -380,20 +380,20 @@ public class TrainRuntimeProfile {
         List<TrainDoorPart> parts = new ArrayList<>();
         for (int index = 0; index < list.size(); index++) {
             CompoundTag tag = list.getCompound(index);
+            String id = tag.getString("Id");
             TrainDoorSide side = TrainDoorSide.fromString(tag.getString("Side"));
             TrainDoorAxis axis = TrainDoorAxis.fromString(tag.getString("Axis"));
             double slideDistance = tag.getDouble("SlideDistance");
-            int pairSize = tag.getInt("PairSize");
             double direction = tag.getDouble("Direction");
-            List<String> materials = new ArrayList<>();
-            if (tag.contains("Materials", Tag.TAG_LIST)) {
-                ListTag materialTags = tag.getList("Materials", Tag.TAG_STRING);
-                for (int materialIndex = 0; materialIndex < materialTags.size(); materialIndex++) {
-                    materials.add(materialTags.getString(materialIndex));
+            List<String> names = new ArrayList<>();
+            if (tag.contains("Parts", Tag.TAG_LIST)) {
+                ListTag partTags = tag.getList("Parts", Tag.TAG_STRING);
+                for (int partIndex = 0; partIndex < partTags.size(); partIndex++) {
+                    names.add(partTags.getString(partIndex));
                 }
             }
 
-            parts.add(new TrainDoorPart(side, axis, slideDistance, pairSize, direction, List.copyOf(materials)));
+            parts.add(new TrainDoorPart(id, side, axis, slideDistance, direction, List.copyOf(names)));
         }
 
         return List.copyOf(parts);

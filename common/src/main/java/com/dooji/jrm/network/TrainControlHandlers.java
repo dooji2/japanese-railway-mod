@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.ScenarioTrainDriverController;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.core.BlockPos;
@@ -70,19 +71,37 @@ public final class TrainControlHandlers {
         target.control().setReverser(targetDirection);
     }
 
-    public static void applyDoor(ServerPlayer player, byte doorSideRaw) {
+    public static void applyDoor(ServerPlayer player, String door, boolean entireSide) {
         TrainEntity train = resolveDriverTrain(player);
         if (train == null) {
             return;
         }
 
         TrainEntity target = resolveCommandTrain(train);
-        TrainDoorSide doorSide = doorSideRaw == 0 ? TrainDoorSide.LEFT : TrainDoorSide.RIGHT;
-        if (!ScenarioTrainDriverController.allowRequiredScheduleDoorToggle(target, doorSide)) {
+        if (entireSide) {
+            TrainDoorSide doorSide = TrainDoorSide.fromString(door);
+            if (doorSide == TrainDoorSide.NONE) {
+                return;
+            }
+
+            if (!ScenarioTrainDriverController.allowRequiredScheduleDoorToggle(target, doorSide)) {
+                return;
+            }
+
+            target.control().toggleDoor(doorSide);
             return;
         }
 
-        target.control().toggleDoor(doorSide);
+        for (TrainDoorPart part : target.getDefinition().doors().parts()) {
+            if (part.id().equals(door)) {
+                if (!target.control().isLinePowered()) {
+                    return;
+                }
+
+                target.control().setDoorTarget(door, !target.control().isDoorTargetOpen(door));
+                return;
+            }
+        }
     }
 
     public static void acknowledgeAts(ServerPlayer player) {

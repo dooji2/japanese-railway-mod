@@ -209,7 +209,7 @@ final class ScriptObjects {
         });
         bindFunction(scope, "door", args -> {
             if (args.length >= 1) {
-                Services.PLATFORM.sendToServer(new TrainDoorPayload(doorArg(args, 0)));
+                Services.PLATFORM.sendToServer(new TrainDoorPayload(stringArg(args, 0), false));
             }
 
             return Undefined.instance;
@@ -284,19 +284,6 @@ final class ScriptObjects {
 
     private static int intArg(Object[] args, int index) {
         return (int) Math.round(numberArg(args, index));
-    }
-
-    private static byte doorArg(Object[] args, int index) {
-        String value = stringArg(args, index).trim().toLowerCase();
-        if ("left".equals(value)) {
-            return 0;
-        }
-
-        if ("right".equals(value)) {
-            return 1;
-        }
-
-        return (byte) intArg(args, index);
     }
 
     private static String stringArg(Object[] args, int index) {

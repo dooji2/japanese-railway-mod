@@ -1,7 +1,11 @@
 package com.dooji.jrm.entity;
 
 import com.dooji.jrm.train.door.TrainDoorSide;
+import com.dooji.jrm.train.door.TrainDoorPart;
 import net.minecraft.util.Mth;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public final class TrainControlState {
     private final TrainEntity train;
@@ -20,6 +24,7 @@ public final class TrainControlState {
     private boolean doorRightTargetO;
     private int doorLeftDelayTicks;
     private int doorRightDelayTicks;
+    private final Map<String, DoorState> doorStates = new HashMap<>();
 
     private int throttleNotch;
     private double lastSpeedSample;
@@ -216,12 +221,143 @@ public final class TrainControlState {
 
     public void setDoorLeftTarget(boolean open) {
         doorLeftTarget = open;
+        for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+            if (door.side() == TrainDoorSide.LEFT || door.side() == TrainDoorSide.BOTH) {
+                setDoorTargetLocal(door.id(), open);
+            }
+        }
+
         syncDoorTargetsToData();
+        syncDoorStatesToData();
     }
 
     public void setDoorRightTarget(boolean open) {
         doorRightTarget = open;
+        for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+            if (door.side() == TrainDoorSide.RIGHT || door.side() == TrainDoorSide.BOTH) {
+                setDoorTargetLocal(door.id(), open);
+            }
+        }
+
         syncDoorTargetsToData();
+        syncDoorStatesToData();
+    }
+
+    public boolean isDoorTargetOpen(String id) {
+        DoorState state = doorStates.get(id);
+        return state != null && state.isTargetOpen();
+    }
+
+    public float getDoorProgress(String id) {
+        DoorState state = doorStates.get(id);
+        return state != null ? state.getProgress() : 0.0f;
+    }
+
+    public float getDoorProgressO(String id) {
+        DoorState state = doorStates.get(id);
+        return state != null ? state.getProgressO() : 0.0f;
+    }
+
+    public void setDoorTarget(String id, boolean open) {
+        if (id == null || id.isEmpty()) {
+            return;
+        }
+
+        setDoorTargetLocal(id, open);
+        for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+            if (!door.id().equals(id)) {
+                continue;
+            }
+
+            if (door.side() == TrainDoorSide.LEFT || door.side() == TrainDoorSide.BOTH) {
+                updateDoorSideTarget(TrainDoorSide.LEFT);
+            }
+
+            if (door.side() == TrainDoorSide.RIGHT || door.side() == TrainDoorSide.BOTH) {
+                updateDoorSideTarget(TrainDoorSide.RIGHT);
+            }
+
+            break;
+        }
+
+        syncDoorTargetsToData();
+        syncDoorStatesToData();
+    }
+
+    private void setDoorTargetLocal(String id, boolean open) {
+        if (id == null || id.isEmpty()) {
+            return;
+        }
+
+        doorStates.computeIfAbsent(id, ignored -> new DoorState()).setTargetOpen(open);
+    }
+
+    private void updateDoorSideTarget(TrainDoorSide side) {
+        boolean open = false;
+        for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+            if (door.side() != side && door.side() != TrainDoorSide.BOTH) {
+                continue;
+            }
+
+            DoorState state = doorStates.get(door.id());
+            if (state != null && state.isTargetOpen()) {
+                open = true;
+                break;
+            }
+        }
+
+        if (side == TrainDoorSide.LEFT) {
+            doorLeftTarget = open;
+        } else if (side == TrainDoorSide.RIGHT) {
+            doorRightTarget = open;
+        }
+    }
+
+    public DoorState doorState(String id) {
+        return doorStates.computeIfAbsent(id, ignored -> new DoorState());
+    }
+
+    public void syncDoorStatesToData() {
+        StringBuilder states = new StringBuilder();
+        for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+            if (door.isEmpty()) {
+                continue;
+            }
+
+            if (states.length() > 0) {
+                states.append(';');
+            }
+
+            DoorState state = doorState(door.id());
+            states.append(door.id()).append(',').append(state.isTargetOpen() ? '1' : '0').append(',').append(state.getProgress());
+        }
+
+        train.data().set(TrainEntityDataKeys.dataDoorStates, states.toString());
+    }
+
+    public void loadDoorStates(String states) {
+        if (states == null || states.isEmpty()) {
+            return;
+        }
+
+        for (String entry : states.split(";")) {
+            String[] values = entry.split(",", 3);
+            if (values.length != 3) {
+                continue;
+            }
+
+            for (TrainDoorPart door : train.getDefinition().doors().parts()) {
+                if (!door.id().equals(values[0])) {
+                    continue;
+                }
+
+                DoorState state = doorState(door.id());
+                state.setProgressO(state.getProgress());
+                state.setTargetOpen("1".equals(values[1]));
+                state.setProgress(Float.parseFloat(values[2]));
+                break;
+            }
+        }
     }
 
     public boolean areInteriorLightsOn() {
@@ -482,6 +618,60 @@ public final class TrainControlState {
 
         if (driveSign == 0) {
             driveSign = forwardSign;
+        }
+    }
+
+    public static final class DoorState {
+        private boolean target;
+        private float progress;
+        private float progressO;
+        private boolean targetO;
+        private int delayTicks;
+
+        public boolean isTargetOpen() {
+            return target;
+        }
+
+        public void setTargetOpen(boolean open) {
+            target = open;
+        }
+
+        public float getProgress() {
+            return progress;
+        }
+
+        public void setProgress(float progress) {
+            this.progress = progress;
+        }
+
+        public float getProgressO() {
+            return progressO;
+        }
+
+        public void setProgressO(float progress) {
+            progressO = progress;
+        }
+
+        public boolean isTargetPreviousOpen() {
+            return targetO;
+        }
+
+        public void setTargetPreviousOpen(boolean open) {
+            targetO = open;
+        }
+
+        public int getDelayTicks() {
+            return delayTicks;
+        }
+
+        public void setDelayTicks(int delayTicks) {
+            this.delayTicks = delayTicks;
+        }
+
+        public void decrementDelayTicks() {
+            if (delayTicks > 0) {
+                delayTicks--;
+            }
         }
     }
 }
