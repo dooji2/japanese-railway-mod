@@ -140,12 +140,19 @@ public final class ProceduralJunctionGeometry {
 
     private static Crossing findCrossing(Path straight, Path diverging, double gauge, int divergingSide, double maxLength) {
         double intersectionStep = 0.05;
+        List<Vec3> divergingPoints = new ArrayList<>();
+        divergingPoints.add(offset(diverging.sample(0.5 - intersectionStep), -divergingSide * gauge * 0.5));
+        for (double distance = 0.5; distance < maxLength; distance += intersectionStep) {
+            divergingPoints.add(offset(diverging.sample(distance), -divergingSide * gauge * 0.5));
+        }
+
+        Vec3 a0 = offset(straight.sample(0.5 - intersectionStep), divergingSide * gauge * 0.5);
         for (double straightDistance = 0.5; straightDistance < maxLength; straightDistance += intersectionStep) {
-            Vec3 a0 = offset(straight.sample(straightDistance - intersectionStep), divergingSide * gauge * 0.5);
             Vec3 a1 = offset(straight.sample(straightDistance), divergingSide * gauge * 0.5);
-            for (double divergingDistance = 0.5; divergingDistance < maxLength; divergingDistance += intersectionStep) {
-                Vec3 b0 = offset(diverging.sample(divergingDistance - intersectionStep), -divergingSide * gauge * 0.5);
-                Vec3 b1 = offset(diverging.sample(divergingDistance), -divergingSide * gauge * 0.5);
+            double divergingDistance = 0.5;
+            for (int divergingIndex = 1; divergingIndex < divergingPoints.size(); divergingIndex++, divergingDistance += intersectionStep) {
+                Vec3 b0 = divergingPoints.get(divergingIndex - 1);
+                Vec3 b1 = divergingPoints.get(divergingIndex);
                 Hit hit = intersect(a0, a1, b0, b1);
                 if (hit == null) {
                     continue;
@@ -158,6 +165,8 @@ public final class ProceduralJunctionGeometry {
                     return new Crossing(straightHit, divergingHit, angle);
                 }
             }
+
+            a0 = a1;
         }
 
         return null;
@@ -199,16 +208,23 @@ public final class ProceduralJunctionGeometry {
     }
 
     private static Hit intersect(Vec3 a0, Vec3 a1, Vec3 b0, Vec3 b1) {
-        Vec3 a = a1.subtract(a0);
-        Vec3 b = b1.subtract(b0);
-        double denominator = a.x * b.z - a.z * b.x;
+        if (Math.max(a0.x, a1.x) < Math.min(b0.x, b1.x) || Math.min(a0.x, a1.x) > Math.max(b0.x, b1.x) || Math.max(a0.z, a1.z) < Math.min(b0.z, b1.z) || Math.min(a0.z, a1.z) > Math.max(b0.z, b1.z)) {
+            return null;
+        }
+
+        double ax = a1.x - a0.x;
+        double az = a1.z - a0.z;
+        double bx = b1.x - b0.x;
+        double bz = b1.z - b0.z;
+        double denominator = ax * bz - az * bx;
         if (Math.abs(denominator) < 1.0e-9) {
             return null;
         }
 
-        Vec3 delta = b0.subtract(a0);
-        double distance = (delta.x * b.z - delta.z * b.x) / denominator;
-        double otherDistance = (delta.x * a.z - delta.z * a.x) / denominator;
+        double dx = b0.x - a0.x;
+        double dz = b0.z - a0.z;
+        double distance = (dx * bz - dz * bx) / denominator;
+        double otherDistance = (dx * az - dz * ax) / denominator;
         return distance < 0.0 || distance > 1.0 || otherDistance < 0.0 || otherDistance > 1.0 ? null : new Hit(distance, otherDistance);
     }
 
