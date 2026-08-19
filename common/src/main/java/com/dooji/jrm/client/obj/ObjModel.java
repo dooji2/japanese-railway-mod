@@ -5,8 +5,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.io.BufferedReader;
@@ -284,6 +287,62 @@ public class ObjModel {
         ObjRenderer.render(this, poseStack, buffer, packedLight, packedOverlay, options);
     }
 
+    public RaycastHit raycast(Matrix4f toWorld, Vec3 rayOrigin, Vec3 rayEnd, String requiredPart) {
+        Ray ray = new Ray(rayOrigin, rayEnd, rayEnd.subtract(rayOrigin));
+        Matrix4f toLocal = new Matrix4f(toWorld).invert();
+        Ray localRay = toRay(toLocal, ray);
+        if (localRay == null) {
+            return null;
+        }
+
+        if (!hits(localRay, bounds)) {
+            return null;
+        }
+
+        RaycastHit best = null;
+        for (Mesh mesh : meshes) {
+            String part = mesh.name();
+            if (requiredPart != null && !requiredPart.equals(part)) {
+                continue;
+            }
+
+            if (!hits(localRay, mesh.bounds())) {
+                continue;
+            }
+
+            Bounds bounds = partBounds.get(part);
+            for (Triangle triangle : mesh.triangles()) {
+                TriangleHit hit = hit(localRay, triangle);
+                if (hit == null) {
+                    continue;
+                }
+
+                Vec3 localHit = localRay.origin().add(localRay.dir().scale(hit.t()));
+                Vec3 worldHit = toPos(toWorld, localHit);
+                Vertex a = triangle.a();
+                Vertex b = triangle.b();
+                Vertex c = triangle.c();
+                double w = 1.0 - hit.u() - hit.v();
+                RaycastHit raycastHit = new RaycastHit(
+                        part,
+                        mesh.material(),
+                        normalize(localHit.x, bounds.minX(), bounds.maxX()),
+                        normalize(localHit.y, bounds.minY(), bounds.maxY()),
+                        normalize(localHit.z, bounds.minZ(), bounds.maxZ()),
+                        a.u() * w + b.u() * hit.u() + c.u() * hit.v(),
+                        a.v() * w + b.v() * hit.u() + c.v() * hit.v(),
+                        worldHit,
+                        worldHit.distanceToSqr(ray.origin())
+                );
+                if (best == null || raycastHit.distanceSq() < best.distanceSq()) {
+                    best = raycastHit;
+                }
+            }
+        }
+
+        return best;
+    }
+
     public int materialColor(String material) {
         return materialColors.getOrDefault(material, 0xFFFFFF);
     }
@@ -350,6 +409,82 @@ public class ObjModel {
 
     public Map<String, Set<String>> partMaterials() {
         return partMaterials;
+    }
+
+    private static Ray toRay(Matrix4f matrix, Ray ray) {
+        Vec3 origin = toPos(matrix, ray.origin());
+        Vec3 end = toPos(matrix, ray.end());
+        if (origin == null || end == null) {
+            return null;
+        }
+
+        Vec3 dir = end.subtract(origin);
+        return dir.lengthSqr() < 1.0e-9 ? null : new Ray(origin, end, dir);
+    }
+
+    private static Vec3 toPos(Matrix4f matrix, Vec3 vec) {
+        Vector3f out = new Vector3f();
+        matrix.transformPosition((float) vec.x, (float) vec.y, (float) vec.z, out);
+        if (!Float.isFinite(out.x()) || !Float.isFinite(out.y()) || !Float.isFinite(out.z())) {
+            return null;
+        }
+
+        return new Vec3(out.x(), out.y(), out.z());
+    }
+
+    private static boolean hits(Ray ray, Bounds bounds) {
+        AABB box = new AABB(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ());
+        return box.contains(ray.origin()) || box.clip(ray.origin(), ray.end()).isPresent();
+    }
+
+    private static TriangleHit hit(Ray ray, Triangle triangle) {
+        Vertex a = triangle.a();
+        Vertex b = triangle.b();
+        Vertex c = triangle.c();
+
+        double e1x = b.x() - a.x();
+        double e1y = b.y() - a.y();
+        double e1z = b.z() - a.z();
+        double e2x = c.x() - a.x();
+        double e2y = c.y() - a.y();
+        double e2z = c.z() - a.z();
+
+        double px = ray.dir().y * e2z - ray.dir().z * e2y;
+        double py = ray.dir().z * e2x - ray.dir().x * e2z;
+        double pz = ray.dir().x * e2y - ray.dir().y * e2x;
+        double det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1.0e-9) {
+            return null;
+        }
+
+        double invDet = 1.0 / det;
+        double tx = ray.origin().x - a.x();
+        double ty = ray.origin().y - a.y();
+        double tz = ray.origin().z - a.z();
+        double u = (tx * px + ty * py + tz * pz) * invDet;
+        if (u < 0.0 || u > 1.0) {
+            return null;
+        }
+
+        double qx = ty * e1z - tz * e1y;
+        double qy = tz * e1x - tx * e1z;
+        double qz = tx * e1y - ty * e1x;
+        double v = (ray.dir().x * qx + ray.dir().y * qy + ray.dir().z * qz) * invDet;
+        if (v < 0.0 || u + v > 1.0) {
+            return null;
+        }
+
+        double t = (e2x * qx + e2y * qy + e2z * qz) * invDet;
+        return t < 0.0 || t > 1.0 ? null : new TriangleHit(t, u, v);
+    }
+
+    private static double normalize(double value, double min, double max) {
+        double size = max - min;
+        if (Math.abs(size) < 1.0e-9) {
+            return 0.5;
+        }
+
+        return Mth.clamp((value - min) / size, 0.0, 1.0);
     }
 
     private static int parseRawIndex(String[] tokens, int slot) {
@@ -507,6 +642,9 @@ public class ObjModel {
     public record Vertex(float x, float y, float z, float u, float v, float nx, float ny, float nz) {}
     public record Triangle(Vertex a, Vertex b, Vertex c) {}
     public record Mesh(String name, String material, ResourceLocation texture, List<Triangle> triangles, Bounds bounds) {}
+    public record RaycastHit(String part, String material, double hitX, double hitY, double hitZ, double u, double v, Vec3 position, double distanceSq) {}
+    private record TriangleHit(double t, double u, double v) {}
+    private record Ray(Vec3 origin, Vec3 end, Vec3 dir) {}
     public record PreparedMesh(String name, String material, ResourceLocation texture, int materialColor, float materialOpacity, float[] vertexData) {
         private static PreparedMesh of(Mesh mesh, int materialColor, float materialOpacity) {
             float[] vertexData = new float[mesh.triangles().size() * 4 * 8];

@@ -175,6 +175,8 @@ public class JRMFabricRegistries {
         Registry.register(BuiltInRegistries.ITEM, resourceId("train"), JRMItems.train);
         Registry.register(BuiltInRegistries.ITEM, resourceId("wrench"), JRMItems.wrench);
         Registry.register(BuiltInRegistries.ITEM, resourceId("railway_manager"), JRMItems.scenarioEditor);
+        Registry.register(BuiltInRegistries.ITEM, resourceId("catenary_wire"), JRMItems.catenaryWire);
+        Registry.register(BuiltInRegistries.ITEM, resourceId("auxiliary_wire"), JRMItems.auxiliaryWire);
 
         BlockEntityType<RailNodeBlockEntity> railNodeType = BlockEntityType.Builder.of(RailNodeBlockEntity::new, JRMBlocks.railNode).build(null);
         JRMBlockEntities.setRailNode(railNodeType);
@@ -245,6 +247,8 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.train);
                     output.accept(JRMItems.wrench);
                     output.accept(JRMItems.scenarioEditor);
+                    output.accept(JRMItems.catenaryWire);
+                    output.accept(JRMItems.auxiliaryWire);
                     output.accept(JRMItems.directionalSpeedLimitSign);
                     output.accept(JRMItems.signalLed1);
                     output.accept(JRMItems.signalLed2);

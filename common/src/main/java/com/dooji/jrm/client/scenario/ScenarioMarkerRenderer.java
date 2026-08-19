@@ -68,6 +68,10 @@ final class ScenarioMarkerRenderer {
         }
 
         for (ScenarioMarkerData marker : ScenarioMarkerClient.markers) {
+            if (marker.markerType() == MarkerType.GANTRY) {
+                continue;
+            }
+
             if (!markerInRange(marker, playerPosition, ScenarioMarkerClient.markerRenderRange)) {
                 continue;
             }
@@ -105,7 +109,7 @@ final class ScenarioMarkerRenderer {
             }
         }
 
-        if (ScenarioEditorClient.isMarkerManageMode() && ScenarioMarkerClient.hoveredMarker != null) {
+        if (ScenarioEditorClient.isMarkerManageMode() && ScenarioMarkerClient.hoveredMarker != null && ScenarioMarkerClient.hoveredMarker.markerType() != MarkerType.GANTRY) {
             if (ScenarioMarkerClient.hoveredMarker.markerType() == MarkerType.SOUND) {
                 float pulse = (float) ((Math.sin(client.player.tickCount * 0.25) + 1.0) * 0.5);
                 renderSoundPreview(
@@ -215,6 +219,10 @@ final class ScenarioMarkerRenderer {
 
         Vec3 playerPosition = client.player.getEyePosition();
         for (ScenarioMarkerData marker : ScenarioMarkerClient.markers) {
+            if (marker.markerType() == MarkerType.GANTRY) {
+                continue;
+            }
+
             if (marker.displayName().isEmpty()) {
                 continue;
             }
@@ -376,7 +384,7 @@ final class ScenarioMarkerRenderer {
         Vec3 firstRight = localFirstPoint.subtract(sideOffset);
         Vec3 secondLeft = localSecondPoint.add(sideOffset);
         Vec3 secondRight = localSecondPoint.subtract(sideOffset);
-        drawTexturedQuad(vertexConsumer, pose, firstLeft, secondLeft, secondRight, firstRight, 0.0f, 0.0f, 1.0f, 1.0f, ScenarioMarkerClient.soundAreaRed, ScenarioMarkerClient.soundAreaGreen, ScenarioMarkerClient.soundAreaBlue, alpha);
+        drawTexturedQuad(vertexConsumer, pose, firstLeft, secondLeft, secondRight, firstRight, 0.0f, 0.0f, 1.0f, 1.0f, 132.0f / 255.0f, 116.0f / 255.0f, 1.0f, alpha);
     }
 
     private static void addStopAreaPath(List<LineSprite> lineSprites, PathSection pathSection, StopAreaSide stopAreaSide, double componentHeight) {
@@ -647,6 +655,7 @@ final class ScenarioMarkerRenderer {
             case SIDING -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
             case LINK -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
             case SOUND -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
+            case GANTRY -> new float[]{44.0f / 320.0f, 170.0f / 320.0f, 46.0f / 320.0f, 171.0f / 320.0f};
         };
     }
 
@@ -657,6 +666,7 @@ final class ScenarioMarkerRenderer {
             case SIDING -> new float[]{36.0f / 320.0f, 152.0f / 320.0f, 54.0f / 320.0f, 170.0f / 320.0f};
             case LINK -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 72.0f / 320.0f, 170.0f / 320.0f};
             case SOUND -> new float[]{72.0f / 320.0f, 152.0f / 320.0f, 90.0f / 320.0f, 170.0f / 320.0f};
+            case GANTRY -> new float[]{54.0f / 320.0f, 152.0f / 320.0f, 72.0f / 320.0f, 170.0f / 320.0f};
         };
     }
 

@@ -13,6 +13,7 @@ import com.dooji.jrm.client.scenario.render.RailwayPidsScreen;
 import com.dooji.jrm.client.gui.RailwaySignOverlayScreen;
 import com.dooji.jrm.client.gui.StationSignOverlayScreen;
 import com.dooji.jrm.client.gui.SpeedLimitSignScreen;
+import com.dooji.jrm.client.model.GantryModelRegistry;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
@@ -108,6 +109,7 @@ public class JRMClient {
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(TrainModelRegistry.instance);
         event.registerReloadListener(RailModelRegistry.instance);
+        event.registerReloadListener(GantryModelRegistry.instance);
         event.registerReloadListener(ObjBlockModelRegistry.instance);
     }
 

@@ -56,4 +56,6 @@ public class JRMItems {
     public static final Item train = new TrainItem(new Item.Properties().stacksTo(1));
     public static final Item wrench = new WrenchItem(new Item.Properties().stacksTo(1));
     public static final Item scenarioEditor = new Item(new Item.Properties().stacksTo(1));
+    public static final Item catenaryWire = new Item(new Item.Properties().stacksTo(1));
+    public static final Item auxiliaryWire = new Item(new Item.Properties().stacksTo(1));
 }

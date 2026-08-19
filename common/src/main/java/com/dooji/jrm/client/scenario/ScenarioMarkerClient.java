@@ -3,8 +3,10 @@ package com.dooji.jrm.client.scenario;
 import com.dooji.jrm.network.ScenarioMarkersRequestPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailHit;
+import com.dooji.jrm.rail.RailQuery.RailGroupHit;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryMarker;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
@@ -27,13 +29,11 @@ import java.util.Map;
 public final class ScenarioMarkerClient {
     static final int raycastRange = 48;
     static final double markerRenderRange = 96.0;
-    static final float soundAreaRed = 132.0f / 255.0f;
-    static final float soundAreaGreen = 116.0f / 255.0f;
-    static final float soundAreaBlue = 1.0f;
     static final List<ScenarioMarkerData> markers = new ArrayList<>();
     static final Map<ScenarioMarkerData, MarkerRenderData> cachedMarkerRenderData = new IdentityHashMap<>();
     static final Map<ScenarioMarkerData, PlatformDoorRenderData> cachedPlatformDoorRenderData = new IdentityHashMap<>();
     static RailHit currentRailHit;
+    static RailGroupHit currentRailGroupHit;
     static Vec3 currentRailPoint;
     static BlockHitResult currentBlockHit;
     static Vec3 currentBlockPoint;
@@ -50,6 +50,7 @@ public final class ScenarioMarkerClient {
     }
 
     public static void onClientTick(Minecraft client) {
+        ScenarioMarkerInteractionClient.onClientTick(client);
         if (client.player == null || !client.options.keyUse.isDown()) {
             useHandled = false;
         }
@@ -83,6 +84,8 @@ public final class ScenarioMarkerClient {
     }
 
     public static void render(PoseStack poseStack, Vec3 cameraPosition, MultiBufferSource bufferSource) {
+        ScenarioGantryRenderer.render(poseStack, cameraPosition, bufferSource);
+        ScenarioGantryWireRenderer.render(poseStack, cameraPosition, bufferSource);
         ScenarioMarkerRenderer.render(poseStack, cameraPosition, bufferSource);
     }
 
@@ -100,6 +103,7 @@ public final class ScenarioMarkerClient {
 
     public static void addSyncedMarker(ScenarioMarkerData marker) {
         markers.add(marker);
+        ScenarioMarkerInteractionClient.onGantryMarkerCreated(marker);
     }
 
     public static void updateSyncedMarker(ScenarioMarkerData updatedMarker) {
@@ -134,18 +138,37 @@ public final class ScenarioMarkerClient {
                 hoveredMarker = null;
             }
 
+            if (markerType == MarkerType.GANTRY) {
+                for (int gantryIndex = 0; gantryIndex < markers.size(); gantryIndex++) {
+                    ScenarioMarkerData gantryMarker = markers.get(gantryIndex);
+                    if (gantryMarker.markerType() != MarkerType.GANTRY) {
+                        continue;
+                    }
+
+                    GantryMarker updatedMarker = gantryMarker.gantryMarker().withoutConnectionsTo(markerId);
+                    if (!updatedMarker.equals(gantryMarker.gantryMarker())) {
+                        markers.set(gantryIndex, ScenarioMarkerData.gantry(updatedMarker));
+                    }
+                }
+            }
+
             return;
         }
     }
 
     public static String markerName(MarkerType markerType, int markerId) {
+        ScenarioMarkerData marker = findMarker(markerType, markerId);
+        return marker == null ? "" : marker.displayName();
+    }
+
+    static ScenarioMarkerData findMarker(MarkerType markerType, int markerId) {
         for (ScenarioMarkerData marker : markers) {
             if (marker.markerType() == markerType && marker.markerId() == markerId) {
-                return marker.displayName();
+                return marker;
             }
         }
 
-        return "";
+        return null;
     }
 
     public static List<MarkerOption> markerOptions(MarkerType markerType) {

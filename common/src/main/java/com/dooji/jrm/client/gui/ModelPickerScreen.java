@@ -1,8 +1,10 @@
 package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.client.model.GantryModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
+import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
@@ -48,6 +50,11 @@ public class ModelPickerScreen extends Screen {
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
                     .toList();
             activeModelId = RailNodeBlockEntity.getSegmentModelId(this.minecraft.level, payload.railSegment());
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
+            modelOptions = GantryModelRegistry.listOptions().stream()
+                    .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
+                    .toList();
+            activeModelId = ScenarioEditorClient.activeGantryModelId();
         } else {
             modelOptions = TrainModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
@@ -244,6 +251,8 @@ public class ModelPickerScreen extends Screen {
             RailModelRegistry.RailModel railModel = RailModelRegistry.get(activeModelId);
             double railHeight = railModel != null ? railModel.railHeight() : 0.0;
             Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight));
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
+            ScenarioEditorClient.startGantryMarkerMode(this.minecraft, activeModelId);
         } else {
             CompoundTag runtimeProfile = null;
             double couplerFrontOffset = Double.NaN;

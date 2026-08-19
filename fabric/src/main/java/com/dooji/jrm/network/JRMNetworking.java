@@ -7,6 +7,7 @@ import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
@@ -68,6 +69,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioGantryConnectionPayload.TYPE, ScenarioGantryConnectionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC);
@@ -124,6 +126,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerCreatePayload.TYPE, JRMNetworking::handleScenarioMarkerCreate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerUpdatePayload.TYPE, JRMNetworking::handleScenarioMarkerUpdate);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMarkerDeletePayload.TYPE, JRMNetworking::handleScenarioMarkerDelete);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioGantryConnectionPayload.TYPE, JRMNetworking::handleScenarioGantryConnection);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioNetworkRequestPayload.TYPE, JRMNetworking::handleScenarioNetworkRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScriptRequestPayload.TYPE, JRMNetworking::handleScriptRequest);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioMapRequestPayload.TYPE, JRMNetworking::handleScenarioMapRequest);
@@ -401,6 +404,11 @@ public final class JRMNetworking {
         });
     }
 
+    private static void handleScenarioGantryConnection(ScenarioGantryConnectionPayload payload, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        context.server().execute(() -> ScenarioGantryHandlers.toggleConnection(player, payload.markerId(), payload.connection()));
+    }
+
     private static List<ScenarioMarkerData> allMarkers(ServerLevel level) {
         List<ScenarioMarkerData> markers = new ArrayList<>();
         for (PlatformMarker marker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
@@ -422,6 +430,8 @@ public final class JRMNetworking {
         for (ScenarioSoundMarkerRegistry.SoundMarker marker : ScenarioSoundMarkerRegistry.get(level).markers()) {
             markers.add(ScenarioMarkerData.sound(marker));
         }
+
+        ScenarioGantryHandlers.addMarkers(level, markers);
 
         return markers;
     }
@@ -449,6 +459,10 @@ public final class JRMNetworking {
             }
 
             return ScenarioMarkerData.sound(ScenarioSoundMarkerRegistry.get(player.serverLevel()).addAndReturn(soundMarker));
+        }
+
+        if (marker.markerType() == MarkerType.GANTRY) {
+            return ScenarioGantryHandlers.addMarker(player, marker);
         }
 
         return ScenarioMarkerData.siding(ScenarioSidingMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.sidingMarker()));
@@ -486,6 +500,10 @@ public final class JRMNetworking {
                     && ScenarioSoundMarkerRegistry.get(player.serverLevel()).updateMarker(soundMarker);
         }
 
+        if (marker.markerType() == MarkerType.GANTRY) {
+            return false;
+        }
+
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).updateMarker(marker.sidingMarker());
     }
 
@@ -518,6 +536,10 @@ public final class JRMNetworking {
 
         if (markerType == MarkerType.SOUND) {
             return ScenarioSoundMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
+        }
+
+        if (markerType == MarkerType.GANTRY) {
+            return ScenarioGantryMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
         }
 
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);

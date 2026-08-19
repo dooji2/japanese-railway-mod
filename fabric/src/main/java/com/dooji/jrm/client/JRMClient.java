@@ -8,9 +8,10 @@ import com.dooji.jrm.client.input.ScenarioEditorInput;
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.network.JRMClientNetworking;
+import com.dooji.jrm.client.model.FabricGantryModelReloadListener;
+import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
 import com.dooji.jrm.client.model.FabricRailModelReloadListener;
 import com.dooji.jrm.client.model.FabricTrainModelReloadListener;
-import com.dooji.jrm.client.model.FabricObjBlockModelReloadListener;
 import com.dooji.jrm.client.sound.RailCrossingSoundManager;
 import com.dooji.jrm.client.sound.ScenarioSoundMarkerManager;
 import com.dooji.jrm.client.sound.TrainSoundManager;
@@ -118,6 +119,7 @@ public class JRMClient implements ClientModInitializer {
     private static void registerReloadListeners() {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new FabricTrainModelReloadListener());
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new FabricRailModelReloadListener());
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new FabricGantryModelReloadListener());
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new FabricObjBlockModelReloadListener());
     }
 }

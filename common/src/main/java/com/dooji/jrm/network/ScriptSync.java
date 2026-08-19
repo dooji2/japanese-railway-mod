@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry;
@@ -60,6 +61,7 @@ public final class ScriptSync {
         List<ScenarioSidingMarkerRegistry.SidingMarker> sidingMarkers = new ArrayList<>();
         List<ScenarioLinkMarkerRegistry.LinkMarker> linkMarkers = new ArrayList<>();
         List<ScenarioSoundMarkerRegistry.SoundMarker> soundMarkers = new ArrayList<>();
+        List<ScenarioGantryMarkerRegistry.GantryMarker> gantryMarkers = new ArrayList<>();
         for (ScenarioMarkerData marker : markers) {
             switch (marker.markerType()) {
                 case PLATFORM -> platformMarkers.add(marker.platformMarker());
@@ -67,6 +69,7 @@ public final class ScriptSync {
                 case SIDING -> sidingMarkers.add(marker.sidingMarker());
                 case LINK -> linkMarkers.add(marker.linkMarker());
                 case SOUND -> soundMarkers.add(marker.soundMarker());
+                case GANTRY -> gantryMarkers.add(marker.gantryMarker());
             }
         }
 
@@ -75,6 +78,7 @@ public final class ScriptSync {
         ScenarioSidingMarkerRegistry.get(level).setMarkers(sidingMarkers);
         ScenarioLinkMarkerRegistry.get(level).setMarkers(linkMarkers);
         ScenarioSoundMarkerRegistry.get(level).setMarkers(soundMarkers);
+        ScenarioGantryMarkerRegistry.get(level).setMarkers(gantryMarkers);
     }
 
     public static void addMarker(Level level, ScenarioMarkerData marker) {
@@ -88,6 +92,7 @@ public final class ScriptSync {
             case SIDING -> ScenarioSidingMarkerRegistry.get(level).addAndReturn(marker.sidingMarker());
             case LINK -> ScenarioLinkMarkerRegistry.get(level).addAndReturn(level, marker.linkMarker());
             case SOUND -> ScenarioSoundMarkerRegistry.get(level).addAndReturn(marker.soundMarker());
+            case GANTRY -> ScenarioGantryMarkerRegistry.get(level).addAndReturn(marker.gantryMarker());
         }
     }
 
@@ -102,6 +107,7 @@ public final class ScriptSync {
             case SIDING -> ScenarioSidingMarkerRegistry.get(level).updateMarker(marker.sidingMarker());
             case LINK -> ScenarioLinkMarkerRegistry.get(level).updateMarker(marker.linkMarker());
             case SOUND -> ScenarioSoundMarkerRegistry.get(level).updateMarker(marker.soundMarker());
+            case GANTRY -> ScenarioGantryMarkerRegistry.get(level).updateMarker(marker.gantryMarker());
         }
     }
 
@@ -116,6 +122,7 @@ public final class ScriptSync {
             case SIDING -> ScenarioSidingMarkerRegistry.get(level).removeMarker(markerId);
             case LINK -> ScenarioLinkMarkerRegistry.get(level).removeMarker(markerId);
             case SOUND -> ScenarioSoundMarkerRegistry.get(level).removeMarker(markerId);
+            case GANTRY -> ScenarioGantryMarkerRegistry.get(level).removeMarker(markerId);
         }
     }
 
@@ -162,6 +169,8 @@ public final class ScriptSync {
         for (ScenarioSoundMarkerRegistry.SoundMarker marker : ScenarioSoundMarkerRegistry.get(level).markers()) {
             markers.add(ScenarioMarkerData.sound(marker));
         }
+
+        ScenarioGantryHandlers.addMarkers(level, markers);
 
         return markers;
     }

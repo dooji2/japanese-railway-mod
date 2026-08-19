@@ -316,5 +316,21 @@
   "command.jrm.scenario.start_time": "Scenario start time set to %s.",
   "command.jrm.scenario.player_train.no_train": "Sit in a driver seat before marking the player train.",
   "command.jrm.scenario.player_train.no_consist": "Could not resolve this train's consist.",
-  "command.jrm.scenario.player_train.set": "Player train set to consist %s."
+  "command.jrm.scenario.player_train.set": "Player train set to consist %s.",
+  "item.jrm.catenary_wire": "Catenary Wire",
+  "item.jrm.auxiliary_wire": "Auxiliary Wire",
+  "message.jrm.scenario.mode.gantry": "Place a Gantry\nRight click to place the selected gantry at the previewed position. Consecutive placements connect automatically.",
+  "screen.jrm.scenario_editor.gantry_marker": "Gantry Marker",
+  "screen.jrm.scenario_gantry_marker.delete.title": "Remove Gantry?",
+  "message.jrm.catenary_wire.select_second_point": "Select another connection point on this gantry",
+  "message.jrm.catenary_wire.select_other_gantry_second": "Select another connection point on that gantry",
+  "message.jrm.catenary_wire.select_other_gantry": "Select a connection point on another gantry",
+  "message.jrm.catenary_wire.connection_missing": "No gantry connection point selected",
+  "message.jrm.catenary_wire.too_far": "The gantries are too far apart",
+  "message.jrm.catenary_wire.hint.select_first_point": "Catenary Wire\nSelect a connection point on a gantry.",
+  "message.jrm.catenary_wire.hint.select_second_point": "Catenary Wire\nSelect another connection point on this gantry.",
+  "message.jrm.catenary_wire.hint.select_other_gantry_first": "Catenary Wire\nSelect a connection point on another gantry.",
+  "message.jrm.catenary_wire.hint.select_other_gantry_second": "Catenary Wire\nSelect another connection point on that gantry.",
+  "message.jrm.auxiliary_wire.hint.select_start": "Auxiliary Wire\nSelect a gantry connection point.",
+  "message.jrm.auxiliary_wire.hint.select_end": "Auxiliary Wire\nSelect a point on another gantry."
 }

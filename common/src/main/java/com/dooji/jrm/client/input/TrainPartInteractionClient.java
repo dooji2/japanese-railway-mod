@@ -369,68 +369,11 @@ public final class TrainPartInteractionClient {
             }
 
             Matrix4f toWorld = bodyMat(train, model);
-            Matrix4f toLocal = new Matrix4f(toWorld).invert();
-            Ray localRay = toRay(toLocal, ray);
-            if (localRay == null) {
-                return null;
-            }
-
-            ObjModel body = model.body();
-            if (!hits(localRay, body.bounds())) {
-                return null;
-            }
-
-            Pick best = null;
-            for (ObjModel.Mesh mesh : body.meshes()) {
-                String part = mesh.name();
-                if (requiredPart != null && !requiredPart.equals(part)) {
-                    continue;
-                }
-
-                if (!hits(localRay, mesh.bounds())) {
-                    continue;
-                }
-
-                ObjModel.Bounds partBounds = body.partBounds().get(part);
-                if (partBounds == null) {
-                    continue;
-                }
-
-                for (ObjModel.Triangle triangle : mesh.triangles()) {
-                    TriangleHit hit = hit(localRay, triangle);
-                    if (hit == null) {
-                        continue;
-                    }
-
-                    Vec3 localHit = localRay.origin().add(localRay.dir().scale(hit.t()));
-                    Vec3 worldHit = toPos(toWorld, localHit);
-                    if (worldHit == null) {
-                        continue;
-                    }
-
-                    ObjModel.Vertex a = triangle.a();
-                    ObjModel.Vertex b = triangle.b();
-                    ObjModel.Vertex c = triangle.c();
-                    double w = 1.0 - hit.u() - hit.v();
-                    Pick pick = new Pick(
-                            train.getId(),
-                            part,
-                            mesh.material(),
-                            normalize(localHit.x, partBounds.minX(), partBounds.maxX()),
-                            normalize(localHit.y, partBounds.minY(), partBounds.maxY()),
-                            normalize(localHit.z, partBounds.minZ(), partBounds.maxZ()),
-                            a.u() * w + b.u() * hit.u() + c.u() * hit.v(),
-                            a.v() * w + b.v() * hit.u() + c.v() * hit.v(),
-                            worldHit,
-                            worldHit.distanceToSqr(ray.origin())
-                    );
-                    if (best == null || pick.distanceSq() < best.distanceSq()) {
-                        best = pick;
-                    }
-                }
-            }
-
-            return best;
+            ObjModel.RaycastHit hit = model.body().raycast(toWorld, ray.origin(), ray.end(), requiredPart);
+            return hit == null ? null : new Pick(
+                    train.getId(), hit.part(), hit.material(), hit.hitX(), hit.hitY(), hit.hitZ(),
+                    hit.u(), hit.v(), hit.position(), hit.distanceSq()
+            );
         }
 
         private static Matrix4f bodyMat(TrainEntity train, TrainModelRegistry.TrainModel model) {
@@ -514,82 +457,6 @@ public final class TrainPartInteractionClient {
             Entity entity = train.level().getEntity(bogieId);
             return entity instanceof TrainBogieEntity trainBogieEntity ? trainBogieEntity : null;
         }
-
-        private static Ray toRay(Matrix4f matrix, Ray ray) {
-            Vec3 origin = toPos(matrix, ray.origin());
-            Vec3 end = toPos(matrix, ray.end());
-            if (origin == null || end == null) {
-                return null;
-            }
-
-            Vec3 dir = end.subtract(origin);
-            return dir.lengthSqr() < 1.0e-9 ? null : new Ray(origin, end, dir);
-        }
-
-        private static Vec3 toPos(Matrix4f matrix, Vec3 vec) {
-            Vector3f out = new Vector3f();
-            matrix.transformPosition((float) vec.x, (float) vec.y, (float) vec.z, out);
-            if (!Float.isFinite(out.x()) || !Float.isFinite(out.y()) || !Float.isFinite(out.z())) {
-                return null;
-            }
-
-            return new Vec3(out.x(), out.y(), out.z());
-        }
-
-        private static boolean hits(Ray ray, ObjModel.Bounds bounds) {
-            AABB box = new AABB(bounds.minX(), bounds.minY(), bounds.minZ(), bounds.maxX(), bounds.maxY(), bounds.maxZ());
-            return box.contains(ray.origin()) || box.clip(ray.origin(), ray.end()).isPresent();
-        }
-
-        private static TriangleHit hit(Ray ray, ObjModel.Triangle triangle) {
-            ObjModel.Vertex a = triangle.a();
-            ObjModel.Vertex b = triangle.b();
-            ObjModel.Vertex c = triangle.c();
-
-            double e1x = b.x() - a.x();
-            double e1y = b.y() - a.y();
-            double e1z = b.z() - a.z();
-            double e2x = c.x() - a.x();
-            double e2y = c.y() - a.y();
-            double e2z = c.z() - a.z();
-
-            double px = ray.dir().y * e2z - ray.dir().z * e2y;
-            double py = ray.dir().z * e2x - ray.dir().x * e2z;
-            double pz = ray.dir().x * e2y - ray.dir().y * e2x;
-            double det = e1x * px + e1y * py + e1z * pz;
-            if (Math.abs(det) < 1.0e-9) {
-                return null;
-            }
-
-            double invDet = 1.0 / det;
-            double tx = ray.origin().x - a.x();
-            double ty = ray.origin().y - a.y();
-            double tz = ray.origin().z - a.z();
-            double u = (tx * px + ty * py + tz * pz) * invDet;
-            if (u < 0.0 || u > 1.0) {
-                return null;
-            }
-
-            double qx = ty * e1z - tz * e1y;
-            double qy = tz * e1x - tx * e1z;
-            double qz = tx * e1y - ty * e1x;
-            double v = (ray.dir().x * qx + ray.dir().y * qy + ray.dir().z * qz) * invDet;
-            if (v < 0.0 || u + v > 1.0) {
-                return null;
-            }
-
-            double t = (e2x * qx + e2y * qy + e2z * qz) * invDet;
-            return t < 0.0 || t > 1.0 ? null : new TriangleHit(t, u, v);
-        }
-
-        private static double normalize(double value, double min, double max) {
-            double size = max - min;
-            if (Math.abs(size) < 1.0e-9) {
-                return 0.5;
-            }
-
-            return Mth.clamp((value - min) / size, 0.0, 1.0);
-        }
     }
 
     public record ClientInput(long eventCounter, String action, String material, double u, double v, double delta) {
@@ -600,9 +467,6 @@ public final class TrainPartInteractionClient {
     }
 
     private record Pick(int trainId, String part, String material, double hitX, double hitY, double hitZ, double u, double v, Vec3 position, double distanceSq) {
-    }
-
-    private record TriangleHit(double t, double u, double v) {
     }
 
     private record InteractablePart(Component name, TrainScriptAccess access) {

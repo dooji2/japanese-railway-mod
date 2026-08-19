@@ -168,7 +168,8 @@ public class ScenarioMarkerNameScreen extends Screen {
                 showSoundVerticalTop ? parseDouble(soundVerticalTopInput, initialSoundVerticalTop, true) : marker.soundVerticalTop(),
                 showSoundVerticalBottom ? parseDouble(soundVerticalBottomInput, initialSoundVerticalBottom, true) : marker.soundVerticalBottom(),
                 showSoundId ? parseSoundId() : marker.soundId(),
-                showSoundInterval ? parseDouble(soundIntervalInput, initialSoundIntervalSeconds, true) : marker.soundIntervalSeconds()
+                showSoundInterval ? parseDouble(soundIntervalInput, initialSoundIntervalSeconds, true) : marker.soundIntervalSeconds(),
+                marker.gantryMarker()
         )));
         saved = true;
     }
@@ -249,8 +250,8 @@ public class ScenarioMarkerNameScreen extends Screen {
             int left = (width - screenWidth) / 2;
             int top = (height - imageHeight()) / 2;
             int contentWidth = screenWidth - padding * 2;
-            int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
             int buttonY = top + actionButtonY();
+            int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
             int saveX = left + padding;
             int cancelX = saveX + buttonWidth + actionButtonGap;
             int deleteX = cancelX + buttonWidth + actionButtonGap;
@@ -348,8 +349,8 @@ public class ScenarioMarkerNameScreen extends Screen {
             soundVerticalBottomInput.render(guiGraphics, mouseX, mouseY, partialTick);
         }
 
-        int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
         int buttonY = top + actionButtonY();
+        int buttonWidth = (contentWidth - actionButtonGap * 2) / 3;
         int saveX = left + padding;
         int cancelX = saveX + buttonWidth + actionButtonGap;
         int deleteX = cancelX + buttonWidth + actionButtonGap;
@@ -404,6 +405,7 @@ public class ScenarioMarkerNameScreen extends Screen {
             case SIDING -> "screen.jrm.scenario_siding_marker_name";
             case LINK -> "screen.jrm.scenario_link_marker_name";
             case SOUND -> "screen.jrm.scenario_sound_marker_name";
+            case GANTRY -> "screen.jrm.scenario_gantry_marker.delete.title";
         };
     }
 

@@ -11,7 +11,8 @@ import net.minecraft.resources.ResourceLocation;
 public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment railSegment, int trainEntityId) implements CustomPacketPayload {
     public enum TargetType {
         RAIL_SEGMENT,
-        TRAIN_ENTITY
+        TRAIN_ENTITY,
+        GANTRY
     }
 
     public static final Type<OpenModelPickerScreenPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "open_model_picker"));
@@ -24,7 +25,7 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                     buffer.writeBlockPos(railSegment.endPos());
                     buffer.writeEnum(railSegment.startFacing());
                     buffer.writeEnum(railSegment.endFacing());
-                } else {
+                } else if (payload.targetType() == TargetType.TRAIN_ENTITY) {
                     buffer.writeVarInt(payload.trainEntityId());
                 }
             },
@@ -35,7 +36,11 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                     return forRail(railSegment);
                 }
                 
-                return forTrainEntity(buffer.readVarInt());
+                if (targetType == TargetType.TRAIN_ENTITY) {
+                    return forTrainEntity(buffer.readVarInt());
+                }
+
+                return forGantry();
             }
     );
 
@@ -45,6 +50,10 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
 
     public static OpenModelPickerScreenPayload forTrainEntity(int trainEntityId) {
         return new OpenModelPickerScreenPayload(TargetType.TRAIN_ENTITY, null, trainEntityId);
+    }
+
+    public static OpenModelPickerScreenPayload forGantry() {
+        return new OpenModelPickerScreenPayload(TargetType.GANTRY, null, -1);
     }
 
     @Override

@@ -2,10 +2,12 @@ package com.dooji.jrm.client.scenario.render;
 
 import static com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsState.*;
 
+import com.dooji.jrm.client.gui.ModelPickerScreen;
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
+import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.Minecraft;
@@ -426,6 +428,12 @@ public final class ScenarioEditorPanelsRenderer {
         }
 
         if (ScenarioEditorPanels.hover(mouseX, mouseY, x, top + ScenarioEditorPanels.homeButtonSixY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.iconButtonHeight)) {
+            client.setScreen(new ModelPickerScreen(OpenModelPickerScreenPayload.forGantry()));
+            focus(null);
+            return true;
+        }
+
+        if (ScenarioEditorPanels.hover(mouseX, mouseY, x, top + ScenarioEditorPanels.homeButtonSevenY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.iconButtonHeight)) {
             ScenarioEditorClient.startMarkerManageMode(client);
             focus(null);
             return true;

@@ -3,6 +3,8 @@ package com.dooji.jrm.network;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnection;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryMarker;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
@@ -47,6 +49,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         buffer.writeDouble(marker.soundVerticalBottom());
         buffer.writeUtf(marker.soundId(), 256);
         buffer.writeDouble(marker.soundIntervalSeconds());
+        writeGantryMarker(buffer, marker.gantryMarker());
     }
 
     public static ScenarioMarkerData readMarker(RegistryFriendlyByteBuf buffer) {
@@ -72,7 +75,40 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         double soundVerticalBottom = buffer.readDouble();
         String soundId = buffer.readUtf(256);
         double soundIntervalSeconds = buffer.readDouble();
-        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, minDwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds);
+        GantryMarker gantryMarker = readGantryMarker(buffer, markerId);
+        return new ScenarioMarkerData(markerType, markerId, displayName, dwellSeconds, minDwellSeconds, platformNumber, stopOffsetMeters, pathSections, leftStopAreaSections, rightStopAreaSections, startPoint, endPoint, linkedBlockPos, platformMarkerId, stopAreaSide, soundSupportBlockPos, soundPosition, soundHorizontalRadius, soundVerticalTop, soundVerticalBottom, soundId, soundIntervalSeconds, gantryMarker);
+    }
+
+    private static void writeGantryMarker(RegistryFriendlyByteBuf buffer, GantryMarker marker) {
+        buffer.writeBoolean(marker != null);
+        if (marker == null) {
+            return;
+        }
+
+        buffer.writeResourceLocation(marker.modelId());
+        writeVec3(buffer, marker.position());
+        buffer.writeFloat(marker.yaw());
+        buffer.writeVarInt(marker.connections().size());
+        for (GantryConnection connection : marker.connections()) {
+            ScenarioGantryConnectionPayload.writeConnection(buffer, connection);
+        }
+    }
+
+    private static GantryMarker readGantryMarker(RegistryFriendlyByteBuf buffer, int markerId) {
+        if (!buffer.readBoolean()) {
+            return null;
+        }
+
+        ResourceLocation modelId = buffer.readResourceLocation();
+        Vec3 position = readVec3(buffer);
+        float yaw = buffer.readFloat();
+        int connectionCount = buffer.readVarInt();
+        List<GantryConnection> connections = new ArrayList<>(connectionCount);
+        for (int connectionIndex = 0; connectionIndex < connectionCount; connectionIndex++) {
+            connections.add(ScenarioGantryConnectionPayload.readConnection(buffer));
+        }
+
+        return new GantryMarker(markerId, modelId, position, yaw, connections);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

@@ -81,6 +81,7 @@ final class ScenarioEditorPanels {
     static final int homeButtonFourY = homeButtonThreeY + iconButtonHeight + 1;
     static final int homeButtonFiveY = homeButtonFourY + iconButtonHeight + 1;
     static final int homeButtonSixY = homeButtonFiveY + iconButtonHeight + 1;
+    static final int homeButtonSevenY = homeButtonSixY + iconButtonHeight + 1;
 
     static final int browseSearchY = 4;
     static final int browseListY = 27;
@@ -229,7 +230,8 @@ final class ScenarioEditorPanels {
         renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform_door_marker"), 64, 0);
         renderIconButton(guiGraphics, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.link_marker"), 96, 0);
         renderIconButton(guiGraphics, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.sound_marker"), 112, 0);
-        renderIconButton(guiGraphics, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"), 0, 16);
+        renderIconButton(guiGraphics, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.gantry_marker"), 16, 16);
+        renderIconButton(guiGraphics, x, top + homeButtonSevenY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSevenY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"), 0, 16);
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 

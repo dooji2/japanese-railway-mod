@@ -1,0 +1,31 @@
+{
+  "gantry_types": {
+    "1t_gantry": {
+      "name": "Single track Gantry",
+      "model": {
+        "modelFile": "gantries/1t_gantry/model/gantry.obj",
+        "mtlPath": "gantries/1t_gantry/model/gantry.mtl"
+      },
+      "tracks": 1,
+      "connections": {
+        "aux_wire": {
+          "part": "Cube.008",
+          "auto": "wire_2"
+        },
+        "top_wire": {
+          "part": "Cube.002",
+          "auto": "wire_1"
+        },
+        "contact_wire": {
+          "part": "contact",
+          "auto": "wire_1"
+        }
+      },
+      "ui": {
+        "icon": "gantries/1t_gantry/icon.png",
+        "details": "gantries/1t_gantry/details.png",
+        "descriptionText": "gantries/1t_gantry/default.txt"
+      }
+    }
+  }
+}

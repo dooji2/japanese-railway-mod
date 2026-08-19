@@ -13,6 +13,7 @@ import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -23,6 +24,7 @@ import java.util.UUID;
 public final class ScenarioEditorClient {
     private static KeyMapping toggleKey;
     private static MarkerType activeMarkerType = MarkerType.PLATFORM;
+    private static ResourceLocation activeGantryModelId;
     private static boolean markerMode;
     private static boolean markerManageMode;
     private static UUID selectedTrainConsistId;
@@ -96,6 +98,15 @@ public final class ScenarioEditorClient {
         client.setScreen(null);
     }
 
+    public static void startGantryMarkerMode(Minecraft client, ResourceLocation modelId) {
+        if (modelId == null) {
+            return;
+        }
+
+        activeGantryModelId = modelId;
+        startMarkerMode(client, MarkerType.GANTRY);
+    }
+
     public static boolean isMarkerMode() {
         return markerMode;
     }
@@ -106,6 +117,10 @@ public final class ScenarioEditorClient {
 
     public static MarkerType activeMarkerType() {
         return activeMarkerType;
+    }
+
+    public static ResourceLocation activeGantryModelId() {
+        return activeGantryModelId;
     }
 
     public static Component openHint() {

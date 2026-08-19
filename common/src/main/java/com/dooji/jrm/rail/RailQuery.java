@@ -8,12 +8,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 public final class RailQuery {
     private static final int maxSegmentSpan = 64;
+    private static final double minTrackSpacing = 1.5;
+    private static final double maxTrackSpacing = 5.5;
+    private static final double minTrackAlignment = 0.96;
+    private static final double maxTrackHeightDifference = 1.5;
 
     private RailQuery() {
     }
@@ -58,6 +63,56 @@ public final class RailQuery {
         int maxZ = Mth.ceil(aabb.maxZ);
         List<RailSegment> railSegments = collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ);
         return raycast(railSegments, origin, rayDirection, maxDistance, hitRadius);
+    }
+
+    public static RailGroupHit raycastGroup(Level level, Vec3 origin, Vec3 direction, double maxDistance, double hitRadius, int trackCount) {
+        Vec3 rayDirection = direction.normalize();
+        double searchPadding = trackCount == 1 ? hitRadius : hitRadius + (trackCount - 1) * maxTrackSpacing * 0.5 + maxTrackHeightDifference;
+        RailHit seedHit = raycast(level, origin, rayDirection, maxDistance, searchPadding);
+        if (seedHit == null) {
+            return null;
+        }
+
+        RailGeometry.RailSample seedCandidate = buildCandidate(seedHit, null);
+        if (seedCandidate == null) {
+            return null;
+        }
+
+        if (trackCount == 1) {
+            double rayDistance = Mth.clamp(seedCandidate.position().subtract(origin).dot(rayDirection), 0.0, maxDistance);
+            return new RailGroupHit(seedCandidate.position(), seedCandidate.tangent(), rayDistance, seedHit.bestDistanceSquared());
+        }
+
+        double searchRadius = (trackCount - 1) * maxTrackSpacing + maxTrackHeightDifference;
+        List<RailHit> nearbyHits = RailSegmentIndex.get(level).findWithin(level, seedCandidate.position(), searchRadius);
+        List<RailGeometry.RailSample> candidates = new ArrayList<>();
+        for (RailHit railHit : nearbyHits) {
+            RailGeometry.RailSample candidate = buildCandidate(railHit, seedCandidate.tangent());
+            if (candidate == null || seedCandidate.tangent().dot(candidate.tangent()) < minTrackAlignment) {
+                continue;
+            }
+
+            candidates.add(candidate);
+        }
+
+        Vec3 side = new Vec3(-seedCandidate.tangent().z, 0.0, seedCandidate.tangent().x);
+        candidates.sort(Comparator.comparingDouble(candidate -> candidate.position().subtract(seedCandidate.position()).dot(side)));
+
+        RailGroupHit bestHit = null;
+        for (int startIndex = 0; startIndex <= candidates.size() - trackCount; startIndex++) {
+            RailGroupHit groupHit = buildGroupHit(candidates.subList(startIndex, startIndex + trackCount), side, origin, rayDirection, maxDistance, hitRadius);
+            if (groupHit == null || bestHit != null && groupHit.rayDistance() > bestHit.rayDistance() + 1.0e-9) {
+                continue;
+            }
+
+            if (bestHit != null && Math.abs(groupHit.rayDistance() - bestHit.rayDistance()) <= 1.0e-9 && groupHit.distanceSquared() >= bestHit.distanceSquared()) {
+                continue;
+            }
+
+            bestHit = groupHit;
+        }
+
+        return bestHit;
     }
 
     public static RailHit raycast(Iterable<RailSegment> railSegments, Vec3 origin, Vec3 direction, double maxDistance, double hitRadius) {
@@ -141,6 +196,68 @@ public final class RailQuery {
         return bestHit;
     }
 
+    private static RailGeometry.RailSample buildCandidate(RailHit railHit, Vec3 referenceTangent) {
+        RailTrace railTrace = RailTrace.build(railHit.railSegment(), RailTrace.sampleCount(railHit.railSegment()));
+        RailGeometry.RailSample railSample = railTrace.sampleAtDistance(railHit.bestDistanceAlong());
+        Vec3 tangent = new Vec3(railSample.tangent().x, 0.0, railSample.tangent().z);
+        if (tangent.lengthSqr() < 1.0e-9) {
+            return null;
+        }
+
+        tangent = tangent.normalize();
+        if (referenceTangent != null && tangent.dot(referenceTangent) < 0.0) {
+            tangent = tangent.scale(-1.0);
+        }
+
+        return new RailGeometry.RailSample(railSample.position(), tangent);
+    }
+
+    private static RailGroupHit buildGroupHit(List<RailGeometry.RailSample> candidates, Vec3 side, Vec3 origin, Vec3 rayDirection, double maxDistance, double hitRadius) {
+        Vec3 position = Vec3.ZERO;
+        Vec3 tangent = Vec3.ZERO;
+        double minY = Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+        for (int candidateIndex = 0; candidateIndex < candidates.size(); candidateIndex++) {
+            RailGeometry.RailSample candidate = candidates.get(candidateIndex);
+            position = position.add(candidate.position());
+            tangent = tangent.add(candidate.tangent());
+            minY = Math.min(minY, candidate.position().y);
+            maxY = Math.max(maxY, candidate.position().y);
+            for (int otherIndex = candidateIndex + 1; otherIndex < candidates.size(); otherIndex++) {
+                if (candidate.tangent().dot(candidates.get(otherIndex).tangent()) < minTrackAlignment) {
+                    return null;
+                }
+            }
+
+            if (candidateIndex == 0) {
+                continue;
+            }
+
+            Vec3 previousPosition = candidates.get(candidateIndex - 1).position();
+            double dx = candidate.position().x - previousPosition.x;
+            double dz = candidate.position().z - previousPosition.z;
+            double spacing = Math.sqrt(dx * dx + dz * dz);
+            double lateralSpacing = Math.abs(candidate.position().subtract(previousPosition).dot(side));
+            if (lateralSpacing < minTrackSpacing || spacing > maxTrackSpacing) {
+                return null;
+            }
+        }
+
+        position = position.scale(1.0 / candidates.size());
+        if (maxY - minY > maxTrackHeightDifference) {
+            return null;
+        }
+
+        tangent = tangent.normalize();
+        double rayDistance = position.subtract(origin).dot(rayDirection);
+        double distanceSquared = origin.add(rayDirection.scale(rayDistance)).distanceToSqr(position);
+        if (rayDistance < 0.0 || rayDistance > maxDistance || distanceSquared > hitRadius * hitRadius) {
+            return null;
+        }
+
+        return new RailGroupHit(position, tangent, rayDistance, distanceSquared);
+    }
+
     private static List<RailSegment> collectSegments(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
         List<RailSegment> syncedSegments = RailClientSegmentCache.collectSegments(level, minX, maxX, minY, maxY, minZ, maxZ);
         if (!syncedSegments.isEmpty()) {
@@ -204,4 +321,6 @@ public final class RailQuery {
 
         return railSegments;
     }
+
+    public record RailGroupHit(Vec3 position, Vec3 tangent, double rayDistance, double distanceSquared) {}
 }

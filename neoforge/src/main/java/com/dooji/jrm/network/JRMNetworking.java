@@ -19,6 +19,7 @@ import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
 import com.dooji.jrm.scenario.MarkerType;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
@@ -83,6 +84,7 @@ public final class JRMNetworking {
         registrar.playBidirectional(ScenarioMarkerCreatePayload.TYPE, ScenarioMarkerCreatePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerCreateClient, JRMNetworking::handleScenarioMarkerCreate));
         registrar.playBidirectional(ScenarioMarkerUpdatePayload.TYPE, ScenarioMarkerUpdatePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerUpdateClient, JRMNetworking::handleScenarioMarkerUpdate));
         registrar.playBidirectional(ScenarioMarkerDeletePayload.TYPE, ScenarioMarkerDeletePayload.STREAM_CODEC, new DirectionalPayloadHandler<>(JRMNetworking::handleScenarioMarkerDeleteClient, JRMNetworking::handleScenarioMarkerDelete));
+        registrar.playToServer(ScenarioGantryConnectionPayload.TYPE, ScenarioGantryConnectionPayload.STREAM_CODEC, JRMNetworking::handleScenarioGantryConnection);
         registrar.playToServer(ScenarioNetworkRequestPayload.TYPE, ScenarioNetworkRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioNetworkRequest);
         registrar.playToServer(ScriptRequestPayload.TYPE, ScriptRequestPayload.STREAM_CODEC, JRMNetworking::handleScriptRequest);
         registrar.playToServer(ScenarioMapRequestPayload.TYPE, ScenarioMapRequestPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapRequest);
@@ -451,6 +453,11 @@ public final class JRMNetworking {
         });
     }
 
+    private static void handleScenarioGantryConnection(ScenarioGantryConnectionPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScenarioGantryHandlers.toggleConnection(player, payload.markerId(), payload.connection()));
+    }
+
     private static List<ScenarioMarkerData> allMarkers(ServerLevel level) {
         List<ScenarioMarkerData> markers = new ArrayList<>();
         for (PlatformMarker marker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
@@ -472,6 +479,8 @@ public final class JRMNetworking {
         for (ScenarioSoundMarkerRegistry.SoundMarker marker : ScenarioSoundMarkerRegistry.get(level).markers()) {
             markers.add(ScenarioMarkerData.sound(marker));
         }
+
+        ScenarioGantryHandlers.addMarkers(level, markers);
 
         return markers;
     }
@@ -499,6 +508,10 @@ public final class JRMNetworking {
             }
 
             return ScenarioMarkerData.sound(ScenarioSoundMarkerRegistry.get(player.serverLevel()).addAndReturn(soundMarker));
+        }
+
+        if (marker.markerType() == MarkerType.GANTRY) {
+            return ScenarioGantryHandlers.addMarker(player, marker);
         }
 
         return ScenarioMarkerData.siding(ScenarioSidingMarkerRegistry.get(player.serverLevel()).addAndReturn(marker.sidingMarker()));
@@ -536,6 +549,10 @@ public final class JRMNetworking {
                     && ScenarioSoundMarkerRegistry.get(player.serverLevel()).updateMarker(soundMarker);
         }
 
+        if (marker.markerType() == MarkerType.GANTRY) {
+            return false;
+        }
+
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).updateMarker(marker.sidingMarker());
     }
 
@@ -568,6 +585,10 @@ public final class JRMNetworking {
 
         if (markerType == MarkerType.SOUND) {
             return ScenarioSoundMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
+        }
+
+        if (markerType == MarkerType.GANTRY) {
+            return ScenarioGantryMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);
         }
 
         return ScenarioSidingMarkerRegistry.get(player.serverLevel()).removeMarker(markerId);

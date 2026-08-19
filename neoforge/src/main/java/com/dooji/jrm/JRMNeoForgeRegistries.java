@@ -133,6 +133,8 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> trainItem = items.register("train", () -> JRMItems.train);
     private static final DeferredHolder<Item, Item> wrenchItem = items.register("wrench", () -> JRMItems.wrench);
     private static final DeferredHolder<Item, Item> scenarioEditorItem = items.register("railway_manager", () -> JRMItems.scenarioEditor);
+    private static final DeferredHolder<Item, Item> catenaryWireItem = items.register("catenary_wire", () -> JRMItems.catenaryWire);
+    private static final DeferredHolder<Item, Item> auxiliaryWireItem = items.register("auxiliary_wire", () -> JRMItems.auxiliaryWire);
 
     private static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailNodeBlockEntity>> railNodeEntity =
             blockEntities.register("rail_node", () -> {
@@ -233,6 +235,8 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.train);
                         output.accept(JRMItems.wrench);
                         output.accept(JRMItems.scenarioEditor);
+                        output.accept(JRMItems.catenaryWire);
+                        output.accept(JRMItems.auxiliaryWire);
                         output.accept(JRMItems.directionalSpeedLimitSign);
                         output.accept(JRMItems.signalLed1);
                         output.accept(JRMItems.signalLed2);

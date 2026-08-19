@@ -1,8 +1,9 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryMarker;
+import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
-import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry.PlatformDoorMarker;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry.SoundMarker;
@@ -12,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, int minDwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide, BlockPos soundSupportBlockPos, Vec3 soundPosition, double soundHorizontalRadius, double soundVerticalTop, double soundVerticalBottom, String soundId, double soundIntervalSeconds) {
+public record ScenarioMarkerData(MarkerType markerType, int markerId, String displayName, int dwellSeconds, int minDwellSeconds, String platformNumber, double stopOffsetMeters, List<PathSection> pathSections, List<PathSection> leftStopAreaSections, List<PathSection> rightStopAreaSections, SegmentPoint startPoint, SegmentPoint endPoint, BlockPos linkedBlockPos, int platformMarkerId, String stopAreaSide, BlockPos soundSupportBlockPos, Vec3 soundPosition, double soundHorizontalRadius, double soundVerticalTop, double soundVerticalBottom, String soundId, double soundIntervalSeconds, GantryMarker gantryMarker) {
     public static ScenarioMarkerData platform(PlatformMarker marker) {
         return new ScenarioMarkerData(
                 MarkerType.PLATFORM,
@@ -36,7 +37,8 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 0.0,
                 0.0,
                 "",
-                0.0
+                0.0,
+                null
         );
     }
 
@@ -63,7 +65,8 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 0.0,
                 0.0,
                 "",
-                0.0
+                0.0,
+                null
         );
     }
 
@@ -90,7 +93,8 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 0.0,
                 0.0,
                 "",
-                0.0
+                0.0,
+                null
         );
     }
 
@@ -117,7 +121,8 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 0.0,
                 0.0,
                 "",
-                0.0
+                0.0,
+                null
         );
     }
 
@@ -144,7 +149,36 @@ public record ScenarioMarkerData(MarkerType markerType, int markerId, String dis
                 marker.verticalTop(),
                 marker.verticalBottom(),
                 marker.soundId(),
-                marker.intervalSeconds()
+                marker.intervalSeconds(),
+                null
+        );
+    }
+
+    public static ScenarioMarkerData gantry(GantryMarker marker) {
+        return new ScenarioMarkerData(
+                MarkerType.GANTRY,
+                marker.markerId(),
+                "",
+                0,
+                0,
+                "",
+                0.0,
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                null,
+                null,
+                0,
+                "",
+                null,
+                null,
+                0.0,
+                0.0,
+                0.0,
+                "",
+                0.0,
+                marker
         );
     }
 
