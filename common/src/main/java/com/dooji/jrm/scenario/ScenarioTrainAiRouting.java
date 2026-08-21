@@ -4,11 +4,7 @@ import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.rail.RailAnchor;
-import com.dooji.jrm.rail.RailGraph;
-import com.dooji.jrm.rail.RailSegment;
-import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioAssignedTrainTargets.AssignedTarget;
-import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
@@ -415,13 +411,13 @@ final class ScenarioTrainAiRouting {
         RailAnchor frontAnchor = ScenarioTrainAiRuntime.bogieAnchor(level, leadTrain.getFrontBogieEntityId());
         RailAnchor rearAnchor = ScenarioTrainAiRuntime.bogieAnchor(level, leadTrain.getRearBogieEntityId());
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
-            if (anchorWithinPath(frontAnchor, platformMarker.pathSections()) || anchorWithinPath(rearAnchor, platformMarker.pathSections())) {
+            if (ScenarioMarkerPaths.contains(platformMarker.pathSections(), frontAnchor, 0.5) || ScenarioMarkerPaths.contains(platformMarker.pathSections(), rearAnchor, 0.5)) {
                 return "platform:" + platformMarker.markerId();
             }
         }
 
         for (ScenarioSidingMarkerRegistry.SidingMarker sidingMarker : ScenarioSidingMarkerRegistry.get(level).markers()) {
-            if (anchorWithinPath(frontAnchor, sidingMarker.pathSections()) || anchorWithinPath(rearAnchor, sidingMarker.pathSections())) {
+            if (ScenarioMarkerPaths.contains(sidingMarker.pathSections(), frontAnchor, 0.5) || ScenarioMarkerPaths.contains(sidingMarker.pathSections(), rearAnchor, 0.5)) {
                 return "siding:" + sidingMarker.markerId();
             }
         }
@@ -588,33 +584,4 @@ final class ScenarioTrainAiRouting {
         return false;
     }
 
-    private static boolean anchorWithinPath(RailAnchor anchor, List<PathSection> pathSections) {
-        if (anchor == null || pathSections == null || pathSections.isEmpty()) {
-            return false;
-        }
-
-        for (PathSection pathSection : pathSections) {
-            if (!RailGraph.sameSegment(anchor.railSegment(), pathSection.railSegment())) {
-                continue;
-            }
-
-            double distanceAlong = anchorDistanceAlong(pathSection.railSegment(), anchor);
-            double minDistance = Math.min(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) - 0.5;
-            double maxDistance = Math.max(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) + 0.5;
-            if (distanceAlong >= minDistance && distanceAlong <= maxDistance) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static double anchorDistanceAlong(RailSegment routeSegment, RailAnchor anchor) {
-        if (routeSegment.startPos().equals(anchor.startPos()) && routeSegment.endPos().equals(anchor.endPos())) {
-            return anchor.distanceAlong();
-        }
-
-        RailTrace railTrace = RailTrace.build(routeSegment, RailTrace.sampleCount(routeSegment));
-        return railTrace.length() - anchor.distanceAlong();
-    }
 }

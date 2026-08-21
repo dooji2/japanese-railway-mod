@@ -762,11 +762,17 @@ final class ScenarioMarkerInteractionClient {
         }
 
         float yaw = ScenarioGantryRenderer.gantryYaw(ScenarioMarkerClient.currentRailGroupHit, gantryModel.tracks(), client.player.getEyePosition(), client.player.getViewVector(1.0f));
+        List<SegmentPoint> trackPoints = new ArrayList<>();
+        for (RailHit railHit : ScenarioMarkerClient.currentRailGroupHit.railHits()) {
+            trackPoints.add(new SegmentPoint(railHit.railSegment(), railHit.bestDistanceAlong()));
+        }
+
         ScenarioMarkerData marker = ScenarioMarkerData.gantry(new GantryMarker(
                 0,
                 modelId,
                 ScenarioMarkerClient.currentRailGroupHit.position(),
                 yaw,
+                trackPoints,
                 List.of()
         ));
 

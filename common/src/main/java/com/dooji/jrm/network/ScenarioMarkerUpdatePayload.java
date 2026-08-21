@@ -88,6 +88,11 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         buffer.writeResourceLocation(marker.modelId());
         writeVec3(buffer, marker.position());
         buffer.writeFloat(marker.yaw());
+        buffer.writeVarInt(marker.trackPoints().size());
+        for (SegmentPoint trackPoint : marker.trackPoints()) {
+            writeSegmentPoint(buffer, trackPoint);
+        }
+
         buffer.writeVarInt(marker.connections().size());
         for (GantryConnection connection : marker.connections()) {
             ScenarioGantryConnectionPayload.writeConnection(buffer, connection);
@@ -102,13 +107,19 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         ResourceLocation modelId = buffer.readResourceLocation();
         Vec3 position = readVec3(buffer);
         float yaw = buffer.readFloat();
+        int trackPointCount = buffer.readVarInt();
+        List<SegmentPoint> trackPoints = new ArrayList<>(trackPointCount);
+        for (int trackPointIndex = 0; trackPointIndex < trackPointCount; trackPointIndex++) {
+            trackPoints.add(readSegmentPoint(buffer));
+        }
+
         int connectionCount = buffer.readVarInt();
         List<GantryConnection> connections = new ArrayList<>(connectionCount);
         for (int connectionIndex = 0; connectionIndex < connectionCount; connectionIndex++) {
             connections.add(ScenarioGantryConnectionPayload.readConnection(buffer));
         }
 
-        return new GantryMarker(markerId, modelId, position, yaw, connections);
+        return new GantryMarker(markerId, modelId, position, yaw, trackPoints, connections);
     }
 
     private static void writePathSections(RegistryFriendlyByteBuf buffer, List<PathSection> pathSections) {

@@ -10,6 +10,9 @@ import com.dooji.jrm.util.JRMResources;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,6 +41,7 @@ public class ScriptExecution {
     private final Set<String> fullBrightMaterialsView = Collections.unmodifiableSet(fullBrightMaterials);
     private final Set<String> hiddenPartsView = Collections.unmodifiableSet(hiddenParts);
     private final Map<String, List<String>> patternCache = new HashMap<>();
+    private final Map<String, Matrix4f> boneTransforms = new HashMap<>();
     private final ObjModel model;
     private final ScriptTrainData trainData;
     private final String drawOwnerKey;
@@ -147,6 +151,10 @@ public class ScriptExecution {
         return trainData.getInputPropertyValue(name);
     }
 
+    Double contactWireY(double x, double y, double z) {
+        return trainData.contactWireY(x, y, z);
+    }
+
     ScriptPathData pathData(double behindDistanceM, double aheadDistanceM) {
         return trainData.pathData(behindDistanceM, aheadDistanceM);
     }
@@ -237,6 +245,34 @@ public class ScriptExecution {
             Vec3 defaultPivot = new Vec3((bounds.minX() + bounds.maxX()) * 0.5, (bounds.minY() + bounds.maxY()) * 0.5, (bounds.minZ() + bounds.maxZ()) * 0.5);
             ObjTransform current = transforms.getOrDefault(part, new ObjTransform(Vec3.ZERO, Vec3.ZERO, defaultPivot));
             transforms.put(part, current.withAxis(pivot, axis));
+        }
+    }
+
+    public void bone(String name, String parent, List<String> parts, double pivotX, double pivotY, double pivotZ, ScriptAxis axis, double rotation) {
+        String boneName = activeScriptId + ":" + name;
+        Matrix4f parentTransform = parent.isEmpty() ? null : boneTransforms.get(activeScriptId + ":" + parent);
+        if (!parent.isEmpty() && parentTransform == null) {
+            return;
+        }
+
+        Matrix4f transform = parentTransform == null ? new Matrix4f() : new Matrix4f(parentTransform);
+        transform.translate((float) pivotX, (float) pivotY, (float) pivotZ);
+        switch (axis) {
+            case X -> transform.rotateX((float) (rotation * Mth.DEG_TO_RAD));
+            case Y -> transform.rotateY((float) (rotation * Mth.DEG_TO_RAD));
+            case Z -> transform.rotateZ((float) (rotation * Mth.DEG_TO_RAD));
+        }
+
+        transform.translate((float) -pivotX, (float) -pivotY, (float) -pivotZ);
+        boneTransforms.put(boneName, transform);
+
+        Quaternionf combinedRotation = transform.getNormalizedRotation(new Quaternionf());
+        Vector3f localOffset = transform.getTranslation(new Vector3f());
+        combinedRotation.transformInverse(localOffset);
+        Vector3f rotationDegrees = combinedRotation.getEulerAnglesXYZ(new Vector3f()).mul(Mth.RAD_TO_DEG);
+        ObjTransform boneTransform = new ObjTransform(new Vec3(localOffset.x, localOffset.y, localOffset.z), new Vec3(rotationDegrees.x, rotationDegrees.y, rotationDegrees.z), Vec3.ZERO);
+        for (String part : parts) {
+            transforms.put(part, boneTransform);
         }
     }
 

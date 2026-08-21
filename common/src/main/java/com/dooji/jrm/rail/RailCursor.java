@@ -106,6 +106,10 @@ public class RailCursor {
         return motionDirection;
     }
 
+    public Vec3 tangent() {
+        return railTrace == null ? Vec3.ZERO : railTrace.sampleAtDistance(distanceAlong).tangent();
+    }
+
     public boolean isBlocked() {
         return blocked;
     }

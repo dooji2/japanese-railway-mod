@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.Context;
+import org.mozilla.javascript.NativeArray;
 import org.mozilla.javascript.NativeObject;
 import org.mozilla.javascript.NativeJavaClass;
 import org.mozilla.javascript.Scriptable;
@@ -40,7 +41,9 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.AttributedString;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 final class ScriptObjects {
@@ -128,6 +131,19 @@ final class ScriptObjects {
 
             return Undefined.instance;
         });
+        bindFunction(scope, "bone", args -> {
+            if (args.length >= 8 && args[2] instanceof NativeArray parts) {
+                int partCount = (int) parts.getLength();
+                List<String> partNames = new ArrayList<>(partCount);
+                for (int partIndex = 0; partIndex < partCount; partIndex++) {
+                    partNames.add(Context.toString(ScriptableObject.getProperty(parts, partIndex)));
+                }
+
+                execution.bone(stringArg(args, 0), stringArg(args, 1), partNames, numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), ScriptAxis.fromString(stringArg(args, 6)), numberArg(args, 7));
+            }
+
+            return Undefined.instance;
+        });
         bindFunction(scope, "renderObj", args -> {
             if (args.length >= 2) {
                 execution.renderObj(stringArg(args, 0), stringArg(args, 1), numberArg(args, 2), numberArg(args, 3), numberArg(args, 4), numberArg(args, 5), numberArg(args, 6), numberArg(args, 7), args.length >= 9 ? numberArg(args, 8) : 1.0);
@@ -175,6 +191,18 @@ final class ScriptObjects {
         bindFunction(scope, "drawMat", args -> args.length >= 4
                 ? Context.javaToJS(execution.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3), boolArg(args, 4)), scope)
                 : Undefined.instance);
+        bindFunction(scope, "contactWireY", args -> {
+            if (args.length < 3) {
+                return Undefined.instance;
+            }
+
+            Double y = execution.contactWireY(numberArg(args, 0), numberArg(args, 1), numberArg(args, 2));
+            if (y == null) {
+                return Undefined.instance;
+            }
+
+            return y;
+        });
         bindFunction(scope, "pathData", args -> args.length >= 2 ? Context.javaToJS(execution.pathData(numberArg(args, 0), numberArg(args, 1)), scope) : Undefined.instance);
         bindFunction(scope, "currentRouteStopName", args -> args.length >= 1 ? execution.currentRouteStopName(intArg(args, 0)) : "");
         bindFunction(scope, "currentRouteStopPlatform", args -> args.length >= 1 ? execution.currentRouteStopPlatform(intArg(args, 0)) : "");

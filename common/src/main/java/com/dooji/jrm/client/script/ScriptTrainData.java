@@ -2,6 +2,7 @@ package com.dooji.jrm.client.script;
 
 import com.dooji.jrm.client.input.TrainPartInteractionClient;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainAtsState;
 import com.dooji.jrm.entity.TrainBrakeState;
@@ -9,6 +10,7 @@ import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
@@ -16,6 +18,7 @@ import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainDefinition;
@@ -44,6 +47,9 @@ public final class ScriptTrainData {
     private final Map<String, Double> vars;
     private final Map<String, String> stringVars;
     private final Map<PathWindow, ScriptPathData> pathDataByWindow = new HashMap<>();
+    private float partialTicks;
+    private TrainBogieEntity frontBogie;
+    private TrainBogieEntity rearBogie;
     private List<RouteStopData> currentRouteStops = List.of();
     private List<RouteStopData> routeStops = List.of();
 
@@ -56,6 +62,7 @@ public final class ScriptTrainData {
     }
 
     void init(float partialTicks) {
+        this.partialTicks = partialTicks;
         vars.put("pi", Math.PI);
         vars.put("tau", Math.PI * 2.0);
         vars.put("time_sec", 0.0);
@@ -155,11 +162,9 @@ public final class ScriptTrainData {
         int directionSign = control.getDriveSign() >= 0 ? 1 : -1;
         RailAnchor frontAnchor = null;
 
-        TrainBogieEntity frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
-        TrainBogieEntity rearBogie = bogieEntity(train, train.getRearBogieEntityId());
-        if (frontBogie != null && rearBogie != null) {
-            frontAnchor = frontBogie.getAnchor();
-        } else if (frontBogie != null) {
+        frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
+        rearBogie = bogieEntity(train, train.getRearBogieEntityId());
+        if (frontBogie != null) {
             frontAnchor = frontBogie.getAnchor();
         }
 
@@ -454,6 +459,7 @@ public final class ScriptTrainData {
             case "consist_rear" -> getVar("consist_rear");
             case "door_left" -> getVar("door_left");
             case "door_right" -> getVar("door_right");
+            case "pantograph_progress" -> (double) control.getPantographProgress();
             case "door_left_target" -> scriptBool(control.isDoorLeftTargetOpen());
             case "door_right_target" -> scriptBool(control.isDoorRightTargetOpen());
             case "door_count_left" -> getVar("door_count_left");
@@ -516,6 +522,35 @@ public final class ScriptTrainData {
             case "delta" -> input.delta();
             default -> null;
         };
+    }
+
+    Double contactWireY(double x, double y, double z) {
+        if (train == null || train.level() == null) {
+            return null;
+        }
+
+        TrainBodyPose bodyPose = TrainBodyPose.ofBogies(train, frontBogie, rearBogie, partialTicks);
+        Vec3 position = bodyPose.localToWorld(new Vec3(-x, y, -z));
+        TrainBogieEntity referenceBogie = frontBogie;
+        if (referenceBogie == null) {
+            referenceBogie = rearBogie;
+        } else if (rearBogie != null) {
+            double frontDistance = referenceBogie.getPosition(partialTicks).distanceToSqr(position);
+            double rearDistance = rearBogie.getPosition(partialTicks).distanceToSqr(position);
+            if (rearDistance < frontDistance) {
+                referenceBogie = rearBogie;
+            }
+        }
+
+        if (referenceBogie == null || referenceBogie.getAnchor() == null) {
+            return null;
+        }
+
+        RailAnchor railAnchor = referenceBogie.getAnchor();
+        RailCursor cursor = new RailCursor(train.level(), railAnchor.railSegment(), railAnchor.distanceAlong(), 1.0);
+        cursor.move(position.subtract(referenceBogie.getPosition(partialTicks)).dot(cursor.tangent()));
+        Vec3 point = ScenarioMarkerClient.contactWirePoint(train.level(), position, cursor.toAnchor(), train.getDefinition().bodyWidth() * 0.5);
+        return point == null ? null : bodyPose.worldToLocal(point).y;
     }
 
     public static void applyScriptVars(List<ScriptTrainSyncPayload.ScriptVarState> states) {

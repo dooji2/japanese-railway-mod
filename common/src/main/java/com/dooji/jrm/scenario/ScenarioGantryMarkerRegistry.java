@@ -1,5 +1,6 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -127,6 +128,15 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
             markerTag.putDouble("PositionY", marker.position().y);
             markerTag.putDouble("PositionZ", marker.position().z);
             markerTag.putFloat("Yaw", marker.yaw());
+            ListTag trackPointList = new ListTag();
+            for (SegmentPoint trackPoint : marker.trackPoints()) {
+                CompoundTag trackPointTag = new CompoundTag();
+                ScenarioMarkerPaths.saveRailSegment(trackPointTag, trackPoint.railSegment());
+                trackPointTag.putDouble("Distance", trackPoint.distanceAlong());
+                trackPointList.add(trackPointTag);
+            }
+            markerTag.put("TrackPoints", trackPointList);
+
             ListTag connectionList = new ListTag();
             for (GantryConnection connection : marker.connections()) {
                 CompoundTag connectionTag = new CompoundTag();
@@ -151,6 +161,17 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
         ListTag markerList = tag.getList("Markers", Tag.TAG_COMPOUND);
         for (int markerIndex = 0; markerIndex < markerList.size(); markerIndex++) {
             CompoundTag markerTag = markerList.getCompound(markerIndex);
+            List<SegmentPoint> trackPoints = new ArrayList<>();
+            ListTag trackPointList = markerTag.getList("TrackPoints", Tag.TAG_COMPOUND);
+            for (int trackPointIndex = 0; trackPointIndex < trackPointList.size(); trackPointIndex++) {
+                CompoundTag trackPointTag = trackPointList.getCompound(trackPointIndex);
+                trackPoints.add(new SegmentPoint(ScenarioMarkerPaths.loadRailSegment(trackPointTag), trackPointTag.getDouble("Distance")));
+            }
+
+            if (trackPoints.isEmpty()) {
+                continue;
+            }
+
             List<GantryConnection> connections = new ArrayList<>();
             ListTag connectionList = markerTag.getList("Connections", Tag.TAG_COMPOUND);
             for (int connectionIndex = 0; connectionIndex < connectionList.size(); connectionIndex++) {
@@ -167,7 +188,7 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
 
             ResourceLocation modelId = ResourceLocation.parse(markerTag.getString("ModelId"));
             Vec3 position = new Vec3(markerTag.getDouble("PositionX"), markerTag.getDouble("PositionY"), markerTag.getDouble("PositionZ"));
-            GantryMarker marker = new GantryMarker(markerTag.getInt("MarkerId"), modelId, position, markerTag.getFloat("Yaw"), connections);
+            GantryMarker marker = new GantryMarker(markerTag.getInt("MarkerId"), modelId, position, markerTag.getFloat("Yaw"), trackPoints, connections);
             GantryMarker normalizedMarker = registry.normalizeMarker(marker);
             registry.markers.add(normalizedMarker);
             registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
@@ -178,10 +199,10 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
 
     private GantryMarker normalizeMarker(GantryMarker marker) {
         int markerId = marker.markerId() > 0 ? marker.markerId() : nextMarkerId++;
-        return new GantryMarker(markerId, marker.modelId(), marker.position(), marker.yaw(), List.copyOf(marker.connections()));
+        return new GantryMarker(markerId, marker.modelId(), marker.position(), marker.yaw(), List.copyOf(marker.trackPoints()), List.copyOf(marker.connections()));
     }
 
-    public static boolean isValidMarker(GantryMarker marker) {
+    public static boolean isValidMarker(Level level, GantryMarker marker) {
         if (marker == null || marker.modelId() == null || marker.position() == null) {
             return false;
         }
@@ -190,12 +211,22 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
             return false;
         }
 
-        return Float.isFinite(marker.yaw());
+        if (!Float.isFinite(marker.yaw()) || marker.trackPoints().isEmpty()) {
+            return false;
+        }
+
+        for (SegmentPoint trackPoint : marker.trackPoints()) {
+            if (!ScenarioPlatformMarkerRegistry.isValidSegmentPoint(level, trackPoint)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
-    public record GantryMarker(int markerId, ResourceLocation modelId, Vec3 position, float yaw, List<GantryConnection> connections) {
+    public record GantryMarker(int markerId, ResourceLocation modelId, Vec3 position, float yaw, List<SegmentPoint> trackPoints, List<GantryConnection> connections) {
         public GantryMarker withConnections(List<GantryConnection> connections) {
-            return new GantryMarker(markerId, modelId, position, yaw, List.copyOf(connections));
+            return new GantryMarker(markerId, modelId, position, yaw, trackPoints, List.copyOf(connections));
         }
 
         public GantryMarker withoutConnectionsTo(int otherMarkerId) {

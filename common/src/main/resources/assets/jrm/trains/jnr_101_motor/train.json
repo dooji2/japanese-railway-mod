@@ -72,6 +72,11 @@
           "id": "power_lights",
           "file": "jrm:trains/jnr_101/scripts/power_lights.js",
           "target": "body"
+        },
+        {
+          "id": "pantograph",
+          "file": "pantograph.js",
+          "target": "body"
         }
       ],
       "doors": {

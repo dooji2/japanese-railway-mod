@@ -1,6 +1,9 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailTrace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -61,6 +64,32 @@ public final class ScenarioMarkerPaths {
         }
 
         return null;
+    }
+
+    public static boolean contains(List<PathSection> pathSections, RailAnchor railAnchor, double tolerance) {
+        if (railAnchor == null || pathSections == null || pathSections.isEmpty()) {
+            return false;
+        }
+
+        for (PathSection pathSection : pathSections) {
+            if (!RailGraph.sameSegment(railAnchor.railSegment(), pathSection.railSegment())) {
+                continue;
+            }
+
+            double distanceAlong = railAnchor.distanceAlong();
+            if (!pathSection.railSegment().startPos().equals(railAnchor.startPos())) {
+                RailTrace railTrace = RailTrace.build(pathSection.railSegment(), RailTrace.sampleCount(pathSection.railSegment()));
+                distanceAlong = railTrace.length() - distanceAlong;
+            }
+
+            double minDistance = Math.min(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) - tolerance;
+            double maxDistance = Math.max(pathSection.startDistanceAlong(), pathSection.endDistanceAlong()) + tolerance;
+            if (distanceAlong >= minDistance && distanceAlong <= maxDistance) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}

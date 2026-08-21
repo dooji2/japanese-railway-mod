@@ -73,21 +73,21 @@ public final class RailQuery {
             return null;
         }
 
-        RailGeometry.RailSample seedCandidate = buildCandidate(seedHit, null);
+        RailCandidate seedCandidate = buildCandidate(seedHit, null);
         if (seedCandidate == null) {
             return null;
         }
 
         if (trackCount == 1) {
             double rayDistance = Mth.clamp(seedCandidate.position().subtract(origin).dot(rayDirection), 0.0, maxDistance);
-            return new RailGroupHit(seedCandidate.position(), seedCandidate.tangent(), rayDistance, seedHit.bestDistanceSquared());
+            return new RailGroupHit(seedCandidate.position(), seedCandidate.tangent(), rayDistance, seedHit.bestDistanceSquared(), List.of(seedHit));
         }
 
         double searchRadius = (trackCount - 1) * maxTrackSpacing + maxTrackHeightDifference;
         List<RailHit> nearbyHits = RailSegmentIndex.get(level).findWithin(level, seedCandidate.position(), searchRadius);
-        List<RailGeometry.RailSample> candidates = new ArrayList<>();
+        List<RailCandidate> candidates = new ArrayList<>();
         for (RailHit railHit : nearbyHits) {
-            RailGeometry.RailSample candidate = buildCandidate(railHit, seedCandidate.tangent());
+            RailCandidate candidate = buildCandidate(railHit, seedCandidate.tangent());
             if (candidate == null || seedCandidate.tangent().dot(candidate.tangent()) < minTrackAlignment) {
                 continue;
             }
@@ -196,7 +196,7 @@ public final class RailQuery {
         return bestHit;
     }
 
-    private static RailGeometry.RailSample buildCandidate(RailHit railHit, Vec3 referenceTangent) {
+    private static RailCandidate buildCandidate(RailHit railHit, Vec3 referenceTangent) {
         RailTrace railTrace = RailTrace.build(railHit.railSegment(), RailTrace.sampleCount(railHit.railSegment()));
         RailGeometry.RailSample railSample = railTrace.sampleAtDistance(railHit.bestDistanceAlong());
         Vec3 tangent = new Vec3(railSample.tangent().x, 0.0, railSample.tangent().z);
@@ -209,16 +209,16 @@ public final class RailQuery {
             tangent = tangent.scale(-1.0);
         }
 
-        return new RailGeometry.RailSample(railSample.position(), tangent);
+        return new RailCandidate(railHit, railSample.position(), tangent);
     }
 
-    private static RailGroupHit buildGroupHit(List<RailGeometry.RailSample> candidates, Vec3 side, Vec3 origin, Vec3 rayDirection, double maxDistance, double hitRadius) {
+    private static RailGroupHit buildGroupHit(List<RailCandidate> candidates, Vec3 side, Vec3 origin, Vec3 rayDirection, double maxDistance, double hitRadius) {
         Vec3 position = Vec3.ZERO;
         Vec3 tangent = Vec3.ZERO;
         double minY = Double.MAX_VALUE;
         double maxY = -Double.MAX_VALUE;
         for (int candidateIndex = 0; candidateIndex < candidates.size(); candidateIndex++) {
-            RailGeometry.RailSample candidate = candidates.get(candidateIndex);
+            RailCandidate candidate = candidates.get(candidateIndex);
             position = position.add(candidate.position());
             tangent = tangent.add(candidate.tangent());
             minY = Math.min(minY, candidate.position().y);
@@ -255,7 +255,7 @@ public final class RailQuery {
             return null;
         }
 
-        return new RailGroupHit(position, tangent, rayDistance, distanceSquared);
+        return new RailGroupHit(position, tangent, rayDistance, distanceSquared, candidates.stream().map(RailCandidate::railHit).toList());
     }
 
     private static List<RailSegment> collectSegments(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
@@ -322,5 +322,6 @@ public final class RailQuery {
         return railSegments;
     }
 
-    public record RailGroupHit(Vec3 position, Vec3 tangent, double rayDistance, double distanceSquared) {}
+    private record RailCandidate(RailHit railHit, Vec3 position, Vec3 tangent) {}
+    public record RailGroupHit(Vec3 position, Vec3 tangent, double rayDistance, double distanceSquared, List<RailHit> railHits) {}
 }

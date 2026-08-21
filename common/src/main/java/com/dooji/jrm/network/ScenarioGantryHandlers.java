@@ -24,11 +24,11 @@ public final class ScenarioGantryHandlers {
 
     public static ScenarioMarkerData addMarker(ServerPlayer player, ScenarioMarkerData marker) {
         GantryMarker gantryMarker = marker.gantryMarker();
-        if (!ScenarioGantryMarkerRegistry.isValidMarker(gantryMarker)) {
+        if (!ScenarioGantryMarkerRegistry.isValidMarker(player.serverLevel(), gantryMarker)) {
             return null;
         }
 
-        GantryMarker createdMarker = new GantryMarker(0, gantryMarker.modelId(), gantryMarker.position(), gantryMarker.yaw(), List.of());
+        GantryMarker createdMarker = new GantryMarker(0, gantryMarker.modelId(), gantryMarker.position(), gantryMarker.yaw(), gantryMarker.trackPoints(), List.of());
         return ScenarioMarkerData.gantry(ScenarioGantryMarkerRegistry.get(player.serverLevel()).addAndReturn(createdMarker));
     }
 
