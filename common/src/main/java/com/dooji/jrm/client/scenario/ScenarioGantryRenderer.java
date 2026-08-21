@@ -56,11 +56,18 @@ final class ScenarioGantryRenderer {
     }
 
     private static void renderModel(GantryModel gantryModel, Vec3 position, float yaw, PoseStack poseStack, Vec3 cameraPosition, MultiBufferSource buffers, Level level) {
-        int packedLight = LevelRenderer.getLightColor(level, BlockPos.containing(position));
         poseStack.pushPose();
         poseStack.translate(position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
         applyTransform(poseStack, gantryModel.transform());
+        ObjModel.Bounds bounds = gantryModel.model().bounds();
+        Vector3f lightPos = poseStack.last().pose().transformPosition(new Vector3f(
+                (float) ((bounds.minX() + bounds.maxX()) * 0.5),
+                (float) ((bounds.minY() + bounds.maxY()) * 0.5),
+                (float) ((bounds.minZ() + bounds.maxZ()) * 0.5)
+        ));
+
+        int packedLight = LevelRenderer.getLightColor(level, BlockPos.containing(lightPos.x() + cameraPosition.x, lightPos.y() + cameraPosition.y, lightPos.z() + cameraPosition.z));
         ObjRenderer.renderOptimized(gantryModel.model(), poseStack, buffers, packedLight, OverlayTexture.NO_OVERLAY, renderOptions);
         poseStack.popPose();
     }

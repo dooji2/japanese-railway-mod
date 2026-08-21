@@ -160,8 +160,10 @@ public final class RailJunctionRenderCache {
             sections.add(new Section(center, 1.0, Mth.lerp(progress, 1.0, wingFootScale)));
         }
 
-        for (double distance = otherCrossingDistance + railSampleStep; distance <= endDistance + 0.001; distance += railSampleStep) {
-            RailGeometry.RailSample sample = otherRoute.sample(Math.min(distance, endDistance));
+        int endCount = sampleCount(endDistance - otherCrossingDistance);
+        for (int i = 1; i <= endCount; i++) {
+            double distance = Mth.lerp((double) i / endCount, otherCrossingDistance, endDistance);
+            RailGeometry.RailSample sample = otherRoute.sample(distance);
             double flareProgress = Mth.smoothstep(Mth.clamp((distance - flareStart) / (endDistance - flareStart), 0.0, 1.0));
             Vec3 center = wingExitPosition.add(wingExitTangent.scale(distance - otherCrossingDistance)).add(rightDirection(wingExitTangent).scale(outwardSide * Math.min(0.05, config.flangewayWidth()) * flareProgress));
             sections.add(new Section(new Vec3(center.x, sample.position().y, center.z), 1.0, wingFootScale));
@@ -188,10 +190,9 @@ public final class RailJunctionRenderCache {
 
     private static void renderCheckRail(RenderContext context, Path route, double crossingDistance, double lateralOffset, int inwardSide) {
         RailModelRegistry.ProceduralJunction config = context.layout().config();
-        double halfLength = config.checkRailLength() * 0.5;
         double railOffset = config.railHeadWidth() * 0.95 + config.flangewayWidth();
-        double startDistance = Math.max(0.35, crossingDistance - halfLength);
-        double endDistance = Math.min(context.layout().outgoingRenderLength() - 0.1, crossingDistance + halfLength);
+        double endDistance = Math.min(context.layout().outgoingRenderLength(), crossingDistance + 0.5);
+        double startDistance = Math.max(0.35, endDistance - config.checkRailLength());
         double footScale = Mth.clamp(2.0 * (railOffset - railFootClearance) / config.railFootWidth() - 1.0, 0.15, 1.0);
         List<Section> sections = new ArrayList<>();
         int count = sampleCount(endDistance - startDistance);
