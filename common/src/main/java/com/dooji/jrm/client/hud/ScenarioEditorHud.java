@@ -38,7 +38,7 @@ public final class ScenarioEditorHud {
             return;
         }
 
-        SelectionHintHud.renderHint(guiGraphics, hint(), margin);
+        SelectionHintHud.renderHint(guiGraphics, hint(), margin, false);
     }
 
     public static int bottom() {

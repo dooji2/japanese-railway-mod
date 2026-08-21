@@ -1,6 +1,7 @@
 package com.dooji.jrm.client.scenario;
 
 import com.dooji.jrm.client.gui.ScenarioMarkerNameScreen;
+import com.dooji.jrm.client.hud.SelectionHintHud;
 import com.dooji.jrm.client.model.GantryModelRegistry;
 import com.dooji.jrm.client.model.GantryModelRegistry.ConnectionPoint;
 import com.dooji.jrm.client.model.GantryModelRegistry.GantryModel;
@@ -439,6 +440,10 @@ final class ScenarioMarkerInteractionClient {
             selectedGantryDimension = client.level.dimension();
             selectedWireType = wireType;
             selectedGantryPoints.add(selectedPoint);
+            if (wireType == WireType.CATENARY) {
+                SelectionHintHud.flash();
+            }
+
             return;
         }
 
@@ -451,6 +456,7 @@ final class ScenarioMarkerInteractionClient {
             }
 
             selectedGantryPoints.add(selectedPoint);
+            SelectionHintHud.flash();
             return;
         }
 
@@ -465,12 +471,17 @@ final class ScenarioMarkerInteractionClient {
             if (firstMarker == null || secondMarker == null
                     || firstMarker.gantryMarker().position().distanceToSqr(secondMarker.gantryMarker().position()) > ScenarioGantryMarkerRegistry.maxConnectionDistanceSquared) {
                 clearWireSelection();
+                if (wireType == WireType.CATENARY) {
+                    SelectionHintHud.flash();
+                }
+
                 client.player.displayClientMessage(Component.translatable("message.jrm.catenary_wire.too_far"), true);
                 return;
             }
 
             if (pointsPerGantry > 1) {
                 selectedGantryPoints.add(selectedPoint);
+                SelectionHintHud.flash();
                 return;
             }
         } else {
@@ -489,6 +500,7 @@ final class ScenarioMarkerInteractionClient {
             GantryPoint otherContact = otherFirstPoint.position().y <= selectedPoint.position().y ? otherFirstPoint : selectedPoint;
             GantryPoint otherMessenger = otherFirstPoint.position().y <= selectedPoint.position().y ? selectedPoint : otherFirstPoint;
             sendCatenaryConnection(firstContact, firstMessenger, otherContact, otherMessenger);
+            SelectionHintHud.flash();
         } else {
             sendAuxiliaryConnection(firstPoint, selectedPoint);
         }

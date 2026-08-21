@@ -7,6 +7,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.network.SelectionHintPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +21,8 @@ import java.util.Map;
 
 public final class SelectionHintHud {
     private static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hint.png");
+    private static final ResourceLocation flashRedTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hint_flash_red.png");
+    private static final ResourceLocation flashYellowTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hint_flash_yellow.png");
     private static final int textureWidth = 64;
     private static final int textureHeight = 32;
     private static final int corner = 2;
@@ -32,6 +35,7 @@ public final class SelectionHintHud {
     private static final int maxTextWidth = 180;
     private static final Map<SelectionHintPayload.Source, String> serverHintMessageKeys = new EnumMap<>(SelectionHintPayload.Source.class);
     private static SelectionHintPayload.Source activeServerHint;
+    private static long flashStartTime;
 
     private SelectionHintHud() {
     }
@@ -50,10 +54,15 @@ public final class SelectionHintHud {
         activeServerHint = payload.source();
     }
 
+    public static void flash() {
+        flashStartTime = Util.getMillis();
+    }
+
     public static void onClientTick(Minecraft client) {
         if (client.player == null || client.level == null) {
             serverHintMessageKeys.clear();
             activeServerHint = null;
+            flashStartTime = 0L;
         }
     }
 
@@ -69,10 +78,10 @@ public final class SelectionHintHud {
         }
 
         int y = Math.max(margin, ScenarioEditorHud.bottom() + scenarioEditorHudGap);
-        renderHint(guiGraphics, hint, y);
+        renderHint(guiGraphics, hint, y, flashStartTime > 0L && Util.getMillis() - flashStartTime < 2000L);
     }
 
-    static void renderHint(GuiGraphics guiGraphics, Component hint, int y) {
+    static void renderHint(GuiGraphics guiGraphics, Component hint, int y, boolean flash) {
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
         String[] parts = hint.getString().split("\n", 2);
@@ -91,7 +100,12 @@ public final class SelectionHintHud {
         int x = screenWidth - margin - boxWidth;
         y = Math.min(y, Math.max(margin, screenHeight - margin - boxHeight));
 
-        drawNine(guiGraphics, x, y, boxWidth, boxHeight);
+        ResourceLocation backgroundTexture = texture;
+        if (flash) {
+            backgroundTexture = (Util.getMillis() - flashStartTime) / 200L % 2L == 0L ? flashRedTexture : flashYellowTexture;
+        }
+
+        drawNine(guiGraphics, backgroundTexture, x, y, boxWidth, boxHeight);
         int textY = y + verticalPadding;
         for (FormattedCharSequence line : titleLines) {
             guiGraphics.drawString(font, line, x + horizontalPadding, textY, 0xFFFFFFFF, true);
@@ -145,7 +159,7 @@ public final class SelectionHintHud {
         return lines.size() * font.lineHeight + (lines.size() - 1) * lineGap;
     }
 
-    private static void drawNine(GuiGraphics guiGraphics, int x, int y, int width, int height) {
+    private static void drawNine(GuiGraphics guiGraphics, ResourceLocation texture, int x, int y, int width, int height) {
         int edgeWidth = width - corner * 2;
         int edgeHeight = height - corner * 2;
         int centerU = corner;
