@@ -52,14 +52,14 @@ public final class JRMClientConfig {
         config.persistentHints = show;
     }
 
-    public static boolean reduceMotion() {
+    public static boolean reduceVisualEffects() {
         load();
-        return config.reduceMotion;
+        return config.reduceVisualEffects;
     }
 
-    public static void setReduceMotion(boolean reduce) {
+    public static void setReduceVisualEffects(boolean reduce) {
         load();
-        config.reduceMotion = reduce;
+        config.reduceVisualEffects = reduce;
     }
 
     public static boolean showTrainCollisionBoxes() {
@@ -155,7 +155,7 @@ public final class JRMClientConfig {
         private int railRenderDistanceChunks = 10;
         private int trainRenderDistanceChunks;
         private boolean persistentHints = true;
-        private boolean reduceMotion;
+        private boolean reduceVisualEffects;
         private boolean showTrainCollisionBoxes;
         private float trainVolume = 1.0f;
         private float scriptSoundVolume = 1.0f;

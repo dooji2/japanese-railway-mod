@@ -101,7 +101,7 @@ public final class SelectionHintHud {
         y = Math.min(y, Math.max(margin, screenHeight - margin - boxHeight));
 
         ResourceLocation backgroundTexture = texture;
-        if (flash) {
+        if (flash && !JRMClientConfig.reduceVisualEffects()) {
             backgroundTexture = (Util.getMillis() - flashStartTime) / 200L % 2L == 0L ? flashRedTexture : flashYellowTexture;
         }
 

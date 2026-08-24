@@ -67,9 +67,9 @@ public class JRMSettingsScreen extends Screen {
                     JRMClientConfig.persistentHints(), JRMClientConfig::setPersistentHints
             ));
             addEntry(new ToggleEntry(
-                    Component.translatable("screen.jrm.settings.reduce_motion"),
-                    Component.translatable("screen.jrm.settings.reduce_motion.description"),
-                    JRMClientConfig.reduceMotion(), JRMClientConfig::setReduceMotion
+                    Component.translatable("screen.jrm.settings.reduce_visual_effects"),
+                    Component.translatable("screen.jrm.settings.reduce_visual_effects.description"),
+                    JRMClientConfig.reduceVisualEffects(), JRMClientConfig::setReduceVisualEffects
             ));
             addEntry(new ToggleEntry(
                     Component.translatable("screen.jrm.settings.train_collision_boxes"),

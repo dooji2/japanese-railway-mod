@@ -382,7 +382,7 @@ public final class TrainCameraHandler {
     }
 
     public static Vec3 getCameraOffset(float partialTicks) {
-        if (JRMClientConfig.reduceMotion()) {
+        if (JRMClientConfig.reduceVisualEffects()) {
             return Vec3.ZERO;
         }
 
@@ -390,7 +390,7 @@ public final class TrainCameraHandler {
     }
 
     public static float getHeadLagYaw(float partialTicks) {
-        if (JRMClientConfig.reduceMotion()) {
+        if (JRMClientConfig.reduceVisualEffects()) {
             return 0.0f;
         }
 
@@ -398,7 +398,7 @@ public final class TrainCameraHandler {
     }
 
     public static float getCamPitch(float partialTicks) {
-        if (JRMClientConfig.reduceMotion()) {
+        if (JRMClientConfig.reduceVisualEffects()) {
             return 0.0f;
         }
 
