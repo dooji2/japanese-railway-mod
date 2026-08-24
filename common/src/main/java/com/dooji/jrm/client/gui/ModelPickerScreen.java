@@ -9,6 +9,8 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.rail.RailClientSegmentCache;
+import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
@@ -16,6 +18,7 @@ import com.dooji.jrm.train.TrainRuntimeProfile;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +39,7 @@ public class ModelPickerScreen extends Screen {
     private List<ModelOption> modelOptions = List.of();
     private final OpenModelPickerScreenPayload payload;
     private ResourceLocation activeModelId;
+    private boolean electrified;
     private int scrollOffset = 0;
 
     public ModelPickerScreen(OpenModelPickerScreenPayload payload) {
@@ -50,6 +54,13 @@ public class ModelPickerScreen extends Screen {
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
                     .toList();
             activeModelId = RailNodeBlockEntity.getSegmentModelId(this.minecraft.level, payload.railSegment());
+            Boolean clientElectrified = RailClientSegmentCache.getElectrified(this.minecraft.level, payload.railSegment());
+            electrified = clientElectrified != null ? clientElectrified : RailNetworkRegistry.get(this.minecraft.level).isElectrified(payload.railSegment());
+            int guiTop = (this.height - 125) / 2;
+            addRenderableWidget(Button.builder(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"), button -> {
+                electrified = !electrified;
+                button.setMessage(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"));
+            }).bounds(this.width / 2 - 53, guiTop + 129, 106, 20).build());
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
             modelOptions = GantryModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
@@ -250,7 +261,7 @@ public class ModelPickerScreen extends Screen {
         if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.RAIL_SEGMENT) {
             RailModelRegistry.RailModel railModel = RailModelRegistry.get(activeModelId);
             double railHeight = railModel != null ? railModel.railHeight() : 0.0;
-            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight));
+            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight, electrified));
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
             ScenarioEditorClient.startGantryMarkerMode(this.minecraft, activeModelId);
         } else {

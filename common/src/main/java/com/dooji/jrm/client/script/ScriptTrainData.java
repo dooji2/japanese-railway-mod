@@ -549,7 +549,7 @@ public final class ScriptTrainData {
         RailAnchor railAnchor = referenceBogie.getAnchor();
         RailCursor cursor = new RailCursor(train.level(), railAnchor.railSegment(), railAnchor.distanceAlong(), 1.0);
         cursor.move(position.subtract(referenceBogie.getPosition(partialTicks)).dot(cursor.tangent()));
-        Vec3 point = ScenarioMarkerClient.contactWirePoint(train.level(), position, cursor.toAnchor(), train.getDefinition().bodyWidth() * 0.5);
+        Vec3 point = ScenarioMarkerClient.contactWirePoint(position, cursor.toAnchor(), train.getDefinition().bodyWidth() * 0.5);
         return point == null ? null : bodyPose.worldToLocal(point).y;
     }
 

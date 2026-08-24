@@ -329,8 +329,8 @@ public final class JRMNetworking {
                     }
 
                     if (player.level().getBlockEntity(railSegment.startPos()) instanceof RailNodeBlockEntity startNode && player.level().getBlockEntity(railSegment.endPos()) instanceof RailNodeBlockEntity endNode) {
-                        startNode.setLinkModel(railSegment.endPos(), payload.modelId(), payload.railHeight());
-                        endNode.setLinkModel(railSegment.startPos(), payload.modelId(), payload.railHeight());
+                        startNode.setLinkModel(railSegment.endPos(), payload.modelId(), payload.railHeight(), payload.electrified());
+                        endNode.setLinkModel(railSegment.startPos(), payload.modelId(), payload.railHeight(), payload.electrified());
                     }
                 }
 
@@ -455,7 +455,7 @@ public final class JRMNetworking {
 
     private static void handleScenarioGantryConnection(ScenarioGantryConnectionPayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
-        context.enqueueWork(() -> ScenarioGantryHandlers.toggleConnection(player, payload.markerId(), payload.connection()));
+        context.enqueueWork(() -> ScenarioGantryHandlers.toggleConnection(player, payload.markerId(), payload.selection(), payload.trackIndex(), payload.otherTrackIndex()));
     }
 
     private static List<ScenarioMarkerData> allMarkers(ServerLevel level) {

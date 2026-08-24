@@ -1,5 +1,8 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailSegmentIndex;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -25,6 +28,7 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
     private static final Map<ResourceKey<Level>, ScenarioGantryMarkerRegistry> clientRegistryByDimension = new HashMap<>();
 
     private final List<GantryMarker> markers = new ArrayList<>();
+    private final Map<Long, List<PathSection>> catenarySectionsBySegment = new HashMap<>();
     private int nextMarkerId = 1;
 
     public static ScenarioGantryMarkerRegistry get(Level level) {
@@ -38,9 +42,11 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
     public void setMarkers(List<GantryMarker> nextMarkers) {
         markers.clear();
         markers.addAll(nextMarkers);
+        catenarySectionsBySegment.clear();
         nextMarkerId = 1;
         for (GantryMarker marker : markers) {
             nextMarkerId = Math.max(nextMarkerId, marker.markerId() + 1);
+            addCatenarySections(marker.connections());
         }
 
         setDirty();
@@ -49,6 +55,7 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
     public GantryMarker addAndReturn(GantryMarker marker) {
         GantryMarker normalized = normalizeMarker(marker);
         markers.add(normalized);
+        addCatenarySections(normalized.connections());
         setDirty();
         return normalized;
     }
@@ -59,7 +66,11 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
                 continue;
             }
 
-            markers.set(markerIndex, normalizeMarker(updatedMarker));
+            GantryMarker marker = markers.get(markerIndex);
+            GantryMarker normalized = normalizeMarker(updatedMarker);
+            removeCatenarySections(marker.connections());
+            addCatenarySections(normalized.connections());
+            markers.set(markerIndex, normalized);
             setDirty();
             return true;
         }
@@ -73,11 +84,14 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
                 continue;
             }
 
-            markers.remove(markerIndex);
+            GantryMarker removedMarker = markers.remove(markerIndex);
+            removeCatenarySections(removedMarker.connections());
             for (int otherMarkerIndex = 0; otherMarkerIndex < markers.size(); otherMarkerIndex++) {
                 GantryMarker marker = markers.get(otherMarkerIndex);
                 GantryMarker updatedMarker = marker.withoutConnectionsTo(markerId);
                 if (!updatedMarker.equals(marker)) {
+                    removeCatenarySections(marker.connections());
+                    addCatenarySections(updatedMarker.connections());
                     markers.set(otherMarkerIndex, updatedMarker);
                 }
             }
@@ -103,14 +117,31 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
         return null;
     }
 
-    public GantryMarker toggleConnection(int markerId, GantryConnection connection) {
-        int ownerMarkerId = Math.min(markerId, connection.otherMarkerId());
-        GantryConnection normalized = markerId == ownerMarkerId ? connection : connection.reverse(markerId);
+    public boolean hasCatenary(RailAnchor railAnchor) {
+        List<PathSection> pathSections = catenarySectionsBySegment.get(RailSegmentIndex.pairKey(railAnchor.startPos(), railAnchor.endPos()));
+        return pathSections != null && ScenarioMarkerPaths.contains(pathSections, railAnchor, 0.0);
+    }
+
+    public GantryMarker removeConnection(int markerId, GantryConnectionSelection selection) {
+        int ownerMarkerId = Math.min(markerId, selection.otherMarkerId());
+        GantryConnectionSelection normalized = markerId == ownerMarkerId ? selection : selection.reverse(markerId);
         GantryMarker owner = marker(ownerMarkerId);
         List<GantryConnection> connections = new ArrayList<>(owner.connections());
-        if (!connections.remove(normalized)) {
-            connections.add(normalized);
+        if (!connections.removeIf(connection -> connection.selection().equals(normalized))) {
+            return null;
         }
+
+        GantryMarker updatedMarker = owner.withConnections(connections);
+        updateMarker(updatedMarker);
+        return updatedMarker;
+    }
+
+    public GantryMarker addConnection(int markerId, GantryConnectionSelection selection, List<PathSection> pathSections) {
+        int ownerMarkerId = Math.min(markerId, selection.otherMarkerId());
+        GantryConnectionSelection normalized = markerId == ownerMarkerId ? selection : selection.reverse(markerId);
+        GantryMarker owner = marker(ownerMarkerId);
+        List<GantryConnection> connections = new ArrayList<>(owner.connections());
+        connections.add(normalized.connection(pathSections));
 
         GantryMarker updatedMarker = owner.withConnections(connections);
         updateMarker(updatedMarker);
@@ -146,6 +177,7 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
                 connectionTag.putString("SecondPart", connection.secondPart());
                 connectionTag.putString("OtherFirstPart", connection.otherFirstPart());
                 connectionTag.putString("OtherSecondPart", connection.otherSecondPart());
+                connectionTag.put("Sections", ScenarioMarkerPaths.savePathSections(connection.pathSections()));
                 connectionList.add(connectionTag);
             }
             markerTag.put("Connections", connectionList);
@@ -182,7 +214,8 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
                         connectionTag.getString("FirstPart"),
                         connectionTag.getString("SecondPart"),
                         connectionTag.getString("OtherFirstPart"),
-                        connectionTag.getString("OtherSecondPart")
+                        connectionTag.getString("OtherSecondPart"),
+                        ScenarioMarkerPaths.loadPathSections(connectionTag.getList("Sections", Tag.TAG_COMPOUND))
                 ));
             }
 
@@ -191,10 +224,41 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
             GantryMarker marker = new GantryMarker(markerTag.getInt("MarkerId"), modelId, position, markerTag.getFloat("Yaw"), trackPoints, connections);
             GantryMarker normalizedMarker = registry.normalizeMarker(marker);
             registry.markers.add(normalizedMarker);
+            registry.addCatenarySections(normalizedMarker.connections());
             registry.nextMarkerId = Math.max(registry.nextMarkerId, normalizedMarker.markerId() + 1);
         }
 
         return registry;
+    }
+
+    private void addCatenarySections(List<GantryConnection> connections) {
+        for (GantryConnection connection : connections) {
+            if (connection.type() != WireType.CATENARY) {
+                continue;
+            }
+
+            for (PathSection pathSection : connection.pathSections()) {
+                long segmentKey = RailSegmentIndex.pairKey(pathSection.railSegment().startPos(), pathSection.railSegment().endPos());
+                catenarySectionsBySegment.computeIfAbsent(segmentKey, key -> new ArrayList<>()).add(pathSection);
+            }
+        }
+    }
+
+    private void removeCatenarySections(List<GantryConnection> connections) {
+        for (GantryConnection connection : connections) {
+            if (connection.type() != WireType.CATENARY) {
+                continue;
+            }
+
+            for (PathSection pathSection : connection.pathSections()) {
+                long segmentKey = RailSegmentIndex.pairKey(pathSection.railSegment().startPos(), pathSection.railSegment().endPos());
+                List<PathSection> pathSections = catenarySectionsBySegment.get(segmentKey);
+                pathSections.remove(pathSection);
+                if (pathSections.isEmpty()) {
+                    catenarySectionsBySegment.remove(segmentKey);
+                }
+            }
+        }
     }
 
     private GantryMarker normalizeMarker(GantryMarker marker) {
@@ -245,9 +309,23 @@ public final class ScenarioGantryMarkerRegistry extends SavedData {
         }
     }
 
-    public record GantryConnection(WireType type, int otherMarkerId, String firstPart, String secondPart, String otherFirstPart, String otherSecondPart) {
-        public GantryConnection reverse(int otherMarkerId) {
-            return new GantryConnection(type, otherMarkerId, otherFirstPart, otherSecondPart, firstPart, secondPart);
+    public record GantryConnection(WireType type, int otherMarkerId, String firstPart, String secondPart, String otherFirstPart, String otherSecondPart, List<PathSection> pathSections) {
+        public GantryConnection {
+            pathSections = List.copyOf(pathSections);
+        }
+
+        public GantryConnectionSelection selection() {
+            return new GantryConnectionSelection(type, otherMarkerId, firstPart, secondPart, otherFirstPart, otherSecondPart);
+        }
+    }
+
+    public record GantryConnectionSelection(WireType type, int otherMarkerId, String firstPart, String secondPart, String otherFirstPart, String otherSecondPart) {
+        public GantryConnection connection(List<PathSection> pathSections) {
+            return new GantryConnection(type, otherMarkerId, firstPart, secondPart, otherFirstPart, otherSecondPart, pathSections);
+        }
+
+        public GantryConnectionSelection reverse(int otherMarkerId) {
+            return new GantryConnectionSelection(type, otherMarkerId, otherFirstPart, otherSecondPart, firstPart, secondPart);
         }
     }
 

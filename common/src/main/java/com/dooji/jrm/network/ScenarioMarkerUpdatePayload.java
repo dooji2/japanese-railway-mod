@@ -95,7 +95,8 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
 
         buffer.writeVarInt(marker.connections().size());
         for (GantryConnection connection : marker.connections()) {
-            ScenarioGantryConnectionPayload.writeConnection(buffer, connection);
+            ScenarioGantryConnectionPayload.writeSelection(buffer, connection.selection());
+            writePathSections(buffer, connection.pathSections());
         }
     }
 
@@ -116,7 +117,7 @@ public record ScenarioMarkerUpdatePayload(ScenarioMarkerData marker) implements 
         int connectionCount = buffer.readVarInt();
         List<GantryConnection> connections = new ArrayList<>(connectionCount);
         for (int connectionIndex = 0; connectionIndex < connectionCount; connectionIndex++) {
-            connections.add(ScenarioGantryConnectionPayload.readConnection(buffer));
+            connections.add(ScenarioGantryConnectionPayload.readSelection(buffer).connection(readPathSections(buffer)));
         }
 
         return new GantryMarker(markerId, modelId, position, yaw, trackPoints, connections);

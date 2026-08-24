@@ -310,6 +310,11 @@ public final class RailNetworkRegistry extends SavedData {
         return segmentData == null ? RailConfig.defaultRailHeight() : segmentData.railHeight();
     }
 
+    public boolean isElectrified(RailSegment railSegment) {
+        SegmentData segmentData = getSegmentData(railSegment);
+        return segmentData != null && segmentData.electrified();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag segments = new ListTag();
@@ -321,6 +326,7 @@ public final class RailNetworkRegistry extends SavedData {
             entry.putString("EndFacing", segmentData.endFacing().getName());
             entry.putString("ModelId", segmentData.modelId().toString());
             entry.putDouble("RailHeight", segmentData.railHeight());
+            entry.putBoolean("Electrified", segmentData.electrified());
             segments.add(entry);
         }
 
@@ -350,11 +356,12 @@ public final class RailNetworkRegistry extends SavedData {
             Direction endFacing = Direction.byName(entry.getString("EndFacing"));
             ResourceLocation modelId = ResourceLocation.tryParse(entry.getString("ModelId"));
             double railHeight = entry.getDouble("RailHeight");
+            boolean electrified = entry.getBoolean("Electrified");
             if (startFacing == null || endFacing == null) {
                 continue;
             }
 
-            registry.putSegment(new SegmentData(startPos, endPos, startFacing, endFacing, modelId == null ? defaultModelId : modelId, railHeight));
+            registry.putSegment(new SegmentData(startPos, endPos, startFacing, endFacing, modelId == null ? defaultModelId : modelId, railHeight, electrified));
         }
 
         ListTag junctions = tag.getList("Junctions", Tag.TAG_COMPOUND);
@@ -459,14 +466,15 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         double railHeight = startNode.getLinkRailHeight(endPos);
+        boolean electrified = startNode.isLinkElectrified(endPos);
         if (startPos.asLong() <= endPos.asLong()) {
-            return new SegmentData(startPos, endPos, startFacing, endFacing, modelId, railHeight);
+            return new SegmentData(startPos, endPos, startFacing, endFacing, modelId, railHeight, electrified);
         }
 
-        return new SegmentData(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite(), modelId, railHeight);
+        return new SegmentData(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite(), modelId, railHeight, electrified);
     }
 
-    private record SegmentData(BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing, ResourceLocation modelId, double railHeight) {
+    private record SegmentData(BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing, ResourceLocation modelId, double railHeight, boolean electrified) {
         private RailSegment toSegment() {
             return new RailSegment(startPos, endPos, startFacing, endFacing);
         }

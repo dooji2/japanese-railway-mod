@@ -30,6 +30,7 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
                     buffer.writeEnum(railSegment.endFacing());
                     buffer.writeResourceLocation(segmentData.modelId());
                     buffer.writeDouble(segmentData.railHeight());
+                    buffer.writeBoolean(segmentData.electrified());
                 }
             },
             buffer -> {
@@ -50,7 +51,8 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
                                     buffer.readEnum(Direction.class)
                             ),
                             buffer.readResourceLocation(),
-                            buffer.readDouble()
+                            buffer.readDouble(),
+                            buffer.readBoolean()
                     ));
                 }
 
@@ -63,5 +65,5 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
         return TYPE;
     }
 
-    public record SegmentData(RailSegment railSegment, ResourceLocation modelId, double railHeight) {}
+    public record SegmentData(RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified) {}
 }

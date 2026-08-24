@@ -17,7 +17,7 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnection;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnectionSelection;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryMarker;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.WireType;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
@@ -531,25 +531,41 @@ final class ScenarioMarkerInteractionClient {
     }
 
     private static void sendCatenaryConnection(GantryPoint firstContact, GantryPoint firstMessenger, GantryPoint otherContact, GantryPoint otherMessenger) {
-        Services.PLATFORM.sendToServer(new ScenarioGantryConnectionPayload(firstContact.markerId(), new GantryConnection(
+        Services.PLATFORM.sendToServer(new ScenarioGantryConnectionPayload(firstContact.markerId(), new GantryConnectionSelection(
                 WireType.CATENARY,
                 otherContact.markerId(),
                 firstContact.partName(),
                 firstMessenger.partName(),
                 otherContact.partName(),
                 otherMessenger.partName()
-        )));
+        ), firstContact.trackIndex(), otherContact.trackIndex()));
     }
 
     private static void sendAuxiliaryConnection(GantryPoint firstPoint, GantryPoint secondPoint) {
-        Services.PLATFORM.sendToServer(new ScenarioGantryConnectionPayload(firstPoint.markerId(), new GantryConnection(
+        Services.PLATFORM.sendToServer(new ScenarioGantryConnectionPayload(firstPoint.markerId(), new GantryConnectionSelection(
                 WireType.AUXILIARY,
                 secondPoint.markerId(),
                 firstPoint.partName(),
                 "",
                 secondPoint.partName(),
                 ""
-        )));
+        ), 0, 0));
+    }
+
+    private static int nearestTrackIndex(GantryMarker marker, Vec3 position) {
+        int closestIndex = 0;
+        double closestDistanceSquared = Double.MAX_VALUE;
+        for (int trackPointIndex = 0; trackPointIndex < marker.trackPoints().size(); trackPointIndex++) {
+            SegmentPoint trackPoint = marker.trackPoints().get(trackPointIndex);
+            Vec3 trackPosition = ScenarioMarkerRenderer.segmentPointPosition(null, trackPoint);
+            double distanceSquared = trackPosition.subtract(position).horizontalDistanceSqr();
+            if (distanceSquared < closestDistanceSquared) {
+                closestDistanceSquared = distanceSquared;
+                closestIndex = trackPointIndex;
+            }
+        }
+
+        return closestIndex;
     }
 
     private static List<GantryPoint> automaticPoints(List<GantryPoint> gantryPoints, String autoWire) {
@@ -572,7 +588,7 @@ final class ScenarioMarkerInteractionClient {
         List<GantryPoint> points = new ArrayList<>();
         for (ConnectionPoint connectionPoint : gantryModel.connections().values()) {
             Vec3 position = ScenarioGantryRenderer.connectionPoint(marker, connectionPoint.partName());
-            points.add(new GantryPoint(marker.markerId(), connectionPoint.partName(), connectionPoint.autoWire(), position));
+            points.add(new GantryPoint(marker.markerId(), connectionPoint.partName(), connectionPoint.autoWire(), position, nearestTrackIndex(marker.gantryMarker(), position)));
         }
 
         return points;
@@ -594,7 +610,7 @@ final class ScenarioMarkerInteractionClient {
         return null;
     }
 
-    private static void clearWireSelection() {
+    static void clearWireSelection() {
         selectedGantryPoints.clear();
         selectedGantryDimension = null;
         selectedWireType = null;
@@ -802,5 +818,5 @@ final class ScenarioMarkerInteractionClient {
         return ScenarioLinkMarkerRegistry.isLinkableBlock(client.level, blockPos) ? blockPos : null;
     }
 
-    private record GantryPoint(int markerId, String partName, String autoWire, Vec3 position) {}
+    private record GantryPoint(int markerId, String partName, String autoWire, Vec3 position, int trackIndex) {}
 }

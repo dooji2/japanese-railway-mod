@@ -23,6 +23,8 @@ public class RailNodeBlockEntity extends BlockEntity {
     private ResourceLocation linkModelIdB = defaultId;
     private double linkRailHeightA = RailConfig.defaultRailHeight();
     private double linkRailHeightB = RailConfig.defaultRailHeight();
+    private boolean linkElectrifiedA;
+    private boolean linkElectrifiedB;
 
     public RailNodeBlockEntity(BlockPos blockPos, BlockState state) {
         super(JRMBlockEntities.railNode, blockPos, state);
@@ -74,6 +76,7 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosA = blockPos;
             linkModelIdA = defaultId;
             linkRailHeightA = RailConfig.defaultRailHeight();
+            linkElectrifiedA = false;
             sync();
             return true;
         }
@@ -82,6 +85,7 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosB = blockPos;
             linkModelIdB = defaultId;
             linkRailHeightB = RailConfig.defaultRailHeight();
+            linkElectrifiedB = false;
             sync();
             return true;
         }
@@ -98,6 +102,7 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosA = null;
             linkModelIdA = defaultId;
             linkRailHeightA = RailConfig.defaultRailHeight();
+            linkElectrifiedA = false;
             sync();
             return true;
         }
@@ -106,6 +111,7 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosB = null;
             linkModelIdB = defaultId;
             linkRailHeightB = RailConfig.defaultRailHeight();
+            linkElectrifiedB = false;
             sync();
             return true;
         }
@@ -124,6 +130,8 @@ public class RailNodeBlockEntity extends BlockEntity {
         linkModelIdB = defaultId;
         linkRailHeightA = RailConfig.defaultRailHeight();
         linkRailHeightB = RailConfig.defaultRailHeight();
+        linkElectrifiedA = false;
+        linkElectrifiedB = false;
         sync();
     }
 
@@ -157,6 +165,9 @@ public class RailNodeBlockEntity extends BlockEntity {
         if (tag.contains("LinkRailHeightB")) {
             linkRailHeightB = tag.getDouble("LinkRailHeightB");
         }
+
+        linkElectrifiedA = tag.getBoolean("LinkElectrifiedA");
+        linkElectrifiedB = tag.getBoolean("LinkElectrifiedB");
     }
 
     @Override
@@ -180,6 +191,8 @@ public class RailNodeBlockEntity extends BlockEntity {
 
         tag.putDouble("LinkRailHeightA", linkRailHeightA);
         tag.putDouble("LinkRailHeightB", linkRailHeightB);
+        tag.putBoolean("LinkElectrifiedA", linkElectrifiedA);
+        tag.putBoolean("LinkElectrifiedB", linkElectrifiedB);
     }
 
     @Override
@@ -219,19 +232,17 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
     }
 
-    public void setLinkModelId(BlockPos blockPos, ResourceLocation modelId) {
-        setLinkModel(blockPos, modelId, getLinkRailHeight(blockPos));
-    }
-
-    public void setLinkModel(BlockPos blockPos, ResourceLocation modelId, double railHeight) {
+    public void setLinkModel(BlockPos blockPos, ResourceLocation modelId, double railHeight, boolean electrified) {
         if (blockPos.equals(linkPosA)) {
             linkModelIdA = modelId;
             linkRailHeightA = railHeight;
+            linkElectrifiedA = electrified;
         }
 
         if (blockPos.equals(linkPosB)) {
             linkModelIdB = modelId;
             linkRailHeightB = railHeight;
+            linkElectrifiedB = electrified;
         }
 
         if (level != null && !level.isClientSide && hasLink(blockPos)) {
@@ -263,6 +274,18 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
 
         return RailConfig.defaultRailHeight();
+    }
+
+    public boolean isLinkElectrified(BlockPos blockPos) {
+        if (blockPos.equals(linkPosA)) {
+            return linkElectrifiedA;
+        }
+
+        if (blockPos.equals(linkPosB)) {
+            return linkElectrifiedB;
+        }
+
+        return false;
     }
 
     public static ResourceLocation getSegmentModelId(Level level, RailSegment railSegment) {

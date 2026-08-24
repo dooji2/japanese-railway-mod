@@ -2,6 +2,9 @@ package com.dooji.jrm.train;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainControlState;
+import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailNetworkRegistry;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 
 public final class TrainPowerSystem {
     private static final float pantographContactProgress = 1.0f;
@@ -12,7 +15,7 @@ public final class TrainPowerSystem {
     public static void updateSolo(TrainEntity train, int notch, double deltaTimeSeconds) {
         TrainDefinition def = train.getDefinition();
         TrainControlState control = train.control();
-        boolean linePowered = hasPantographContact(train, def) || hasOnboardPower(def);
+        boolean linePowered = hasLinePower(train, def) || hasOnboardPower(def);
         control.setLinePowered(linePowered);
         boolean forward = control.getReverser() >= 0;
         control.setLightFaces(
@@ -28,9 +31,15 @@ public final class TrainPowerSystem {
     public static void updateConsist(TrainConsist consist, TrainEntity lead, int notch, double deltaTimeSeconds) {
         double availableSourceCurrentA = 0.0;
         for (TrainConsist.CarState car : consist.mutableCars()) {
-            boolean collecting = hasPantographContact(car.train(), car.definition());
+            boolean collecting = hasLinePower(car.train(), car.definition());
             if (collecting) {
-                availableSourceCurrentA += Math.max(0.0, car.definition().collectorCurrentLimitA());
+                double currentLimitA = car.definition().collectorCurrentLimitA();
+                TrainElectricConfig electric = car.definition().electric();
+                if (currentLimitA <= 0.0 && electric != null && electric.isValid()) {
+                    currentLimitA = electric.currentLimitA(car.massKg(), car.massKg());
+                }
+
+                availableSourceCurrentA += Math.max(0.0, currentLimitA);
             }
         }
 
@@ -76,8 +85,14 @@ public final class TrainPowerSystem {
         return Math.max(0.0, electric.rampCurrentA(currentA, targetA, deltaTimeSeconds));
     }
 
-    private static boolean hasPantographContact(TrainEntity train, TrainDefinition def) {
-        return def.hasPantograph() && train.control().getPantographProgress() >= pantographContactProgress;
+    private static boolean hasLinePower(TrainEntity train, TrainDefinition def) {
+        RailAnchor railAnchor = train.getAnchor();
+        if (RailNetworkRegistry.get(train.level()).isElectrified(railAnchor.railSegment())) {
+            return true;
+        }
+
+        return def.hasPantograph() && train.control().getPantographProgress() >= pantographContactProgress
+                && ScenarioGantryMarkerRegistry.get(train.level()).hasCatenary(railAnchor);
     }
 
     private static boolean hasOnboardPower(TrainDefinition def) {

@@ -1,34 +1,40 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
-import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnection;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnectionSelection;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.WireType;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record ScenarioGantryConnectionPayload(int markerId, GantryConnection connection) implements CustomPacketPayload {
+public record ScenarioGantryConnectionPayload(int markerId, GantryConnectionSelection selection, int trackIndex, int otherTrackIndex) implements CustomPacketPayload {
     public static final Type<ScenarioGantryConnectionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_gantry_connection"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioGantryConnectionPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
                 buffer.writeVarInt(payload.markerId());
-                writeConnection(buffer, payload.connection());
+                writeSelection(buffer, payload.selection());
+                buffer.writeVarInt(payload.trackIndex());
+                buffer.writeVarInt(payload.otherTrackIndex());
             },
-            buffer -> new ScenarioGantryConnectionPayload(buffer.readVarInt(), readConnection(buffer))
+            buffer -> {
+                int markerId = buffer.readVarInt();
+                GantryConnectionSelection selection = readSelection(buffer);
+                return new ScenarioGantryConnectionPayload(markerId, selection, buffer.readVarInt(), buffer.readVarInt());
+            }
     );
 
-    static void writeConnection(RegistryFriendlyByteBuf buffer, GantryConnection connection) {
-        buffer.writeEnum(connection.type());
-        buffer.writeVarInt(connection.otherMarkerId());
-        buffer.writeUtf(connection.firstPart(), 128);
-        buffer.writeUtf(connection.secondPart(), 128);
-        buffer.writeUtf(connection.otherFirstPart(), 128);
-        buffer.writeUtf(connection.otherSecondPart(), 128);
+    static void writeSelection(RegistryFriendlyByteBuf buffer, GantryConnectionSelection selection) {
+        buffer.writeEnum(selection.type());
+        buffer.writeVarInt(selection.otherMarkerId());
+        buffer.writeUtf(selection.firstPart(), 128);
+        buffer.writeUtf(selection.secondPart(), 128);
+        buffer.writeUtf(selection.otherFirstPart(), 128);
+        buffer.writeUtf(selection.otherSecondPart(), 128);
     }
 
-    static GantryConnection readConnection(RegistryFriendlyByteBuf buffer) {
-        return new GantryConnection(
+    static GantryConnectionSelection readSelection(RegistryFriendlyByteBuf buffer) {
+        return new GantryConnectionSelection(
                 buffer.readEnum(WireType.class),
                 buffer.readVarInt(),
                 buffer.readUtf(128),

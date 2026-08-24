@@ -16,7 +16,6 @@ import com.dooji.jrm.scenario.ScenarioMarkerPaths;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.StopAreaSide;
-import com.dooji.jrm.scenario.ScenarioRailPathing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -103,7 +102,7 @@ public final class ScenarioMarkerClient {
         return ScenarioMarkerInteractionClient.selectionHint();
     }
 
-    public static Vec3 contactWirePoint(Level level, Vec3 position, RailAnchor railAnchor, double radius) {
+    public static Vec3 contactWirePoint(Vec3 position, RailAnchor railAnchor, double radius) {
         Vec3 closestPoint = null;
         double closestDistanceSquared = radius * radius;
         double lookupDistance = radius + ScenarioGantryMarkerRegistry.maxConnectionDistance;
@@ -121,7 +120,7 @@ public final class ScenarioMarkerClient {
                     continue;
                 }
 
-                CatenarySpan span = catenarySpan(level, marker, connection);
+                CatenarySpan span = catenarySpan(marker, connection);
                 if (span == null) {
                     continue;
                 }
@@ -132,7 +131,7 @@ public final class ScenarioMarkerClient {
                     continue;
                 }
 
-                if (ScenarioMarkerPaths.contains(span.pathSections(), railAnchor, 0.0)) {
+                if (ScenarioMarkerPaths.contains(connection.pathSections(), railAnchor, 0.0)) {
                     closestDistanceSquared = distanceSquared;
                     closestPoint = wirePoint;
                 }
@@ -142,7 +141,7 @@ public final class ScenarioMarkerClient {
         return closestPoint;
     }
 
-    private static CatenarySpan catenarySpan(Level level, ScenarioMarkerData marker, GantryConnection connection) {
+    private static CatenarySpan catenarySpan(ScenarioMarkerData marker, GantryConnection connection) {
         CatenarySpan cachedSpan = cachedCatenarySpans.get(connection);
         if (cachedSpan != null) {
             return cachedSpan;
@@ -159,31 +158,9 @@ public final class ScenarioMarkerClient {
             return null;
         }
 
-        SegmentPoint firstTrackPoint = nearestTrackPoint(marker.gantryMarker(), firstPoint);
-        SegmentPoint secondTrackPoint = nearestTrackPoint(otherMarker.gantryMarker(), otherFirstPoint);
-        List<PathSection> pathSections = ScenarioRailPathing.buildPathSections(level, firstTrackPoint.railSegment(), firstTrackPoint.distanceAlong(), secondTrackPoint.railSegment(), secondTrackPoint.distanceAlong());
-        if (pathSections.isEmpty()) {
-            return null;
-        }
-
-        CatenarySpan span = new CatenarySpan(firstPoint, otherFirstPoint, pathSections);
+        CatenarySpan span = new CatenarySpan(firstPoint, otherFirstPoint);
         cachedCatenarySpans.put(connection, span);
         return span;
-    }
-
-    private static SegmentPoint nearestTrackPoint(GantryMarker marker, Vec3 position) {
-        SegmentPoint closestPoint = marker.trackPoints().getFirst();
-        double closestDistanceSquared = Double.MAX_VALUE;
-        for (SegmentPoint trackPoint : marker.trackPoints()) {
-            Vec3 trackPosition = ScenarioMarkerRenderer.segmentPointPosition(null, trackPoint);
-            double distanceSquared = trackPosition.subtract(position).horizontalDistanceSqr();
-            if (distanceSquared < closestDistanceSquared) {
-                closestDistanceSquared = distanceSquared;
-                closestPoint = trackPoint;
-            }
-        }
-
-        return closestPoint;
     }
 
     public static void applySyncedMarkers(List<ScenarioMarkerData> syncedMarkers) {
@@ -237,6 +214,7 @@ public final class ScenarioMarkerClient {
             }
 
             if (markerType == MarkerType.GANTRY) {
+                ScenarioMarkerInteractionClient.clearWireSelection();
                 cachedCatenarySpans.clear();
                 for (int gantryIndex = 0; gantryIndex < markers.size(); gantryIndex++) {
                     ScenarioMarkerData gantryMarker = markers.get(gantryIndex);
@@ -288,7 +266,7 @@ public final class ScenarioMarkerClient {
     }
 
     record MarkerRenderData(List<LineSprite> pathLines, Vec3 startPoint, Vec3 endPoint, Vec3 centerPoint, double markerHeight) {}
-    private record CatenarySpan(Vec3 firstPoint, Vec3 secondPoint, List<PathSection> pathSections) {
+    private record CatenarySpan(Vec3 firstPoint, Vec3 secondPoint) {
         Vec3 contactPoint(Vec3 position) {
             double spanX = secondPoint.x - firstPoint.x;
             double spanZ = secondPoint.z - firstPoint.z;

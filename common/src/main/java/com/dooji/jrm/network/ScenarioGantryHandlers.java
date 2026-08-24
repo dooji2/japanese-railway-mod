@@ -3,10 +3,13 @@ package com.dooji.jrm.network;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnection;
+import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryConnectionSelection;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.GantryMarker;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry.WireType;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
+import com.dooji.jrm.scenario.ScenarioRailPathing;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -32,9 +35,9 @@ public final class ScenarioGantryHandlers {
         return ScenarioMarkerData.gantry(ScenarioGantryMarkerRegistry.get(player.serverLevel()).addAndReturn(createdMarker));
     }
 
-    public static void toggleConnection(ServerPlayer player, int markerId, GantryConnection connection) {
+    public static void toggleConnection(ServerPlayer player, int markerId, GantryConnectionSelection selection, int trackIndex, int otherTrackIndex) {
         boolean holdingScenarioEditor = player.getMainHandItem().is(JRMItems.scenarioEditor) || player.getOffhandItem().is(JRMItems.scenarioEditor);
-        boolean holdingWire = connection.type() == WireType.CATENARY
+        boolean holdingWire = selection.type() == WireType.CATENARY
                 ? player.getMainHandItem().is(JRMItems.catenaryWire) || player.getOffhandItem().is(JRMItems.catenaryWire)
                 : player.getMainHandItem().is(JRMItems.auxiliaryWire) || player.getOffhandItem().is(JRMItems.auxiliaryWire);
         if (!holdingScenarioEditor && !holdingWire) {
@@ -43,21 +46,40 @@ public final class ScenarioGantryHandlers {
 
         ScenarioGantryMarkerRegistry registry = ScenarioGantryMarkerRegistry.get(player.serverLevel());
         GantryMarker marker = registry.marker(markerId);
-        GantryMarker otherMarker = registry.marker(connection.otherMarkerId());
+        GantryMarker otherMarker = registry.marker(selection.otherMarkerId());
         if (marker == null || otherMarker == null || marker.markerId() == otherMarker.markerId() || marker.position().distanceToSqr(otherMarker.position()) > ScenarioGantryMarkerRegistry.maxConnectionDistanceSquared) {
             return;
         }
 
-        if (connection.firstPart().isBlank() || connection.otherFirstPart().isBlank()) {
-            return;
+        GantryMarker updatedMarker = registry.removeConnection(markerId, selection);
+        if (updatedMarker == null) {
+            if (selection.firstPart().isBlank() || selection.otherFirstPart().isBlank()) {
+                return;
+            }
+
+            if (selection.type() == WireType.CATENARY && (selection.secondPart().isBlank() || selection.otherSecondPart().isBlank()
+                    || selection.firstPart().equals(selection.secondPart()) || selection.otherFirstPart().equals(selection.otherSecondPart()))) {
+                return;
+            }
+
+            List<PathSection> pathSections = List.of();
+            if (selection.type() == WireType.CATENARY) {
+                if (trackIndex < 0 || trackIndex >= marker.trackPoints().size() || otherTrackIndex < 0 || otherTrackIndex >= otherMarker.trackPoints().size()) {
+                    return;
+                }
+
+                SegmentPoint trackPoint = marker.trackPoints().get(trackIndex);
+                SegmentPoint otherTrackPoint = otherMarker.trackPoints().get(otherTrackIndex);
+
+                pathSections = ScenarioRailPathing.buildPathSections(player.serverLevel(), trackPoint.railSegment(), trackPoint.distanceAlong(), otherTrackPoint.railSegment(), otherTrackPoint.distanceAlong());
+                if (pathSections.isEmpty()) {
+                    return;
+                }
+            }
+
+            updatedMarker = registry.addConnection(markerId, selection, pathSections);
         }
 
-        if (connection.type() == WireType.CATENARY && (connection.secondPart().isBlank() || connection.otherSecondPart().isBlank()
-                || connection.firstPart().equals(connection.secondPart()) || connection.otherFirstPart().equals(connection.otherSecondPart()))) {
-            return;
-        }
-
-        GantryMarker updatedMarker = registry.toggleConnection(marker.markerId(), connection);
         ScenarioMarkerUpdatePayload updatePayload = new ScenarioMarkerUpdatePayload(ScenarioMarkerData.gantry(updatedMarker));
         for (ServerPlayer target : player.serverLevel().players()) {
             Services.PLATFORM.sendToPlayer(target, updatePayload);

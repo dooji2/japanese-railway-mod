@@ -34,7 +34,8 @@ public final class RailSegmentsSync {
             syncedSegments.add(new RailSegmentsSyncPayload.SegmentData(
                     railSegment,
                     networkRegistry.getModelId(railSegment),
-                    networkRegistry.getRailHeight(railSegment)
+                    networkRegistry.getRailHeight(railSegment),
+                    networkRegistry.isElectrified(railSegment)
             ));
         }
 
