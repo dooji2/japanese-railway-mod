@@ -1,4 +1,4 @@
-# Blender 5.1.2 MTL File: 'None'
+# Blender 5.2.0 LTS MTL File: 'None'
 # www.blender.org
 
 newmtl front.001
@@ -391,7 +391,7 @@ d 1.000000
 illum 1
 map_Kd jrm:trains/jnr_101/textures/windows_back.bmp
 
-newmtl mat_tex_032.001
+newmtl mat_tex_032.005
 Ns 0.000000
 Ka 1.000000 1.000000 1.000000
 Ks 0.000000 0.000000 0.000000
