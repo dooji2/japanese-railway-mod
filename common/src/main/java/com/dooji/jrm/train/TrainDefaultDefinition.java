@@ -48,8 +48,9 @@ final class TrainDefaultDefinition {
                 0.72, 120.0, 300.0, 4.0,
                 TrainAtsType.ATS_P, new TrainAtsPConfig(3.0, 3.5, 30.0, 2.0, 0.8, 45.0, 0.2, 0.5, 1.0, 0.2, 8.0, 2.0, 0.5, 0.5, 1.0),
                 new TrainElectricConfig(1500.0, 100.0, 300.0, 1860.0, 5.6, 0.43, 4, 300.0, 0.0, 0.0, 0.0, 0.9, List.of(80.0, 158.0, 231.0, 300.0, 300.0), 200.0, 400.0),
-                false, false, 0.0, false,
-                TrainSuspensionConfig.defaults(), 3.190002 * 0.45, 0.0, List.of(), TrainCollisionArea.EMPTY
+                false, false, 0.0, 0.0,
+                false, TrainSuspensionConfig.defaults(), 3.190002 * 0.45, 0.0,
+                List.of(), TrainCollisionArea.EMPTY
         );
     }
 

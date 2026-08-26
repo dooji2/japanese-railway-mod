@@ -25,10 +25,9 @@ public record TrainDefinition(
         double mrVolumeM3, double applyPortAreaM2, double releasePortAreaM2, double emergencyPortAreaM2,
         double dischargeCoeff, double emergencyBpDropRateKpaPerS, double emergencyBpAbsoluteKpa, double lapDeadbandKpa,
         TrainAtsType atsType, TrainAtsPConfig atsPConfig, TrainElectricConfig electric,
-        boolean motorized, boolean hasPantograph, double collectorCurrentLimitA, boolean hasCompressor,
-        TrainSuspensionConfig suspension,
-        double suspensionPivotY, double suspensionPivotZ, List<TrainCabCamera> cabCameras,
-        TrainCollisionArea collisionArea
+        boolean motorized, boolean hasPantograph, double pantographZPos, double collectorCurrentLimitA,
+        boolean hasCompressor, TrainSuspensionConfig suspension, double suspensionPivotY, double suspensionPivotZ,
+        List<TrainCabCamera> cabCameras, TrainCollisionArea collisionArea
 ) {
     public TrainDefinition {
         if (seats == null) {

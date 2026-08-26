@@ -368,6 +368,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
 
                     boolean motorized = GsonHelper.getAsBoolean(train, "motorized", (electric != null && electric.isValid()) || (trainDat != null && trainDat.motorCars() > 0));
                     boolean hasPantograph = GsonHelper.getAsBoolean(train, "hasPantograph", motorized && electric != null && electric.isValid());
+                    double pantographZPos = GsonHelper.getAsDouble(train, "pantographZPos", fallback.pantographZPos());
                     double collectorCurrentLimitA = GsonHelper.getAsDouble(train, "collectorCurrentLimit_A", hasPantograph && electric != null ? electric.currentLimitA(carMassKg, carMassKg) : 0.0);
                     boolean hasCompressor = GsonHelper.getAsBoolean(train, "hasCompressor", motorized);
 
@@ -386,7 +387,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             mrVolumeM3, applyPortAreaM2, releasePortAreaM2, emergencyPortAreaM2,
                             dischargeCoeff, emergencyBpDropRateKpaPerS, emergencyBpAbsoluteKpa, lapDeadbandKpa,
                             atsType, atsPConfig, electric,
-                            motorized, hasPantograph, collectorCurrentLimitA, hasCompressor,
+                            motorized, hasPantograph, pantographZPos, collectorCurrentLimitA, hasCompressor,
                             suspension,
                             fallback.suspensionPivotY(), fallback.suspensionPivotZ(), cabCameras, collisionAreas
                     );

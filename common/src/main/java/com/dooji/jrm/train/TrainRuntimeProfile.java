@@ -84,6 +84,7 @@ public class TrainRuntimeProfile {
 
         tag.putBoolean("Motorized", train.motorized());
         tag.putBoolean("HasPantograph", train.hasPantograph());
+        tag.putDouble("PantographZPos", train.pantographZPos());
         tag.putDouble("CollectorCurrentLimitA", train.collectorCurrentLimitA());
         tag.putBoolean("HasCompressor", train.hasCompressor());
         tag.putDouble("SuspensionPivotY", train.suspensionPivotY());
@@ -188,6 +189,7 @@ public class TrainRuntimeProfile {
                 electric,
                 readBoolean(tag, "Motorized", fallback.motorized()),
                 readBoolean(tag, "HasPantograph", fallback.hasPantograph()),
+                readDouble(tag, "PantographZPos", fallback.pantographZPos()),
                 readDouble(tag, "CollectorCurrentLimitA", fallback.collectorCurrentLimitA()),
                 readBoolean(tag, "HasCompressor", fallback.hasCompressor()),
                 suspension,

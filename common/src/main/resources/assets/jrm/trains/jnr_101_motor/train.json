@@ -193,6 +193,7 @@
       },
       "motorized": true,
       "hasPantograph": true,
+      "pantographZPos": 6.75,
       "collectorCurrentLimit_A": 300.0,
       "hasCompressor": true,
       "bogies": [

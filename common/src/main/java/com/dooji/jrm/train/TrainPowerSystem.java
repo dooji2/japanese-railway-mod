@@ -3,6 +3,7 @@ package com.dooji.jrm.train;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.rail.RailAnchor;
+import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 
@@ -91,8 +92,13 @@ public final class TrainPowerSystem {
             return true;
         }
 
-        return def.hasPantograph() && train.control().getPantographProgress() >= pantographContactProgress
-                && ScenarioGantryMarkerRegistry.get(train.level()).hasCatenary(railAnchor);
+        if (!def.hasPantograph() || train.control().getPantographProgress() < pantographContactProgress) {
+            return false;
+        }
+
+        RailCursor cursor = new RailCursor(train.level(), railAnchor.railSegment(), railAnchor.distanceAlong(), train.control().getForwardSign());
+        cursor.move(def.pantographZPos());
+        return ScenarioGantryMarkerRegistry.get(train.level()).hasCatenary(cursor.toAnchor());
     }
 
     private static boolean hasOnboardPower(TrainDefinition def) {
