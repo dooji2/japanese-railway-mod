@@ -74,6 +74,11 @@
           "target": "body"
         },
         {
+          "id": "dest_sign",
+          "file": "jrm:trains/jnr_101/scripts/dest_sign.js",
+          "target": "body"
+        },
+        {
           "id": "pantograph",
           "file": "pantograph.js",
           "target": "body"

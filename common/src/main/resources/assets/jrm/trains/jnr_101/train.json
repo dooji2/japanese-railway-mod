@@ -72,6 +72,11 @@
           "id": "power_lights",
           "file": "power_lights.js",
           "target": "body"
+        },
+        {
+          "id": "dest_sign",
+          "file": "dest_sign.js",
+          "target": "body"
         }
       ],
       "doors": {

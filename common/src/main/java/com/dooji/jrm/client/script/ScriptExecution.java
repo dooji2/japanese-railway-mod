@@ -99,9 +99,8 @@ public class ScriptExecution {
 
         Map<String, ResourceLocation> textures = new HashMap<>();
         for (Map.Entry<String, ScriptDrawSurface> entry : drawSurfacesByMaterial.entrySet()) {
-            if (entry.getValue().uploaded()) {
-                textures.put(entry.getKey(), entry.getValue().texture());
-            }
+            entry.getValue().upload();
+            textures.put(entry.getKey(), entry.getValue().texture());
         }
 
         return textures;
