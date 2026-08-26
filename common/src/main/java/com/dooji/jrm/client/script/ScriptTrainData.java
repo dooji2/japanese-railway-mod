@@ -83,6 +83,7 @@ public final class ScriptTrainData {
         vars.put("movement_dir", 0.0);
         vars.put("movement_distance", 0.0);
         vars.put("line_powered", 0.0);
+        vars.put("pantograph_progress", 0.0);
         vars.put("interior_lights", 0.0);
         vars.put("head_lights_on", 0.0);
         vars.put("tail_lights_on", 0.0);
@@ -403,7 +404,7 @@ public final class ScriptTrainData {
 
     Object getPropertyValue(String name) {
         if (train == null || train.level() == null) {
-            return null;
+            return vars.containsKey(name) ? vars.get(name) : stringVars.get(name);
         }
 
         TrainControlState control = train.control();

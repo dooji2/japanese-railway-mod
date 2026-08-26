@@ -116,6 +116,7 @@ public class JRMLearnDrivingScene extends JRMLearnRailScene {
         return Map.of(
                 "movement_distance", trainPosition(train).distanceTo(train.position()),
                 "line_powered", linePowered ? 1.0 : 0.0,
+                "pantograph_progress", (double) pantographProgress,
                 "front_head_lights", linePowered ? 1.0 : 0.0,
                 "reverser", (double) reverser,
                 "speed", speedMs / 20.0,
