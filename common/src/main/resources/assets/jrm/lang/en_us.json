@@ -121,6 +121,8 @@
   "screen.jrm.settings.track_render_distance.description": "How far away tracks are rendered.",
   "screen.jrm.settings.train_render_distance": "Train Render Distance",
   "screen.jrm.settings.train_render_distance.description": "How far away trains are rendered.",
+  "screen.jrm.settings.hide_current_consist": "Hide Current Consist",
+  "screen.jrm.settings.hide_current_consist.description": "Hide your current consist while in the driver seat.",
   "screen.jrm.settings.persistent_hints": "Persistent Hints",
   "screen.jrm.settings.persistent_hints.description": "Show hints in the top right corner.",
   "screen.jrm.settings.reduce_visual_effects": "Reduce Visual Effects",

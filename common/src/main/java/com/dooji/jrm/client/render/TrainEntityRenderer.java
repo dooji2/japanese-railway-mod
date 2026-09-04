@@ -12,6 +12,7 @@ import com.dooji.jrm.client.script.TrainScriptRegistry;
 import com.dooji.jrm.client.script.TrainScriptRuntime;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorAxis;
 import com.dooji.jrm.train.door.TrainDoorConfig;
@@ -21,6 +22,7 @@ import com.dooji.jrm.train.script.TrainScriptTarget;
 import com.dooji.jrm.util.JRMMath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -37,6 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
     private static final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/misc/white.png");
@@ -47,6 +50,10 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
     @Override
     public boolean shouldRender(TrainEntity entity, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
+        if (isHidden(entity)) {
+            return false;
+        }
+
         int renderDistanceChunks = JRMClientConfig.trainRenderDistanceChunks();
         if (renderDistanceChunks == 0) {
             return super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ);
@@ -54,6 +61,21 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
         int renderDistance = renderDistanceChunks * 16;
         return entity.distanceToSqr(cameraX, cameraY, cameraZ) <= renderDistance * renderDistance && (entity.noCulling || frustum.isVisible(entity.getBoundingBoxForCulling().inflate(0.5)));
+    }
+
+    static boolean isHidden(TrainEntity train) {
+        Minecraft client = Minecraft.getInstance();
+        if (!JRMClientConfig.hideCurrentConsist() || train == null || !(client.player.getVehicle() instanceof TrainSeatEntity seat) || !seat.getSeatType().isDriver()) {
+            return false;
+        }
+
+        TrainEntity currentTrain = seat.getTrain();
+        if (currentTrain == null) {
+            return false;
+        }
+
+        UUID consistId = currentTrain.getConsistId();
+        return train == currentTrain || consistId != null && consistId.equals(train.getConsistId());
     }
 
     @Override

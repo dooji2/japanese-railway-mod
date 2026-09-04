@@ -42,6 +42,16 @@ public final class JRMClientConfig {
         config.trainRenderDistanceChunks = distance == 0 ? 0 : Mth.clamp(distance, 2, 32);
     }
 
+    public static boolean hideCurrentConsist() {
+        load();
+        return config.hideCurrentConsist;
+    }
+
+    public static void setHideCurrentConsist(boolean hide) {
+        load();
+        config.hideCurrentConsist = hide;
+    }
+
     public static boolean persistentHints() {
         load();
         return config.persistentHints;
@@ -154,6 +164,7 @@ public final class JRMClientConfig {
     private static final class Config {
         private int railRenderDistanceChunks = 10;
         private int trainRenderDistanceChunks;
+        private boolean hideCurrentConsist;
         private boolean persistentHints = true;
         private boolean reduceVisualEffects;
         private boolean showTrainCollisionBoxes;

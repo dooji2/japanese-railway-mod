@@ -35,6 +35,10 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
 
     @Override
     public boolean shouldRender(TrainBogieEntity entity, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
+        if (TrainEntityRenderer.isHidden(entity.getTrain())) {
+            return false;
+        }
+
         int renderDistanceChunks = JRMClientConfig.trainRenderDistanceChunks();
         if (renderDistanceChunks == 0) {
             return super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ);

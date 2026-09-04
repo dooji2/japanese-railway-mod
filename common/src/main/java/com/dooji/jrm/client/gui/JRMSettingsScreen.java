@@ -62,6 +62,11 @@ public class JRMSettingsScreen extends Screen {
                     new DistanceSlider(JRMClientConfig.trainRenderDistanceChunks(), true, JRMClientConfig::setTrainRenderDistanceChunks)
             ));
             addEntry(new ToggleEntry(
+                    Component.translatable("screen.jrm.settings.hide_current_consist"),
+                    Component.translatable("screen.jrm.settings.hide_current_consist.description"),
+                    JRMClientConfig.hideCurrentConsist(), JRMClientConfig::setHideCurrentConsist
+            ));
+            addEntry(new ToggleEntry(
                     Component.translatable("screen.jrm.settings.persistent_hints"),
                     Component.translatable("screen.jrm.settings.persistent_hints.description"),
                     JRMClientConfig.persistentHints(), JRMClientConfig::setPersistentHints
