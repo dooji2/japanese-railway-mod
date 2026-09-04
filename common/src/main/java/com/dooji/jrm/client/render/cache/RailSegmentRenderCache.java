@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -114,7 +115,12 @@ public final class RailSegmentRenderCache {
         }
     }
 
-    public static boolean renderSegment(Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel, int packedOverlay, RenderCacheBuffers.DrawQueue drawCollector, Frustum frustum, Vec3 cameraPosition, double renderDistanceBlocks, double startTrim, double endTrim) {
+    public static boolean renderSegment(
+            Level level, RailSegment railSegment, RailModelRegistry.RailModel railModel,
+            RailGeometry.RailCant cant, int packedOverlay,
+            RenderCacheBuffers.DrawQueue drawCollector, Frustum frustum, Vec3 cameraPosition,
+            double renderDistanceBlocks, double startTrim, double endTrim
+    ) {
         if (level == null || railSegment == null || railModel == null || railModel.model() == null) {
             return false;
         }
@@ -123,7 +129,12 @@ public final class RailSegmentRenderCache {
         double pieceLength = Math.max(0.05, railModel.pieceLength());
         startTrim = Math.max(0.0, startTrim);
         endTrim = Math.max(0.0, endTrim);
-        SegmentKey key = new SegmentKey(level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(), railSegment.startFacing(), railSegment.endFacing(), System.identityHashCode(railModel.model()), Double.doubleToLongBits(pieceLength), Double.doubleToLongBits(startTrim), Double.doubleToLongBits(endTrim));
+        SegmentKey key = new SegmentKey(
+                level.dimension(), railSegment.startPos().asLong(), railSegment.endPos().asLong(),
+                railSegment.startFacing(), railSegment.endFacing(), System.identityHashCode(railModel.model()),
+                Double.doubleToLongBits(pieceLength), cant,
+                Double.doubleToLongBits(startTrim), Double.doubleToLongBits(endTrim)
+        );
         CachedRailSegment cachedRailSegment = railSegmentCache.get(key);
         if (cachedRailSegment != null && cachedRailSegment.lightingChanged(level, nowNanos)) {
             cachedRailSegment.close();
@@ -182,7 +193,7 @@ public final class RailSegmentRenderCache {
             for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
                 double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
                 double distanceAlong = progress * totalLength;
-                RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
+                RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong, cant);
                 Vec3 position = sample.position();
                 if (capture == null) {
                     capture = new RenderCacheBuffers.CaptureBufferSource();
@@ -214,6 +225,7 @@ public final class RailSegmentRenderCache {
                 cachedPoseStack.translate(position.x - chunkOrigin.x, position.y - chunkOrigin.y, position.z - chunkOrigin.z);
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees(yaw));
                 cachedPoseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+                cachedPoseStack.mulPose(Axis.ZP.rotationDegrees(sample.rollRadians() * Mth.RAD_TO_DEG));
                 cachedPoseStack.translate(offset.x, offset.y, offset.z);
                 cachedPoseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
                 cachedPoseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
@@ -297,6 +309,7 @@ public final class RailSegmentRenderCache {
 
     private record SegmentKey(
             ResourceKey<Level> dimension, long start, long end, Direction startDir,
-            Direction endDir, int modelIdentity, long pieceLengthBits, long startTrimBits, long endTrimBits
+            Direction endDir, int modelIdentity, long pieceLengthBits, RailGeometry.RailCant cant,
+            long startTrimBits, long endTrimBits
     ) {}
 }

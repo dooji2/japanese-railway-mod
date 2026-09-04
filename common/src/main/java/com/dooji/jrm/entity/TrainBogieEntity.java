@@ -3,6 +3,7 @@ package com.dooji.jrm.entity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
@@ -53,6 +54,8 @@ public class TrainBogieEntity extends Entity {
     private UUID trainId;
     private ResourceLocation trainType = TrainRegistry.defaultTrainId;
     private double railHeight;
+    private float railRoll;
+    private float railRollO;
     private RailCursor cursor;
     private double railDirection = 1.0;
     private double railTravelDirection = 1.0;
@@ -68,6 +71,7 @@ public class TrainBogieEntity extends Entity {
     private double clientSeatSampledZOld;
     private float clientSeatSampledYRotO;
     private float clientSeatSampledXRotO;
+    private float clientSeatSampledRailRoll;
     private int cachedTrainEntityId = -1;
     private ResourceLocation lastClientTrainType = TrainRegistry.defaultTrainId;
     private boolean lastClientIsFront = true;
@@ -168,6 +172,7 @@ public class TrainBogieEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        railRollO = railRoll;
         if (level().isClientSide) {
             tickClientBogie();
             return;
@@ -578,6 +583,7 @@ public class TrainBogieEntity extends Entity {
         clientSeatSampledZOld = zOld;
         clientSeatSampledYRotO = yRotO;
         clientSeatSampledXRotO = xRotO;
+        clientSeatSampledRailRoll = railRoll;
         clientSeatSampledGameTime = gameTime;
         clientRail.update();
     }
@@ -595,6 +601,7 @@ public class TrainBogieEntity extends Entity {
         zOld = clientSeatSampledZOld;
         yRotO = clientSeatSampledYRotO;
         xRotO = clientSeatSampledXRotO;
+        railRollO = clientSeatSampledRailRoll;
         clientSeatSampledGameTime = Long.MIN_VALUE;
     }
 
@@ -608,7 +615,7 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
-        RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong());
+        RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong(), RailNodeBlockEntity.getSegmentCant(level(), railSegment));
         Vec3 sampleTangent = sample.tangent();
         Vec3 movementTangent = sampleTangent;
         if (railTravelDirection < 0.0) {
@@ -616,8 +623,9 @@ public class TrainBogieEntity extends Entity {
         }
 
         TrainEntity train = findTrain();
-        boolean carFacesForward = train == null || train.control().getForwardSign() >= 0;
-        Vec3 renderTangent = carFacesForward ? sampleTangent : sampleTangent.scale(-1.0);
+        boolean facesSegmentEnd = train == null || railDirection * train.control().getForwardSign() >= 0.0;
+        Vec3 renderTangent = facesSegmentEnd ? sampleTangent : sampleTangent.scale(-1.0);
+        railRoll = facesSegmentEnd ? -sample.rollRadians() : sample.rollRadians();
         lastTangent = movementTangent;
         syncRailForClient();
         syncTangentForClient(lastTangent);
@@ -686,8 +694,8 @@ public class TrainBogieEntity extends Entity {
         entityData.set(syncRailEnd, anchorSegment.endPos().asLong());
         entityData.set(syncRailDistance, (float) railAnchor.distanceAlong());
         TrainEntity train = findTrain();
-        boolean carFacesForward = train == null || train.control().getForwardSign() >= 0;
-        entityData.set(syncRailDirection, carFacesForward ? 1.0f : -1.0f);
+        boolean facesSegmentEnd = train == null || railDirection * train.control().getForwardSign() >= 0.0;
+        entityData.set(syncRailDirection, facesSegmentEnd ? 1.0f : -1.0f);
     }
 
     public float getClientRenderYaw(float partialTicks) {
@@ -696,6 +704,14 @@ public class TrainBogieEntity extends Entity {
 
     public float getClientRenderPitch(float partialTicks) {
         return Mth.lerp(partialTicks, xRotO, getXRot());
+    }
+
+    public float getRailRoll(float partialTicks) {
+        return Mth.lerp(partialTicks, railRollO, railRoll);
+    }
+
+    void setRailRoll(float railRoll) {
+        this.railRoll = railRoll;
     }
 
     long syncedRailStart() {

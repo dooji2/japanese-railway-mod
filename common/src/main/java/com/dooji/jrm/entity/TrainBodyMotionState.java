@@ -119,7 +119,8 @@ final class TrainBodyMotionState {
         }
 
         curvature *= directionSign;
-        double lateralAccel = speedMetersPerSecond * speedMetersPerSecond * curvature;
+        double railRoll = (front.getRailRoll(1.0f) + rear.getRailRoll(1.0f)) * 0.5;
+        double lateralAccel = speedMetersPerSecond * speedMetersPerSecond * curvature * Math.cos(railRoll) - 9.80665 * Math.sin(railRoll);
         double lateralAccelRateRaw = (lateralAccel - lastLateralAccelMs2) / deltaTimeSeconds;
         double lateralAccelRate = Mth.clamp(lateralAccelRateRaw, -4.0, 4.0);
         lastLateralAccelMs2 = lateralAccel;

@@ -61,6 +61,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         Vec3 bodyPos = null;
         float bodyYaw = entityYaw;
         float bodyPitch = entity.getXRot();
+        float railRoll = 0.0f;
 
         TrainBogieEntity front = findBogieById(entity, entity.getFrontBogieEntityId());
         TrainBogieEntity rear = findBogieById(entity, entity.getRearBogieEntityId());
@@ -79,6 +80,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             direction = direction.normalize();
             bodyYaw = JRMMath.getYawFromVector(direction);
             bodyPitch = JRMMath.getPitchFromVector(direction);
+            railRoll = (front.getRailRoll(partialTicks) + rear.getRailRoll(partialTicks)) * 0.5f;
 
             Vec3 entityInterpolatedPos = entity.getPosition(partialTicks);
             bodyPos = center.subtract(entityInterpolatedPos);
@@ -90,6 +92,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             poseStack.translate(bodyPos.x, bodyPos.y, bodyPos.z);
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyYaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(bodyPitch));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(railRoll * Mth.RAD_TO_DEG));
         } else {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - entityYaw));
             float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());

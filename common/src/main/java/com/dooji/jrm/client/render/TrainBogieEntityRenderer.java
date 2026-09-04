@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -51,6 +52,7 @@ public class TrainBogieEntityRenderer extends EntityRenderer<TrainBogieEntity> {
         float pitch = entity.getClientRenderPitch(partialTicks);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(entity.getRailRoll(partialTicks) * Mth.RAD_TO_DEG));
 
         TrainEntity train = entity.getTrain();
         ResourceLocation trainType = entity.getTrainType();

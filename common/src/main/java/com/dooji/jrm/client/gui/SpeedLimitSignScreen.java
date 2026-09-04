@@ -86,12 +86,9 @@ public class SpeedLimitSignScreen extends AbstractContainerScreen<SpeedLimitSign
             return;
         }
 
-        try {
-            int speed = speedInput.getValue().isEmpty() ? 0 : Integer.parseInt(speedInput.getValue());
-            Services.PLATFORM.sendToServer(new SpeedLimitSignPayload(menu.getSignPos(), speed));
-            saved = true;
-        } catch (NumberFormatException ignoredException) {
-        }
+        int speed = speedInput.getValue().isEmpty() ? 0 : Integer.parseInt(speedInput.getValue());
+        Services.PLATFORM.sendToServer(new SpeedLimitSignPayload(menu.getSignPos(), speed));
+        saved = true;
     }
 
     @Override

@@ -91,7 +91,11 @@ public final class RailWorldRenderer {
 
             int packedOverlay = OverlayTexture.NO_OVERLAY;
             ProceduralJunctionGeometry.SegmentTrim trim = junctionFrame.trim(railSegment);
-            if (RailSegmentRenderCache.renderSegment(level, railSegment, railModel, packedOverlay, drawCollector, frustum, cameraPosition, renderDistanceBlocks, trim.start(), trim.end())) {
+            if (RailSegmentRenderCache.renderSegment(
+                    level, railSegment, railModel,
+                    cachedRailSegment.cant(), packedOverlay, drawCollector, frustum, cameraPosition,
+                    renderDistanceBlocks, trim.start(), trim.end()
+            )) {
                 continue;
             }
 
@@ -110,7 +114,7 @@ public final class RailWorldRenderer {
             for (int pieceIndex = 0; pieceIndex <= pieceCount; pieceIndex++) {
                 double progress = pieceCount > 0 ? (double) pieceIndex / pieceCount : 0.0;
                 double distanceAlong = usableStart + progress * usableLength;
-                RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong);
+                RailGeometry.RailSample sample = railTrace.sampleAtDistance(distanceAlong, cachedRailSegment.cant());
                 Vec3 position = sample.position();
                 if (position.distanceToSqr(cameraPosition) > maxDistanceSquared) {
                     continue;
@@ -127,6 +131,7 @@ public final class RailWorldRenderer {
                 poseStack.translate(position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z);
                 poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
                 poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(sample.rollRadians() * Mth.RAD_TO_DEG));
                 renderModel(railModel.model(), railModel.transform(), poseStack, buffers, packedLight, packedOverlay, pieceLength);
                 poseStack.popPose();
             }

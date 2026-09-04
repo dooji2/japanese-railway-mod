@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -31,6 +32,10 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
                     buffer.writeResourceLocation(segmentData.modelId());
                     buffer.writeDouble(segmentData.railHeight());
                     buffer.writeBoolean(segmentData.electrified());
+                    buffer.writeDouble(segmentData.cant().start());
+                    buffer.writeDouble(segmentData.cant().target());
+                    buffer.writeDouble(segmentData.cant().end());
+                    buffer.writeDouble(segmentData.cant().gauge());
                 }
             },
             buffer -> {
@@ -52,7 +57,8 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
                             ),
                             buffer.readResourceLocation(),
                             buffer.readDouble(),
-                            buffer.readBoolean()
+                            buffer.readBoolean(),
+                            new RailGeometry.RailCant(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(), buffer.readDouble())
                     ));
                 }
 
@@ -65,5 +71,8 @@ public record RailSegmentsSyncPayload(int minX, int maxX, int minY, int maxY, in
         return TYPE;
     }
 
-    public record SegmentData(RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified) {}
+    public record SegmentData(
+            RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified,
+            RailGeometry.RailCant cant
+    ) {}
 }

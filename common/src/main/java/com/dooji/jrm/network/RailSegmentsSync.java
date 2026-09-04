@@ -35,7 +35,8 @@ public final class RailSegmentsSync {
                     railSegment,
                     networkRegistry.getModelId(railSegment),
                     networkRegistry.getRailHeight(railSegment),
-                    networkRegistry.isElectrified(railSegment)
+                    networkRegistry.isElectrified(railSegment),
+                    networkRegistry.getCant(railSegment)
             ));
         }
 

@@ -9,7 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSegment, int trainEntityId, ResourceLocation modelId, double railHeight, boolean electrified, CompoundTag runtimeProfile, double couplerFrontOffset, double couplerRearOffset) implements CustomPacketPayload {
+public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSegment, int trainEntityId, ResourceLocation modelId, double railHeight, double gauge, boolean electrified, double cant, CompoundTag runtimeProfile, double couplerFrontOffset, double couplerRearOffset) implements CustomPacketPayload {
     public enum TargetType {
         RAIL_SEGMENT,
         TRAIN_ENTITY
@@ -25,6 +25,8 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
                     buffer.writeBlockPos(railSegment.endPos());
                     buffer.writeEnum(railSegment.startFacing());
                     buffer.writeEnum(railSegment.endFacing());
+                    buffer.writeDouble(payload.gauge());
+                    buffer.writeDouble(payload.cant());
                 } else {
                     buffer.writeVarInt(payload.trainEntityId());
                 }
@@ -47,6 +49,8 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
                 TargetType targetType = buffer.readEnum(TargetType.class);
                 if (targetType == TargetType.RAIL_SEGMENT) {
                     RailSegment railSegment = new RailSegment(buffer.readBlockPos(), buffer.readBlockPos(), buffer.readEnum(Direction.class), buffer.readEnum(Direction.class));
+                    double gauge = buffer.readDouble();
+                    double cant = buffer.readDouble();
                     ResourceLocation modelId = buffer.readResourceLocation();
                     double railHeight = buffer.readDouble();
                     boolean electrified = buffer.readBoolean();
@@ -57,7 +61,7 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
                     buffer.readDouble();
                     buffer.readDouble();
                     
-                    return forRail(railSegment, modelId, railHeight, electrified);
+                    return forRail(railSegment, modelId, railHeight, gauge, electrified, cant);
                 }
 
                 int trainEntityId = buffer.readVarInt();
@@ -71,12 +75,12 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
             }
     );
 
-    public static ApplyModelOptionPayload forRail(RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified) {
-        return new ApplyModelOptionPayload(TargetType.RAIL_SEGMENT, railSegment, -1, modelId, railHeight, electrified, null, Double.NaN, Double.NaN);
+    public static ApplyModelOptionPayload forRail(RailSegment railSegment, ResourceLocation modelId, double railHeight, double gauge, boolean electrified, double cant) {
+        return new ApplyModelOptionPayload(TargetType.RAIL_SEGMENT, railSegment, -1, modelId, railHeight, gauge, electrified, cant, null, Double.NaN, Double.NaN);
     }
 
     public static ApplyModelOptionPayload forTrainEntity(int trainEntityId, ResourceLocation modelId, CompoundTag runtimeProfile, double couplerFrontOffset, double couplerRearOffset) {
-        return new ApplyModelOptionPayload(TargetType.TRAIN_ENTITY, null, trainEntityId, modelId, 0.0, false, runtimeProfile, couplerFrontOffset, couplerRearOffset);
+        return new ApplyModelOptionPayload(TargetType.TRAIN_ENTITY, null, trainEntityId, modelId, 0.0, 0.0, false, 0.0, runtimeProfile, couplerFrontOffset, couplerRearOffset);
     }
 
     @Override

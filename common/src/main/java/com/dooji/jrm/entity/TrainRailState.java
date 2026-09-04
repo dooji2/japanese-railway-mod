@@ -4,6 +4,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
+import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
@@ -299,8 +300,10 @@ public final class TrainRailState {
         train.setRearDistance(rearDist);
         clampDistances(railTrace);
 
-        RailGeometry.RailSample frontSample = railTrace.sampleAtDistance(train.getFrontDistance());
-        RailGeometry.RailSample rearSample = railTrace.sampleAtDistance(train.getRearDistance());
+        RailSegment railSegment = railTrace.railSegment();
+        RailGeometry.RailCant cant = RailNodeBlockEntity.getSegmentCant(train.level(), railSegment);
+        RailGeometry.RailSample frontSample = railTrace.sampleAtDistance(train.getFrontDistance(), cant);
+        RailGeometry.RailSample rearSample = railTrace.sampleAtDistance(train.getRearDistance(), cant);
         Vec3 frontPos = frontSample.position();
         Vec3 rearPos = rearSample.position();
         Vec3 directionVector = frontPos.subtract(rearPos);
@@ -507,7 +510,7 @@ public final class TrainRailState {
 
         RailSegment segment = anchor.railSegment();
         RailTrace trace = RailTrace.build(segment, RailTrace.sampleCount(segment));
-        return trace.sampleAtDistance(anchor.distanceAlong()).position();
+        return trace.sampleAtDistance(anchor.distanceAlong(), RailNodeBlockEntity.getSegmentCant(train.level(), segment)).position();
     }
 
     private CouplerPose couplerPose(Vec3 centerPosition, Vec3 bodyAxis, TrainCouplerEnd couplerEnd) {

@@ -3,6 +3,7 @@ package com.dooji.jrm.mixin;
 import com.dooji.jrm.client.TrainCameraHandler;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -48,13 +50,24 @@ public abstract class CameraMixin {
             double dz = offset.z * Math.cos(seatYawRad);
 
             this.position = this.position.add(dx, 0.0, dz);
+            float roll;
             if (cabCamera != null) {
                 invokeSetRotation(cabCamera.yaw(), cabCamera.pitch());
-                return;
+                roll = cabCamera.rollRadians();
+            } else {
+                this.yRot += lag;
+                this.xRot += camPitch;
+                TrainEntity train = seat.getTrain();
+                roll = train == null ? 0.0f : TrainBodyPose.ofBogieEntityIds(train, partialTicks).bodyRollRadians();
             }
 
-            this.yRot += lag;
-            this.xRot += camPitch;
+            if (roll != 0.0f) {
+                Camera camera = (Camera) (Object) this;
+                Quaternionf rotation = camera.rotation().rotateZ(roll);
+                camera.getLookVector().set(0.0f, 0.0f, -1.0f).rotate(rotation);
+                camera.getUpVector().set(0.0f, 1.0f, 0.0f).rotate(rotation);
+                camera.getLeftVector().set(-1.0f, 0.0f, 0.0f).rotate(rotation);
+            }
 
             return;
         }

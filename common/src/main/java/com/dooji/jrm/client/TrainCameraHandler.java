@@ -1,13 +1,11 @@
 package com.dooji.jrm.client;
 
 import com.dooji.jrm.client.config.JRMClientConfig;
-import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainCabCamera;
-import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.physics.TrainSuspensionState;
-import com.dooji.jrm.util.JRMMath;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -325,7 +323,7 @@ public final class TrainCameraHandler {
             double cameraTime = train.level() == null ? partialTicks : (double) train.level().getGameTime() + partialTicks;
             CameraTarget previousTarget = target(camera, seat, train, partialTicks, previousCameraIndex, previousYawOffset, previousPitchOffset);
             if (previousTarget == null) {
-                previousTarget = new CameraTarget(currentPosition, currentYaw, currentPitch);
+                previousTarget = new CameraTarget(currentPosition, currentYaw, currentPitch, target.rollRadians);
             }
 
             if (cameraChangeStart < 0.0) {
@@ -352,7 +350,7 @@ public final class TrainCameraHandler {
             currentPitch = target.pitch;
         }
 
-        return new CameraView(currentPosition, currentYaw, currentPitch);
+        return new CameraView(currentPosition, currentYaw, currentPitch, target.rollRadians);
     }
 
     public static Double fov(double baseFov) {
@@ -684,96 +682,20 @@ public final class TrainCameraHandler {
             return null;
         }
 
-        BodyPose bodyPose = bodyPose(train, partialTicks);
+        TrainBodyPose bodyPose = TrainBodyPose.ofBogieEntityIds(train, partialTicks);
         boolean vanillaDriverCamera = index == 0 && !hasDriverCamera(train);
         boolean driverHeadPosition = index == 0 && !cabCamera.fixedPosition();
-        float baseYaw = vanillaDriverCamera ? seat.getYRot() + (float) cabCamera.yaw() : bodyPose.yaw + (float) cabCamera.yaw();
-        float basePitch = vanillaDriverCamera ? seat.getXRot() + (float) cabCamera.pitch() : bodyPose.pitch + (float) cabCamera.pitch();
+        float baseYaw = vanillaDriverCamera ? seat.getYRot() + (float) cabCamera.yaw() : bodyPose.bodyYawDegrees() + (float) cabCamera.yaw();
+        float basePitch = vanillaDriverCamera ? seat.getXRot() + (float) cabCamera.pitch() : bodyPose.bodyPitchDegrees() + (float) cabCamera.pitch();
         float yawDelta = vanillaDriverCamera ? Mth.clamp(Mth.wrapDegrees(gameCamera.getYRot() - baseYaw), (float) -cabCamera.horizontalFreedom(), (float) cabCamera.horizontalFreedom()) : yawOffset;
         float pitchDelta = vanillaDriverCamera ? Mth.clamp(gameCamera.getXRot() - basePitch, (float) -cabCamera.verticalFreedom(), (float) cabCamera.verticalFreedom()) : pitchOffset;
-        Vec3 position = driverHeadPosition ? gameCamera.getPosition() : localPosition(train, cabCamera.position(), bodyPose, partialTicks);
-        if (position == null) {
-            position = gameCamera.getPosition();
-        }
-
-        return new CameraTarget(position, baseYaw + yawDelta, basePitch + pitchDelta);
+        Vec3 position = driverHeadPosition ? gameCamera.getPosition() : bodyPose.localToWorld(cabCamera.position());
+        return new CameraTarget(position, baseYaw + yawDelta, basePitch + pitchDelta, bodyPose.bodyRollRadians());
     }
 
-    private static Vec3 localPosition(TrainEntity train, Vec3 localPosition, BodyPose bodyPose, float partialTicks) {
-        TrainDefinition def = train.getDefinition();
-
-        float heave = train.getBodyHeave(partialTicks);
-        float roll = train.getBodyRoll(partialTicks);
-        float extraPitch = train.getBodyPitch(partialTicks);
-        float sway = train.getBodySway(partialTicks);
-        float huntYaw = train.getBodyHuntYaw(partialTicks);
-
-        double pivotY = def.suspensionPivotY();
-        double pivotZ = def.suspensionPivotZ();
-
-        Vec3 pivot = new Vec3(0.0, pivotY, pivotZ);
-        Vec3 relToPivot = localPosition.subtract(pivot);
-        Vec3 rotatedRel = relToPivot.zRot(roll).xRot(extraPitch).yRot(huntYaw);
-        Vec3 suspendedLocal = pivot.add(rotatedRel).add(sway, heave, 0.0).add(0.0, train.getRailHeight() + def.trackHeightOffset(), 0.0);
-        return bodyPose.position.add(rotateOffset(suspendedLocal, bodyPose.yaw, bodyPose.pitch));
+    public record CameraView(Vec3 position, float yaw, float pitch, float rollRadians) {
     }
 
-    private static BodyPose bodyPose(TrainEntity train, float partialTicks) {
-        Vec3 trainPos = train.getPosition(partialTicks);
-        Vec3 bodyPos = null;
-        float bodyYaw = train.getYRot();
-        float bodyPitch = Mth.lerp(partialTicks, train.xRotO, train.getXRot());
-
-        TrainBogieEntity front = findBogieById(train, train.getFrontBogieEntityId());
-        TrainBogieEntity rear = findBogieById(train, train.getRearBogieEntityId());
-        if (front != null && rear != null) {
-            Vec3 frontPos = front.getPosition(partialTicks);
-            Vec3 rearPos = rear.getPosition(partialTicks);
-            Vec3 center = frontPos.add(rearPos).scale(0.5);
-            Vec3 direction = frontPos.subtract(rearPos);
-
-            if (direction.lengthSqr() < 1e-9) {
-                direction = new Vec3(Mth.sin(-bodyYaw * Mth.DEG_TO_RAD), 0.0, Mth.cos(-bodyYaw * Mth.DEG_TO_RAD));
-            }
-
-            direction = direction.normalize();
-            bodyYaw = JRMMath.getYawFromVector(direction);
-            bodyPitch = JRMMath.getPitchFromVector(direction);
-            Vec3 entityInterpolatedPos = train.getPosition(partialTicks);
-            bodyPos = center.subtract(entityInterpolatedPos);
-        }
-
-        return new BodyPose(bodyPos == null ? trainPos : trainPos.add(bodyPos), bodyYaw, bodyPitch);
-    }
-
-    private static Vec3 rotateOffset(Vec3 offset, float yawDegrees, float pitchDegrees) {
-        float yawRad = -yawDegrees * Mth.DEG_TO_RAD;
-        float pitchRad = -pitchDegrees * Mth.DEG_TO_RAD;
-
-        double px = offset.x;
-        double py = offset.y * Math.cos(pitchRad) - offset.z * Math.sin(pitchRad);
-        double pz = offset.y * Math.sin(pitchRad) + offset.z * Math.cos(pitchRad);
-
-        double x = px * Math.cos(yawRad) + pz * Math.sin(yawRad);
-        double z = -px * Math.sin(yawRad) + pz * Math.cos(yawRad);
-        return new Vec3(x, py, z);
-    }
-
-    private static TrainBogieEntity findBogieById(TrainEntity train, int bogieEntityId) {
-        if (bogieEntityId == -1 || train.level() == null) {
-            return null;
-        }
-
-        Entity entity = train.level().getEntity(bogieEntityId);
-        return entity instanceof TrainBogieEntity trainBogieEntity ? trainBogieEntity : null;
-    }
-
-    public record CameraView(Vec3 position, float yaw, float pitch) {
-    }
-
-    private record BodyPose(Vec3 position, float yaw, float pitch) {
-    }
-
-    private record CameraTarget(Vec3 position, float yaw, float pitch) {
+    private record CameraTarget(Vec3 position, float yaw, float pitch, float rollRadians) {
     }
 }

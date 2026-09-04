@@ -18,6 +18,10 @@ public class RailConfig {
         return railHeight("default");
     }
 
+    public static double defaultGauge() {
+        return 1.067;
+    }
+
     public static double railHeight(String trackTypeId) {
         if (railHeightByTrackType == null) {
             load();

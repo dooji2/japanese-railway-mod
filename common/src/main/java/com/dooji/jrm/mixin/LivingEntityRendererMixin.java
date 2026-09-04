@@ -2,6 +2,7 @@ package com.dooji.jrm.mixin;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -46,7 +47,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity> {
 
         TrainEntity train = seat.getTrain();
         if (train != null) {
-            float roll = train.getBodyRoll(partialTicks);
+            float roll = TrainBodyPose.ofBogieEntityIds(train, partialTicks).bodyRollRadians();
             if (Math.abs(roll) > 1.0e-5f) {
                 poseStack.mulPose(Axis.ZP.rotationDegrees(roll * Mth.RAD_TO_DEG));
             }

@@ -36,6 +36,8 @@ public final class RailNetworkRegistry extends SavedData {
     private final Map<Long, SegmentData> segmentDataByKey = new HashMap<>();
     private final Map<BlockPos, Set<Long>> segmentKeysByNode = new HashMap<>();
     private final Map<BlockPos, JunctionData> junctionDataByNode = new HashMap<>();
+    private final Map<Long, RailGeometry.RailCant> cantBySegmentKey = new HashMap<>();
+    private final Map<Long, Double> segmentLengthByKey = new HashMap<>();
 
     public static RailNetworkRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -103,6 +105,8 @@ public final class RailNetworkRegistry extends SavedData {
 
         removeKey(removed.startPos(), key);
         removeKey(removed.endPos(), key);
+        cantBySegmentKey.clear();
+        segmentLengthByKey.remove(key);
         setDirty();
     }
 
@@ -122,10 +126,12 @@ public final class RailNetworkRegistry extends SavedData {
                 continue;
             }
 
+            segmentLengthByKey.remove(key);
             removeKey(removed.startPos(), key);
             removeKey(removed.endPos(), key);
         }
 
+        cantBySegmentKey.clear();
         setDirty();
     }
 
@@ -315,6 +321,17 @@ public final class RailNetworkRegistry extends SavedData {
         return segmentData != null && segmentData.electrified();
     }
 
+    public RailGeometry.RailCant getCant(RailSegment railSegment) {
+        SegmentData segmentData = getSegmentData(railSegment);
+        if (segmentData == null) {
+            return new RailGeometry.RailCant(0.0, 0.0, 0.0, RailConfig.defaultGauge());
+        }
+
+        long key = RailSegmentIndex.pairKey(segmentData.startPos(), segmentData.endPos());
+        RailGeometry.RailCant cant = cantBySegmentKey.computeIfAbsent(key, ignored -> resolveCant(segmentData));
+        return segmentData.startPos().equals(railSegment.startPos()) ? cant : cant.reversed();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         ListTag segments = new ListTag();
@@ -326,7 +343,9 @@ public final class RailNetworkRegistry extends SavedData {
             entry.putString("EndFacing", segmentData.endFacing().getName());
             entry.putString("ModelId", segmentData.modelId().toString());
             entry.putDouble("RailHeight", segmentData.railHeight());
+            entry.putDouble("Gauge", segmentData.gauge());
             entry.putBoolean("Electrified", segmentData.electrified());
+            entry.putDouble("Cant", segmentData.cant());
             segments.add(entry);
         }
 
@@ -356,12 +375,19 @@ public final class RailNetworkRegistry extends SavedData {
             Direction endFacing = Direction.byName(entry.getString("EndFacing"));
             ResourceLocation modelId = ResourceLocation.tryParse(entry.getString("ModelId"));
             double railHeight = entry.getDouble("RailHeight");
+            double gauge = entry.contains("Gauge") ? entry.getDouble("Gauge") : RailConfig.defaultGauge();
             boolean electrified = entry.getBoolean("Electrified");
+            double cant = entry.getDouble("Cant");
+            RailGeometry.RailCant railCant = new RailGeometry.RailCant(cant, cant, cant, gauge);
             if (startFacing == null || endFacing == null) {
                 continue;
             }
 
-            registry.putSegment(new SegmentData(startPos, endPos, startFacing, endFacing, modelId == null ? defaultModelId : modelId, railHeight, electrified));
+            registry.putSegment(new SegmentData(
+                    startPos, endPos, startFacing, endFacing,
+                    modelId == null ? defaultModelId : modelId,
+                    railHeight, railCant.gauge(), electrified, railCant.target()
+            ));
         }
 
         ListTag junctions = tag.getList("Junctions", Tag.TAG_COMPOUND);
@@ -388,6 +414,8 @@ public final class RailNetworkRegistry extends SavedData {
 
         segmentKeysByNode.computeIfAbsent(segmentData.startPos(), ignored -> new HashSet<>()).add(key);
         segmentKeysByNode.computeIfAbsent(segmentData.endPos(), ignored -> new HashSet<>()).add(key);
+        cantBySegmentKey.clear();
+        segmentLengthByKey.remove(key);
     }
 
     private void removeKey(BlockPos nodePos, long key) {
@@ -408,6 +436,68 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         return segmentDataByKey.get(RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()));
+    }
+
+    private RailGeometry.RailCant resolveCant(SegmentData segmentData) {
+        double cant = segmentData.cant();
+        if (cant != 0.0) {
+            return new RailGeometry.RailCant(cant, cant, cant, segmentData.gauge());
+        }
+
+        RailSegment railSegment = segmentData.toSegment();
+        return new RailGeometry.RailCant(findCant(railSegment, true), 0.0, findCant(railSegment, false), segmentData.gauge());
+    }
+
+    private double findCant(RailSegment railSegment, boolean start) {
+        double distance = 0.0;
+        BlockPos nodePos = start ? railSegment.startPos() : railSegment.endPos();
+
+        while (distance * RailGeometry.cantRate < RailGeometry.maxCant) {
+            SegmentData connectedData = findConnection(nodePos, railSegment);
+            if (connectedData == null) {
+                return 0.0;
+            }
+
+            RailSegment connectedSegment = connectedData.toSegment();
+            double cant = connectedData.cant();
+            boolean entersAtStart = connectedSegment.startPos().distManhattan(nodePos) <= 1;
+            if (start == entersAtStart) {
+                cant = -cant;
+            }
+
+            if (cant != 0.0) {
+                return Math.copySign(Math.max(0.0, Math.abs(cant) - distance * RailGeometry.cantRate), cant);
+            }
+
+            long key = RailSegmentIndex.pairKey(connectedSegment.startPos(), connectedSegment.endPos());
+            distance += segmentLengthByKey.computeIfAbsent(key, ignored -> RailTrace.build(connectedSegment, RailTrace.sampleCount(connectedSegment)).length());
+            nodePos = entersAtStart ? connectedSegment.endPos() : connectedSegment.startPos();
+            railSegment = connectedSegment;
+        }
+
+        return 0.0;
+    }
+
+    private SegmentData findConnection(BlockPos nodePos, RailSegment railSegment) {
+        Set<Long> connectedKeys = new HashSet<>();
+        Set<Long> nodeKeys = segmentKeysByNode.get(nodePos);
+        if (nodeKeys != null) {
+            connectedKeys.addAll(nodeKeys);
+        }
+
+        for (Direction direction : Direction.values()) {
+            nodeKeys = segmentKeysByNode.get(nodePos.relative(direction));
+            if (nodeKeys != null) {
+                connectedKeys.addAll(nodeKeys);
+            }
+        }
+
+        connectedKeys.remove(RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()));
+        if (connectedKeys.size() != 1) {
+            return null;
+        }
+
+        return segmentDataByKey.get(connectedKeys.iterator().next());
     }
 
     private void refreshJunction(Level level, BlockPos nodePos) {
@@ -466,15 +556,26 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         double railHeight = startNode.getLinkRailHeight(endPos);
+        double gauge = startNode.getLinkGauge(endPos);
         boolean electrified = startNode.isLinkElectrified(endPos);
+        double cant = startNode.getLinkCant(endPos);
         if (startPos.asLong() <= endPos.asLong()) {
-            return new SegmentData(startPos, endPos, startFacing, endFacing, modelId, railHeight, electrified);
+            return new SegmentData(
+                    startPos, endPos, startFacing, endFacing,
+                    modelId, railHeight, gauge, electrified, cant
+            );
         }
 
-        return new SegmentData(endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite(), modelId, railHeight, electrified);
+        return new SegmentData(
+                endPos, startPos, endFacing.getOpposite(), startFacing.getOpposite(),
+                modelId, railHeight, gauge, electrified, -cant
+        );
     }
 
-    private record SegmentData(BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing, ResourceLocation modelId, double railHeight, boolean electrified) {
+    private record SegmentData(
+            BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing,
+            ResourceLocation modelId, double railHeight, double gauge, boolean electrified, double cant
+    ) {
         private RailSegment toSegment() {
             return new RailSegment(startPos, endPos, startFacing, endFacing);
         }

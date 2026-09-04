@@ -59,7 +59,11 @@ public final class RailClientSegmentCache {
                     maxY + segmentCullPadding,
                     maxZ + segmentCullPadding
             );
-            CachedRailSegment cachedRailSegment = new CachedRailSegment(railSegment, segmentData.modelId(), segmentData.railHeight(), segmentData.electrified(), minX, minY, minZ, maxX, maxY, maxZ, cullingBounds);
+            CachedRailSegment cachedRailSegment = new CachedRailSegment(
+                    railSegment, segmentData.modelId(), segmentData.railHeight(), segmentData.electrified(),
+                    segmentData.cant(),
+                    minX, minY, minZ, maxX, maxY, maxZ, cullingBounds
+            );
             int railSegmentIndex = cachedRailSegments.size();
             cachedRailSegments.add(cachedRailSegment);
             railSegmentsByKey.put(RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()), cachedRailSegment);
@@ -118,6 +122,15 @@ public final class RailClientSegmentCache {
     public static Boolean getElectrified(Level level, RailSegment railSegment) {
         CachedRailSegment cachedRailSegment = cachedRailSegment(level, RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()));
         return cachedRailSegment == null ? null : cachedRailSegment.electrified();
+    }
+
+    public static RailGeometry.RailCant getCant(Level level, RailSegment railSegment) {
+        CachedRailSegment cachedRailSegment = cachedRailSegment(level, RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos()));
+        if (cachedRailSegment == null) {
+            return null;
+        }
+
+        return cachedRailSegment.railSegment().startPos().equals(railSegment.startPos()) ? cachedRailSegment.cant() : cachedRailSegment.cant().reversed();
     }
 
     public static List<RailSegment> allSegments(Level level) {
@@ -253,7 +266,12 @@ public final class RailClientSegmentCache {
         return BlockPos.asLong(bucketX, bucketY, bucketZ);
     }
 
-    public record CachedRailSegment(RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified, double minX, double minY, double minZ, double maxX, double maxY, double maxZ, AABB cullingBounds) {
+    public record CachedRailSegment(
+            RailSegment railSegment, ResourceLocation modelId, double railHeight, boolean electrified,
+            RailGeometry.RailCant cant,
+            double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+            AABB cullingBounds
+    ) {
         private boolean intersects(int queryMinX, int queryMaxX, int queryMinY, int queryMaxY, int queryMinZ, int queryMaxZ) {
             return maxX >= queryMinX && minX <= queryMaxX && maxY >= queryMinY && minY <= queryMaxY && maxZ >= queryMinZ && minZ <= queryMaxZ;
         }

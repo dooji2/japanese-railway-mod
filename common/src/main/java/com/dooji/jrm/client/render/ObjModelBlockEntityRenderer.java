@@ -11,6 +11,7 @@ import com.dooji.jrm.registry.JRMBlocks;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -70,7 +71,7 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         if (railAnchor != null) {
             RailSegment railSegment = railAnchor.railSegment();
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-            RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong());
+            RailGeometry.RailSample sample = railTrace.sampleAtDistance(railAnchor.distanceAlong(), RailNodeBlockEntity.getSegmentCant(blockEntity.getLevel(), railSegment));
             Vec3 position = sample.position();
             Vec3 tangent = sample.tangent();
             Vec3 horizontalTangent = new Vec3(tangent.x, 0.0, tangent.z);

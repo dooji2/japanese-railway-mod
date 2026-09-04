@@ -301,8 +301,8 @@ public final class JRMNetworking {
                     }
 
                     if (player.level().getBlockEntity(railSegment.startPos()) instanceof RailNodeBlockEntity startNode && player.level().getBlockEntity(railSegment.endPos()) instanceof RailNodeBlockEntity endNode) {
-                        startNode.setLinkModel(railSegment.endPos(), payload.modelId(), payload.railHeight(), payload.electrified());
-                        endNode.setLinkModel(railSegment.startPos(), payload.modelId(), payload.railHeight(), payload.electrified());
+                        startNode.setLinkModel(railSegment.endPos(), payload.modelId(), payload.railHeight(), payload.gauge(), payload.electrified(), payload.cant());
+                        endNode.setLinkModel(railSegment.startPos(), payload.modelId(), payload.railHeight(), payload.gauge(), payload.electrified(), -payload.cant());
                     }
                 }
 

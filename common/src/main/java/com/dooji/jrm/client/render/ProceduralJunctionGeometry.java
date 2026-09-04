@@ -72,6 +72,12 @@ public final class ProceduralJunctionGeometry {
                 continue;
             }
 
+            if ((layout.stem() != null && layout.stem().hasCant(layout.stemRenderLength()))
+                    || layout.straight().hasCant(layout.outgoingRenderLength())
+                    || layout.diverging().hasCant(layout.outgoingRenderLength())) {
+                continue;
+            }
+
             layouts.add(layout.selected(state.divergingSelected()));
             if (layout.stem() != null) {
                 trim(trims, layout.stem(), layout.stemRenderLength());
@@ -93,7 +99,7 @@ public final class ProceduralJunctionGeometry {
         Vec3 originSum = Vec3.ZERO;
         for (RailClientSegmentCache.CachedRailSegment cached : connections) {
             RailSegment segment = cached.railSegment();
-            Path path = new Path(segment, RailTrace.build(segment, RailTrace.sampleCount(segment)), segment.startPos().distManhattan(anchor) <= segment.endPos().distManhattan(anchor));
+            Path path = new Path(segment, RailTrace.build(segment, RailTrace.sampleCount(segment)), cached.cant(), segment.startPos().distManhattan(anchor) <= segment.endPos().distManhattan(anchor));
             paths.add(path);
             originSum = originSum.add(path.sample(0.0).position());
         }
@@ -269,9 +275,19 @@ public final class ProceduralJunctionGeometry {
         }
     }
 
-    public record Path(RailSegment segment, RailTrace trace, boolean fromStart) {
+    public record Path(RailSegment segment, RailTrace trace, RailGeometry.RailCant cant, boolean fromStart) {
         private double length() {
             return trace.length();
+        }
+
+        private boolean hasCant(double distance) {
+            if (cant.isFlat()) {
+                return false;
+            }
+
+            double startDistance = fromStart ? 0.0 : trace.length();
+            double endDistance = fromStart ? distance : trace.length() - distance;
+            return trace.sampleAtDistance(startDistance, cant).rollRadians() != 0.0f || trace.sampleAtDistance(endDistance, cant).rollRadians() != 0.0f;
         }
 
         public RailGeometry.RailSample sample(double distance) {

@@ -10,6 +10,7 @@ import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailClientSegmentCache;
+import com.dooji.jrm.rail.RailConfig;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.train.TrainDefinition;
@@ -19,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -40,6 +42,7 @@ public class ModelPickerScreen extends Screen {
     private final OpenModelPickerScreenPayload payload;
     private ResourceLocation activeModelId;
     private boolean electrified;
+    private EditBox cantInput;
     private int scrollOffset = 0;
 
     public ModelPickerScreen(OpenModelPickerScreenPayload payload) {
@@ -60,7 +63,12 @@ public class ModelPickerScreen extends Screen {
             addRenderableWidget(Button.builder(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"), button -> {
                 electrified = !electrified;
                 button.setMessage(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"));
-            }).bounds(this.width / 2 - 53, guiTop + 129, 106, 20).build());
+            }).bounds(this.width / 2 - 107, guiTop + 129, 105, 20).build());
+            cantInput = new EditBox(font, this.width / 2 + 2, guiTop + 129, 105, 20, Component.empty());
+            cantInput.setMaxLength(4);
+            cantInput.setFilter(value -> value.matches("-?\\d{0,3}"));
+            cantInput.setValue(Integer.toString((int) Math.round(RailNodeBlockEntity.getSegmentCant(this.minecraft.level, payload.railSegment()).target())));
+            addRenderableWidget(cantInput);
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
             modelOptions = GantryModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
@@ -261,7 +269,10 @@ public class ModelPickerScreen extends Screen {
         if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.RAIL_SEGMENT) {
             RailModelRegistry.RailModel railModel = RailModelRegistry.get(activeModelId);
             double railHeight = railModel != null ? railModel.railHeight() : 0.0;
-            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight, electrified));
+            double gauge = railModel != null ? railModel.gauge() : RailConfig.defaultGauge();
+            String cantValue = cantInput.getValue();
+            int cant = cantValue.isEmpty() || cantValue.equals("-") ? 0 : Integer.parseInt(cantValue);
+            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight, gauge, electrified, cant));
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
             ScenarioEditorClient.startGantryMarkerMode(this.minecraft, activeModelId);
         } else {

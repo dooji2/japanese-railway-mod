@@ -9,9 +9,9 @@
       "railHeight": 0.115,
       "componentHeight": 0.11,
       "pieceLength": 0.62048,
+      "gauge": 1.067,
       "proceduralJunction": {
         "railMaterial": "rail",
-        "gauge": 1.067,
         "railFootWidth": 0.122676,
         "railHeadWidth": 0.061467
       },

@@ -23,8 +23,12 @@ public class RailNodeBlockEntity extends BlockEntity {
     private ResourceLocation linkModelIdB = defaultId;
     private double linkRailHeightA = RailConfig.defaultRailHeight();
     private double linkRailHeightB = RailConfig.defaultRailHeight();
+    private double linkGaugeA = RailConfig.defaultGauge();
+    private double linkGaugeB = RailConfig.defaultGauge();
     private boolean linkElectrifiedA;
     private boolean linkElectrifiedB;
+    private double linkCantA;
+    private double linkCantB;
 
     public RailNodeBlockEntity(BlockPos blockPos, BlockState state) {
         super(JRMBlockEntities.railNode, blockPos, state);
@@ -76,7 +80,9 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosA = blockPos;
             linkModelIdA = defaultId;
             linkRailHeightA = RailConfig.defaultRailHeight();
+            linkGaugeA = RailConfig.defaultGauge();
             linkElectrifiedA = false;
+            linkCantA = 0.0;
             sync();
             return true;
         }
@@ -85,7 +91,9 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosB = blockPos;
             linkModelIdB = defaultId;
             linkRailHeightB = RailConfig.defaultRailHeight();
+            linkGaugeB = RailConfig.defaultGauge();
             linkElectrifiedB = false;
+            linkCantB = 0.0;
             sync();
             return true;
         }
@@ -102,7 +110,9 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosA = null;
             linkModelIdA = defaultId;
             linkRailHeightA = RailConfig.defaultRailHeight();
+            linkGaugeA = RailConfig.defaultGauge();
             linkElectrifiedA = false;
+            linkCantA = 0.0;
             sync();
             return true;
         }
@@ -111,7 +121,9 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkPosB = null;
             linkModelIdB = defaultId;
             linkRailHeightB = RailConfig.defaultRailHeight();
+            linkGaugeB = RailConfig.defaultGauge();
             linkElectrifiedB = false;
+            linkCantB = 0.0;
             sync();
             return true;
         }
@@ -130,8 +142,12 @@ public class RailNodeBlockEntity extends BlockEntity {
         linkModelIdB = defaultId;
         linkRailHeightA = RailConfig.defaultRailHeight();
         linkRailHeightB = RailConfig.defaultRailHeight();
+        linkGaugeA = RailConfig.defaultGauge();
+        linkGaugeB = RailConfig.defaultGauge();
         linkElectrifiedA = false;
         linkElectrifiedB = false;
+        linkCantA = 0.0;
+        linkCantB = 0.0;
         sync();
     }
 
@@ -166,8 +182,24 @@ public class RailNodeBlockEntity extends BlockEntity {
             linkRailHeightB = tag.getDouble("LinkRailHeightB");
         }
 
+        if (tag.contains("LinkGaugeA")) {
+            linkGaugeA = tag.getDouble("LinkGaugeA");
+        }
+
+        if (tag.contains("LinkGaugeB")) {
+            linkGaugeB = tag.getDouble("LinkGaugeB");
+        }
+
         linkElectrifiedA = tag.getBoolean("LinkElectrifiedA");
         linkElectrifiedB = tag.getBoolean("LinkElectrifiedB");
+        linkCantA = tag.getDouble("LinkCantA");
+        linkCantB = tag.getDouble("LinkCantB");
+        RailGeometry.RailCant cantA = new RailGeometry.RailCant(linkCantA, linkCantA, linkCantA, linkGaugeA);
+        RailGeometry.RailCant cantB = new RailGeometry.RailCant(linkCantB, linkCantB, linkCantB, linkGaugeB);
+        linkGaugeA = cantA.gauge();
+        linkGaugeB = cantB.gauge();
+        linkCantA = cantA.target();
+        linkCantB = cantB.target();
     }
 
     @Override
@@ -191,8 +223,12 @@ public class RailNodeBlockEntity extends BlockEntity {
 
         tag.putDouble("LinkRailHeightA", linkRailHeightA);
         tag.putDouble("LinkRailHeightB", linkRailHeightB);
+        tag.putDouble("LinkGaugeA", linkGaugeA);
+        tag.putDouble("LinkGaugeB", linkGaugeB);
         tag.putBoolean("LinkElectrifiedA", linkElectrifiedA);
         tag.putBoolean("LinkElectrifiedB", linkElectrifiedB);
+        tag.putDouble("LinkCantA", linkCantA);
+        tag.putDouble("LinkCantB", linkCantB);
     }
 
     @Override
@@ -232,17 +268,24 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
     }
 
-    public void setLinkModel(BlockPos blockPos, ResourceLocation modelId, double railHeight, boolean electrified) {
+    public void setLinkModel(BlockPos blockPos, ResourceLocation modelId, double railHeight, double gauge, boolean electrified, double cant) {
+        RailGeometry.RailCant railCant = new RailGeometry.RailCant(cant, cant, cant, gauge);
+        gauge = railCant.gauge();
+        cant = railCant.target();
         if (blockPos.equals(linkPosA)) {
             linkModelIdA = modelId;
             linkRailHeightA = railHeight;
+            linkGaugeA = gauge;
             linkElectrifiedA = electrified;
+            linkCantA = cant;
         }
 
         if (blockPos.equals(linkPosB)) {
             linkModelIdB = modelId;
             linkRailHeightB = railHeight;
+            linkGaugeB = gauge;
             linkElectrifiedB = electrified;
+            linkCantB = cant;
         }
 
         if (level != null && !level.isClientSide && hasLink(blockPos)) {
@@ -276,6 +319,18 @@ public class RailNodeBlockEntity extends BlockEntity {
         return RailConfig.defaultRailHeight();
     }
 
+    public double getLinkGauge(BlockPos blockPos) {
+        if (blockPos.equals(linkPosA)) {
+            return linkGaugeA;
+        }
+
+        if (blockPos.equals(linkPosB)) {
+            return linkGaugeB;
+        }
+
+        return RailConfig.defaultGauge();
+    }
+
     public boolean isLinkElectrified(BlockPos blockPos) {
         if (blockPos.equals(linkPosA)) {
             return linkElectrifiedA;
@@ -286,6 +341,18 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
 
         return false;
+    }
+
+    public double getLinkCant(BlockPos blockPos) {
+        if (blockPos.equals(linkPosA)) {
+            return linkCantA;
+        }
+
+        if (blockPos.equals(linkPosB)) {
+            return linkCantB;
+        }
+
+        return 0.0;
     }
 
     public static ResourceLocation getSegmentModelId(Level level, RailSegment railSegment) {
@@ -331,5 +398,31 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
 
         return RailConfig.defaultRailHeight();
+    }
+
+    public static RailGeometry.RailCant getSegmentCant(Level level, RailSegment railSegment) {
+        RailGeometry.RailCant clientCant = RailClientSegmentCache.getCant(level, railSegment);
+        if (clientCant != null) {
+            return clientCant;
+        }
+
+        RailGeometry.RailCant registryCant = RailNetworkRegistry.get(level).getCant(railSegment);
+        if (!registryCant.isFlat()) {
+            return registryCant;
+        }
+
+        BlockEntity start = level.getBlockEntity(railSegment.startPos());
+        if (start instanceof RailNodeBlockEntity railNode) {
+            double cant = railNode.getLinkCant(railSegment.endPos());
+            return new RailGeometry.RailCant(cant, cant, cant, railNode.getLinkGauge(railSegment.endPos()));
+        }
+
+        BlockEntity end = level.getBlockEntity(railSegment.endPos());
+        if (end instanceof RailNodeBlockEntity railNode) {
+            double cant = -railNode.getLinkCant(railSegment.startPos());
+            return new RailGeometry.RailCant(cant, cant, cant, railNode.getLinkGauge(railSegment.startPos()));
+        }
+
+        return registryCant;
     }
 }

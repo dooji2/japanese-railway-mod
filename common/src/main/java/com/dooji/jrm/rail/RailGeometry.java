@@ -7,6 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RailGeometry {
+    // TODO make these customizable
+    static final double maxCant = 105.0;
+    static final double cantRate = 2.5;
+
     public static Vec3 sampleAtProgress(RailSegment railSegment, double progress) {
         Curve curve = buildCurve(railSegment);
         return sampleAtProgress(curve, progress);
@@ -117,5 +121,25 @@ public class RailGeometry {
     }
 
     public record Curve(double startX, double startY, double startZ, double endX, double endY, double endZ, double control1X, double control1Z, double control2X, double control2Z, boolean isStraight) {}
-    public record RailSample(Vec3 position, Vec3 tangent) {}
+    public record RailCant(double start, double target, double end, double gauge) {
+        public RailCant {
+            start = Double.isFinite(start) ? Math.clamp(start, -maxCant, maxCant) : 0.0;
+            target = Double.isFinite(target) ? Math.clamp(target, -maxCant, maxCant) : 0.0;
+            end = Double.isFinite(end) ? Math.clamp(end, -maxCant, maxCant) : 0.0;
+            gauge = Double.isFinite(gauge) && gauge > 0.0 ? gauge : RailConfig.defaultGauge();
+        }
+
+        public boolean isFlat() {
+            return start == 0.0 && target == 0.0 && end == 0.0;
+        }
+
+        public RailCant reversed() {
+            return new RailCant(-end, -target, -start, gauge);
+        }
+    }
+    public record RailSample(Vec3 position, Vec3 tangent, float rollRadians) {
+        public RailSample(Vec3 position, Vec3 tangent) {
+            this(position, tangent, 0.0f);
+        }
+    }
 }

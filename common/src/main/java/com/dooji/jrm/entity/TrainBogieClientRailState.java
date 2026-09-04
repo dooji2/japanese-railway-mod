@@ -1,6 +1,7 @@
 package com.dooji.jrm.entity;
 
 import com.dooji.jrm.rail.RailGeometry;
+import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailSegment;
@@ -11,7 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 final class TrainBogieClientRailState {
-    private static final double reversalLogThreshold = 0.005;
     private static final double minLerpStepLimit = 1.5;
     private static final double lerpStepLimitMultiplier = 1.5;
     private static final int maxRepeatedTargetPredictionTicks = 3;
@@ -28,6 +28,7 @@ final class TrainBogieClientRailState {
     private long railPredictionSourceEnd = Long.MIN_VALUE;
     private double lerpDistance;
     private float lastSyncedRailDistance = Float.NaN;
+    private float lastSyncedRailDirection = Float.NaN;
     private long lastSyncedRailStart = Long.MIN_VALUE;
     private long lastSyncedRailEnd = Long.MIN_VALUE;
     private int repeatedSyncedRailTicks;
@@ -60,6 +61,7 @@ final class TrainBogieClientRailState {
         railPredictionSourceEnd = Long.MIN_VALUE;
         lerpDistance = 0.0;
         lastSyncedRailDistance = Float.NaN;
+        lastSyncedRailDirection = Float.NaN;
         lastSyncedRailStart = Long.MIN_VALUE;
         lastSyncedRailEnd = Long.MIN_VALUE;
         repeatedSyncedRailTicks = 0;
@@ -290,8 +292,9 @@ final class TrainBogieClientRailState {
             return;
         }
 
-        bogie.setClientAnchor(railTrace.railSegment(), lerpDistance);
-        RailGeometry.RailSample sample = railTrace.sampleAtDistance(lerpDistance);
+        RailSegment railSegment = railTrace.railSegment();
+        bogie.setClientAnchor(railSegment, lerpDistance);
+        RailGeometry.RailSample sample = railTrace.sampleAtDistance(lerpDistance, RailNodeBlockEntity.getSegmentCant(bogie.level(), railSegment));
         Vec3 pos = sample.position();
         Vec3 tangent = sample.tangent();
         if (tangent.lengthSqr() < 1e-9) {
@@ -299,13 +302,17 @@ final class TrainBogieClientRailState {
             return;
         }
 
-        boolean carFacesForward = bogie.syncedRailDirection() >= 0.0f;
         tangent = tangent.normalize();
-        if (!carFacesForward) {
+        if (bogie.syncedRailDirection() < 0.0f) {
             tangent = tangent.scale(-1.0);
         }
 
-        tangent = orientRenderTangent(tangent);
+        if (bogie.syncedRailDirection() == lastSyncedRailDirection) {
+            tangent = orientRenderTangent(tangent);
+        }
+
+        lastSyncedRailDirection = bogie.syncedRailDirection();
+        bogie.setRailRoll(tangent.dot(sample.tangent()) < 0.0 ? sample.rollRadians() : -sample.rollRadians());
         double tx = Math.abs(tangent.x) < 1e-4 ? 0.0 : tangent.x;
         double tz = Math.abs(tangent.z) < 1e-4 ? 0.0 : tangent.z;
         float rawYaw = (float) (-Math.atan2(tx, tz) * Mth.RAD_TO_DEG);
@@ -351,7 +358,7 @@ final class TrainBogieClientRailState {
                 && lastSyncedRailEnd == end) {
             lastSyncedDelta = syncedDistance - lastSyncedRailDistance;
             double syncedStepMagnitude = Math.abs(lastSyncedDelta);
-            if (syncedStepMagnitude > reversalLogThreshold) {
+            if (syncedStepMagnitude > 0.005) {
                 lastSyncedStepMagnitude = syncedStepMagnitude;
             }
         } else {
@@ -370,22 +377,22 @@ final class TrainBogieClientRailState {
     private double predictedRailStep() {
         TrainEntity train = bogie.getTrain();
         double stepMagnitude = train == null ? 0.0 : Math.abs(train.getSpeed());
-        if (stepMagnitude <= reversalLogThreshold && !Double.isNaN(lastSyncedStepMagnitude)) {
+        if (stepMagnitude <= 0.005 && !Double.isNaN(lastSyncedStepMagnitude)) {
             stepMagnitude = lastSyncedStepMagnitude;
         }
 
-        if (stepMagnitude <= reversalLogThreshold && !Double.isNaN(lastDistanceStep)) {
+        if (stepMagnitude <= 0.005 && !Double.isNaN(lastDistanceStep)) {
             stepMagnitude = Math.abs(lastDistanceStep);
         }
 
-        if (stepMagnitude <= reversalLogThreshold) {
+        if (stepMagnitude <= 0.005) {
             return 0.0;
         }
 
         double direction = 1.0;
-        if (!Double.isNaN(lastSyncedDelta) && Math.abs(lastSyncedDelta) > reversalLogThreshold) {
+        if (!Double.isNaN(lastSyncedDelta) && Math.abs(lastSyncedDelta) > 0.005) {
             direction = Math.signum(lastSyncedDelta);
-        } else if (!Double.isNaN(lastDistanceStep) && Math.abs(lastDistanceStep) > reversalLogThreshold) {
+        } else if (!Double.isNaN(lastDistanceStep) && Math.abs(lastDistanceStep) > 0.005) {
             direction = Math.signum(lastDistanceStep);
         }
 

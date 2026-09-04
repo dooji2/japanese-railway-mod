@@ -385,6 +385,7 @@ public final class TrainPartInteractionClient {
             Vec3 bodyPos = null;
             float bodyYaw = train.getYRot();
             float bodyPitch = train.getXRot();
+            float railRoll = 0.0f;
 
             TrainBogieEntity front = findBogieById(train, train.getFrontBogieEntityId());
             TrainBogieEntity rear = findBogieById(train, train.getRearBogieEntityId());
@@ -400,6 +401,7 @@ public final class TrainPartInteractionClient {
                 direction = direction.normalize();
                 bodyYaw = JRMMath.getYawFromVector(direction);
                 bodyPitch = JRMMath.getPitchFromVector(direction);
+                railRoll = (front.getRailRoll(partialTicks) + rear.getRailRoll(partialTicks)) * 0.5f;
                 Vec3 entityInterpolatedPos = train.getPosition(partialTicks);
                 bodyPos = center.subtract(entityInterpolatedPos);
             }
@@ -408,6 +410,7 @@ public final class TrainPartInteractionClient {
                 poseStack.translate(bodyPos.x, bodyPos.y, bodyPos.z);
                 poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyYaw));
                 poseStack.mulPose(Axis.XP.rotationDegrees(bodyPitch));
+                poseStack.mulPose(Axis.ZP.rotationDegrees(railRoll * Mth.RAD_TO_DEG));
             } else {
                 poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyYaw));
                 float pitch = Mth.lerp(partialTicks, train.xRotO, train.getXRot());

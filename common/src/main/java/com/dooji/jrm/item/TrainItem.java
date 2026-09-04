@@ -66,7 +66,8 @@ public class TrainItem extends Item {
         RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
         double segmentLength = railTrace.length();
         double centerDistanceAlong = railHit.bestDistanceAlong();
-        RailGeometry.RailSample centerSample = railTrace.sampleAtDistance(centerDistanceAlong);
+        RailGeometry.RailCant cant = RailNodeBlockEntity.getSegmentCant(level, railSegment);
+        RailGeometry.RailSample centerSample = railTrace.sampleAtDistance(centerDistanceAlong, cant);
         int directionSign = resolveForwardSign(centerSample.tangent(), lookDirection);
         double frontOffset = def.resolvedFrontOffset();
         double rearOffset = def.resolvedRearOffset();
@@ -79,8 +80,8 @@ public class TrainItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        Vec3 frontPos = railTrace.pointAtDistance(frontDistanceAlong);
-        Vec3 rearPos = railTrace.pointAtDistance(rearDistanceAlong);
+        Vec3 frontPos = railTrace.sampleAtDistance(frontDistanceAlong, cant).position();
+        Vec3 rearPos = railTrace.sampleAtDistance(rearDistanceAlong, cant).position();
 
         double railHeight = RailNodeBlockEntity.getSegmentRailHeight(level, railSegment);
         double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + def.trackHeightOffset();

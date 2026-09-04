@@ -127,7 +127,15 @@ public class TrainSeatEntity extends Entity {
 
     @Override
     public Vec3 getPassengerRidingPosition(Entity passenger) {
-        return super.getPassengerRidingPosition(passenger).add(0.0, seatRiderOffset, 0.0);
+        Vec3 ridingPosition = super.getPassengerRidingPosition(passenger);
+        TrainEntity train = getTrain();
+        if (train == null) {
+            return ridingPosition.add(0.0, seatRiderOffset, 0.0);
+        }
+
+        double offsetY = ridingPosition.y - getY() + seatRiderOffset;
+        Vec3 offset = TrainBodyPose.ofBogieEntityIds(train, 1.0f).localDirectionToWorld(new Vec3(0.0, offsetY, 0.0));
+        return position().add(offset);
     }
 
     @Override
@@ -269,7 +277,7 @@ public class TrainSeatEntity extends Entity {
     }
 
     private void updateFromTrain(TrainEntity train) {
-        applySeatPose(TrainBodyPose.of(train, 1.0f));
+        applySeatPose(TrainBodyPose.ofBogieEntityIds(train, 1.0f));
     }
 
     private boolean updateFromBogiesClient(TrainEntity train) {

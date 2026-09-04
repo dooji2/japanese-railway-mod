@@ -106,6 +106,34 @@ public final class RailTrace {
         return new RailGeometry.RailSample(position, tangent);
     }
 
+    public RailGeometry.RailSample sampleAtDistance(double distance, RailGeometry.RailCant railCant) {
+        if (railCant.isFlat() || length <= 1.0e-6) {
+            return sampleAtDistance(distance);
+        }
+
+        distance = Mth.clamp(distance, 0.0, length);
+        RailGeometry.RailSample sample = sampleAtDistance(distance);
+        double cant = railCant.target();
+        if (cant == 0.0) {
+            if (railCant.start() != 0.0 && railCant.end() != 0.0 && Math.abs(railCant.start()) + Math.abs(railCant.end()) > length * RailGeometry.cantRate) {
+                cant = Mth.lerp(distance / length, railCant.start(), railCant.end());
+            } else {
+                double startCant = Math.copySign(Math.max(0.0, Math.abs(railCant.start()) - distance * RailGeometry.cantRate), railCant.start());
+                double endCant = Math.copySign(Math.max(0.0, Math.abs(railCant.end()) - (length - distance) * RailGeometry.cantRate), railCant.end());
+                cant = startCant;
+                if (Math.abs(endCant) > Math.abs(startCant)) {
+                    cant = endCant;
+                }
+            }
+        }
+
+        return new RailGeometry.RailSample(
+                sample.position().add(0.0, Math.abs(cant) / 2000.0, 0.0),
+                sample.tangent(),
+                (float) Math.asin(Mth.clamp(cant / (railCant.gauge() * 1000.0), -1.0, 1.0))
+        );
+    }
+
     public double progressAtDistance(double distance) {
         if (length <= 1.0e-6) {
             return 0.0;

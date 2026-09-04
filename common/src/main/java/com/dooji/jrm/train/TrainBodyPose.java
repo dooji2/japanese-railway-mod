@@ -11,6 +11,7 @@ public final class TrainBodyPose {
     private final Vec3 referencePosition;
     private final float yawDegrees;
     private final float pitchDegrees;
+    private final float railRoll;
     private final double railHeight;
     private final double trackHeightOffset;
     private final double pivotY;
@@ -21,10 +22,11 @@ public final class TrainBodyPose {
     private final float bodySway;
     private final float bodyHuntYaw;
 
-    private TrainBodyPose(Vec3 referencePosition, float yawDegrees, float pitchDegrees, double railHeight, TrainDefinition definition, float bodyRoll, float bodyPitch, float bodyHeave, float bodySway, float bodyHuntYaw) {
+    private TrainBodyPose(Vec3 referencePosition, float yawDegrees, float pitchDegrees, float railRoll, double railHeight, TrainDefinition definition, float bodyRoll, float bodyPitch, float bodyHeave, float bodySway, float bodyHuntYaw) {
         this.referencePosition = referencePosition;
         this.yawDegrees = yawDegrees;
         this.pitchDegrees = pitchDegrees;
+        this.railRoll = railRoll;
         this.railHeight = railHeight;
         this.trackHeightOffset = definition.trackHeightOffset();
         this.pivotY = definition.suspensionPivotY();
@@ -37,7 +39,7 @@ public final class TrainBodyPose {
     }
 
     public static TrainBodyPose of(TrainEntity train, float partialTicks) {
-        return of(train, train.getPosition(partialTicks), train.getYRot(), Mth.lerp(partialTicks, train.xRotO, train.getXRot()), partialTicks);
+        return of(train, train.getPosition(partialTicks), train.getYRot(), Mth.lerp(partialTicks, train.xRotO, train.getXRot()), 0.0f, partialTicks);
     }
 
     public static TrainBodyPose ofBogies(TrainEntity train, TrainBogieEntity front, TrainBogieEntity rear, float partialTicks) {
@@ -55,7 +57,8 @@ public final class TrainBodyPose {
         }
 
         direction = direction.normalize();
-        return of(train, center, JRMMath.getYawFromVector(direction), JRMMath.getPitchFromVector(direction), partialTicks);
+        float railRoll = (front.getRailRoll(partialTicks) + rear.getRailRoll(partialTicks)) * 0.5f;
+        return of(train, center, JRMMath.getYawFromVector(direction), JRMMath.getPitchFromVector(direction), railRoll, partialTicks);
     }
 
     public static TrainBodyPose ofBogieEntityIds(TrainEntity train, float partialTicks) {
@@ -80,12 +83,20 @@ public final class TrainBodyPose {
         return poseLocalDirectionToBodyLocal(worldDirectionToPoseLocal(worldDirection));
     }
 
+    public Vec3 localDirectionToWorld(Vec3 localDirection) {
+        return poseLocalDirectionToWorld(bodyLocalDirectionToPoseLocal(localDirection));
+    }
+
     public float bodyYawDegrees() {
         return yawDegrees + bodyHuntYaw * Mth.RAD_TO_DEG;
     }
 
     public float bodyPitchDegrees() {
         return pitchDegrees + bodyPitch * Mth.RAD_TO_DEG;
+    }
+
+    public float bodyRollRadians() {
+        return railRoll + bodyRoll;
     }
 
     private Vec3 bodyLocalToPoseLocal(Vec3 local) {
@@ -111,11 +122,11 @@ public final class TrainBodyPose {
     }
 
     private Vec3 poseLocalDirectionToWorld(Vec3 poseLocalDirection) {
-        return rotateRail(poseLocalDirection, yawDegrees, pitchDegrees);
+        return rotateRail(poseLocalDirection.zRot(railRoll), yawDegrees, pitchDegrees);
     }
 
     private Vec3 worldDirectionToPoseLocal(Vec3 worldDirection) {
-        return inverseRotateRail(worldDirection, yawDegrees, pitchDegrees);
+        return inverseRotateRail(worldDirection, yawDegrees, pitchDegrees).zRot(-railRoll);
     }
 
     private static Vec3 rotateRail(Vec3 offset, float yawDegrees, float pitchDegrees) {
@@ -153,12 +164,13 @@ public final class TrainBodyPose {
         return entity instanceof TrainBogieEntity bogie ? bogie : null;
     }
 
-    private static TrainBodyPose of(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees, float partialTicks) {
+    private static TrainBodyPose of(TrainEntity train, Vec3 referencePosition, float yawDegrees, float pitchDegrees, float railRoll, float partialTicks) {
         TrainDefinition definition = train.getDefinition();
         return new TrainBodyPose(
                 referencePosition,
                 yawDegrees,
                 pitchDegrees,
+                railRoll,
                 train.getRailHeight(),
                 definition,
                 train.getBodyRoll(partialTicks),
