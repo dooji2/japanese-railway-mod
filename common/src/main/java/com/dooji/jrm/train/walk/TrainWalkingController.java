@@ -1,6 +1,7 @@
 package com.dooji.jrm.train.walk;
 
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainBodyPose;
@@ -84,9 +85,37 @@ public final class TrainWalkingController {
         return true;
     }
 
-    public void setInput(ServerPlayer player, float strafe, float forward) {
+    public Vec3 dismountPlayer(ServerPlayer player) {
         PlayerState state = states.get(player.getUUID());
-        if (state != null) {
+        if (state == null) {
+            return null;
+        }
+
+        if (!player.isShiftKeyDown() || shouldClear(player)) {
+            removePlayer(player.getUUID(), player);
+            return null;
+        }
+
+        state.shiftReleased = false;
+        state.bodyYaw = null;
+        state.setInput(0.0f, 0.0f, train.level().getGameTime());
+        return TrainBodyPose.ofBogieEntityIds(train, 1.0f).localToWorld(state.body.feetPos());
+    }
+
+    public void setInput(ServerPlayer player, float strafe, float forward, boolean shiftKeyDown) {
+        PlayerState state = states.get(player.getUUID());
+        if (state != null && !shouldClear(player) && !player.isPassenger()) {
+            if (shiftKeyDown && state.shiftReleased) {
+                Vec3 position = TrainBodyPose.ofBogieEntityIds(train, 1.0f).localToWorld(state.body.feetPos());
+                removePlayer(player.getUUID(), player);
+                player.connection.teleport(position.x, position.y, position.z, player.getYRot(), player.getXRot());
+                return;
+            }
+
+            if (!shiftKeyDown) {
+                state.shiftReleased = true;
+            }
+
             state.setInput(strafe, forward, train.level().getGameTime());
         }
     }
@@ -107,6 +136,10 @@ public final class TrainWalkingController {
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
         for (PlayerState state : List.copyOf(states.values())) {
             ServerPlayer player = getPlayerEntity(state.playerUuid);
+            if (player != null && !shouldClear(player) && player.getVehicle() instanceof TrainSeatEntity seat && seat.getTrain() == train) {
+                continue;
+            }
+
             if (player == null || shouldClear(player) || player.isPassenger()) {
                 removePlayer(state.playerUuid, player);
                 continue;
@@ -503,6 +536,7 @@ public final class TrainWalkingController {
         private TrainCollisionResolver.LocalBody body;
         private float strafe;
         private float forward;
+        private boolean shiftReleased;
         private Float bodyYaw;
         private long lastInputTick;
 

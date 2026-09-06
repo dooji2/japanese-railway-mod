@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityMixin {
     @Inject(method = "move", at = @At("HEAD"), cancellable = true)
     private void stopWalkingMovement(MoverType moverType, Vec3 movement, CallbackInfo callbackInfo) {
-        if ((Object) this instanceof ServerPlayer player && TrainWalkingManager.isServerWalking(player.getUUID())) {
+        if ((Object) this instanceof ServerPlayer player && !player.isPassenger() && TrainWalkingManager.isServerWalking(player.getUUID())) {
             callbackInfo.cancel();
         }
     }

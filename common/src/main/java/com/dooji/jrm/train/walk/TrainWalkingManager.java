@@ -133,7 +133,7 @@ public final class TrainWalkingManager {
 
     public static Vec3 remoteRenderOffset(Entity entity, float partialTicks) {
         RemoteState state = remoteStates.get(entity.getId());
-        if (state == null || !(entity.level().getEntity(state.trainEntityId) instanceof TrainEntity train)) {
+        if (state == null || entity.isPassenger() || !(entity.level().getEntity(state.trainEntityId) instanceof TrainEntity train)) {
             return null;
         }
 

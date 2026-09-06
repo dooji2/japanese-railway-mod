@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -136,6 +137,19 @@ public class TrainSeatEntity extends Entity {
         double offsetY = ridingPosition.y - getY() + seatRiderOffset;
         Vec3 offset = TrainBodyPose.ofBogieEntityIds(train, 1.0f).localDirectionToWorld(new Vec3(0.0, offsetY, 0.0));
         return position().add(offset);
+    }
+
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        TrainEntity train = getTrain();
+        if (passenger instanceof ServerPlayer player && train != null && !train.isRemoved()) {
+            Vec3 position = train.walking().dismountPlayer(player);
+            if (position != null) {
+                return position;
+            }
+        }
+
+        return super.getDismountLocationForPassenger(passenger);
     }
 
     @Override

@@ -26,20 +26,27 @@ public final class TrainWalkingClient {
         TrainEntity train = TrainWalkingManager.clientTrain(player);
         if (train == null) {
             TrainWalkingManager.clearClientState();
-            findTrain(player);
+            if (!client.options.keyShift.isDown()) {
+                findTrain(player);
+            }
             return;
         }
 
-        if (player.isPassenger() || player.isSpectator() || !TrainWalkingManager.tickClientWalking()) {
+        if (player.isSpectator() || !TrainWalkingManager.tickClientWalking()) {
             TrainWalkingManager.clearClientState();
             return;
         }
 
-        TrainCollisionResolver.LocalBody body = TrainWalkingManager.clientBody();
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
+        if (player.isPassenger()) {
+            TrainWalkingManager.clientBodyYawDelta(pose.bodyYawDegrees());
+            return;
+        }
+
+        TrainCollisionResolver.LocalBody body = TrainWalkingManager.clientBody();
         place(player, pose, body);
         if (TrainWalkingManager.isClientConfirmed()) {
-            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza));
+            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza, client.options.keyShift.isDown()));
         }
     }
 
