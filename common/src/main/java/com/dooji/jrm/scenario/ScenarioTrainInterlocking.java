@@ -333,7 +333,9 @@ public final class ScenarioTrainInterlocking {
 
         RailNetworkRegistry railNetworkRegistry = RailNetworkRegistry.get(level);
         for (JunctionLock junctionLock : authority.junctionLocks) {
-            railNetworkRegistry.clearJunctionOverride(level, junctionLock.nodePos());
+            if (authority.releasedJunctions.add(junctionLock.nodePos())) {
+                railNetworkRegistry.clearJunctionOverride(level, junctionLock.nodePos());
+            }
         }
     }
 
