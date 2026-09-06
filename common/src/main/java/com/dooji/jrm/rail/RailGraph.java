@@ -187,6 +187,17 @@ public final class RailGraph {
         return junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), junctionState.divergingSelected()).desired();
     }
 
+    public static boolean isFacingJunction(Level level, BlockPos junction, RailSegment currentSegment) {
+        RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junction);
+        if (junctionState == null) {
+            return false;
+        }
+
+        List<RailSegment> junctionConnections = getConnections(level, junctionState.nodePos(), null);
+        JunctionChoice choice = junctionChoice(junctionConnections, junctionState.nodePos(), junctionState.facing(), junctionState.divergingSelected());
+        return choice.straight() != null && choice.diverging() != null && sameSegment(currentSegment, choice.stem());
+    }
+
     public static BlockPos junctionAnchor(Level level, BlockPos junction, Vec3 exitDirection) {
         return resolveJunctionAnchor(level, junction, exitDirection);
     }

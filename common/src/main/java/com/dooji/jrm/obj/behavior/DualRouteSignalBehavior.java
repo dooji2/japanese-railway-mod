@@ -4,13 +4,9 @@ import com.dooji.jrm.network.ScenarioMapPushManager;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.signal.RailSignalRegistry;
-import com.dooji.jrm.signal.SignalAspect;
 import net.minecraft.world.level.Level;
 
 public class DualRouteSignalBehavior extends SignalBehavior {
-    private SignalAspect forwardAspect;
-    private SignalAspect divergingAspect;
-
     public DualRouteSignalBehavior(ObjSignalBlock signalBlock) {
         super(signalBlock);
     }
@@ -25,21 +21,12 @@ public class DualRouteSignalBehavior extends SignalBehavior {
         ensureSignalRegistered(blockEntity);
 
         RailSignalRegistry.SignalRouteAspects nextAspects = RailSignalRegistry.get(level).getRouteAspects(level, blockEntity.getBlockPos());
-        SignalAspect nextForwardAspect = nextAspects.forwardAspect();
-        SignalAspect nextDivergingAspect = nextAspects.divergingAspect();
-        if (nextForwardAspect == forwardAspect && nextDivergingAspect == divergingAspect) {
-            return;
-        }
-
-        forwardAspect = nextForwardAspect;
-        divergingAspect = nextDivergingAspect;
-        ScenarioMapPushManager.markDirty(level);
-
         boolean changed = false;
-        changed |= applyHeadAspect(blockEntity, 0, forwardAspect);
-        changed |= applyHeadAspect(blockEntity, 3, divergingAspect);
+        changed |= applyHeadAspect(blockEntity, 3, nextAspects.forwardAspect());
+        changed |= applyHeadAspect(blockEntity, 0, nextAspects.divergingAspect());
 
         if (changed) {
+            ScenarioMapPushManager.markDirty(level);
             blockEntity.syncToClient();
         }
     }

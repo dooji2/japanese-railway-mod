@@ -40,6 +40,7 @@ public class RailSignalRegistry extends SavedData {
     private static final String dataName = "jrm_signals";
     private static final Map<ResourceKey<Level>, RailSignalRegistry> clientRegistryByDimension = new HashMap<>();
     private static final double epsilon = 1.0e-4;
+    private static final double connectionToleranceSqr = 1.0e-4;
     private static final int maxHops = 256;
 
     private final Map<SegmentKey, List<SignalMarker>> markersBySegment = new HashMap<>();
@@ -200,11 +201,11 @@ public class RailSignalRegistry extends SavedData {
 
         SignalPathResult firstPath = buildPathToNextSignal(level, railSegment, entry.marker().distance(), entry.marker().forward(), signPos, divergingSelected);
         if (!firstPath.routeAvailable()) {
-            return null;
+            return SignalAspect.RED;
         }
 
         if (mustApplyOverride && !firstPath.routeOverrideApplied()) {
-            return null;
+            return firstPath.blocked() ? SignalAspect.RED : null;
         }
 
         SignalPathResult secondPath = buildSecondPath(level, firstPath);
@@ -226,15 +227,11 @@ public class RailSignalRegistry extends SavedData {
             return SignalAspect.RED;
         }
 
-        if (secondPath.blocked()) {
+        if (secondPath.blocked() || isOccupied(level, secondPath.ranges())) {
             return SignalAspect.YELLOW;
         }
 
         if (secondPath.marker() != null) {
-            if (isOccupied(level, secondPath.ranges())) {
-                return SignalAspect.YELLOW;
-            }
-
             if (firstPathReserved && !ScenarioTrainInterlocking.hasReservedPath(level, segmentKeys(secondPath.ranges()))) {
                 return SignalAspect.YELLOW;
             }
@@ -387,7 +384,7 @@ public class RailSignalRegistry extends SavedData {
         RailSegment currentSegment = railSegment;
         double currentDistance = distanceAlong;
         boolean currentDirection = increasingRawDistance;
-        boolean blocked = false;
+        boolean blocked = true;
         boolean routeOverrideApplied = false;
         boolean routeAvailable = true;
 
@@ -419,7 +416,8 @@ public class RailSignalRegistry extends SavedData {
             }
 
             BlockPos junctionPos = currentDirection ? currentSegment.endPos() : currentSegment.startPos();
-            Vec3 exitTangent = railTrace.sampleAtDistance(currentDirection ? length : 0.0).tangent();
+            RailGeometry.RailSample exitSample = railTrace.sampleAtDistance(currentDirection ? length : 0.0);
+            Vec3 exitTangent = exitSample.tangent();
             if (!currentDirection) {
                 exitTangent = exitTangent.scale(-1.0);
             }
@@ -431,9 +429,12 @@ public class RailSignalRegistry extends SavedData {
             }
 
             Boolean divergingOverride = null;
-            if (firstJunctionDiverging != null && !routeOverrideApplied && junctionState != null) {
+            if (firstJunctionDiverging != null && !routeOverrideApplied && junctionState != null && RailGraph.isFacingJunction(level, junctionAnchor, currentSegment)) {
                 divergingOverride = firstJunctionDiverging;
                 routeOverrideApplied = true;
+                if (divergingOverride != junctionState.divergingSelected()) {
+                    return new SignalPathResult(null, currentSegment, ranges, true, Map.copyOf(junctionSelections), true, false);
+                }
             }
 
             RailSegment nextSegment = RailGraph.chooseConnection(level, junctionPos, currentSegment, exitTangent, divergingOverride);
@@ -449,7 +450,14 @@ public class RailSignalRegistry extends SavedData {
             }
 
             RailTrace nextTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
-            boolean entersAtStart = nextSegment.startPos().distManhattan(junctionPos) <= 1;
+            double startDistanceSqr = nextTrace.sampleAtDistance(0.0).position().distanceToSqr(exitSample.position());
+            double endDistanceSqr = nextTrace.sampleAtDistance(nextTrace.length()).position().distanceToSqr(exitSample.position());
+            if (Math.min(startDistanceSqr, endDistanceSqr) > connectionToleranceSqr) {
+                blocked = true;
+                break;
+            }
+
+            boolean entersAtStart = startDistanceSqr <= endDistanceSqr;
 
             currentSegment = nextSegment;
             currentDirection = entersAtStart;

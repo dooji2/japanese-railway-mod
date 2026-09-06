@@ -22,7 +22,6 @@ public class SignalBehavior implements ObjBlockBehavior {
     private final int offTintColor;
 
     private boolean pendingSignalRegister = true;
-    private SignalAspect signalAspect;
 
     public SignalBehavior(ObjSignalBlock signalBlock) {
         ledPartNames = signalBlock.getLedPartNames();
@@ -69,16 +68,10 @@ public class SignalBehavior implements ObjBlockBehavior {
 
         RailSignalRegistry railSignalRegistry = RailSignalRegistry.get(level);
         SignalAspect nextAspect = railSignalRegistry.markerState(blockEntity.getBlockPos()) == null ? null : railSignalRegistry.getAspect(level, blockEntity.getBlockPos());
-        if (nextAspect == signalAspect) {
-            return;
-        }
-
-        signalAspect = nextAspect;
-        ScenarioMapPushManager.markDirty(level);
-
         boolean changed = applyHeadAspect(blockEntity, 0, nextAspect);
 
         if (changed) {
+            ScenarioMapPushManager.markDirty(level);
             blockEntity.syncToClient();
         }
     }
