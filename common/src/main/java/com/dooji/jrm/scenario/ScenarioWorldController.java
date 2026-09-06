@@ -271,7 +271,7 @@ public final class ScenarioWorldController {
         PlatformMarker platform = ScenarioTrainAiRuntime.platformMarkerById(level, stop.markerId);
         String fallback = platform != null ? platform.displayName() : "#" + stop.markerId;
         String station = stationName(level, stop.markerId, fallback);
-        long scheduled = scheduledArrival(train, route);
+        long scheduled = route.scheduledTargetArrivalTimeMillis;
         long actual = ScenarioWorldState.nowMillis(level);
         long delay = scheduled > 0L ? Math.max(0L, actual - scheduled) : 0L;
         long early = scheduled > 0L ? Math.max(0L, scheduled - actual) : 0L;
@@ -308,18 +308,6 @@ public final class ScenarioWorldController {
         return route.scheduledTaskStartTimeMillis + ":" + route.scheduledTaskEntryIndex + ":" + route.globalTargetIndex + ":" + stop.markerId;
     }
 
-    private static long scheduledArrival(TrainEntity train, ActiveRoute route) {
-        if (route.scheduledTaskStartTimeMillis <= 0L) {
-            return -1L;
-        }
-
-        long legTicks = ScenarioTrainScheduling.fullLegRunTicks(route.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(train));
-        if (legTicks < 0L) {
-            return -1L;
-        }
-
-        return route.scheduledTaskStartTimeMillis + (route.plannedElapsedBeforeTargetTicks + legTicks) * 50L;
-    }
 
     private static double stopError(TrainEntity train, ActiveRoute route, StopPlan stop) {
         double anchorError = Math.abs(route.lastProgress - stop.progress);

@@ -232,7 +232,7 @@ final class ScenarioTrainManualDriving {
         ScenarioTrainInterlocking.releaseAuthority(level, consistId);
         ScenarioTrainDriverRegistry.DriverRuntime pendingRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
         if (pendingRuntime == null || pendingRuntime.globalTargetIndex() != globalTargetIndex) {
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime), null);
         }
         ScenarioTrainAiController.dispatchWaiting(level);
     }

@@ -11,6 +11,7 @@ import com.dooji.jrm.rail.RailLinkManager;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
+import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioWorldController;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainSnapshotRegistry;
@@ -25,6 +26,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @Mod(Constants.MOD_ID)
@@ -40,6 +42,7 @@ public class JRMMod {
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioMapPushManager.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> TrainSnapshotSync.flush(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> RailLinkManager.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> ScenarioTrainDriverRegistry.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> ScenarioWorldController.syncTime(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> ScenarioWorldController.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
@@ -47,6 +50,7 @@ public class JRMMod {
                 Services.PLATFORM.sendToPlayer(player, CompatibleModulesSyncPayload.buildServer());
             }
         });
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> ScenarioTrainDriverRegistry.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             ScenarioTrainAiController.clearAllState();
             ScenarioWorldController.clear();

@@ -47,7 +47,7 @@ final class ScenarioTrainAiDriving {
             train.control().setDoorLeftTarget(false);
             train.control().setDoorRightTarget(false);
             ScenarioTrainAiRuntime.routes(level).remove(consistId);
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime), null);
             ScenarioTrainAiController.dispatchWaiting(level);
             return;
         }
@@ -92,7 +92,7 @@ final class ScenarioTrainAiDriving {
             ScenarioTrainInterlocking.releaseAuthority(level, consistId);
             ScenarioTrainDriverRegistry.DriverRuntime pendingRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
             if (pendingRuntime == null || pendingRuntime.globalTargetIndex() != nextGlobalIndex) {
-                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, null, activeRoute.searchCenter, nextGlobalIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
+                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, null, activeRoute.searchCenter, nextGlobalIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime), null);
             }
             ScenarioTrainAiController.dispatchWaiting(level);
             return;
@@ -109,7 +109,7 @@ final class ScenarioTrainAiDriving {
             train.control().setDoorRightTarget(false);
             ScenarioTrainAiRuntime.routes(level).remove(consistId);
             ScenarioTrainInterlocking.releaseAuthority(level, consistId);
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime));
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, activeRoute.useRearAnchor, activeRoute.searchCenter, activeRoute.globalTargetIndex, activeRoute.leadTrainId, ScenarioTrainAiRuntime.scheduleContext(level, activeRoute, gameTime), null);
             ScenarioTrainAiController.dispatchWaiting(level);
             return;
         }

@@ -146,7 +146,7 @@ final class ScenarioTrainAiRuntime {
         return new ScenarioTrainAiController.RouteProgressSnapshot(activeRoute.leadTrainId, activeRoute.globalTargetIndex, platformMarkerId, remainingDistance, false, 0L);
     }
 
-    static void savePendingRuntime(ServerLevel level, UUID consistId, Boolean preferredRearAnchor, Vec3 searchCenter, int globalTargetIndex, UUID leadTrainId, ScenarioTrainScheduling.ScheduleContext scheduleContext) {
+    static void savePendingRuntime(ServerLevel level, UUID consistId, Boolean preferredRearAnchor, Vec3 searchCenter, int globalTargetIndex, UUID leadTrainId, ScenarioTrainScheduling.ScheduleContext scheduleContext, PlannedRoute plannedRoute) {
         if (level == null || consistId == null || searchCenter == null || leadTrainId == null) {
             return;
         }
@@ -157,6 +157,23 @@ final class ScenarioTrainAiRuntime {
         }
 
         ScenarioTrainDriverRegistry.DriverRuntime previousRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
+        boolean sameTarget = previousRuntime != null && previousRuntime.globalTargetIndex() == globalTargetIndex && previousRuntime.cycleAnchorTimeMillis() == scheduleContext.cycleAnchorTimeMillis();
+        long plannedElapsedTicks = sameTarget ? previousRuntime.plannedElapsedBeforeTargetTicks() : scheduleContext.plannedElapsedBeforeTargetTicks();
+        long scheduledArrival = sameTarget ? previousRuntime.scheduledTargetArrivalTimeMillis() : -1L;
+        if (scheduledArrival <= 0L && plannedRoute != null && scheduleContext.scheduledTaskStartTimeMillis() > 0L) {
+            long runTicks = ScenarioTrainScheduling.fullLegRunTicks(plannedRoute.stops.getFirst().progress, ScenarioTrainScheduling.scheduledCruiseKmh(plannedRoute.leadTrain));
+            List<AssignedTarget> targets = enabledRouteTargets(level, consistId);
+            if (!sameTarget && previousRuntime != null && previousRuntime.globalTargetIndex() < globalTargetIndex && globalTargetIndex < targets.size()) {
+                AssignedTarget previousTarget = targets.get(previousRuntime.globalTargetIndex());
+                AssignedTarget target = targets.get(globalTargetIndex);
+                if (previousTarget.isPlatform() && target.isPlatform()) {
+                    runTicks = ScenarioPidsArrivalsService.legTicks(level, platformMarkerById(level, previousTarget.markerId()), platformMarkerById(level, target.markerId()), ScenarioTrainScheduling.scheduledCruiseKmh(plannedRoute.leadTrain));
+                }
+            }
+
+            scheduledArrival = runTicks >= 0L ? scheduleContext.scheduledTaskStartTimeMillis() + (plannedElapsedTicks + runTicks) * 50L : -1L;
+        }
+
         ScenarioTrainDriverRegistry.DriverRuntime nextRuntime = new ScenarioTrainDriverRegistry.DriverRuntime(
                 leadTrainId,
                 preferredRearAnchor != null && preferredRearAnchor,
@@ -164,18 +181,18 @@ final class ScenarioTrainAiRuntime {
                 Math.max(0, globalTargetIndex),
                 scheduleContext.scheduledTaskEntryIndex(),
                 scheduleContext.scheduledTaskStartTimeMillis(),
-                scheduleContext.plannedElapsedBeforeTargetTicks(),
-                -1L,
+                plannedElapsedTicks,
+                scheduledArrival,
                 scheduleContext.cycleAnchorTimeMillis(),
                 scheduleContext.cycleAnchorScheduledMinutes(),
                 scheduleContext.relativeCycleScheduling(),
-                0L,
-                false,
-                "none",
-                Double.POSITIVE_INFINITY,
-                Math.max(0L, scheduleContext.delayTicks()),
+                sameTarget ? previousRuntime.dwellTicksRemaining() : 0L,
+                sameTarget && previousRuntime.dwelling(),
+                sameTarget ? previousRuntime.platformDoorSide() : "none",
+                sameTarget ? previousRuntime.remainingDistance() : Double.POSITIVE_INFINITY,
+                scheduleContext.scheduledTaskStartTimeMillis() > 0L ? Math.max(0L, (ScenarioWorldState.nowMillis(level) - scheduleContext.scheduledTaskStartTimeMillis()) / 50L - plannedElapsedTicks) : 0L,
                 occupiedPassengerSeatCount(level, leadTrainId),
-                false
+                sameTarget && previousRuntime.requiredPlatformDoorsOpened()
         );
 
         ScenarioTrainDriverRegistry.get(level).setRuntime(consistId, nextRuntime);
@@ -206,9 +223,6 @@ final class ScenarioTrainAiRuntime {
         double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
         int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
         long delayTicks = currentDelayTicks(level, activeRoute, gameTime);
-        Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
-        long legTicks = leadEntity instanceof TrainEntity leadTrain ? ScenarioTrainScheduling.fullLegRunTicks(activeRoute.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain)) : -1L;
-        long scheduledArrival = activeRoute.scheduledTaskStartTimeMillis > 0L && legTicks >= 0L ? activeRoute.scheduledTaskStartTimeMillis + (activeRoute.plannedElapsedBeforeTargetTicks + legTicks) * 50L : -1L;
         applyScriptState(level, consistId, remainingDistance, dwellTicksRemaining);
         Vec3 persistedSearchCenter = resolveSearchCenter(level, consistId, activeRoute.leadTrainId, activeRoute.searchCenter);
         if (persistedSearchCenter == null) {
@@ -222,8 +236,8 @@ final class ScenarioTrainAiRuntime {
                 activeRoute.globalTargetIndex,
                 activeRoute.scheduledTaskEntryIndex,
                 activeRoute.scheduledTaskStartTimeMillis,
-                activeRoute.plannedElapsedBeforeTargetTicks,
-                scheduledArrival,
+                plannedElapsedTicks(level, activeRoute, gameTime),
+                activeRoute.scheduledTargetArrivalTimeMillis,
                 activeRoute.cycleAnchorTimeMillis,
                 activeRoute.cycleAnchorScheduledMinutes,
                 activeRoute.relativeCycleScheduling,
@@ -395,13 +409,8 @@ final class ScenarioTrainAiRuntime {
             return 0L;
         }
 
-        Entity leadEntity = level.getEntity(activeRoute.leadTrainId);
-        if (!(leadEntity instanceof TrainEntity leadTrain)) {
-            return 0L;
-        }
-
         long actualElapsedTicks = Math.max(0L, (ScenarioWorldState.nowMillis(level) - activeRoute.scheduledTaskStartTimeMillis) / 50L);
-        long plannedElapsedTicks = activeRoute.plannedElapsedBeforeTargetTicks + plannedElapsedInCurrentLegTicks(level, activeRoute, leadTrain, gameTime);
+        long plannedElapsedTicks = plannedElapsedTicks(level, activeRoute, gameTime);
         return Math.max(0L, actualElapsedTicks - plannedElapsedTicks);
     }
 
@@ -421,25 +430,28 @@ final class ScenarioTrainAiRuntime {
         );
     }
 
-    private static long plannedElapsedInCurrentLegTicks(ServerLevel level, ActiveRoute activeRoute, TrainEntity leadTrain, long gameTime) {
-        long fullLegRunTicks = ScenarioTrainScheduling.fullLegRunTicks(activeRoute.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain));
-        if (activeRoute.dwellUntilTick > 0L || activeRoute.nextStopIndex > 0) {
-            long plannedElapsedTicks = fullLegRunTicks;
-            PlatformMarker platformMarker = currentDwellMarker(level, activeRoute);
-            if (platformMarker != null) {
-                long dwellElapsedTicks = Math.max(0L, gameTime - activeRoute.dwellUntilTick);
-                plannedElapsedTicks += Math.min(ScenarioTrainScheduling.scheduledDwellTicks(platformMarker), dwellElapsedTicks);
+    private static long plannedElapsedTicks(ServerLevel level, ActiveRoute activeRoute, long gameTime) {
+        if (activeRoute.scheduledTargetArrivalTimeMillis <= 0L) {
+            return activeRoute.plannedElapsedBeforeTargetTicks;
+        }
+
+        long arrivalTicks = (activeRoute.scheduledTargetArrivalTimeMillis - activeRoute.scheduledTaskStartTimeMillis) / 50L;
+        if (activeRoute.nextStopIndex > 0) {
+            StopPlan stopPlan = activeRoute.stops.get(activeRoute.nextStopIndex - 1);
+            long scheduledDwellTicks = dwellTicks(level, stopPlan);
+            long elapsedTicks = scheduledDwellTicks;
+            if (activeRoute.dwellUntilTick > 0L) {
+                elapsedTicks = Math.max(0L, activeRoute.plannedElapsedBeforeTargetTicks - arrivalTicks);
+                elapsedTicks += Math.max(0L, gameTime - activeRoute.dwellUntilTick);
             }
 
-            return plannedElapsedTicks;
+            return arrivalTicks + Math.min(scheduledDwellTicks, elapsedTicks);
         }
 
-        if (activeRoute.totalLength <= 1.0e-6) {
-            return fullLegRunTicks;
-        }
-
-        double progressFraction = Math.clamp(activeRoute.lastProgress / activeRoute.totalLength, 0.0, 1.0);
-        return Math.round(fullLegRunTicks * progressFraction);
+        double stopProgress = activeRoute.stops.getFirst().progress;
+        double progressFraction = stopProgress > 1.0e-6 ? Math.clamp(activeRoute.lastProgress / stopProgress, 0.0, 1.0) : 1.0;
+        long runTicks = Math.max(0L, arrivalTicks - activeRoute.plannedElapsedBeforeTargetTicks);
+        return activeRoute.plannedElapsedBeforeTargetTicks + Math.round(runTicks * progressFraction);
     }
 
     static double consistLength(TrainEntity train) {

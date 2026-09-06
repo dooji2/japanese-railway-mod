@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
@@ -27,6 +28,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
     private static final String defaultPlatformDoorSide = "none";
 
     private final Map<UUID, DriverState> statesByConsist = new HashMap<>();
+    private long scheduleOffsetMillis;
 
     public static ScenarioTrainDriverRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -34,6 +36,16 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new ScenarioTrainDriverRegistry());
+    }
+
+    public static void tick(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            get(level).setDirty();
+        }
+    }
+
+    long scheduleOffsetMillis() {
+        return scheduleOffsetMillis;
     }
 
     public static String defaultServiceType() {
@@ -167,11 +179,15 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         }
 
         tag.put("States", stateList);
+        tag.putLong("SavedTimeMillis", System.currentTimeMillis());
+        tag.putLong("ScheduleOffsetMillis", scheduleOffsetMillis);
         return tag;
     }
 
     private static ScenarioTrainDriverRegistry load(CompoundTag tag, HolderLookup.Provider provider) {
         ScenarioTrainDriverRegistry registry = new ScenarioTrainDriverRegistry();
+        long offlineMillis = tag.contains("SavedTimeMillis", Tag.TAG_LONG) ? Math.max(0L, System.currentTimeMillis() - tag.getLong("SavedTimeMillis")) : 0L;
+        registry.scheduleOffsetMillis = tag.getLong("ScheduleOffsetMillis") + offlineMillis;
         ListTag stateList = tag.getList("States", Tag.TAG_COMPOUND);
         for (int stateIndex = 0; stateIndex < stateList.size(); stateIndex++) {
             CompoundTag stateTag = stateList.getCompound(stateIndex);
@@ -183,7 +199,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                     stateTag.getBoolean("Enabled"),
                     stateTag.contains("ManualScheduleActive", Tag.TAG_BYTE) && stateTag.getBoolean("ManualScheduleActive"),
                     stateTag.getBoolean("LoopRoute"),
-                    loadRuntime(stateTag),
+                    loadRuntime(stateTag, offlineMillis),
                     stateTag.getString("ServiceType"),
                     stateTag.getString("ServiceName"),
                     stateTag.getInt("ServiceBackgroundColor"),
@@ -199,7 +215,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         return registry;
     }
 
-    private static DriverRuntime loadRuntime(CompoundTag stateTag) {
+    private static DriverRuntime loadRuntime(CompoundTag stateTag, long offlineMillis) {
         if (!stateTag.contains("Runtime", Tag.TAG_COMPOUND)) {
             return null;
         }
@@ -207,6 +223,12 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
         CompoundTag runtimeTag = stateTag.getCompound("Runtime");
         if (!runtimeTag.hasUUID("LeadTrainId")) {
             return null;
+        }
+
+        for (String key : List.of("ScheduledTaskStartTimeMillis", "ScheduledTargetArrivalTimeMillis", "CycleAnchorTimeMillis")) {
+            if (runtimeTag.getLong(key) > 0L) {
+                runtimeTag.putLong(key, runtimeTag.getLong(key) + offlineMillis);
+            }
         }
 
         return new DriverRuntime(

@@ -243,12 +243,13 @@ final class ScenarioTrainAiRouting {
         long nowMillis = ScenarioWorldState.nowMillis(level);
         if (previousRoute != null) {
             if (loopRoute && targetIndex <= previousRoute.globalTargetIndex) {
+                long cycleStartTimeMillis = previousRoute.scheduledTaskStartTimeMillis > 0L ? previousRoute.scheduledTaskStartTimeMillis + nextPlannedElapsedBeforeTargetTicks(level, previousRoute) * 50L : nowMillis;
                 return new ScenarioTrainScheduling.ScheduleContext(
                         target.taskEntryIndex(),
-                        nowMillis,
+                        cycleStartTimeMillis,
                         0L,
-                        0L,
-                        nowMillis,
+                        Math.max(0L, (nowMillis - cycleStartTimeMillis) / 50L),
+                        cycleStartTimeMillis,
                         taskEntry.scheduledMinutes(),
                         true
                 );
@@ -263,7 +264,7 @@ final class ScenarioTrainAiRouting {
                 return new ScenarioTrainScheduling.ScheduleContext(
                         target.taskEntryIndex(),
                         scheduledStartTimeMillis,
-                        0L,
+                        Math.max(0L, (previousRoute.scheduledTaskStartTimeMillis - scheduledStartTimeMillis) / 50L + nextPlannedElapsedBeforeTargetTicks(level, previousRoute)),
                         Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
                         previousRoute.cycleAnchorTimeMillis,
                         previousRoute.cycleAnchorScheduledMinutes,
@@ -272,7 +273,7 @@ final class ScenarioTrainAiRouting {
             }
 
             if (previousRoute.scheduledTaskStartTimeMillis <= 0L) {
-                long scheduledStartTimeMillis = ScenarioTrainScheduling.initialScheduledStartTimeMillis(taskEntry, nowMillis);
+                long scheduledStartTimeMillis = ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, taskEntry, nowMillis);
                 return new ScenarioTrainScheduling.ScheduleContext(
                         target.taskEntryIndex(),
                         scheduledStartTimeMillis,
@@ -297,15 +298,11 @@ final class ScenarioTrainAiRouting {
                 );
             }
 
-            long scheduledStartTimeMillis = ScenarioTrainScheduling.nextScheduledStartTimeMillis(taskEntry, previousRoute.scheduledTaskStartTimeMillis);
-            if (ScenarioTrainScheduling.isMajorDelay(previousDelayTicks)) {
-                scheduledStartTimeMillis = Math.max(nowMillis, scheduledStartTimeMillis);
-            }
-
+            long scheduledStartTimeMillis = ScenarioTrainScheduling.nextScheduledStartTimeMillis(level, taskEntry, previousRoute.scheduledTaskStartTimeMillis);
             return new ScenarioTrainScheduling.ScheduleContext(
                     target.taskEntryIndex(),
                     scheduledStartTimeMillis,
-                    0L,
+                    Math.max(0L, (previousRoute.scheduledTaskStartTimeMillis - scheduledStartTimeMillis) / 50L + nextPlannedElapsedBeforeTargetTicks(level, previousRoute)),
                     Math.max(0L, (nowMillis - scheduledStartTimeMillis) / 50L),
                     previousRoute.cycleAnchorTimeMillis > 0L ? previousRoute.cycleAnchorTimeMillis : scheduledStartTimeMillis,
                     previousRoute.cycleAnchorTimeMillis > 0L ? previousRoute.cycleAnchorScheduledMinutes : taskEntry.scheduledMinutes(),
@@ -344,12 +341,8 @@ final class ScenarioTrainAiRouting {
             }
 
             long scheduledStartTimeMillis = runtime.scheduledTaskStartTimeMillis() > 0L
-                    ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(taskEntry, runtime.scheduledTaskStartTimeMillis())
-                    : ScenarioTrainScheduling.initialScheduledStartTimeMillis(taskEntry, nowMillis);
-            if (ScenarioTrainScheduling.isMajorDelay(runtime.delayTicks())) {
-                scheduledStartTimeMillis = Math.max(nowMillis, scheduledStartTimeMillis);
-            }
-
+                    ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(level, taskEntry, runtime.scheduledTaskStartTimeMillis())
+                    : ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, taskEntry, nowMillis);
             return new ScenarioTrainScheduling.ScheduleContext(
                     target.taskEntryIndex(),
                     scheduledStartTimeMillis,
@@ -361,7 +354,7 @@ final class ScenarioTrainAiRouting {
             );
         }
 
-        long scheduledStartTimeMillis = ScenarioTrainScheduling.initialScheduledStartTimeMillis(taskEntry, nowMillis);
+        long scheduledStartTimeMillis = ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, taskEntry, nowMillis);
         return new ScenarioTrainScheduling.ScheduleContext(
                 target.taskEntryIndex(),
                 scheduledStartTimeMillis,
@@ -527,13 +520,9 @@ final class ScenarioTrainAiRouting {
             return 0L;
         }
 
-        Entity leadEntity = level.getEntity(previousRoute.leadTrainId);
-        if (!(leadEntity instanceof TrainEntity leadTrain)) {
-            return previousRoute.plannedElapsedBeforeTargetTicks;
-        }
-
-        long plannedElapsedTicks = previousRoute.plannedElapsedBeforeTargetTicks
-                + ScenarioTrainScheduling.fullLegRunTicks(previousRoute.totalLength, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain));
+        long plannedElapsedTicks = previousRoute.scheduledTargetArrivalTimeMillis > 0L
+                ? (previousRoute.scheduledTargetArrivalTimeMillis - previousRoute.scheduledTaskStartTimeMillis) / 50L
+                : previousRoute.plannedElapsedBeforeTargetTicks;
         PlatformMarker platformMarker = null;
         if (!previousRoute.stops.isEmpty()) {
             StopPlan stopPlan = previousRoute.stops.get(previousRoute.stops.size() - 1);

@@ -66,7 +66,7 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
 
     private static long quantizedArrivalTicks(long estimatedArrivalTicks) {
         if (estimatedArrivalTicks <= 0L) {
-            return 0L;
+            return estimatedArrivalTicks;
         }
 
         long minuteTicks = 20L * 60L;

@@ -355,16 +355,7 @@ public final class RailwayPidsRenderHelper {
             return new String[]{hourText, minuteText};
         }
 
-        if (rowDisplay == null || rowDisplay.estimatedArrivalTicks() < 0L) {
-            return new String[]{"", "  "};
-        }
-
-        long etaMillis = rowDisplay.estimatedArrivalTicks() * 50L;
-        long roundedEtaMillis = ((etaMillis + 59999L) / 60000L) * 60000L;
-        ZonedDateTime localArrivalTime = Instant.ofEpochMilli(System.currentTimeMillis() + roundedEtaMillis).atZone(ZoneId.systemDefault());
-        String hourText = String.format("%02d", localArrivalTime.getHour());
-        String minuteText = String.format("%02d", localArrivalTime.getMinute());
-        return new String[]{hourText, minuteText};
+        return new String[]{"", "  "};
     }
 
     private static String partName(String groupName, int flapIndex, int rowIndex) {

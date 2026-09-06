@@ -18,6 +18,7 @@ final class ActiveRoute {
     int scheduledTaskEntryIndex;
     long scheduledTaskStartTimeMillis;
     long plannedElapsedBeforeTargetTicks;
+    long scheduledTargetArrivalTimeMillis;
     long cycleAnchorTimeMillis;
     int cycleAnchorScheduledMinutes;
     boolean relativeCycleScheduling;
@@ -48,6 +49,7 @@ final class ActiveRoute {
         scheduledTaskEntryIndex = -1;
         scheduledTaskStartTimeMillis = -1L;
         plannedElapsedBeforeTargetTicks = 0L;
+        scheduledTargetArrivalTimeMillis = -1L;
         cycleAnchorTimeMillis = -1L;
         cycleAnchorScheduledMinutes = 0;
         relativeCycleScheduling = false;

@@ -2,6 +2,7 @@ package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
+import net.minecraft.server.level.ServerLevel;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -14,13 +15,13 @@ final class ScenarioTrainScheduling {
     static final double recoveryCruiseFactor = 1.00;
     static final long fullLegPenaltyTicks = 320L;
     static final long activeLegPenaltyTicks = 160L;
-    static final long majorDelayThresholdTicks = 10L * 60L * 20L;
 
     private ScenarioTrainScheduling() {
     }
 
     static double scheduledCruiseKmh(TrainEntity train) {
-        return cruiseKmh(train, false);
+        double maxSpeedKmh = train != null ? train.getDefinition().maxSpeedKmh() : ScenarioTrainAiRuntime.unlimitedCruiseSpeedKmh;
+        return Math.max(1.0, Math.min(maxSpeedKmh, ScenarioTrainAiRuntime.unlimitedCruiseSpeedKmh) * normalCruiseFactor - 1.5);
     }
 
     static double cruiseKmh(TrainEntity train, boolean recovering) {
@@ -63,42 +64,41 @@ final class ScenarioTrainScheduling {
         return runTicks(distanceMeters, cruiseKmh, activeLegPenaltyTicks);
     }
 
-    static boolean isMajorDelay(long delayTicks) {
-        return delayTicks >= majorDelayThresholdTicks;
-    }
-
     static ScheduleContext unscheduled() {
         return new ScheduleContext(-1, -1L, 0L, 0L, -1L, 0, false);
     }
 
-    static long initialScheduledStartTimeMillis(ScenarioTrainRouteRegistry.TaskEntry taskEntry, long nowMillis) {
+    static long initialScheduledStartTimeMillis(ServerLevel level, ScenarioTrainRouteRegistry.TaskEntry taskEntry, long nowMillis) {
         if (taskEntry == null || !taskEntry.usesTimeField()) {
             return -1L;
         }
 
-        return initialScheduledStartTimeMillis(taskEntry.scheduledMinutes(), nowMillis);
+        return initialScheduledStartTimeMillis(level, taskEntry.scheduledMinutes(), nowMillis);
     }
 
-    static long initialScheduledStartTimeMillis(int scheduledMinutes, long nowMillis) {
+    static long initialScheduledStartTimeMillis(ServerLevel level, int scheduledMinutes, long nowMillis) {
         ZoneId zoneId = ZoneId.systemDefault();
-        LocalDate currentDate = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate();
-        return scheduleTimeMillis(currentDate, scheduledMinutes, zoneId);
+        long offsetMillis = ScenarioWorldState.get(level).scenarioWorld() ? 0L : ScenarioTrainDriverRegistry.get(level).scheduleOffsetMillis();
+        LocalDate currentDate = Instant.ofEpochMilli(nowMillis - offsetMillis).atZone(zoneId).toLocalDate();
+        return scheduleTimeMillis(currentDate, scheduledMinutes, zoneId) + offsetMillis;
     }
 
-    static long nextScheduledStartTimeMillis(ScenarioTrainRouteRegistry.TaskEntry taskEntry, long previousScheduledStartTimeMillis) {
+    static long nextScheduledStartTimeMillis(ServerLevel level, ScenarioTrainRouteRegistry.TaskEntry taskEntry, long previousScheduledStartTimeMillis) {
         if (taskEntry == null || !taskEntry.usesTimeField() || previousScheduledStartTimeMillis <= 0L) {
             return -1L;
         }
 
-        return nextScheduledStartTimeMillis(taskEntry.scheduledMinutes(), previousScheduledStartTimeMillis);
+        return nextScheduledStartTimeMillis(level, taskEntry.scheduledMinutes(), previousScheduledStartTimeMillis);
     }
 
-    static long nextScheduledStartTimeMillis(int scheduledMinutes, long previousScheduledStartTimeMillis) {
+    static long nextScheduledStartTimeMillis(ServerLevel level, int scheduledMinutes, long previousScheduledStartTimeMillis) {
         if (previousScheduledStartTimeMillis <= 0L) {
             return -1L;
         }
 
         ZoneId zoneId = ZoneId.systemDefault();
+        long offsetMillis = ScenarioWorldState.get(level).scenarioWorld() ? 0L : ScenarioTrainDriverRegistry.get(level).scheduleOffsetMillis();
+        previousScheduledStartTimeMillis -= offsetMillis;
         LocalDate scheduledDate = Instant.ofEpochMilli(previousScheduledStartTimeMillis).atZone(zoneId).toLocalDate();
         long scheduledStartTimeMillis = scheduleTimeMillis(scheduledDate, scheduledMinutes, zoneId);
         while (scheduledStartTimeMillis <= previousScheduledStartTimeMillis) {
@@ -106,7 +106,7 @@ final class ScenarioTrainScheduling {
             scheduledStartTimeMillis = scheduleTimeMillis(scheduledDate, scheduledMinutes, zoneId);
         }
 
-        return scheduledStartTimeMillis;
+        return scheduledStartTimeMillis + offsetMillis;
     }
 
     private static long scheduleTimeMillis(LocalDate localDate, int scheduledMinutes, ZoneId zoneId) {

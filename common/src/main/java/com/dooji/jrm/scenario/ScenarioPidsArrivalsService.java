@@ -21,12 +21,17 @@ import java.util.UUID;
 
 public final class ScenarioPidsArrivalsService {
     public static final long snapshotIntervalTicks = 20L;
-    private static final int scheduleDelayMinutes = 0;
     private static final Map<ResourceKey<Level>, ArrivalsSnapshot> arrivalsSnapshotByDimension = new HashMap<>();
     private static final Map<ResourceKey<Level>, Map<PlatformPairKey, Double>> distanceByPlatformPairByDimension = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long> distanceRevisionByDimension = new HashMap<>();
 
     private ScenarioPidsArrivalsService() {
+    }
+
+    static void clear() {
+        arrivalsSnapshotByDimension.clear();
+        distanceByPlatformPairByDimension.clear();
+        distanceRevisionByDimension.clear();
     }
 
     public static List<PlatformArrival> getPlatformArrivals(ServerLevel level, int platformMarkerId) {
@@ -79,11 +84,11 @@ public final class ScenarioPidsArrivalsService {
         Map<UUID, List<ScenarioAssignedRouteStops.AssignedStop>> assignedStopsByConsistId = new HashMap<>();
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
         ScenarioTrainDriverRegistry driverRegistry = ScenarioTrainDriverRegistry.get(level);
-        long scheduleBaseTimeMillis = ScenarioWorldState.nowMillis(level) + scheduleDelayMinutes * 60_000L;
+        long scheduleBaseTimeMillis = ScenarioWorldState.nowMillis(level);
 
         for (UUID consistId : routeRegistry.consistIds()) {
             ScenarioTrainDriverRegistry.DriverState driverState = driverRegistry.state(consistId);
-            if (!driverState.running() || !ScenarioTrainAiController.isRunning(level, consistId)) {
+            if (!driverState.running()) {
                 continue;
             }
 
@@ -173,6 +178,9 @@ public final class ScenarioPidsArrivalsService {
         double currentSpeed = currentSpeed(leadTrain);
         long projectedDelayTicks = Math.max(0L, driverRuntime != null ? driverRuntime.delayTicks() : 0L);
         long runningArrivalTicks = 0L;
+        List<AssignedTarget> targets = ScenarioAssignedTrainTargets.resolve(level, consistId);
+        boolean platformTarget = driverRuntime != null && driverRuntime.globalTargetIndex() < targets.size() && targets.get(driverRuntime.globalTargetIndex()).isPlatform();
+        long scheduledArrivalTimeMillis = platformTarget ? driverRuntime.scheduledTargetArrivalTimeMillis() : -1L;
         Map<Integer, Long> scheduledStartTimeMillisByTaskEntryIndex = new HashMap<>();
         long latestScheduledTaskStartTimeMillis = driverRuntime != null ? driverRuntime.scheduledTaskStartTimeMillis() : -1L;
         long loopCycleAnchorTimeMillis = driverRuntime != null ? driverRuntime.cycleAnchorTimeMillis() : -1L;
@@ -195,8 +203,9 @@ public final class ScenarioPidsArrivalsService {
                 continue;
             }
 
-            if (relativeCycleScheduling && visitIndex > 0 && previousTaskEntryIndex >= 0 && assignedStop.taskEntryIndex() < previousTaskEntryIndex) {
-                loopCycleAnchorTimeMillis = scheduleBaseTimeMillis + runningArrivalTicks * 50L;
+            if (visitIndex > 0 && visit.stopIndex() < upcomingVisits.get(visitIndex - 1).stopIndex()) {
+                relativeCycleScheduling = true;
+                loopCycleAnchorTimeMillis = scheduledArrivalTimeMillis > 0L ? scheduledArrivalTimeMillis + ScenarioTrainScheduling.scheduledDwellTicks(upcomingVisits.get(visitIndex - 1).assignedStop().platformMarker()) * 50L : -1L;
                 loopCycleAnchorScheduledMinutes = assignedStop.scheduledMinutes();
                 scheduledStartTimeMillisByTaskEntryIndex.clear();
                 latestScheduledTaskStartTimeMillis = loopCycleAnchorTimeMillis;
@@ -207,8 +216,8 @@ public final class ScenarioPidsArrivalsService {
                 taskScheduledStartTimeMillis = relativeCycleScheduling && loopCycleAnchorTimeMillis > 0L
                         ? ScenarioTrainScheduling.loopCycleScheduledStartTimeMillis(loopCycleAnchorTimeMillis, loopCycleAnchorScheduledMinutes, assignedStop.scheduledMinutes())
                         : latestScheduledTaskStartTimeMillis > 0L
-                                ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(assignedStop.scheduledMinutes(), latestScheduledTaskStartTimeMillis)
-                                : ScenarioTrainScheduling.initialScheduledStartTimeMillis(assignedStop.scheduledMinutes(), scheduleBaseTimeMillis);
+                                ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(level, assignedStop.scheduledMinutes(), latestScheduledTaskStartTimeMillis)
+                                : ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, assignedStop.scheduledMinutes(), scheduleBaseTimeMillis);
                 scheduledStartTimeMillisByTaskEntryIndex.put(assignedStop.taskEntryIndex(), taskScheduledStartTimeMillis);
             }
             latestScheduledTaskStartTimeMillis = Math.max(latestScheduledTaskStartTimeMillis, taskScheduledStartTimeMillis);
@@ -219,6 +228,16 @@ public final class ScenarioPidsArrivalsService {
                     runningArrivalTicks += (long) Math.ceil((taskScheduledStartTimeMillis - projectedCurrentTimeMillis) / 50.0);
                     projectedDelayTicks = 0L;
                 }
+            }
+
+            if (visitIndex > 0) {
+                PlatformMarker previousMarker = upcomingVisits.get(visitIndex - 1).assignedStop().platformMarker();
+                long scheduledLegTicks = legTicks(level, previousMarker, platformMarker, ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain));
+                long departureTimeMillis = scheduledArrivalTimeMillis > 0L ? scheduledArrivalTimeMillis + ScenarioTrainScheduling.scheduledDwellTicks(previousMarker) * 50L : -1L;
+                if (previousTaskEntryIndex != assignedStop.taskEntryIndex() && departureTimeMillis > 0L) {
+                    departureTimeMillis = Math.max(departureTimeMillis, taskScheduledStartTimeMillis);
+                }
+                scheduledArrivalTimeMillis = departureTimeMillis > 0L && scheduledLegTicks >= 0L ? departureTimeMillis + scheduledLegTicks * 50L : -1L;
             }
 
             double projectedCruiseSpeed = cruiseSpeed(leadTrain, projectedDelayTicks);
@@ -241,11 +260,11 @@ public final class ScenarioPidsArrivalsService {
             } else {
                 ScenarioAssignedRouteStops.AssignedStop previousStop = upcomingVisits.get(visitIndex - 1).assignedStop();
                 long legTicks = legTicks(level, previousStop.platformMarker(), assignedStop.platformMarker(), projectedCruiseSpeed);
-                if (legTicks < 0L || runningArrivalTicks < 0L) {
+                if (legTicks < 0L) {
                     break;
                 }
 
-                runningArrivalTicks += legTicks;
+                runningArrivalTicks = runningArrivalTicks >= 0L ? runningArrivalTicks + legTicks : -1L;
                 long scheduledLegTicks = legTicks(level, previousStop.platformMarker(), assignedStop.platformMarker(), ScenarioTrainScheduling.scheduledCruiseKmh(leadTrain));
                 projectedDelayTicks = Math.max(0L, projectedDelayTicks + Math.max(0L, legTicks) - Math.max(0L, scheduledLegTicks));
             }
@@ -278,13 +297,14 @@ public final class ScenarioPidsArrivalsService {
                     projectedCruiseSpeed,
                     remainingDistance,
                     dwellTicksRemaining,
-                    roundedArrivalTimeMillis(scheduleBaseTimeMillis, runningArrivalTicks),
+                    scheduledArrivalTimeMillis,
                     driverState.serviceType(),
                     driverState.serviceName(),
                     driverState.serviceBackgroundColor(),
                     driverState.serviceTextColor()
             ));
 
+            previousTaskEntryIndex = assignedStop.taskEntryIndex();
             if (visitIndex >= upcomingVisits.size() - 1 || runningArrivalTicks < 0L) {
                 continue;
             }
@@ -298,12 +318,11 @@ public final class ScenarioPidsArrivalsService {
                 projectedDelayTicks = Math.max(0L, projectedDelayTicks + projectedDwellTicks - ScenarioTrainScheduling.scheduledDwellTicks(platformMarker));
             }
 
-            previousTaskEntryIndex = assignedStop.taskEntryIndex();
         }
     }
 
     private static List<StopVisitPreview> upcomingVisits(List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int currentStopIndex, boolean loopRoute) {
-        if (assignedStops == null || assignedStops.isEmpty()) {
+        if (assignedStops == null || assignedStops.isEmpty() || (!loopRoute && currentStopIndex >= assignedStops.size())) {
             return List.of();
         }
 
@@ -326,7 +345,7 @@ public final class ScenarioPidsArrivalsService {
         return List.copyOf(visits);
     }
 
-    private static long legTicks(ServerLevel level, PlatformMarker previousStop, PlatformMarker nextStop, double cruiseSpeed) {
+    static long legTicks(ServerLevel level, PlatformMarker previousStop, PlatformMarker nextStop, double cruiseSpeed) {
         if (previousStop == null || nextStop == null) {
             return -1L;
         }
@@ -345,16 +364,6 @@ public final class ScenarioPidsArrivalsService {
                 .thenComparingInt(PlatformArrival::getStopsAway)
                 .thenComparing(PlatformArrival::getDestinationStationName)
                 .thenComparing(PlatformArrival::getRouteName);
-    }
-
-    private static long roundedArrivalTimeMillis(long startTimeMillis, long estimatedArrivalTicks) {
-        if (estimatedArrivalTicks < 0L) {
-            return -1L;
-        }
-
-        long arrivalTimeMillis = startTimeMillis + estimatedArrivalTicks * 50L;
-        long minuteMillis = 60_000L;
-        return ((arrivalTimeMillis + minuteMillis - 1L) / minuteMillis) * minuteMillis;
     }
 
     private static ScenarioAssignedRouteStops.AssignedStop routeDestinationStop(List<ScenarioAssignedRouteStops.AssignedStop> assignedStops, int stopIndex) {

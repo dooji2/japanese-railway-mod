@@ -43,16 +43,17 @@ final class ScenarioTrainAiPlanning {
 
         if (automaticDriving) {
             if (!ScenarioTrainAiController.prepareConsistForStart(plannedRoute.leadTrain, desiredReverser)) {
-                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
+                ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext, null);
                 return false;
             }
         }
 
         if (!ScenarioTrainInterlocking.tryGrantAuthority(level, authorityPlan)) {
-            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext);
+            ScenarioTrainAiRuntime.savePendingRuntime(level, consistId, plannedRoute.useRearAnchor, plannedRoute.searchCenter, globalTargetIndex, plannedRoute.leadTrain.getUUID(), scheduleContext, null);
             return false;
         }
 
+        driverRuntime = ScenarioTrainDriverRegistry.get(level).state(consistId).runtime();
         ActiveRoute activeRoute = new ActiveRoute(plannedRoute);
         activeRoute.scheduledTaskEntryIndex = scheduleContext != null ? scheduleContext.scheduledTaskEntryIndex() : -1;
         activeRoute.scheduledTaskStartTimeMillis = scheduleContext != null ? scheduleContext.scheduledTaskStartTimeMillis() : -1L;
@@ -62,7 +63,8 @@ final class ScenarioTrainAiPlanning {
         activeRoute.relativeCycleScheduling = scheduleContext != null && scheduleContext.relativeCycleScheduling();
         activeRoute.globalTargetIndex = globalTargetIndex;
         activeRoute.authorityLimitProgress = authorityPlan.limitProgress();
-        restoreRuntime(level, activeRoute, driverRuntime);
+        activeRoute.scheduledTargetArrivalTimeMillis = driverRuntime != null ? driverRuntime.scheduledTargetArrivalTimeMillis() : -1L;
+        restoreRuntime(level, activeRoute, driverRuntime, automaticDriving);
         if (automaticDriving) {
             ScenarioTrainAiRuntime.applyImmediateNotch(plannedRoute.leadTrain, 0);
         }
@@ -144,16 +146,17 @@ final class ScenarioTrainAiPlanning {
         return routeScore;
     }
 
-    private static void restoreRuntime(ServerLevel level, ActiveRoute activeRoute, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime) {
-        if (level == null || activeRoute == null || driverRuntime == null) {
+    private static void restoreRuntime(ServerLevel level, ActiveRoute activeRoute, ScenarioTrainDriverRegistry.DriverRuntime driverRuntime, boolean automaticDriving) {
+        if (level == null || activeRoute == null || driverRuntime == null || driverRuntime.globalTargetIndex() != activeRoute.globalTargetIndex) {
             return;
         }
 
-        if (driverRuntime.dwellTicksRemaining() > 0L) {
+        activeRoute.plannedElapsedBeforeTargetTicks = driverRuntime.plannedElapsedBeforeTargetTicks();
+        if (driverRuntime.dwelling()) {
             activeRoute.nextStopIndex = 1;
             activeRoute.dwellUntilTick = level.getGameTime();
             activeRoute.doorsOpenTick = level.getGameTime();
-            activeRoute.doorsCloseTick = level.getGameTime() + driverRuntime.dwellTicksRemaining();
+            activeRoute.doorsCloseTick = automaticDriving || driverRuntime.requiredPlatformDoorsOpened() ? level.getGameTime() + driverRuntime.dwellTicksRemaining() : 0L;
             activeRoute.departAfterCloseTick = 0L;
             activeRoute.requiredPlatformDoorsOpened = driverRuntime.requiredPlatformDoorsOpened();
         } else {

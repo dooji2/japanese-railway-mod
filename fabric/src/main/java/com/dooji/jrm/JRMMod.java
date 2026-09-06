@@ -9,6 +9,7 @@ import com.dooji.jrm.network.TrainSnapshotSync;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailLinkManager;
 import com.dooji.jrm.scenario.ScenarioTrainAiController;
+import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioWorldController;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.TrainSnapshotRegistry;
@@ -33,11 +34,13 @@ public class JRMMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(ScenarioMapPushManager::flush);
         ServerTickEvents.END_SERVER_TICK.register(TrainSnapshotSync::flush);
         ServerTickEvents.END_SERVER_TICK.register(RailLinkManager::tick);
+        ServerTickEvents.START_SERVER_TICK.register(ScenarioTrainDriverRegistry::tick);
         ServerTickEvents.START_SERVER_TICK.register(ScenarioWorldController::syncTime);
         ServerTickEvents.END_SERVER_TICK.register(ScenarioWorldController::tick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> Services.PLATFORM.sendToPlayer(handler.player, CompatibleModulesSyncPayload.buildServer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> JRMCommands.register(dispatcher, environment == Commands.CommandSelection.INTEGRATED));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new FabricServerTrainScriptReloadListener());
+        ServerLifecycleEvents.SERVER_STOPPING.register(ScenarioTrainDriverRegistry::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ScenarioTrainAiController.clearAllState();
             ScenarioWorldController.clear();
