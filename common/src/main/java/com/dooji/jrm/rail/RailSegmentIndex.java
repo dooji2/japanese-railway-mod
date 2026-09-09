@@ -31,6 +31,8 @@ public final class RailSegmentIndex extends SavedData {
     private final Map<BlockPos, Set<Long>> railSegmentKeysByNode = new HashMap<>();
     private final List<NodePair> pendingPairs = new ArrayList<>();
     private boolean pendingResolved;
+    private long railRevision = -1;
+    private final Map<NearestQuery, List<RailSegment>> nearestCandidatesByQuery = new HashMap<>();
 
     public static RailSegmentIndex get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -48,7 +50,12 @@ public final class RailSegmentIndex extends SavedData {
             return findNearest(syncedSegments, target, maxDistance);
         }
 
-        List<RailSegment> allSegments = RailNetworkRegistry.get(level).allSegments();
+        RailNetworkRegistry network = RailNetworkRegistry.get(level);
+        if (level instanceof ServerLevel && network.hasSegments() && Math.abs(maxDistance) <= 32.0) {
+            return findNearest(nearestCandidates(network, target, maxDistance), target, maxDistance);
+        }
+
+        List<RailSegment> allSegments = network.allSegments();
         if (!allSegments.isEmpty()) {
             return findNearest(allSegments, target, maxDistance);
         }
@@ -91,12 +98,33 @@ public final class RailSegmentIndex extends SavedData {
         return findWithin(railSegmentByKey.values(), target, maxDistance);
     }
 
+    private List<RailSegment> nearestCandidates(RailNetworkRegistry network, Vec3 target, double maxDistance) {
+        long revision = network.revision();
+        if (railRevision != revision || nearestCandidatesByQuery.size() >= 4096) {
+            nearestCandidatesByQuery.clear();
+            railRevision = revision;
+        }
+
+        BlockPos section = BlockPos.containing(target.x / 16.0, target.y / 16.0, target.z / 16.0);
+        int radius = (int) Math.ceil(Math.abs(maxDistance));
+        return nearestCandidatesByQuery.computeIfAbsent(new NearestQuery(section, radius), ignored -> {
+            Vec3 center = new Vec3(section.getX() * 16.0 + 8.0, section.getY() * 16.0 + 8.0, section.getZ() * 16.0 + 8.0);
+            double paddedRadius = radius + 8.0 * Math.sqrt(3.0) + 1.0e-7;
+            double radiusSquared = paddedRadius * paddedRadius;
+            return network.allSegments().stream().filter(segment -> RailGeometry.mayBeWithin(segment, center, radiusSquared)).toList();
+        });
+    }
+
     private static RailHit findNearest(Iterable<RailSegment> railSegments, Vec3 target, double maxDistance) {
         double bestDistanceSquared = maxDistance * maxDistance;
         RailHit bestHit = null;
 
         for (RailSegment railSegment : railSegments) {
-            RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+            if (!RailGeometry.mayBeWithin(railSegment, target, bestDistanceSquared)) {
+                continue;
+            }
+
+            RailTrace railTrace = RailTrace.cached(railSegment);
             RailHit railHit = railTrace.nearest(target);
             if (railHit.bestDistanceSquared() < bestDistanceSquared) {
                 bestDistanceSquared = railHit.bestDistanceSquared();
@@ -295,17 +323,24 @@ public final class RailSegmentIndex extends SavedData {
             return;
         }
 
+        RailNetworkRegistry registry = RailNetworkRegistry.get(level);
         for (NodePair nodePair : pendingPairs) {
-            RailSegment railSegment = createSegment(level, nodePair.a(), nodePair.b());
-            if (railSegment == null) {
-                continue;
+            RailSegment railSegment = registry.createSegment(nodePair.a(), nodePair.b());
+            boolean missing = railSegment == null;
+            if (missing) {
+                railSegment = createSegment(level, nodePair.a(), nodePair.b());
+                if (railSegment == null) {
+                    continue;
+                }
             }
 
             long key = pairKey(railSegment.startPos(), railSegment.endPos());
             railSegmentByKey.put(key, railSegment);
             railSegmentKeysByNode.computeIfAbsent(railSegment.startPos(), ignored -> new HashSet<>()).add(key);
             railSegmentKeysByNode.computeIfAbsent(railSegment.endPos(), ignored -> new HashSet<>()).add(key);
-            RailNetworkRegistry.get(level).refreshSegment(level, nodePair.a(), nodePair.b());
+            if (missing) {
+                registry.refreshSegment(level, nodePair.a(), nodePair.b());
+            }
         }
 
         pendingPairs.clear();
@@ -379,4 +414,5 @@ public final class RailSegmentIndex extends SavedData {
     }
 
     private record NodePair(BlockPos a, BlockPos b) {}
+    private record NearestQuery(BlockPos section, int radius) {}
 }

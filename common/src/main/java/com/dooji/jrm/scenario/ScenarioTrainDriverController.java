@@ -13,9 +13,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 public final class ScenarioTrainDriverController {
+    private static final Map<ServerLevel, Long> dispatchTickByLevel = new WeakHashMap<>();
     private ScenarioTrainDriverController() {
     }
 
@@ -207,7 +210,12 @@ public final class ScenarioTrainDriverController {
         }
 
         if (!ScenarioTrainAiController.isRunning(level, consistId) && !ScenarioTrainAiController.resume(serverLevel, consistId)) {
-            ScenarioTrainAiController.dispatchWaiting(serverLevel);
+            long tick = serverLevel.getGameTime();
+            Long previousTick = dispatchTickByLevel.put(serverLevel, tick);
+            if (previousTick == null || previousTick != tick) {
+                ScenarioTrainAiController.dispatchWaiting(serverLevel);
+            }
+
             if (!ScenarioTrainAiController.isRunning(level, consistId)) {
                 return;
             }

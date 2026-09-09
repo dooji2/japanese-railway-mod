@@ -2,24 +2,71 @@ package com.dooji.jrm.scenario;
 
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
+import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.WeakHashMap;
 
 public final class ScenarioRailPathing {
+    private static final Map<ServerLevel, TrainPathCache> trainPathsByLevel = Collections.synchronizedMap(new WeakHashMap<>());
+
     private ScenarioRailPathing() {
     }
 
     public static List<PathSection> buildPathSections(Level level, RailSegment startSegment, double startDistance, RailSegment endSegment, double endDistance) {
+        return buildPathSections(level, startSegment, startDistance, endSegment, endDistance, false);
+    }
+
+    static List<PathSection> buildTrainPathSections(Level level, RailSegment startSegment, double startDistance, RailSegment endSegment, double endDistance) {
+        if (!(level instanceof ServerLevel serverLevel) || startSegment == null || endSegment == null) {
+            return buildPathSections(level, startSegment, startDistance, endSegment, endDistance, true);
+        }
+
+        RailNetworkRegistry network = RailNetworkRegistry.get(level);
+        TrainPathCache cache = trainPathsByLevel.computeIfAbsent(serverLevel, ignored -> new TrainPathCache());
+        long railRevision = network.revision();
+        if (cache.railRevision != railRevision) {
+            cache.paths.clear();
+            cache.railRevision = railRevision;
+        }
+
+        TrainPathQuery query = new TrainPathQuery(startSegment, startDistance, endSegment, endDistance);
+        List<PathSection> sections = cache.paths.get(query);
+        if (sections != null) {
+            return sections;
+        }
+
+        sections = buildPathSections(level, startSegment, startDistance, endSegment, endDistance, true);
+        if (!sections.isEmpty() && sections.stream().allMatch(section -> {
+            RailSegment rail = section.railSegment();
+            return rail.equals(network.createSegment(rail.startPos(), rail.endPos()));
+        })) {
+            if (cache.paths.size() >= 2048) {
+                cache.paths.clear();
+            }
+
+            sections = List.copyOf(sections);
+            cache.paths.put(query, sections);
+        }
+
+        return sections;
+    }
+
+    private static List<PathSection> buildPathSections(Level level, RailSegment startSegment, double startDistance, RailSegment endSegment, double endDistance, boolean trainRoute) {
         if (startSegment == null || endSegment == null) {
             return List.of();
         }
@@ -28,32 +75,35 @@ public final class ScenarioRailPathing {
             return List.of(new PathSection(startSegment, startDistance, endDistance));
         }
 
-        RailTrace startTrace = RailTrace.build(startSegment, RailTrace.sampleCount(startSegment));
+        RailTrace startTrace = RailTrace.cached(startSegment);
         double startLength = startTrace.length();
-        List<PathCandidate> pathCandidates = new ArrayList<>();
-        Map<String, Double> bestPathCostByState = new HashMap<>();
+        PriorityQueue<PathCandidate> pathCandidates = new PriorityQueue<>(Comparator.comparingDouble(PathCandidate::cost).thenComparingLong(PathCandidate::order));
+        Map<PathCandidateKey, Double> bestPathCostByState = new HashMap<>();
+        long order = 0;
 
-        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.startPos(), startSegment, sectionOrEmpty(startSegment, startDistance, 0.0), startDistance));
-        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.endPos(), startSegment, sectionOrEmpty(startSegment, startDistance, startLength), startLength - startDistance));
+        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.startPos(), startSegment, null, sectionOrNull(startSegment, startDistance, 0.0), startDistance, order++));
+        addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(startSegment.endPos(), startSegment, null, sectionOrNull(startSegment, startDistance, startLength), startLength - startDistance, order++));
 
         while (!pathCandidates.isEmpty()) {
-            int bestCandidateIndex = 0;
-            for (int candidateIndex = 1; candidateIndex < pathCandidates.size(); candidateIndex++) {
-                if (pathCandidates.get(candidateIndex).cost() < pathCandidates.get(bestCandidateIndex).cost()) {
-                    bestCandidateIndex = candidateIndex;
-                }
-            }
-
-            PathCandidate pathCandidate = pathCandidates.remove(bestCandidateIndex);
-            List<RailSegment> connections = RailGraph.getConnections(level, pathCandidate.nodePos(), pathCandidate.previousSegment());
+            PathCandidate pathCandidate = pathCandidates.remove();
+            List<RailSegment> connections = trainRoute
+                    ? RailGraph.getTrainConnections(level, pathCandidate.nodePos(), pathCandidate.previousSegment())
+                    : RailGraph.getConnections(level, pathCandidate.nodePos(), pathCandidate.previousSegment());
             for (RailSegment railSegment : connections) {
-                RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+                RailTrace railTrace = RailTrace.cached(railSegment);
                 double length = railTrace.length();
                 boolean entersAtStart = railSegment.startPos().distManhattan(pathCandidate.nodePos()) <= 1;
 
                 if (RailGraph.sameSegment(railSegment, endSegment)) {
-                    List<PathSection> sections = new ArrayList<>(pathCandidate.sections());
-                    RailTrace endTrace = RailTrace.build(endSegment, RailTrace.sampleCount(endSegment));
+                    List<PathSection> sections = new ArrayList<>();
+                    for (PathCandidate candidate = pathCandidate; candidate != null; candidate = candidate.parent()) {
+                        if (candidate.section() != null) {
+                            sections.add(candidate.section());
+                        }
+                    }
+
+                    Collections.reverse(sections);
+                    RailTrace endTrace = RailTrace.cached(endSegment);
                     double endLength = endTrace.length();
                     boolean entersEndAtStart = endSegment.startPos().distManhattan(pathCandidate.nodePos()) <= 1;
                     double sectionStart = entersEndAtStart ? 0.0 : endLength;
@@ -65,9 +115,8 @@ public final class ScenarioRailPathing {
                 }
 
                 BlockPos nextNode = entersAtStart ? railSegment.endPos() : railSegment.startPos();
-                List<PathSection> sections = new ArrayList<>(pathCandidate.sections());
-                sections.add(new PathSection(railSegment, entersAtStart ? 0.0 : length, entersAtStart ? length : 0.0));
-                addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(nextNode, railSegment, sections, pathCandidate.cost() + length));
+                PathSection section = new PathSection(railSegment, entersAtStart ? 0.0 : length, entersAtStart ? length : 0.0);
+                addPathCandidate(pathCandidates, bestPathCostByState, new PathCandidate(nextNode, railSegment, pathCandidate, section, pathCandidate.cost() + length, order++));
             }
         }
 
@@ -157,16 +206,19 @@ public final class ScenarioRailPathing {
         return new SegmentPoint(lastSection.railSegment(), lastSection.endDistanceAlong());
     }
 
-    private static List<PathSection> sectionOrEmpty(RailSegment railSegment, double startDistance, double endDistance) {
+    private static PathSection sectionOrNull(RailSegment railSegment, double startDistance, double endDistance) {
         if (Math.abs(endDistance - startDistance) <= 1.0e-6) {
-            return List.of();
+            return null;
         }
 
-        return List.of(new PathSection(railSegment, startDistance, endDistance));
+        return new PathSection(railSegment, startDistance, endDistance);
     }
 
-    private static void addPathCandidate(List<PathCandidate> pathCandidates, Map<String, Double> bestPathCostByState, PathCandidate pathCandidate) {
-        String key = pathCandidateKey(pathCandidate.nodePos(), pathCandidate.previousSegment());
+    private static void addPathCandidate(PriorityQueue<PathCandidate> pathCandidates, Map<PathCandidateKey, Double> bestPathCostByState, PathCandidate pathCandidate) {
+        RailSegment railSegment = pathCandidate.previousSegment();
+        long start = railSegment.startPos().asLong();
+        long end = railSegment.endPos().asLong();
+        PathCandidateKey key = new PathCandidateKey(pathCandidate.nodePos().asLong(), Math.min(start, end), Math.max(start, end));
         Double bestPathCost = bestPathCostByState.get(key);
         if (bestPathCost != null && bestPathCost <= pathCandidate.cost()) {
             return;
@@ -176,12 +228,13 @@ public final class ScenarioRailPathing {
         pathCandidates.add(pathCandidate);
     }
 
-    private static String pathCandidateKey(BlockPos nodePos, RailSegment railSegment) {
-        long start = railSegment.startPos().asLong();
-        long end = railSegment.endPos().asLong();
-        return nodePos.asLong() + ":" + Math.min(start, end) + ":" + Math.max(start, end);
+    private static final class TrainPathCache {
+        long railRevision;
+        final Map<TrainPathQuery, List<PathSection>> paths = new HashMap<>();
     }
 
-    private record PathCandidate(BlockPos nodePos, RailSegment previousSegment, List<PathSection> sections, double cost) {}
+    private record TrainPathQuery(RailSegment start, double startDistance, RailSegment end, double endDistance) {}
+    private record PathCandidateKey(long node, long start, long end) {}
+    private record PathCandidate(BlockPos nodePos, RailSegment previousSegment, PathCandidate parent, PathSection section, double cost, long order) {}
     public record MarkerPathChoice(RailAnchor startAnchor, SegmentPoint endPoint, List<PathSection> sections, double cost, double stopLength) {}
 }

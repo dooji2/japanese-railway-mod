@@ -509,7 +509,7 @@ public final class TrainRailState {
         }
 
         RailSegment segment = anchor.railSegment();
-        RailTrace trace = RailTrace.build(segment, RailTrace.sampleCount(segment));
+        RailTrace trace = RailTrace.cached(segment);
         return trace.sampleAtDistance(anchor.distanceAlong(), RailNodeBlockEntity.getSegmentCant(train.level(), segment)).position();
     }
 

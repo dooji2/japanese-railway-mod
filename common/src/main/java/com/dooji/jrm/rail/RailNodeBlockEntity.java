@@ -407,7 +407,7 @@ public class RailNodeBlockEntity extends BlockEntity {
         }
 
         RailGeometry.RailCant registryCant = RailNetworkRegistry.get(level).getCant(railSegment);
-        if (!registryCant.isFlat()) {
+        if (registryCant != null) {
             return registryCant;
         }
 
@@ -423,6 +423,6 @@ public class RailNodeBlockEntity extends BlockEntity {
             return new RailGeometry.RailCant(cant, cant, cant, railNode.getLinkGauge(railSegment.startPos()));
         }
 
-        return registryCant;
+        return new RailGeometry.RailCant(0.0, 0.0, 0.0, RailConfig.defaultGauge());
     }
 }

@@ -1,6 +1,8 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegmentIndex;
@@ -8,6 +10,7 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.TrainSnapshotRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -257,7 +260,51 @@ public final class ScenarioTrainInterlocking {
             }
         }
 
-        return true;
+        for (Entity entity : level.getAllEntities()) {
+            if (!(entity instanceof TrainBogieEntity bogie)) {
+                continue;
+            }
+
+            RailAnchor anchor = bogie.getAnchor();
+            if (anchor == null || bogie.getTrainId() == null) {
+                continue;
+            }
+
+            long segmentKey = RailSegmentIndex.pairKey(anchor.startPos(), anchor.endPos());
+            for (ReservedSection section : authorityPlan.reservedSections()) {
+                if (section.segmentKey() != segmentKey) {
+                    continue;
+                }
+
+                Entity parent = level.getEntity(bogie.getTrainId());
+                if (!(parent instanceof TrainEntity train) || !authorityPlan.consistId().equals(TrainConsistManager.getConsistId(train))) {
+                    return false;
+                }
+
+                break;
+            }
+        }
+
+        return !TrainSnapshotRegistry.get(level).anyUnloaded(level, train -> {
+            if (authorityPlan.consistId().equals(train.consistId()) || train.railKey() == null || train.railKey().isEmpty()) {
+                return false;
+            }
+
+            long segmentKey;
+            try {
+                segmentKey = Long.parseUnsignedLong(train.railKey());
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+
+            for (ReservedSection section : authorityPlan.reservedSections()) {
+                if (section.segmentKey() == segmentKey) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
     }
 
     private static boolean conflicts(AuthorityPlan firstAuthorityPlan, AuthorityPlan secondAuthorityPlan) {
@@ -379,19 +426,11 @@ public final class ScenarioTrainInterlocking {
         Set<String> seenLocationKeys = new HashSet<>();
 
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
-            if (platformLocationKey(platformMarker.markerId()).equals(finalDestinationKey)) {
-                continue;
-            }
-
-            addAuthorityTarget(authorityTargets, seenLocationKeys, platformLocationKey(platformMarker.markerId()), ScenarioRailPathing.midpoint(platformMarker.pathSections()), routeSections, firstUsefulProgress, scheduledStopProgress);
+            addAuthorityTarget(authorityTargets, seenLocationKeys, finalDestinationKey, platformMarker.markerId(), true, ScenarioRailPathing.midpoint(platformMarker.pathSections()), routeSections, firstUsefulProgress, scheduledStopProgress);
         }
 
         for (ScenarioSidingMarkerRegistry.SidingMarker sidingMarker : ScenarioSidingMarkerRegistry.get(level).markers()) {
-            if (sidingLocationKey(sidingMarker.markerId()).equals(finalDestinationKey)) {
-                continue;
-            }
-
-            addAuthorityTarget(authorityTargets, seenLocationKeys, sidingLocationKey(sidingMarker.markerId()), ScenarioRailPathing.midpoint(sidingMarker.pathSections()), routeSections, firstUsefulProgress, scheduledStopProgress);
+            addAuthorityTarget(authorityTargets, seenLocationKeys, finalDestinationKey, sidingMarker.markerId(), false, ScenarioRailPathing.midpoint(sidingMarker.pathSections()), routeSections, firstUsefulProgress, scheduledStopProgress);
         }
 
         if (seenLocationKeys.add(finalDestinationKey) || authorityTargets.isEmpty()) {
@@ -402,13 +441,14 @@ public final class ScenarioTrainInterlocking {
         return authorityTargets;
     }
 
-    private static void addAuthorityTarget(List<AuthorityTarget> authorityTargets, Set<String> seenLocationKeys, String destinationKey, SegmentPoint midpoint, List<RouteSection> routeSections, double firstUsefulProgress, double scheduledStopProgress) {
+    private static void addAuthorityTarget(List<AuthorityTarget> authorityTargets, Set<String> seenLocationKeys, String finalDestinationKey, int markerId, boolean platform, SegmentPoint midpoint, List<RouteSection> routeSections, double firstUsefulProgress, double scheduledStopProgress) {
         double progress = midpoint == null ? -1.0 : routeProgressForPoint(routeSections, midpoint);
         if (progress <= firstUsefulProgress || progress >= scheduledStopProgress - 0.5) {
             return;
         }
 
-        if (seenLocationKeys.add(destinationKey)) {
+        String destinationKey = platform ? platformLocationKey(markerId) : sidingLocationKey(markerId);
+        if (!destinationKey.equals(finalDestinationKey) && seenLocationKeys.add(destinationKey)) {
             authorityTargets.add(new AuthorityTarget(destinationKey, progress));
         }
     }

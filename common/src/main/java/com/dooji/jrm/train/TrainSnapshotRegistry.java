@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class TrainSnapshotRegistry extends SavedData {
     private static final String dataName = "jrm_train_snapshots";
@@ -55,7 +56,7 @@ public final class TrainSnapshotRegistry extends SavedData {
         double progress = 0.0;
         Point position = new Point(train.getX(), train.getY(), train.getZ());
         if (rail != null) {
-            RailTrace trace = RailTrace.build(rail, RailTrace.sampleCount(rail));
+            RailTrace trace = RailTrace.cached(rail);
             distanceMeters = anchor.distanceAlong();
             progress = trace.length() <= 1.0e-9 ? 0.0 : Math.clamp(distanceMeters / trace.length(), 0.0, 1.0);
             railKey = Long.toUnsignedString(RailSegmentIndex.pairKey(rail.startPos(), rail.endPos()));
@@ -126,6 +127,16 @@ public final class TrainSnapshotRegistry extends SavedData {
 
     public List<Train> trains() {
         return trainsById.isEmpty() ? List.of() : List.copyOf(trainsById.values());
+    }
+
+    public boolean anyUnloaded(ServerLevel level, Predicate<Train> predicate) {
+        for (Train train : trainsById.values()) {
+            if (level.getEntity(train.id()) == null && predicate.test(train)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public Train train(UUID trainId) {

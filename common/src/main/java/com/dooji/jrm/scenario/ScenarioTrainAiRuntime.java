@@ -72,7 +72,7 @@ final class ScenarioTrainAiRuntime {
     }
 
     static Vec3 anchorPosition(RailAnchor anchor) {
-        RailTrace railTrace = RailTrace.build(anchor.railSegment(), RailTrace.sampleCount(anchor.railSegment()));
+        RailTrace railTrace = RailTrace.cached(anchor.railSegment());
         return RailGeometry.sampleAtProgress(anchor.railSegment(), railTrace.progressAtDistance(anchor.distanceAlong()));
     }
 

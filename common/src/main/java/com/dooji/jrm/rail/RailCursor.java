@@ -59,7 +59,7 @@ public class RailCursor {
                 return;
             }
 
-            RailTrace nextTrace = RailTrace.build(nextSegment, RailTrace.sampleCount(nextSegment));
+            RailTrace nextTrace = RailTrace.cached(nextSegment);
             double startDistanceSqr = nextTrace.sampleAtDistance(0.0).position().distanceToSqr(exitPosition);
             double endDistanceSqr = nextTrace.sampleAtDistance(nextTrace.length()).position().distanceToSqr(exitPosition);
             boolean entersNextSegmentAtStart = startDistanceSqr <= endDistanceSqr;
@@ -86,7 +86,7 @@ public class RailCursor {
             return;
         }
         
-        railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+        railTrace = RailTrace.cached(railSegment);
         distanceAlong = Mth.clamp(distanceAlong, 0.0, railTrace.length());
     }
 

@@ -33,6 +33,8 @@ public final class RailNetworkRegistry extends SavedData {
     private static final Map<ResourceKey<Level>, RailNetworkRegistry> clientRegistryByDimension = new HashMap<>();
     private static final ResourceLocation defaultModelId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "default");
 
+    private long revision;
+    private final Map<ConnectionQuery, List<RailSegment>> connectionsByQuery = new HashMap<>();
     private final Map<Long, SegmentData> segmentDataByKey = new HashMap<>();
     private final Map<BlockPos, Set<Long>> segmentKeysByNode = new HashMap<>();
     private final Map<BlockPos, JunctionData> junctionDataByNode = new HashMap<>();
@@ -103,6 +105,8 @@ public final class RailNetworkRegistry extends SavedData {
             return;
         }
 
+        revision++;
+        connectionsByQuery.clear();
         removeKey(removed.startPos(), key);
         removeKey(removed.endPos(), key);
         cantBySegmentKey.clear();
@@ -115,11 +119,14 @@ public final class RailNetworkRegistry extends SavedData {
         JunctionData removedJunction = junctionDataByNode.remove(nodePos);
         if (keys == null || keys.isEmpty()) {
             if (removedJunction != null) {
+                revision++;
                 setDirty();
             }
             return;
         }
 
+        revision++;
+        connectionsByQuery.clear();
         for (Long key : List.copyOf(keys)) {
             SegmentData removed = segmentDataByKey.remove(key);
             if (removed == null) {
@@ -133,6 +140,37 @@ public final class RailNetworkRegistry extends SavedData {
 
         cantBySegmentKey.clear();
         setDirty();
+    }
+
+    public long revision() {
+        return revision;
+    }
+
+    List<RailSegment> indexedConnections(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
+        ConnectionQuery query = new ConnectionQuery(nodePos.immutable(), ignoredSegment);
+        List<RailSegment> connections = connectionsByQuery.get(query);
+        if (connections != null) {
+            return connections;
+        }
+
+        connections = RailGraph.getConnectionsNearbyFromIndex(level, nodePos, ignoredSegment);
+        if (connections.isEmpty()) {
+            return connections;
+        }
+
+        for (RailSegment segment : connections) {
+            if (!segment.equals(createSegment(segment.startPos(), segment.endPos()))) {
+                return connections;
+            }
+        }
+
+        if (connectionsByQuery.size() >= 8192) {
+            connectionsByQuery.clear();
+        }
+
+        connections = List.copyOf(connections);
+        connectionsByQuery.put(query, connections);
+        return connections;
     }
 
     public RailSegment createSegment(BlockPos startPos, BlockPos endPos) {
@@ -192,6 +230,10 @@ public final class RailNetworkRegistry extends SavedData {
         return segments;
     }
 
+    boolean hasSegments() {
+        return !segmentDataByKey.isEmpty();
+    }
+
     public List<RailSegment> allSegments() {
         if (segmentDataByKey.isEmpty()) {
             return List.of();
@@ -203,6 +245,10 @@ public final class RailNetworkRegistry extends SavedData {
         }
 
         return segments;
+    }
+
+    boolean hasIndexedJunction(BlockPos nodePos) {
+        return junctionDataByNode.containsKey(nodePos);
     }
 
     public JunctionState junctionState(Level level, BlockPos nodePos) {
@@ -324,7 +370,7 @@ public final class RailNetworkRegistry extends SavedData {
     public RailGeometry.RailCant getCant(RailSegment railSegment) {
         SegmentData segmentData = getSegmentData(railSegment);
         if (segmentData == null) {
-            return new RailGeometry.RailCant(0.0, 0.0, 0.0, RailConfig.defaultGauge());
+            return null;
         }
 
         long key = RailSegmentIndex.pairKey(segmentData.startPos(), segmentData.endPos());
@@ -407,6 +453,8 @@ public final class RailNetworkRegistry extends SavedData {
     private void putSegment(SegmentData segmentData) {
         long key = RailSegmentIndex.pairKey(segmentData.startPos(), segmentData.endPos());
         SegmentData previous = segmentDataByKey.put(key, segmentData);
+        revision++;
+        connectionsByQuery.clear();
         if (previous != null) {
             removeKey(previous.startPos(), key);
             removeKey(previous.endPos(), key);
@@ -518,6 +566,10 @@ public final class RailNetworkRegistry extends SavedData {
             return;
         }
 
+        if (previous == null || next == null || previous.facing() != next.facing()) {
+            revision++;
+        }
+
         if (next == null) {
             junctionDataByNode.remove(nodePos);
         } else {
@@ -571,6 +623,8 @@ public final class RailNetworkRegistry extends SavedData {
                 modelId, railHeight, gauge, electrified, -cant
         );
     }
+
+    private record ConnectionQuery(BlockPos nodePos, RailSegment ignoredSegment) {}
 
     private record SegmentData(
             BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing,

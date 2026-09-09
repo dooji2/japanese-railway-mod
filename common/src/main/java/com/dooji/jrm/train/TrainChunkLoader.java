@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ForcedChunksSavedData;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -123,7 +124,7 @@ public final class TrainChunkLoader {
     private static void incrementChunk(ServerLevel level, DimensionState dimensionState, long chunkKey) {
         Integer count = dimensionState.countByChunk.get(chunkKey);
         if (count == null) {
-            level.setChunkForced(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey), true);
+            setChunkForced(level, chunkKey, true);
             dimensionState.countByChunk.put(chunkKey, 1);
             return;
         }
@@ -136,11 +137,19 @@ public final class TrainChunkLoader {
 
         if (count <= 1) {
             dimensionState.countByChunk.remove(chunkKey);
-            level.setChunkForced(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey), false);
+            setChunkForced(level, chunkKey, false);
             return;
         }
 
         dimensionState.countByChunk.put(chunkKey, count - 1);
+    }
+
+    private static void setChunkForced(ServerLevel level, long chunkKey, boolean forced) {
+        ForcedChunksSavedData data = level.getDataStorage().computeIfAbsent(ForcedChunksSavedData.factory(), "chunks");
+        if (forced ? data.getChunks().add(chunkKey) : data.getChunks().remove(chunkKey)) {
+            data.setDirty();
+            level.getChunkSource().updateChunkForced(new ChunkPos(chunkKey), forced);
+        }
     }
 
     private static final class DimensionState {

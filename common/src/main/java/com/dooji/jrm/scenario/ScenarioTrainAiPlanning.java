@@ -204,7 +204,7 @@ final class ScenarioTrainAiPlanning {
 
             double localProgress = Math.max(0.0, Math.min(sectionLength, routeProgress - section.routeStart));
             double sampleDistance = section.startDistanceAlong + Math.copySign(localProgress, section.endDistanceAlong - section.startDistanceAlong);
-            RailTrace railTrace = RailTrace.build(section.railSegment, RailTrace.sampleCount(section.railSegment));
+            RailTrace railTrace = RailTrace.cached(section.railSegment);
             double clampedDistance = Math.max(0.0, Math.min(railTrace.length(), sampleDistance));
             return railTrace.sampleAtDistance(clampedDistance).position();
         }
@@ -263,12 +263,12 @@ final class ScenarioTrainAiPlanning {
             return inMarkerChoices;
         }
 
-        List<PathSection> sectionsToStart = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, target.startPoint().railSegment(), target.startPoint().distanceAlong());
+        List<PathSection> sectionsToStart = ScenarioRailPathing.buildTrainPathSections(level, startSegment, startDistance, target.startPoint().railSegment(), target.startPoint().distanceAlong());
         if (sectionsToStart.isEmpty() && !RailGraph.sameSegment(startSegment, target.startPoint().railSegment())) {
             sectionsToStart = null;
         }
 
-        List<PathSection> sectionsToEnd = ScenarioRailPathing.buildPathSections(level, startSegment, startDistance, target.endPoint().railSegment(), target.endPoint().distanceAlong());
+        List<PathSection> sectionsToEnd = ScenarioRailPathing.buildTrainPathSections(level, startSegment, startDistance, target.endPoint().railSegment(), target.endPoint().distanceAlong());
         if (sectionsToEnd.isEmpty() && !RailGraph.sameSegment(startSegment, target.endPoint().railSegment())) {
             sectionsToEnd = null;
         }
@@ -378,15 +378,15 @@ final class ScenarioTrainAiPlanning {
                 continue;
             }
 
-            RailTrace railTrace = RailTrace.build(currentSection.railSegment, RailTrace.sampleCount(currentSection.railSegment));
+            RailTrace railTrace = RailTrace.cached(currentSection.railSegment);
             double currentLength = railTrace.length();
             Vec3 exitTangent = railTrace.sampleAtDistance(movingTowardSegmentEnd ? currentLength : 0.0).tangent();
             if (!movingTowardSegmentEnd) {
                 exitTangent = exitTangent.scale(-1.0);
             }
 
-            BlockPos junctionAnchor = RailGraph.junctionAnchor(level, junctionPos, exitTangent);
-            Boolean divergingSelected = RailGraph.junctionSelectionForTransition(level, junctionPos, exitTangent, currentSection.railSegment, nextSection.railSegment);
+            BlockPos junctionAnchor = RailGraph.resolveJunctionAnchor(level, junctionPos, exitTangent);
+            Boolean divergingSelected = RailGraph.junctionSelectionAtAnchor(level, junctionAnchor, exitTangent, currentSection.railSegment, nextSection.railSegment);
             if (divergingSelected == null) {
                 continue;
             }

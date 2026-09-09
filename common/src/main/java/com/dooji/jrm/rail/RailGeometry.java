@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,6 +44,23 @@ public class RailGeometry {
         }
 
         return points;
+    }
+
+    static boolean mayBeWithin(RailSegment segment, Vec3 point, double distanceSquared) {
+        BlockPos start = segment.startPos();
+        BlockPos end = segment.endPos();
+        double spanX = Math.abs(start.getX() - (double) end.getX());
+        double spanZ = Math.abs(start.getZ() - (double) end.getZ());
+        double margin = 1.0 + 0.5522847498 * (1.0 + Math.max(spanX, spanZ));
+        double dx = distanceOutsideBounds(point.x, start.getX(), end.getX(), margin);
+        double dy = distanceOutsideBounds(point.y, start.getY(), end.getY(), 0.0);
+        double dz = distanceOutsideBounds(point.z, start.getZ(), end.getZ(), margin);
+        return !(dx * dx + dy * dy + dz * dz > distanceSquared);
+    }
+
+    private static double distanceOutsideBounds(double point, int start, int end, double margin) {
+        double distance = Math.max(Math.min(start, end) - point, point - Math.max(start, end));
+        return Math.max(0.0, distance - margin - 1.0e-7);
     }
 
     private static Curve buildCurve(RailSegment railSegment) {

@@ -3,9 +3,11 @@ package com.dooji.jrm.rail;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public final class RailTrace {
+    private static final ThreadLocal<LinkedHashMap<RailSegment, RailTrace>> tracesBySegment = ThreadLocal.withInitial(LinkedHashMap::new);
     private final RailSegment railSegment;
     private final double[] progressValues;
     private final Vec3[] points;
@@ -20,6 +22,22 @@ public final class RailTrace {
         this.tangents = tangents;
         this.distances = distances;
         this.length = length;
+    }
+
+    public static RailTrace cached(RailSegment railSegment) {
+        LinkedHashMap<RailSegment, RailTrace> cache = tracesBySegment.get();
+        RailTrace trace = cache.get(railSegment);
+        if (trace != null) {
+            return trace;
+        }
+
+        trace = build(railSegment, sampleCount(railSegment));
+        if (cache.size() >= 4096) {
+            cache.pollFirstEntry();
+        }
+
+        cache.put(railSegment, trace);
+        return trace;
     }
 
     public static RailTrace build(RailSegment railSegment, int sampleCount) {

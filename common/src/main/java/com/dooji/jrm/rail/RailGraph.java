@@ -2,6 +2,7 @@ package com.dooji.jrm.rail;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,7 +20,9 @@ public final class RailGraph {
     }
 
     public static List<RailSegment> getConnections(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
-        List<RailSegment> indexedConnections = getConnectionsNearbyFromIndex(level, nodePos, ignoredSegment);
+        List<RailSegment> indexedConnections = level instanceof ServerLevel && nodePos != null
+                ? RailNetworkRegistry.get(level).indexedConnections(level, nodePos, ignoredSegment)
+                : getConnectionsNearbyFromIndex(level, nodePos, ignoredSegment);
         if (!indexedConnections.isEmpty()) {
             return indexedConnections;
         }
@@ -67,7 +70,24 @@ public final class RailGraph {
         return connections;
     }
 
-    private static List<RailSegment> getConnectionsNearbyFromIndex(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
+    public static List<RailSegment> getTrainConnections(Level level, BlockPos nodePos, RailSegment incoming) {
+        List<RailSegment> connections = getConnections(level, nodePos, incoming);
+        if (connections.size() < 2) {
+            return connections;
+        }
+
+        Vec3 exitDirection = tangentAwayFromJunction(incoming, nodePos).scale(-1.0);
+        BlockPos anchor = resolveJunctionAnchor(level, nodePos, exitDirection);
+        if (RailNetworkRegistry.get(level).junctionState(level, anchor) == null) {
+            return connections;
+        }
+
+        RailSegment falseSelection = chooseConnectionAtAnchor(level, anchor, incoming, exitDirection, Boolean.FALSE);
+        RailSegment trueSelection = chooseConnectionAtAnchor(level, anchor, incoming, exitDirection, Boolean.TRUE);
+        return connections.stream().filter(segment -> sameSegment(segment, falseSelection) || sameSegment(segment, trueSelection)).toList();
+    }
+
+    static List<RailSegment> getConnectionsNearbyFromIndex(Level level, BlockPos nodePos, RailSegment ignoredSegment) {
         if (level == null || nodePos == null) {
             return List.of();
         }
@@ -110,7 +130,10 @@ public final class RailGraph {
     }
 
     public static RailSegment chooseConnection(Level level, BlockPos junction, RailSegment ignoredSegment, Vec3 exitDirection, Boolean divergingOverride) {
-        BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
+        return chooseConnectionAtAnchor(level, resolveJunctionAnchor(level, junction, exitDirection), ignoredSegment, exitDirection, divergingOverride);
+    }
+
+    public static RailSegment chooseConnectionAtAnchor(Level level, BlockPos junctionAnchor, RailSegment ignoredSegment, Vec3 exitDirection, Boolean divergingOverride) {
         List<RailSegment> allConnections = getConnections(level, junctionAnchor, null);
         List<RailSegment> connections = getConnections(level, junctionAnchor, ignoredSegment);
 
@@ -125,8 +148,7 @@ public final class RailGraph {
         RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
         if (junctionState != null) {
             boolean divergingSelected = divergingOverride != null ? divergingOverride : junctionState.divergingSelected();
-            List<RailSegment> junctionConnections = getConnections(level, junctionAnchor, null);
-            JunctionChoice junctionChoice = junctionChoice(junctionConnections, junctionAnchor, junctionState.facing(), divergingSelected);
+            JunctionChoice junctionChoice = junctionChoice(allConnections, junctionAnchor, junctionState.facing(), divergingSelected);
             RailSegment straight = junctionChoice.straight();
             RailSegment stem = junctionChoice.stem();
             RailSegment diverging = junctionChoice.diverging();
@@ -198,27 +220,18 @@ public final class RailGraph {
         return choice.straight() != null && choice.diverging() != null && sameSegment(currentSegment, choice.stem());
     }
 
-    public static BlockPos junctionAnchor(Level level, BlockPos junction, Vec3 exitDirection) {
-        return resolveJunctionAnchor(level, junction, exitDirection);
-    }
-
-    public static Boolean junctionSelectionForTransition(Level level, BlockPos junction, Vec3 exitDirection, RailSegment currentSegment, RailSegment nextSegment) {
-        if (level == null || junction == null || currentSegment == null || nextSegment == null) {
-            return null;
-        }
-
-        BlockPos junctionAnchor = resolveJunctionAnchor(level, junction, exitDirection);
+    public static Boolean junctionSelectionAtAnchor(Level level, BlockPos junctionAnchor, Vec3 exitDirection, RailSegment currentSegment, RailSegment nextSegment) {
         RailNetworkRegistry.JunctionState junctionState = RailNetworkRegistry.get(level).junctionState(level, junctionAnchor);
         if (junctionState == null) {
             return null;
         }
 
-        RailSegment falseSelection = chooseConnection(level, junction, currentSegment, exitDirection, Boolean.FALSE);
+        RailSegment falseSelection = chooseConnectionAtAnchor(level, junctionAnchor, currentSegment, exitDirection, Boolean.FALSE);
         if (sameSegment(nextSegment, falseSelection)) {
             return Boolean.FALSE;
         }
 
-        RailSegment trueSelection = chooseConnection(level, junction, currentSegment, exitDirection, Boolean.TRUE);
+        RailSegment trueSelection = chooseConnectionAtAnchor(level, junctionAnchor, currentSegment, exitDirection, Boolean.TRUE);
         if (sameSegment(nextSegment, trueSelection)) {
             return Boolean.TRUE;
         }
@@ -275,7 +288,7 @@ public final class RailGraph {
     }
 
     private static Vec3 tangentAwayFromJunction(RailSegment railSegment, BlockPos junction) {
-        RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+        RailTrace railTrace = RailTrace.cached(railSegment);
         double length = railTrace.length();
         boolean atStart = railSegment.startPos().distManhattan(junction) <= junctionSearchRadius;
         Vec3 tangent = railTrace.sampleAtDistance(atStart ? 0.0 : length).tangent();
@@ -286,9 +299,8 @@ public final class RailGraph {
         return tangent;
     }
 
-    private static BlockPos resolveJunctionAnchor(Level level, BlockPos junction, Vec3 exitDirection) {
-        BlockEntity direct = level.getBlockEntity(junction);
-        if (direct instanceof RailNodeBlockEntity node && node.getLinkPositions().size() > 1) {
+    public static BlockPos resolveJunctionAnchor(Level level, BlockPos junction, Vec3 exitDirection) {
+        if (isJunctionAnchor(level, junction)) {
             return junction;
         }
 
@@ -302,27 +314,19 @@ public final class RailGraph {
             for (int y = junction.getY() - radius; y <= junction.getY() + radius; y++) {
                 for (int z = junction.getZ() - radius; z <= junction.getZ() + radius; z++) {
                     cursor.set(x, y, z);
-                    BlockEntity blockEntity = level.getBlockEntity(cursor);
-                    if (!(blockEntity instanceof RailNodeBlockEntity node)) {
-                        continue;
-                    }
-
-                    if (node.getLinkPositions().size() <= 1) {
+                    int distance = cursor.distManhattan(junction);
+                    if (distance == 0 || distance >= bestDistance) {
                         continue;
                     }
 
                     if (normalizedExitDirection != null) {
                         Vec3 toCandidate = new Vec3(cursor.getX() - junction.getX(), cursor.getY() - junction.getY(), cursor.getZ() - junction.getZ());
-                        if (toCandidate.lengthSqr() > 1.0e-9) {
-                            double alignment = normalizedExitDirection.dot(toCandidate.normalize());
-                            if (alignment < 0.35) {
-                                continue;
-                            }
+                        if (normalizedExitDirection.dot(toCandidate.normalize()) < 0.35) {
+                            continue;
                         }
                     }
 
-                    int distance = cursor.distManhattan(junction);
-                    if (distance < bestDistance) {
+                    if (isJunctionAnchor(level, cursor)) {
                         bestDistance = distance;
                         best = cursor.immutable();
                     }
@@ -331,6 +335,20 @@ public final class RailGraph {
         }
 
         return best != null ? best : junction;
+    }
+
+    private static boolean isJunctionAnchor(Level level, BlockPos pos) {
+        if (level instanceof ServerLevel serverLevel && serverLevel.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
+            return RailNetworkRegistry.get(level).hasIndexedJunction(pos);
+        }
+
+        if (!(level.getBlockEntity(pos) instanceof RailNodeBlockEntity node)) {
+            return false;
+        }
+
+        BlockPos first = node.getLinkPosA();
+        BlockPos second = node.getLinkPosB();
+        return first != null && second != null && !first.equals(second);
     }
 
     private static RailSegment findMostAligned(List<RailSegment> connections, BlockPos junction, Vec3 axis) {

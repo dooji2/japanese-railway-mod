@@ -236,7 +236,7 @@ final class ScenarioTrainAiDriving {
             return anchor.distanceAlong();
         }
 
-        RailTrace railTrace = RailTrace.build(routeSegment, RailTrace.sampleCount(routeSegment));
+        RailTrace railTrace = RailTrace.cached(routeSegment);
         return railTrace.length() - anchor.distanceAlong();
     }
 
@@ -307,13 +307,9 @@ final class ScenarioTrainAiDriving {
         }
 
         boolean increasingRawDistance = signalDirectionForActiveRoute(activeRoute, signalAnchor, train);
-        RailSignalRegistry.SignalPathDistance nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPathDistance(train.level(), signalAnchor, increasingRawDistance);
-        if (nextSignal == null) {
-            return Double.POSITIVE_INFINITY;
-        }
-
         double authorityRemainingDistance = activeRoute.authorityLimitProgress - activeRoute.lastProgress;
-        if (nextSignal.distanceMeters() > authorityRemainingDistance + ScenarioTrainAiRuntime.signalControlMarginM) {
+        RailSignalRegistry.SignalPathDistance nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPathDistance(train.level(), signalAnchor, increasingRawDistance, authorityRemainingDistance + ScenarioTrainAiRuntime.signalControlMarginM);
+        if (nextSignal == null) {
             return Double.POSITIVE_INFINITY;
         }
 
@@ -558,7 +554,7 @@ final class ScenarioTrainAiDriving {
             return TrainDoorSide.NONE;
         }
 
-        RailTrace railTrace = RailTrace.build(segmentPoint.railSegment(), RailTrace.sampleCount(segmentPoint.railSegment()));
+        RailTrace railTrace = RailTrace.cached(segmentPoint.railSegment());
         double clampedDistance = Math.clamp(segmentPoint.distanceAlong(), 0.0, railTrace.length());
         Vec3 platformTangent = railTrace.sampleAtDistance(clampedDistance).tangent();
         Vec3 horizontalPlatformTangent = new Vec3(platformTangent.x, 0.0, platformTangent.z);
