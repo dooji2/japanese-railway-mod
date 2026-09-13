@@ -5,6 +5,7 @@ import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMItems;
@@ -15,6 +16,7 @@ import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -517,6 +519,10 @@ public class TrainBogieEntity extends Entity {
     }
 
     public void advance(double distanceDelta) {
+        advance(distanceDelta, null);
+    }
+
+    void advance(double distanceDelta, RailCursor.RailMovement railMovement) {
         if (railAnchor == null || level() == null) {
             return;
         }
@@ -525,7 +531,7 @@ public class TrainBogieEntity extends Entity {
             cursor = createCursor(railAnchor);
         }
 
-        cursor.move(distanceDelta);
+        cursor.move(distanceDelta, railMovement);
         railDirection = cursor.direction();
         double signedStep = distanceDelta * railDirection;
         if (Math.abs(signedStep) > 1.0e-6) {
@@ -726,8 +732,24 @@ public class TrainBogieEntity extends Entity {
         return entityData.get(syncRailDistance);
     }
 
-    float syncedRailDirection() {
+    public float syncedRailDirection() {
         return entityData.get(syncRailDirection);
+    }
+
+    public RailAnchor syncedRailAnchor() {
+        long start = syncedRailStart();
+        long end = syncedRailEnd();
+        float distance = syncedRailDistance();
+        if (start == end || !Float.isFinite(distance) || distance < 0.0f) {
+            return null;
+        }
+
+        RailSegment railSegment = RailSegmentIndex.createSegment(level(), BlockPos.of(start), BlockPos.of(end));
+        if (railSegment == null) {
+            return null;
+        }
+
+        return new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distance);
     }
 
     private RailCursor createCursor(RailAnchor anchor) {

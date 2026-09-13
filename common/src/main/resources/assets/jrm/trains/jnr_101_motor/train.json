@@ -161,20 +161,11 @@
       "atsType": "ATS-P",
       "atsP": {
         "serviceDecelKmhPerSec": 3.0,
-        "emergencyDecelKmhPerSec": 3.5,
         "patternMarginM": 30.0,
         "warningSpeedMarginKmh": 2.0,
         "brakeDelayS": 0.8,
-        "approachSpeedKmh": 45.0,
-        "serviceOverspeedTimeS": 0.2,
-        "emergencyOverspeedTimeS": 0.5,
         "releaseHysteresisKmh": 1.0,
-        "speedFilterTauS": 0.2,
-        "emergencyOverspeedKmh": 8.0,
-        "serviceToEmergencyDelayS": 2.0,
-        "brakeReleaseDelayS": 0.5,
-        "stopPointWindowM": 0.5,
-        "stopPointSpeedKmh": 1.0
+        "brakeReleaseDelayS": 0.5
       },
       "electric": {
         "lineVoltage_V": 1500.0,

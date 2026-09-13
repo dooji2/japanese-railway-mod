@@ -31,7 +31,6 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Float> dataAtsPPatternTargetSpeed = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataAtsPPatternDistance = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Float> dataAtsPServicePatternSpeed = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> dataAtsPEmergencyPatternSpeed = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Byte> dataAtsPPatternSource = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BYTE);
     public static final EntityDataAccessor<Boolean> dataAtsPServiceActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataAtsPEmergencyActive = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
@@ -88,7 +87,6 @@ public class TrainEntityDataKeys {
         builder.define(dataAtsPPatternTargetSpeed, 0.0f);
         builder.define(dataAtsPPatternDistance, 0.0f);
         builder.define(dataAtsPServicePatternSpeed, 0.0f);
-        builder.define(dataAtsPEmergencyPatternSpeed, 0.0f);
         builder.define(dataAtsPPatternSource, (byte) TrainEntity.atsPSourceNone);
         builder.define(dataAtsPServiceActive, false);
         builder.define(dataAtsPEmergencyActive, false);

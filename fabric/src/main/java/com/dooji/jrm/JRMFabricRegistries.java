@@ -55,6 +55,12 @@ public class JRMFabricRegistries {
         ResourceLocation atsBeaconId = resourceId("ats_s");
         registerBlockWithItem(atsBeaconId, JRMBlocks.atsSBeacon, JRMItems.atsSBeacon);
 
+        ResourceLocation atsPBeaconId = resourceId("ats_p");
+        registerBlockWithItem(atsPBeaconId, JRMBlocks.atsPBeacon, JRMItems.atsPBeacon);
+
+        ResourceLocation atsPStopBeaconId = resourceId("ats_p_stop");
+        registerBlockWithItem(atsPStopBeaconId, JRMBlocks.atsPStopBeacon, JRMItems.atsPStopBeacon);
+
         ResourceLocation signId = resourceId("sign_1");
         registerBlockWithItem(signId, JRMBlocks.sign1, JRMItems.sign1);
 
@@ -254,6 +260,8 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.signalLed2);
                     output.accept(JRMItems.railroadCrossing);
                     output.accept(JRMItems.atsSBeacon);
+                    output.accept(JRMItems.atsPBeacon);
+                    output.accept(JRMItems.atsPStopBeacon);
                     output.accept(JRMItems.sign1);
                     output.accept(JRMItems.stationSignTop);
                     output.accept(JRMItems.stationSignEntrance);

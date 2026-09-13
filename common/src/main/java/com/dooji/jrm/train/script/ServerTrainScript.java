@@ -203,18 +203,13 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
         ScriptableObject.putProperty(object, "atsEmergencyActive", ats.isAtsEmergencyActiveFlag());
         ScriptableObject.putProperty(object, "atsServiceBrakeActive", ats.isAtsServiceBrakeActiveFlag());
         ScriptableObject.putProperty(object, "atsAcknowledged", ats.isAtsAcknowledgedFlag());
-        ScriptableObject.putProperty(object, "atsResetRequested", ats.isAtsResetRequestedFlag());
         ScriptableObject.putProperty(object, "atsAckTicks", ats.getAtsAckTicksValue());
         ScriptableObject.putProperty(object, "atsAckRemainingSec", ats.getAtsAcknowledgeRemainingSec());
         ScriptableObject.putProperty(object, "atsPPatternActive", ats.isAtsPPatternActiveFlag());
         ScriptableObject.putProperty(object, "atsPPatternDistanceM", ats.getAtsPPatternDistanceMValue());
         ScriptableObject.putProperty(object, "atsPPatternTargetSpeedKmh", ats.getAtsPPatternTargetSpeedKmhValue());
         ScriptableObject.putProperty(object, "atsPPatternSource", ats.getAtsPPatternSourceValue());
-        ScriptableObject.putProperty(object, "atsPSpeedFilteredKmh", ats.getAtsPSpeedFilteredKmh());
-        ScriptableObject.putProperty(object, "atsPServiceOverspeedTicks", ats.getAtsPServiceOverspeedTicks());
-        ScriptableObject.putProperty(object, "atsPEmergencyOverspeedTicks", ats.getAtsPEmergencyOverspeedTicks());
         ScriptableObject.putProperty(object, "atsPReleaseTicks", ats.getAtsPReleaseTicks());
-        ScriptableObject.putProperty(object, "atsPEmergencyReleaseTicks", ats.getAtsPEmergencyReleaseTicks());
         ScriptableObject.putProperty(object, "atsPWarningActive", ats.isAtsPWarningActiveFlag());
         ScriptableObject.putProperty(object, "atsPServiceActive", ats.isAtsPServiceBrakeActive());
         ScriptableObject.putProperty(object, "atsPEmergencyActive", ats.isAtsPEmergencyActive());
@@ -322,20 +317,11 @@ record ServerTrainScript(ResourceLocation scriptId, String callback, Script prog
 
         NativeObject atsPObject = nativeObject(scope);
         ScriptableObject.putProperty(atsPObject, "serviceDecelKmhPerSec", atsPConfig.serviceDecelKmhPerSec());
-        ScriptableObject.putProperty(atsPObject, "emergencyDecelKmhPerSec", atsPConfig.emergencyDecelKmhPerSec());
         ScriptableObject.putProperty(atsPObject, "patternMarginM", atsPConfig.patternMarginM());
         ScriptableObject.putProperty(atsPObject, "warningSpeedMarginKmh", atsPConfig.warningSpeedMarginKmh());
         ScriptableObject.putProperty(atsPObject, "brakeDelayS", atsPConfig.brakeDelayS());
-        ScriptableObject.putProperty(atsPObject, "approachSpeedKmh", atsPConfig.approachSpeedKmh());
-        ScriptableObject.putProperty(atsPObject, "serviceOverspeedTimeS", atsPConfig.serviceOverspeedTimeS());
-        ScriptableObject.putProperty(atsPObject, "emergencyOverspeedTimeS", atsPConfig.emergencyOverspeedTimeS());
         ScriptableObject.putProperty(atsPObject, "releaseHysteresisKmh", atsPConfig.releaseHysteresisKmh());
-        ScriptableObject.putProperty(atsPObject, "speedFilterTauS", atsPConfig.speedFilterTauS());
-        ScriptableObject.putProperty(atsPObject, "emergencyOverspeedKmh", atsPConfig.emergencyOverspeedKmh());
-        ScriptableObject.putProperty(atsPObject, "serviceToEmergencyDelayS", atsPConfig.serviceToEmergencyDelayS());
         ScriptableObject.putProperty(atsPObject, "brakeReleaseDelayS", atsPConfig.brakeReleaseDelayS());
-        ScriptableObject.putProperty(atsPObject, "stopPointWindowM", atsPConfig.stopPointWindowM());
-        ScriptableObject.putProperty(atsPObject, "stopPointSpeedKmh", atsPConfig.stopPointSpeedKmh());
         ScriptableObject.putProperty(object, "atsPConfig", atsPObject);
 
         Object[] accelCurves = new Object[definition.accelCurves().size()];

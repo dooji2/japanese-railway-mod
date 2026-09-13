@@ -438,40 +438,22 @@ public class TrainRuntimeProfile {
     private static CompoundTag saveAtsPConfig(TrainAtsPConfig atsPConfig) {
         CompoundTag tag = new CompoundTag();
         tag.putDouble("ServiceDecelKmhPerSec", atsPConfig.serviceDecelKmhPerSec());
-        tag.putDouble("EmergencyDecelKmhPerSec", atsPConfig.emergencyDecelKmhPerSec());
         tag.putDouble("PatternMarginM", atsPConfig.patternMarginM());
         tag.putDouble("WarningSpeedMarginKmh", atsPConfig.warningSpeedMarginKmh());
         tag.putDouble("BrakeDelayS", atsPConfig.brakeDelayS());
-        tag.putDouble("ApproachSpeedKmh", atsPConfig.approachSpeedKmh());
-        tag.putDouble("ServiceOverspeedTimeS", atsPConfig.serviceOverspeedTimeS());
-        tag.putDouble("EmergencyOverspeedTimeS", atsPConfig.emergencyOverspeedTimeS());
         tag.putDouble("ReleaseHysteresisKmh", atsPConfig.releaseHysteresisKmh());
-        tag.putDouble("SpeedFilterTauS", atsPConfig.speedFilterTauS());
-        tag.putDouble("EmergencyOverspeedKmh", atsPConfig.emergencyOverspeedKmh());
-        tag.putDouble("ServiceToEmergencyDelayS", atsPConfig.serviceToEmergencyDelayS());
         tag.putDouble("BrakeReleaseDelayS", atsPConfig.brakeReleaseDelayS());
-        tag.putDouble("StopPointWindowM", atsPConfig.stopPointWindowM());
-        tag.putDouble("StopPointSpeedKmh", atsPConfig.stopPointSpeedKmh());
         return tag;
     }
 
     private static TrainAtsPConfig loadAtsPConfig(CompoundTag tag, TrainAtsPConfig fallback) {
         return new TrainAtsPConfig(
                 readDouble(tag, "ServiceDecelKmhPerSec", fallback.serviceDecelKmhPerSec()),
-                readDouble(tag, "EmergencyDecelKmhPerSec", fallback.emergencyDecelKmhPerSec()),
                 readDouble(tag, "PatternMarginM", fallback.patternMarginM()),
                 readDouble(tag, "WarningSpeedMarginKmh", fallback.warningSpeedMarginKmh()),
                 readDouble(tag, "BrakeDelayS", fallback.brakeDelayS()),
-                readDouble(tag, "ApproachSpeedKmh", fallback.approachSpeedKmh()),
-                readDouble(tag, "ServiceOverspeedTimeS", fallback.serviceOverspeedTimeS()),
-                readDouble(tag, "EmergencyOverspeedTimeS", fallback.emergencyOverspeedTimeS()),
                 readDouble(tag, "ReleaseHysteresisKmh", fallback.releaseHysteresisKmh()),
-                readDouble(tag, "SpeedFilterTauS", fallback.speedFilterTauS()),
-                readDouble(tag, "EmergencyOverspeedKmh", fallback.emergencyOverspeedKmh()),
-                readDouble(tag, "ServiceToEmergencyDelayS", fallback.serviceToEmergencyDelayS()),
-                readDouble(tag, "BrakeReleaseDelayS", fallback.brakeReleaseDelayS()),
-                readDouble(tag, "StopPointWindowM", fallback.stopPointWindowM()),
-                readDouble(tag, "StopPointSpeedKmh", fallback.stopPointSpeedKmh())
+                readDouble(tag, "BrakeReleaseDelayS", fallback.brakeReleaseDelayS())
         );
     }
 

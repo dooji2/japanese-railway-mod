@@ -54,7 +54,9 @@ public class JRMBlocks {
     public static final Block signalLed1 = registerSignalBlock("signal_led_1", 1.0f, "Cube.015", true, false, new String[]{"led_1", "led_2", "led_3"}, new int[]{0x00FF00, 0xFFCC00, 0xFF0000}, false, 0x111111);
     public static final Block signalLed2 = registerDualRouteSignalBlock("signal_led_2", 1.0f, "Cube.015", true, false, new String[]{"led_1", "led_2", "led_3", "led_4", "led_5", "led_6"}, new int[]{0x00FF00, 0xFFCC00, 0xFF0000, 0x00FF00, 0xFFCC00, 0xFF0000}, false, 0x111111);
     public static final Block railroadCrossing = registerCrossingBlock("railroad_crossing", 1.0f, "pole", true, false, new String[]{"led_1", "led_2"}, new int[]{0xFF0000, 0xFF0000}, false, 0x111111);
-    public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", 1.0f, "beacon", true, false);
+    public static final Block atsSBeacon = registerTrackBeaconBlock("ats_s", "ats_s", 1.0f, "beacon", true, false);
+    public static final Block atsPBeacon = registerTrackBeaconBlock("ats_p", "ats_p", 1.0f, "plate", true, false);
+    public static final Block atsPStopBeacon = registerTrackBeaconBlock("ats_p_stop", "ats_p", 1.0f, "plate", true, false);
     public static final Block sign1 = registerSignStandBlock("sign_1", 1.0f, "", true, false);
     public static final Block stationSignTop = registerCeilingSignBlock("station_sign_top", 1.0f, "", false);
     public static final Block stationSignEntrance = registerWallStationSignBlock("station_sign_entrance", 1.0f, "", false);
@@ -254,13 +256,13 @@ public class JRMBlocks {
     }
 
     private static ObjTrackBeaconBlock registerTrackBeaconBlock(
-            String id, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock
+            String id, String modelId, float scale, String anchorPrefix, boolean anchorToFloor, boolean autoFitToBlock
     ) {
         ObjTrackBeaconBlock block = new ObjTrackBeaconBlock(BlockBehaviour.Properties.of()
                 .strength(0.2f)
                 .sound(SoundType.METAL)
                 .noOcclusion()
-                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, id),
+                .noCollission(), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, modelId),
                 scale, anchorPrefix, anchorToFloor, autoFitToBlock);
         objBlocks.put(id, block);
         return block;

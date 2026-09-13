@@ -1,6 +1,8 @@
 {
   "block.jrm.rail_node": "Rail Arrow",
   "block.jrm.ats_s": "ATS-S Beacon",
+  "block.jrm.ats_p": "ATS-P Beacon",
+  "block.jrm.ats_p_stop": "ATS-P Stop Beacon",
   "block.jrm.railroad_crossing": "Railroad Crossing",
   "block.jrm.sign_1": "Station Sign (Stand)",
   "block.jrm.station_sign_top": "Station Sign (Ceiling)",

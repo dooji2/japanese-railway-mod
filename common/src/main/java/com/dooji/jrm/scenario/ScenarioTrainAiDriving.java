@@ -265,7 +265,7 @@ final class ScenarioTrainAiDriving {
             activeRoute.finalStopRecoveryActive = false;
             targetNotch = -serviceBrakeTargetNotch(train, currentNotch, stopApproachPlan.requiredDecelMs2(), stopApproachPlan.serviceDecelMs2(), speedMs, targetSpeedMs);
         } else if (approachPhase) {
-            if (activeRoute.finalStopRecoveryActive) {
+            if (activeRoute.finalStopRecoveryActive && targetSpeedMs > 0.0) {
                 targetNotch = 1;
             } else if (remainingDistance > 2.0 && speedError > 0.35) {
                 targetNotch = 1;
@@ -453,13 +453,8 @@ final class ScenarioTrainAiDriving {
         double targetKmh = ScenarioTrainScheduling.cruiseKmh(train, recovering);
 
         double servicePatternKmh = ats.getAtsPServicePatternSpeedKmh();
-        if (ats.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh > 0.0) {
+        if (ats.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) && servicePatternKmh >= 0.0) {
             targetKmh = Math.min(targetKmh, Math.max(0.0, servicePatternKmh - 1.0));
-        }
-
-        double emergencyPatternKmh = ats.getAtsPEmergencyPatternSpeedKmh();
-        if (ats.isAtsPPatternActiveFlag() && Double.isFinite(emergencyPatternKmh) && emergencyPatternKmh > 0.0) {
-            targetKmh = Math.min(targetKmh, Math.max(0.0, emergencyPatternKmh - 3.0));
         }
 
         if (ats.isAtsServiceBrakeActiveFlag() || ats.getAtsStateValue() == TrainEntity.atsStateWarning || ats.getAtsStateValue() == TrainEntity.atsStatePWarning || ats.getAtsStateValue() == TrainEntity.atsStatePService) {

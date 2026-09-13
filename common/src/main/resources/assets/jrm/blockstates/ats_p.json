@@ -1,0 +1,9 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "jrm:block/obj_block"
+      }
+    }
+  ]
+}

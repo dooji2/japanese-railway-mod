@@ -2,68 +2,42 @@ package com.dooji.jrm.train.safety.ats;
 
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainAtsState;
-import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainEntityDataKeys;
 import com.dooji.jrm.entity.TrainSafetyState;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.obj.ObjSignalBlock;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailBeaconRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
-import com.dooji.jrm.scenario.ScenarioTrainDriverController;
+import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.registry.JRMBlocks;
+import com.dooji.jrm.speed.SpeedLimitMarker;
 import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.signal.SignalAspect;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
+
 import java.util.List;
 
 public class TrainAtsSystem {
-    private static final double atsEmergencyResetStopSpeedKmh = 0.5;
+    private static final double atsEmergencyResetStopSpeedKmh = 0.01;
+    private static final double atsBeaconRangeM = 1000.0;
+    private static final double epsilon = 1.0e-8;
 
     public static void updateSpeedLimitAndAts(TrainEntity train, TrainBogieEntity front) {
         TrainAtsState ats = train.ats();
-        int limit = 0;
-        if (front != null) {
-            limit = front.getSpeedLimit();
-        }
-
+        int limit = front != null ? front.getSpeedLimit() : 0;
         ats.setCurrentSpeedLimit(Math.max(0, limit));
         train.data().set(TrainEntityDataKeys.dataSpeedLimit, ats.getCurrentSpeedLimitValue());
-        if (ScenarioTrainDriverController.isDriverEnabled(train)) {
-            resetAtsState(train);
-            return;
-        }
-
         TrainAtsType atsType = train.getDefinition().atsType();
         switch (atsType) {
-            case ATS_S -> updateAtsS(train, front);
-            case ATS_P -> updateAtsP(train, front);
-            default -> resetAtsState(train);
+            case ATS_S -> updateAtsS(train);
+            case ATS_P -> updateAtsP(train);
         }
-    }
-
-    public static void resetAtsState(TrainEntity train) {
-        TrainAtsState ats = train.ats();
-        ats.setAtsStateValue(TrainEntity.atsStateNone);
-        ats.setAtsOverspeedTicks(0);
-        setAtsEmergencyActive(train, false);
-        ats.setAtsServiceBrakeActiveFlag(false);
-        ats.setAtsAcknowledgedFlag(false);
-        ats.setAtsResetRequestedFlag(false);
-        ats.setAtsAckTicksValue(0);
-        ats.setAtsPrevValid(false);
-        ats.setAtsLastBeaconValid(false);
-        ats.setAtsPPatternActiveFlag(false);
-        ats.setAtsPPatternDistanceMValue(0.0);
-        ats.setAtsPPatternTargetSpeedKmhValue(0.0);
-        ats.setAtsPPatternSourceValue(TrainEntity.atsPSourceNone);
-        ats.setAtsPSpeedFilteredKmh(0.0);
-        ats.setAtsPServiceOverspeedTicks(0);
-        ats.setAtsPEmergencyOverspeedTicks(0);
-        ats.setAtsPReleaseTicks(0);
-        ats.setAtsPEmergencyReleaseTicks(0);
-        ats.setAtsPWarningActiveFlag(false);
-        syncAtsState(train);
-        syncAtsPDebug(train, 0.0, 0.0);
     }
 
     public static void syncAtsState(TrainEntity train) {
@@ -76,276 +50,116 @@ public class TrainAtsSystem {
         train.data().set(TrainEntityDataKeys.dataAtsAckTicks, ats.getAtsAckTicksValue());
     }
 
-    public static void syncAtsPDebug(TrainEntity train, double servicePatternKmh, double emergencyPatternKmh) {
+    private static void syncAtsPDebug(TrainEntity train, double servicePatternKmh) {
         TrainAtsState ats = train.ats();
         float targetSpeed = ats.isAtsPPatternActiveFlag() ? (float) ats.getAtsPPatternTargetSpeedKmhValue() : 0.0f;
         float distanceM = ats.isAtsPPatternActiveFlag() ? (float) ats.getAtsPPatternDistanceMValue() : 0.0f;
         float servicePattern = ats.isAtsPPatternActiveFlag() && Double.isFinite(servicePatternKmh) ? (float) servicePatternKmh : 0.0f;
-        float emergencyPattern = ats.isAtsPPatternActiveFlag() && Double.isFinite(emergencyPatternKmh) ? (float) emergencyPatternKmh : 0.0f;
         byte source = (byte) (ats.isAtsPPatternActiveFlag() ? ats.getAtsPPatternSourceValue() : TrainEntity.atsPSourceNone);
         train.data().set(TrainEntityDataKeys.dataAtsPPatternTargetSpeed, targetSpeed);
         train.data().set(TrainEntityDataKeys.dataAtsPPatternDistance, distanceM);
         train.data().set(TrainEntityDataKeys.dataAtsPServicePatternSpeed, servicePattern);
-        train.data().set(TrainEntityDataKeys.dataAtsPEmergencyPatternSpeed, emergencyPattern);
         train.data().set(TrainEntityDataKeys.dataAtsPPatternSource, source);
         train.data().set(TrainEntityDataKeys.dataAtsPServiceActive, ats.isAtsServiceBrakeActiveFlag());
         train.data().set(TrainEntityDataKeys.dataAtsPEmergencyActive, ats.isAtsEmergencyActiveFlag());
     }
 
-    public static void updateAtsP(TrainEntity train, TrainBogieEntity front) {
+    private static void updateAtsP(TrainEntity train) {
         TrainAtsState ats = train.ats();
-        TrainControlState control = train.control();
-        boolean prevServiceBrakeActive = ats.isAtsServiceBrakeActiveFlag();
-        ats.setAtsServiceBrakeActiveFlag(false);
-        if (front == null) {
-            resetAtsState(train);
-            return;
-        }
-
-        RailAnchor railAnchor = front.getAnchor();
-        if (railAnchor == null) {
-            resetAtsState(train);
-            return;
+        int driveSign = train.control().getDriveSign();
+        if (ats.getAtsPDriveSign() != driveSign) {
+            ats.setAtsPSignal(null, Double.NaN);
+            ats.setAtsPSpeedLimitKmh(0);
+            ats.setAtsPNextSpeedLimit(0, Double.NaN);
+            ats.setAtsPReleaseTicks(0);
+            ats.setAtsServiceBrakeActiveFlag(false);
+            ats.setAtsPDriveSign(driveSign);
         }
 
         TrainAtsPConfig config = train.getDefinition().atsPConfig();
-        boolean prevPatternActive = ats.isAtsPPatternActiveFlag();
-        double prevPatternTargetSpeedKmh = ats.getAtsPPatternTargetSpeedKmhValue();
-        double prevPatternDistanceM = ats.getAtsPPatternDistanceMValue();
-        int prevPatternSource = ats.getAtsPPatternSourceValue();
-
-        double speedAbsKmh = Math.abs(train.getSpeed() * 72.0);
-        if (config.speedFilterTauS() > 1.0e-6) {
-            double tickDeltaTimeSeconds = 1.0 / 20.0;
-            double filterAlpha = tickDeltaTimeSeconds / (config.speedFilterTauS() + tickDeltaTimeSeconds);
-
-            if (!Double.isFinite(ats.getAtsPSpeedFilteredKmh()) || ats.getAtsPSpeedFilteredKmh() <= 0.0) {
-                ats.setAtsPSpeedFilteredKmh(speedAbsKmh);
-            } else {
-                ats.setAtsPSpeedFilteredKmh(ats.getAtsPSpeedFilteredKmh() + (speedAbsKmh - ats.getAtsPSpeedFilteredKmh()) * filterAlpha);
-            }
-
-            speedAbsKmh = ats.getAtsPSpeedFilteredKmh();
-        } else {
-            ats.setAtsPSpeedFilteredKmh(speedAbsKmh);
-        }
-
-        BeaconTrackState beaconTrackState = updateBeaconTrackState(train, railAnchor);
-        RailSegment railSegment = beaconTrackState.railSegment();
-        boolean increasingRawDistance = beaconTrackState.increasingRawDistance();
-
-        RailBeaconRegistry.BeaconMarker crossedMarker = beaconTrackState.crossedMarker();
-        boolean patternTriggeredByBeacon = false;
-        if (crossedMarker != null) {
-            if (!(ats.isAtsLastBeaconValid() && sameSegment(railSegment, ats.getAtsLastBeaconSegment()) && Math.abs(crossedMarker.distance() - ats.getAtsLastBeaconDistance()) <= TrainEntity.atsBeaconCrossEps)) {
-                ats.setAtsLastBeaconSegment(railSegment);
-                ats.setAtsLastBeaconDistance(crossedMarker.distance());
-                ats.setAtsLastBeaconValid(true);
-                refreshAtsPPatternFromTrack(train, config, railAnchor, increasingRawDistance);
-                patternTriggeredByBeacon = true;
+        double speedKmh = Math.abs(train.getSpeed() * 72.0);
+        double signalDistance = ats.getAtsPSignalDistanceM();
+        BlockPos signalPos = ats.getAtsPSignalPos();
+        boolean stopped = speedKmh <= atsEmergencyResetStopSpeedKmh;
+        if (stopped && signalPos != null && signalDistance >= 0.0 && Double.isFinite(signalDistance)
+                && train.level() instanceof ServerLevel level && (level.getGameTime() + train.getId()) % 20L == 0L) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(signalPos.getX() >> 4, signalPos.getZ() >> 4);
+            if (chunk != null && chunk.getBlockState(signalPos).getBlock() instanceof ObjSignalBlock
+                    && RailSignalRegistry.get(level).getAspect(level, signalPos) != SignalAspect.RED) {
+                signalDistance = Double.NaN;
+                ats.setAtsPSignal(null, signalDistance);
             }
         }
 
-        if (ats.isAtsPPatternActiveFlag()) {
-            if (ats.getAtsPPatternSourceValue() == TrainEntity.atsPSourceSignal) {
-                refreshAtsPPatternFromTrack(train, config, railAnchor, increasingRawDistance);
-            } else if (ats.getAtsPPatternSourceValue() == TrainEntity.atsPSourceSpeedLimit) {
-                if (ats.getCurrentSpeedLimitValue() > 0) {
-                    ats.setAtsPPatternTargetSpeedKmhValue(ats.getCurrentSpeedLimitValue());
-                    ats.setAtsPPatternDistanceMValue(0.0);
-                } else {
-                    ats.setAtsPPatternActiveFlag(false);
-                    ats.setAtsPPatternDistanceMValue(0.0);
-                    ats.setAtsPPatternTargetSpeedKmhValue(0.0);
-                    ats.setAtsPPatternSourceValue(TrainEntity.atsPSourceNone);
-                }
+        double nextSpeedLimitDistance = ats.getAtsPNextSpeedLimitDistanceM();
+        int speedLimit = ats.getAtsPSpeedLimitKmh();
+        int nextSpeedLimit = ats.getAtsPNextSpeedLimitKmh();
+        double patternSpeedKmh = speedLimit > 0 ? speedLimit : Double.POSITIVE_INFINITY;
+        double patternDistanceM = 0.0;
+        double targetSpeedKmh = speedLimit;
+        int patternSource = speedLimit > 0 ? TrainEntity.atsPSourceSpeedLimit : TrainEntity.atsPSourceNone;
+
+        if (Double.isFinite(nextSpeedLimitDistance) && nextSpeedLimit > 0) {
+            double nextPatternSpeedKmh = atsPatternSpeedKmh(nextSpeedLimit, config.serviceDecelKmhPerSec(), nextSpeedLimitDistance, config.patternMarginM(), config.brakeDelayS(), speedKmh);
+            if (nextPatternSpeedKmh < patternSpeedKmh) {
+                patternSpeedKmh = nextPatternSpeedKmh;
+                patternDistanceM = nextSpeedLimitDistance;
+                targetSpeedKmh = nextSpeedLimit;
+                patternSource = TrainEntity.atsPSourceSpeedLimit;
             }
         }
 
-        if (ats.isAtsPPatternActiveFlag() && ats.getAtsPPatternSourceValue() != TrainEntity.atsPSourceSignal) {
-            double metersTraveled = Math.abs(train.getSpeed()) * TrainEntity.atsBlockToM;
-            ats.setAtsPPatternDistanceMValue(Math.max(0.0, ats.getAtsPPatternDistanceMValue() - metersTraveled));
+        if (Double.isFinite(signalDistance)) {
+            double signalPatternSpeedKmh = atsPatternSpeedKmh(0.0, config.serviceDecelKmhPerSec(), signalDistance, config.patternMarginM(), config.brakeDelayS(), speedKmh);
+            if (signalPatternSpeedKmh <= patternSpeedKmh) {
+                patternSpeedKmh = signalPatternSpeedKmh;
+                patternDistanceM = signalDistance;
+                targetSpeedKmh = 0.0;
+                patternSource = TrainEntity.atsPSourceSignal;
+            }
         }
 
-        boolean patternChanged = prevPatternActive != ats.isAtsPPatternActiveFlag() || prevPatternSource != ats.getAtsPPatternSourceValue() || Math.abs(ats.getAtsPPatternTargetSpeedKmhValue() - prevPatternTargetSpeedKmh) > 0.5 || ats.getAtsPPatternDistanceMValue() > prevPatternDistanceM + 0.5;
-        if (patternChanged) {
-            ats.setAtsAcknowledgedFlag(false);
-            ats.setAtsPServiceOverspeedTicks(0);
-            ats.setAtsPEmergencyOverspeedTicks(0);
+        boolean patternActive = patternSource != TrainEntity.atsPSourceNone;
+        ats.setAtsPPatternActiveFlag(patternActive);
+        ats.setAtsPPatternDistanceMValue(Math.max(0.0, patternDistanceM));
+        ats.setAtsPPatternTargetSpeedKmhValue(targetSpeedKmh);
+        ats.setAtsPPatternSourceValue(patternSource);
+        ats.setAtsAcknowledgedFlag(false);
+        ats.setAtsAckTicksValue(0);
+
+        boolean serviceBrake = ats.isAtsServiceBrakeActiveFlag();
+        if (ats.isAtsEmergencyActiveFlag() || !patternActive) {
+            serviceBrake = false;
             ats.setAtsPReleaseTicks(0);
-            ats.setAtsPEmergencyReleaseTicks(0);
-
-            if (ats.isAtsPPatternActiveFlag() && patternTriggeredByBeacon && ats.getAtsPPatternSourceValue() == TrainEntity.atsPSourceSignal) {
-                ats.setAtsPWarningActiveFlag(true);
-                ats.setAtsAckTicksValue(TrainEntity.atsPAckWindowTicks);
-            } else {
-                ats.setAtsPWarningActiveFlag(false);
-                ats.setAtsAckTicksValue(0);
+        } else if (speedKmh > patternSpeedKmh || (patternSource == TrainEntity.atsPSourceSignal && signalDistance < 0.0)) {
+            serviceBrake = true;
+            ats.setAtsPReleaseTicks(0);
+        } else if (serviceBrake && speedKmh <= Math.max(0.0, patternSpeedKmh - config.releaseHysteresisKmh())) {
+            if (patternSource != TrainEntity.atsPSourceSignal || patternSpeedKmh > 0.0) {
+                ats.setAtsPReleaseTicks(ats.getAtsPReleaseTicks() + 1);
+                serviceBrake = ats.getAtsPReleaseTicks() < Math.ceil(config.brakeReleaseDelayS() * 20.0);
             }
-        }
-
-        double servicePatternKmh = Double.POSITIVE_INFINITY;
-        double emergencyPatternKmh = Double.POSITIVE_INFINITY;
-        if (ats.isAtsPPatternActiveFlag()) {
-            servicePatternKmh = atsPatternSpeedKmh(ats.getAtsPPatternTargetSpeedKmhValue(), config.serviceDecelKmhPerSec(), ats.getAtsPPatternDistanceMValue(), config.patternMarginM(), config.brakeDelayS(), speedAbsKmh);
-            emergencyPatternKmh = atsPatternSpeedKmh(ats.getAtsPPatternTargetSpeedKmhValue(), config.emergencyDecelKmhPerSec(), ats.getAtsPPatternDistanceMValue(), config.patternMarginM(), config.brakeDelayS(), speedAbsKmh);
-        }
-
-        int serviceOverspeedTicksNeeded = Math.max(0, (int) Math.ceil(config.serviceOverspeedTimeS() * 20.0));
-        int emergencyOverspeedTicksNeeded = Math.max(0, (int) Math.ceil(config.emergencyOverspeedTimeS() * 20.0));
-        int serviceToEmergencyTicks = Math.max(0, (int) Math.ceil(config.serviceToEmergencyDelayS() * 20.0));
-        int releaseTicksNeeded = Math.max(0, (int) Math.ceil(config.brakeReleaseDelayS() * 20.0));
-
-        boolean stopPointReached = ats.isAtsPPatternActiveFlag() && ats.getAtsPPatternTargetSpeedKmhValue() <= 0.1 && ats.getAtsPPatternDistanceMValue() <= config.stopPointWindowM();
-        if (stopPointReached && speedAbsKmh > config.stopPointSpeedKmh()) {
-            setAtsEmergencyActive(train, true);
-        }
-
-        boolean serviceOverspeed = ats.isAtsPPatternActiveFlag() && speedAbsKmh > servicePatternKmh;
-        if (serviceOverspeed) {
-            ats.setAtsPServiceOverspeedTicks(ats.getAtsPServiceOverspeedTicks() + 1);
         } else {
-            ats.setAtsPServiceOverspeedTicks(0);
+            ats.setAtsPReleaseTicks(0);
         }
 
-        boolean emergencyOverspeed = ats.isAtsPPatternActiveFlag() && speedAbsKmh > emergencyPatternKmh + config.emergencyOverspeedKmh();
-        if (emergencyOverspeed) {
-            ats.setAtsPEmergencyOverspeedTicks(ats.getAtsPEmergencyOverspeedTicks() + 1);
-        } else {
-            ats.setAtsPEmergencyOverspeedTicks(0);
-        }
-
-        if (!ats.isAtsEmergencyActiveFlag()) {
-            ats.setAtsPEmergencyReleaseTicks(0);
-            if (emergencyOverspeed && ats.getAtsPEmergencyOverspeedTicks() >= emergencyOverspeedTicksNeeded) {
-                setAtsEmergencyActive(train, true);
-            } else if (prevServiceBrakeActive && serviceOverspeed && serviceToEmergencyTicks > 0 && ats.getAtsPServiceOverspeedTicks() >= serviceToEmergencyTicks) {
-                setAtsEmergencyActive(train, true);
-            }
-        }
-
+        boolean warning = patternActive && !ats.isAtsEmergencyActiveFlag() && speedKmh > 0.0
+                && speedKmh >= patternSpeedKmh - config.warningSpeedMarginKmh();
+        ats.setAtsPWarningActiveFlag(warning);
+        ats.setAtsServiceBrakeActiveFlag(serviceBrake);
         if (ats.isAtsEmergencyActiveFlag()) {
             ats.setAtsStateValue(TrainEntity.atsStatePEmergency);
-            ats.setAtsPEmergencyReleaseTicks(0);
-            boolean stopped = speedAbsKmh <= atsEmergencyResetStopSpeedKmh;
-            boolean powerOff = control.getThrottleNotch() <= 0;
-
-            if (ats.isAtsResetRequestedFlag() && stopped && powerOff) {
-                setAtsEmergencyActive(train, false);
-                ats.setAtsResetRequestedFlag(false);
-                ats.setAtsPServiceOverspeedTicks(0);
-                ats.setAtsPEmergencyOverspeedTicks(0);
-                ats.setAtsPReleaseTicks(0);
-                ats.setAtsPEmergencyReleaseTicks(0);
-                ats.setAtsPWarningActiveFlag(false);
-                ats.setAtsAckTicksValue(0);
-                ats.setAtsAcknowledgedFlag(false);
-            }
-
-            syncAtsState(train);
-            syncAtsPDebug(train, servicePatternKmh, emergencyPatternKmh);
-            return;
-        }
-
-        if (!ats.isAtsPPatternActiveFlag()) {
-            ats.setAtsPServiceOverspeedTicks(0);
-            ats.setAtsPEmergencyOverspeedTicks(0);
-            ats.setAtsPReleaseTicks(0);
-            ats.setAtsStateValue(TrainEntity.atsStateNone);
-            ats.setAtsPWarningActiveFlag(false);
-            ats.setAtsAckTicksValue(0);
-            ats.setAtsAcknowledgedFlag(false);
-            syncAtsState(train);
-            syncAtsPDebug(train, 0.0, 0.0);
-            return;
-        }
-
-        boolean serviceNeeded = prevServiceBrakeActive;
-        if (!serviceNeeded) {
-            if (serviceOverspeed && ats.getAtsPServiceOverspeedTicks() >= serviceOverspeedTicksNeeded) {
-                serviceNeeded = true;
-            }
-        } else if (!serviceOverspeed) {
-            if (speedAbsKmh <= servicePatternKmh - config.releaseHysteresisKmh()) {
-                ats.setAtsPReleaseTicks(ats.getAtsPReleaseTicks() + 1);
-                if (releaseTicksNeeded <= 0 || ats.getAtsPReleaseTicks() >= releaseTicksNeeded) {
-                    serviceNeeded = false;
-                }
-            } else {
-                ats.setAtsPReleaseTicks(0);
-            }
-        } else {
-            ats.setAtsPReleaseTicks(0);
-        }
-
-        ats.setAtsServiceBrakeActiveFlag(serviceNeeded);
-        if (ats.isAtsPWarningActiveFlag()) {
-            if (!ats.isAtsAcknowledgedFlag() && ats.getAtsAckTicksValue() > 0) {
-                ats.setAtsAckTicksValue(ats.getAtsAckTicksValue() - 1);
-            }
-
-            if (ats.isAtsAcknowledgedFlag() || ats.getAtsAckTicksValue() <= 0 || ats.isAtsServiceBrakeActiveFlag()) {
-                ats.setAtsPWarningActiveFlag(false);
-                ats.setAtsAckTicksValue(0);
-                ats.setAtsAcknowledgedFlag(false);
-            }
-        } else {
-            ats.setAtsAckTicksValue(0);
-            ats.setAtsAcknowledgedFlag(false);
-        }
-
-        boolean warningNeeded = ats.isAtsPWarningActiveFlag();
-        if (ats.isAtsServiceBrakeActiveFlag()) {
+        } else if (serviceBrake) {
             ats.setAtsStateValue(TrainEntity.atsStatePService);
-        } else if (warningNeeded) {
-            ats.setAtsStateValue(TrainEntity.atsStatePWarning);
         } else {
-            ats.setAtsStateValue(TrainEntity.atsStateNone);
+            ats.setAtsStateValue(warning ? TrainEntity.atsStatePWarning : TrainEntity.atsStateNone);
         }
 
         syncAtsState(train);
-        syncAtsPDebug(train, servicePatternKmh, emergencyPatternKmh);
+        syncAtsPDebug(train, patternSpeedKmh);
     }
 
-    public static void updateAtsPOverspeedOnly(TrainEntity train, double speedAbsKmh) {
-        TrainAtsState ats = train.ats();
-        if (ats.getCurrentSpeedLimitValue() <= 0) {
-            resetAtsState(train);
-            return;
-        }
-
-        double overKmh = speedAbsKmh - ats.getCurrentSpeedLimitValue();
-        boolean over = overKmh > TrainEntity.atsSpeedToleranceKmh;
-        boolean under = speedAbsKmh <= ats.getCurrentSpeedLimitValue() - TrainEntity.atsReleaseHysteresisKmh;
-        if (ats.isAtsAcknowledgedFlag()) {
-            if (under) {
-                ats.setAtsAcknowledgedFlag(false);
-                ats.setAtsOverspeedTicks(0);
-            }
-
-            ats.setAtsStateValue(TrainEntity.atsStateNone);
-            syncAtsState(train);
-            return;
-        }
-        if (over) {
-            ats.setAtsOverspeedTicks(ats.getAtsOverspeedTicks() + 1);
-            if (ats.getAtsOverspeedTicks() >= TrainEntity.atsEmergencyDelayTicks) {
-                setAtsEmergencyActive(train, true);
-                ats.setAtsStateValue(TrainEntity.atsStateEmergency);
-                ats.setAtsAcknowledgedFlag(false);
-                ats.setAtsResetRequestedFlag(false);
-            } else {
-                ats.setAtsStateValue(TrainEntity.atsStateWarning);
-            }
-        } else {
-            ats.setAtsOverspeedTicks(0);
-            ats.setAtsStateValue(TrainEntity.atsStateNone);
-        }
-
-        syncAtsState(train);
-    }
-
-    public static double atsPatternSpeedKmh(double targetSpeedKmh, double decelKmhPerSec, double distanceM, double marginM, double brakeDelayS, double currentSpeedKmh) {
+    private static double atsPatternSpeedKmh(double targetSpeedKmh, double decelKmhPerSec, double distanceM, double marginM, double brakeDelayS, double currentSpeedKmh) {
         double decelerationMetersPerSecondSquared = Math.max(0.1, decelKmhPerSec) / 3.6;
         double delayDist = (Math.max(0.0, currentSpeedKmh) / 3.6) * Math.max(0.0, brakeDelayS);
         double effectiveDistanceMeters = Math.max(0.0, distanceM - Math.max(0.0, marginM) - delayDist);
@@ -354,217 +168,180 @@ public class TrainAtsSystem {
         return patternSpeedMetersPerSecond * 3.6;
     }
 
-    private static void refreshAtsPPatternFromTrack(TrainEntity train, TrainAtsPConfig config, RailAnchor railAnchor, boolean increasingRawDistance) {
-        TrainAtsState ats = train.ats();
-        RailSignalRegistry.SignalDistance signalDistance = RailSignalRegistry.get(train.level()).findNextSignalDistance(train.level(), railAnchor, increasingRawDistance);
-        if (signalDistance == null || signalDistance.aspect() == SignalAspect.GREEN) {
-            if (ats.getCurrentSpeedLimitValue() > 0) {
-                ats.setAtsPPatternTargetSpeedKmhValue(ats.getCurrentSpeedLimitValue());
-                ats.setAtsPPatternDistanceMValue(0.0);
-                ats.setAtsPPatternActiveFlag(true);
-                ats.setAtsPPatternSourceValue(TrainEntity.atsPSourceSpeedLimit);
-            } else {
-                ats.setAtsPPatternActiveFlag(false);
-                ats.setAtsPPatternDistanceMValue(0.0);
-                ats.setAtsPPatternTargetSpeedKmhValue(0.0);
-                ats.setAtsPPatternSourceValue(TrainEntity.atsPSourceNone);
-            }
-
-            return;
-        }
-
-        ats.setAtsPPatternTargetSpeedKmhValue(signalDistance.aspect() == SignalAspect.RED ? 0.0 : config.approachSpeedKmh());
-        if (ats.getCurrentSpeedLimitValue() > 0) {
-            ats.setAtsPPatternTargetSpeedKmhValue(Math.min(ats.getAtsPPatternTargetSpeedKmhValue(), ats.getCurrentSpeedLimitValue()));
-        }
-
-        ats.setAtsPPatternDistanceMValue(Math.max(0.0, signalDistance.distanceMeters()));
-        ats.setAtsPPatternActiveFlag(true);
-        ats.setAtsPPatternSourceValue(TrainEntity.atsPSourceSignal);
-    }
-
-    public static void updateAtsS(TrainEntity train, TrainBogieEntity front) {
+    private static void updateAtsS(TrainEntity train) {
         TrainAtsState ats = train.ats();
         ats.setAtsServiceBrakeActiveFlag(false);
         if (ats.isAtsEmergencyActiveFlag()) {
             ats.setAtsStateValue(TrainEntity.atsStateEmergency);
-            double speedAbsKmh = Math.abs(train.getSpeed() * 72.0);
-            if (ats.isAtsResetRequestedFlag() && speedAbsKmh <= 0.01) {
-                setAtsEmergencyActive(train, false);
-                ats.setAtsResetRequestedFlag(false);
-                ats.setAtsOverspeedTicks(0);
-                ats.setAtsStateValue(TrainEntity.atsStateNone);
-            }
-
-            syncAtsState(train);
-            return;
-        }
-        
-        if (ats.getAtsStateValue() == TrainEntity.atsStateWarning) {
-            if (ats.getAtsAckTicksValue() > 0) {
-                ats.setAtsAckTicksValue(ats.getAtsAckTicksValue() - 1);
-            }
-
-            if (ats.getAtsAckTicksValue() <= 0) {
+        } else if (ats.getAtsStateValue() == TrainEntity.atsStateWarning) {
+            ats.setAtsAckTicksValue(Math.max(0, ats.getAtsAckTicksValue() - 1));
+            if (ats.getAtsAckTicksValue() == 0) {
                 setAtsEmergencyActive(train, true);
                 ats.setAtsStateValue(TrainEntity.atsStateEmergency);
                 ats.setAtsAcknowledgedFlag(false);
-                ats.setAtsResetRequestedFlag(false);
             }
-
-            syncAtsState(train);
-            return;
-        }
-
-        ats.setAtsAckTicksValue(0);
-        if (front == null) {
-            clearAtsSNoAnchorState(train);
-            return;
-        }
-
-        RailAnchor railAnchor = front.getAnchor();
-        if (railAnchor == null) {
-            clearAtsSNoAnchorState(train);
-            return;
-        }
-
-        BeaconTrackState beaconTrackState = updateBeaconTrackState(train, railAnchor);
-        RailSegment railSegment = beaconTrackState.railSegment();
-        boolean increasingRawDistance = beaconTrackState.increasingRawDistance();
-        RailBeaconRegistry.BeaconMarker crossedMarker = beaconTrackState.crossedMarker();
-        if (crossedMarker == null) {
-            syncAtsState(train);
-            return;
-        }
-
-        if (ats.isAtsLastBeaconValid() && sameSegment(railSegment, ats.getAtsLastBeaconSegment()) && Math.abs(crossedMarker.distance() - ats.getAtsLastBeaconDistance()) <= TrainEntity.atsBeaconCrossEps) {
-            syncAtsState(train);
-            return;
-        }
-
-        ats.setAtsLastBeaconSegment(railSegment);
-        ats.setAtsLastBeaconDistance(crossedMarker.distance());
-        ats.setAtsLastBeaconValid(true);
-        BlockPos nextSignal = RailSignalRegistry.get(train.level()).findNextSignalPos(train.level(), railAnchor, increasingRawDistance);
-        if (nextSignal == null) {
-            syncAtsState(train);
-            return;
-        }
-
-        SignalAspect aspect = RailSignalRegistry.get(train.level()).getAspect(train.level(), nextSignal);
-        if (aspect == SignalAspect.RED) {
-            ats.setAtsStateValue(TrainEntity.atsStateWarning);
-            ats.setAtsAckTicksValue(TrainEntity.atsSAckWindowTicks);
-            ats.setAtsAcknowledgedFlag(false);
         }
 
         syncAtsState(train);
     }
 
-    private static boolean sameSegment(RailSegment firstSegment, RailSegment secondSegment) {
-        if (firstSegment == null || secondSegment == null) {
-            return false;
-        }
-
-        return firstSegment.startPos().equals(secondSegment.startPos()) && firstSegment.endPos().equals(secondSegment.endPos());
-    }
-
-    private static void clearAtsSNoAnchorState(TrainEntity train) {
-        TrainAtsState ats = train.ats();
-        ats.setAtsPrevValid(false);
-        ats.setAtsLastBeaconValid(false);
-        ats.setAtsStateValue(TrainEntity.atsStateNone);
-        ats.setAtsAckTicksValue(0);
-        ats.setAtsAcknowledgedFlag(false);
-        syncAtsState(train);
-    }
-
-    private static BeaconTrackState updateBeaconTrackState(TrainEntity train, RailAnchor railAnchor) {
-        TrainAtsState ats = train.ats();
-        TrainControlState control = train.control();
-        RailSegment railSegment = railAnchor.railSegment();
-        double rawDistance = railAnchor.distanceAlong();
-        double normalizedDistance = RailSegmentRegistry.normalizeDistance(railSegment, rawDistance);
-        if (ats.isAtsLastBeaconValid() && sameSegment(railSegment, ats.getAtsLastBeaconSegment())) {
-            if (Math.abs(normalizedDistance - ats.getAtsLastBeaconDistance()) > TrainEntity.atsBeaconClearEps) {
-                ats.setAtsLastBeaconValid(false);
+    public static void onRailTravel(TrainEntity train, RailSegment railSegment, double fromDistance, double toDistance, boolean enteredSegment, boolean forwardTravel) {
+        TrainAtsType atsType = train.getDefinition().atsType();
+        if (!forwardTravel) {
+            if (atsType == TrainAtsType.ATS_P) {
+                advanceAtsPPatterns(train.ats(), -Math.abs(toDistance - fromDistance));
             }
+
+            return;
         }
 
-        boolean sameSegmentAsPrevious = ats.isAtsPrevValid() && sameSegment(railSegment, ats.getAtsPrevSegment());
-        boolean moved = !sameSegmentAsPrevious || Math.abs(rawDistance - ats.getAtsPrevRawDistance()) > 1.0e-4;
-        RailBeaconRegistry.BeaconMarker crossedMarker = moved ? findCrossedBeaconMarker(train, railSegment, normalizedDistance, sameSegmentAsPrevious) : null;
-        boolean increasingRawDistance = control.getDriveSign() >= 0;
-        if (sameSegmentAsPrevious && moved) {
-            increasingRawDistance = rawDistance >= ats.getAtsPrevRawDistance();
-        }
-
-        ats.setAtsPrevSegment(railSegment);
-        ats.setAtsPrevRawDistance(rawDistance);
-        ats.setAtsPrevNormDistance(normalizedDistance);
-        ats.setAtsPrevValid(true);
-        return new BeaconTrackState(railSegment, increasingRawDistance, crossedMarker);
-    }
-
-    private static RailBeaconRegistry.BeaconMarker findCrossedBeaconMarker(TrainEntity train, RailSegment railSegment, double normalizedDistance, boolean sameSegmentAsPrevious) {
-        TrainAtsState ats = train.ats();
         List<RailBeaconRegistry.BeaconMarker> markers = RailBeaconRegistry.get(train.level()).getMarkersOnSegment(railSegment);
         if (markers.isEmpty()) {
-            return null;
-        }
-
-        if (!sameSegmentAsPrevious) {
-            for (RailBeaconRegistry.BeaconMarker marker : markers) {
-                if (Math.abs(marker.distance() - normalizedDistance) <= TrainEntity.atsBeaconCrossEps) {
-                    return marker;
-                }
+            if (atsType == TrainAtsType.ATS_P) {
+                advanceAtsPPatterns(train.ats(), Math.abs(toDistance - fromDistance));
             }
 
-            return null;
+            return;
         }
 
-        double minDistance = Math.min(normalizedDistance, ats.getAtsPrevNormDistance());
-        double maxDistance = Math.max(normalizedDistance, ats.getAtsPrevNormDistance());
-        RailBeaconRegistry.BeaconMarker crossedMarker = null;
-        for (RailBeaconRegistry.BeaconMarker marker : markers) {
-            double markerDistance = marker.distance();
-            if (markerDistance + TrainEntity.atsBeaconCrossEps < minDistance || markerDistance - TrainEntity.atsBeaconCrossEps > maxDistance) {
+        double length = RailTrace.cached(railSegment).length();
+        boolean increasingRawDistance = toDistance > fromDistance;
+        boolean forwardNormalized = RailSegmentRegistry.normalizedDirection(railSegment, increasingRawDistance);
+        boolean flipped = RailSegmentRegistry.isFlipped(railSegment);
+        double from = flipped ? length - fromDistance : fromDistance;
+        double to = flipped ? length - toDistance : toDistance;
+        double previousDistance = from;
+        for (int index = 0; index < markers.size(); index++) {
+            RailBeaconRegistry.BeaconMarker marker = markers.get(forwardNormalized ? index : markers.size() - index - 1);
+            double distance = marker.distance();
+            double fromDelta = forwardNormalized ? distance - from : from - distance;
+            double toDelta = forwardNormalized ? to - distance : distance - to;
+            if ((enteredSegment ? fromDelta < -epsilon : fromDelta <= epsilon) || toDelta < -epsilon) {
                 continue;
             }
 
-            if (crossedMarker == null || Math.abs(markerDistance - normalizedDistance) < Math.abs(crossedMarker.distance() - normalizedDistance)) {
-                crossedMarker = marker;
+            if (atsType == TrainAtsType.ATS_P) {
+                advanceAtsPPatterns(train.ats(), Math.abs(distance - previousDistance));
+            }
+
+            double rawDistance = RailSegmentRegistry.denormalizeDistance(railSegment, distance, length);
+            RailAnchor railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), rawDistance);
+            passBeacon(train, atsType, marker, railAnchor, increasingRawDistance, forwardNormalized);
+            previousDistance = distance;
+        }
+
+        if (atsType == TrainAtsType.ATS_P) {
+            advanceAtsPPatterns(train.ats(), Math.abs(to - previousDistance));
+        }
+    }
+
+    private static void advanceAtsPPatterns(TrainAtsState ats, double distanceMeters) {
+        if (Double.isFinite(ats.getAtsPSignalDistanceM())) {
+            ats.setAtsPSignalDistanceM(ats.getAtsPSignalDistanceM() - distanceMeters);
+        }
+
+        if (Double.isFinite(ats.getAtsPNextSpeedLimitDistanceM())) {
+            double remaining = ats.getAtsPNextSpeedLimitDistanceM() - distanceMeters;
+            if (remaining <= epsilon) {
+                ats.setAtsPSpeedLimitKmh(ats.getAtsPNextSpeedLimitKmh());
+                ats.setAtsPNextSpeedLimit(0, Double.NaN);
+            } else {
+                ats.setAtsPNextSpeedLimit(ats.getAtsPNextSpeedLimitKmh(), remaining);
+            }
+        }
+    }
+
+    private static void passBeacon(TrainEntity train, TrainAtsType atsType, RailBeaconRegistry.BeaconMarker marker, RailAnchor railAnchor, boolean increasingRawDistance, boolean forwardNormalized) {
+        if (!(train.level() instanceof ServerLevel level)) {
+            return;
+        }
+
+        BlockPos beaconPos = marker.blockPos();
+        LevelChunk chunk = level.getChunkSource().getChunkNow(beaconPos.getX() >> 4, beaconPos.getZ() >> 4);
+        if (chunk == null) {
+            return;
+        }
+
+        Block block = chunk.getBlockState(beaconPos).getBlock();
+        TrainAtsState ats = train.ats();
+        if (atsType == TrainAtsType.ATS_S) {
+            if (block != JRMBlocks.atsSBeacon || ats.isAtsEmergencyActiveFlag() || ats.getAtsStateValue() == TrainEntity.atsStateWarning) {
+                return;
+            }
+        } else {
+            if (block != JRMBlocks.atsPBeacon && block != JRMBlocks.atsPStopBeacon) {
+                return;
+            }
+
+            if (!(level.getBlockEntity(beaconPos) instanceof ObjModelBlockEntity beacon)) {
+                return;
+            }
+
+            int direction = RailSegmentRegistry.computeSignDirection(railAnchor.railSegment(), railAnchor.distanceAlong(), beacon.getPlacementYaw());
+            if ((direction == SpeedLimitMarker.directionForward) != forwardNormalized) {
+                return;
             }
         }
 
-        return crossedMarker;
+        RailSignalRegistry signals = RailSignalRegistry.get(level);
+        RailSignalRegistry.SignalPathDistance signal = signals.findNextSignalPathDistance(level, railAnchor, increasingRawDistance, atsBeaconRangeM);
+        boolean red = signal != null && signals.getAspect(level, signal.signPos()) == SignalAspect.RED;
+        if (block == JRMBlocks.atsSBeacon) {
+            if (red) {
+                ats.setAtsStateValue(TrainEntity.atsStateWarning);
+                ats.setAtsAckTicksValue(TrainEntity.atsSAckWindowTicks);
+                ats.setAtsAcknowledgedFlag(false);
+                syncAtsState(train);
+            }
+
+            return;
+        }
+
+        if (block == JRMBlocks.atsPStopBeacon) {
+            if (red) {
+                setAtsEmergencyActive(train, true);
+                ats.setAtsStateValue(TrainEntity.atsStatePEmergency);
+                syncAtsState(train);
+            }
+
+            return;
+        }
+
+        if (signal != null) {
+            ats.setAtsPSignal(red ? signal.signPos() : null, red ? signal.distanceMeters() : Double.NaN);
+        }
+
+        List<RailSegmentRegistry.SpeedLimitDistance> limits = RailSegmentRegistry.get(level).findUpcomingSpeedLimits(level, railAnchor, increasingRawDistance, 1, atsBeaconRangeM);
+        if (!limits.isEmpty()) {
+            RailSegmentRegistry.SpeedLimitDistance limit = limits.getFirst();
+            if (!Double.isFinite(ats.getAtsPNextSpeedLimitDistanceM()) || limit.distanceMeters() <= ats.getAtsPNextSpeedLimitDistanceM() + epsilon) {
+                ats.setAtsPNextSpeedLimit(limit.speedLimit(), limit.distanceMeters());
+                advanceAtsPPatterns(ats, 0.0);
+            }
+        }
     }
 
-    public static void acknowledgeAts(TrainEntity train) {
+    public static void acknowledgeAts(TrainEntity train, boolean fromCab) {
         TrainAtsState ats = train.ats();
-        double speedAbsKmh = Math.abs(train.getSpeed() * 72.0);
-        TrainAtsType atsType = train.getDefinition().atsType();
-        if (atsType == TrainAtsType.ATS_S) {
-            if (ats.getAtsStateValue() == TrainEntity.atsStateWarning) {
-                ats.setAtsAckTicksValue(0);
-                ats.setAtsAcknowledgedFlag(false);
+        int notch = train.control().getThrottleNotch();
+        double speedKmh = Math.abs(train.getSpeed() * 72.0);
+        if (ats.isAtsEmergencyActiveFlag()) {
+            if (speedKmh <= atsEmergencyResetStopSpeedKmh && notch <= 0) {
+                setAtsEmergencyActive(train, false);
                 ats.setAtsStateValue(TrainEntity.atsStateNone);
-            } else if (ats.getAtsStateValue() == TrainEntity.atsStateEmergency) {
-                if (speedAbsKmh <= 0.2) {
-                    setAtsEmergencyActive(train, false);
-                    ats.setAtsOverspeedTicks(0);
-                    ats.setAtsStateValue(TrainEntity.atsStateNone);
-                    ats.setAtsResetRequestedFlag(false);
-                } else {
-                    ats.setAtsResetRequestedFlag(true);
-                }
             }
-        } else {
-            if (ats.getAtsStateValue() == TrainEntity.atsStatePWarning || ats.getAtsStateValue() == TrainEntity.atsStateWarning) {
-                ats.setAtsAcknowledgedFlag(true);
-                ats.setAtsAckTicksValue(0);
-            } else if (ats.getAtsStateValue() == TrainEntity.atsStatePEmergency || ats.getAtsStateValue() == TrainEntity.atsStateEmergency) {
-                ats.setAtsResetRequestedFlag(true);
+        } else if (train.getDefinition().atsType() == TrainAtsType.ATS_S && ats.getAtsStateValue() == TrainEntity.atsStateWarning && notch < 0) {
+            ats.setAtsAckTicksValue(0);
+            ats.setAtsAcknowledgedFlag(true);
+            ats.setAtsStateValue(TrainEntity.atsStateSAcknowledged);
+        } else if (ats.getAtsStateValue() == TrainEntity.atsStateSAcknowledged && speedKmh <= atsEmergencyResetStopSpeedKmh) {
+            ats.setAtsAcknowledgedFlag(false);
+            ats.setAtsStateValue(TrainEntity.atsStateNone);
+        } else if (fromCab && notch < 0 && speedKmh <= atsEmergencyResetStopSpeedKmh
+                && train.getDefinition().atsType() == TrainAtsType.ATS_P && ats.getAtsPSignalPos() != null) {
+            double signalDistance = ats.getAtsPSignalDistanceM();
+            if (Double.isFinite(signalDistance) && signalDistance < 0.0) {
+                ats.setAtsPSignal(null, Double.NaN);
             }
         }
 
@@ -580,6 +357,4 @@ public class TrainAtsSystem {
             train.safety().releaseEmergencyBrake(TrainSafetyState.EmergencyBrakeSource.ATS);
         }
     }
-
-    private record BeaconTrackState(RailSegment railSegment, boolean increasingRawDistance, RailBeaconRegistry.BeaconMarker crossedMarker) {}
 }

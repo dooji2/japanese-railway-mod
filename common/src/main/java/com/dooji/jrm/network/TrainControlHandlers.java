@@ -8,6 +8,7 @@ import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
+import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
 import com.dooji.jrm.train.seat.TrainSeatFacing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -111,7 +112,7 @@ public final class TrainControlHandlers {
         }
 
         TrainEntity target = resolveCommandTrain(train);
-        target.ats().acknowledge();
+        TrainAtsSystem.acknowledgeAts(target, true);
     }
 
     public static void toggleInteriorLights(ServerPlayer player) {

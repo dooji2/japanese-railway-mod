@@ -120,6 +120,10 @@ final class ScenarioTrainManualDriving {
     }
 
     private static double progressNearStop(ActiveRoute activeRoute, RailAnchor anchor, StopPlan stopPlan, double length) {
+        if (anchor == null) { // seems to cause crash sometimes if not guarded?
+            return Double.NaN;
+        }
+
         ProgressResolution progress = ScenarioTrainAiDriving.resolveProgressInRange(activeRoute, anchor, stopPlan.markerStartProgress - length, stopPlan.markerEndProgress + length, 0, activeRoute.sections.size() - 1);
         return progress == null ? Double.NaN : progress.progress;
     }

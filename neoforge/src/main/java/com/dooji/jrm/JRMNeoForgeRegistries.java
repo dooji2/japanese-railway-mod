@@ -52,6 +52,10 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> railroadCrossingItem = items.register("railroad_crossing", () -> JRMItems.railroadCrossing);
     private static final DeferredHolder<Block, Block> atsSBeaconBlock = blocks.register("ats_s", () -> JRMBlocks.atsSBeacon);
     private static final DeferredHolder<Item, Item> atsSBeaconItem = items.register("ats_s", () -> JRMItems.atsSBeacon);
+    private static final DeferredHolder<Block, Block> atsPBeaconBlock = blocks.register("ats_p", () -> JRMBlocks.atsPBeacon);
+    private static final DeferredHolder<Item, Item> atsPBeaconItem = items.register("ats_p", () -> JRMItems.atsPBeacon);
+    private static final DeferredHolder<Block, Block> atsPStopBeaconBlock = blocks.register("ats_p_stop", () -> JRMBlocks.atsPStopBeacon);
+    private static final DeferredHolder<Item, Item> atsPStopBeaconItem = items.register("ats_p_stop", () -> JRMItems.atsPStopBeacon);
     private static final DeferredHolder<Block, Block> sign1Block = blocks.register("sign_1", () -> JRMBlocks.sign1);
     private static final DeferredHolder<Item, Item> sign1Item = items.register("sign_1", () -> JRMItems.sign1);
     private static final DeferredHolder<Block, Block> stationSignTopBlock = blocks.register("station_sign_top", () -> JRMBlocks.stationSignTop);
@@ -242,6 +246,8 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.signalLed2);
                         output.accept(JRMItems.railroadCrossing);
                         output.accept(JRMItems.atsSBeacon);
+                        output.accept(JRMItems.atsPBeacon);
+                        output.accept(JRMItems.atsPStopBeacon);
                         output.accept(JRMItems.sign1);
                         output.accept(JRMItems.stationSignTop);
                         output.accept(JRMItems.stationSignEntrance);

@@ -24,6 +24,10 @@ public class RailCursor {
     }
 
     public void move(double delta) {
+        move(delta, null);
+    }
+
+    public void move(double delta, RailMovement railMovement) {
         if (railSegment == null || railTrace == null) {
             return;
         }
@@ -31,17 +35,27 @@ public class RailCursor {
         blocked = false;
         double remainingDistance = delta;
         int transitionCount = 0;
+        boolean enteredSegment = false;
         while (Math.abs(remainingDistance) > 1e-6 && transitionCount++ < 8) {
             double length = railTrace.length();
             double step = remainingDistance * motionDirection;
             boolean movingTowardSegmentEnd = step > 0.0;
             double distanceToEdge = movingTowardSegmentEnd ? (length - distanceAlong) : distanceAlong;
             if (Math.abs(step) <= distanceToEdge + 1e-9) {
+                if (railMovement != null) {
+                    railMovement.onPass(railSegment, distanceAlong, distanceAlong + step, enteredSegment);
+                }
+
                 distanceAlong += step;
                 return;
             }
 
-            distanceAlong = movingTowardSegmentEnd ? length : 0.0;
+            double nextDistance = movingTowardSegmentEnd ? length : 0.0;
+            if (railMovement != null && distanceToEdge > 1.0e-9) {
+                railMovement.onPass(railSegment, distanceAlong, nextDistance, enteredSegment);
+            }
+
+            distanceAlong = nextDistance;
             remainingDistance -= Math.copySign(distanceToEdge, remainingDistance);
 
             BlockPos junction = movingTowardSegmentEnd ? railSegment.endPos() : railSegment.startPos();
@@ -77,6 +91,7 @@ public class RailCursor {
             }
 
             distanceAlong = entersNextSegmentAtStart ? 0.0 : railTrace.length();
+            enteredSegment = true;
         }
     }
 
@@ -112,5 +127,9 @@ public class RailCursor {
 
     public boolean isBlocked() {
         return blocked;
+    }
+
+    public interface RailMovement {
+        void onPass(RailSegment railSegment, double fromDistance, double toDistance, boolean enteredSegment);
     }
 }

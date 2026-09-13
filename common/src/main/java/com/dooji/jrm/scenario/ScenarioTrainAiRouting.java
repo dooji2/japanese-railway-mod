@@ -386,12 +386,13 @@ final class ScenarioTrainAiRouting {
 
         TrainAtsState ats = train.ats();
         int atsState = ats.getAtsStateValue();
-        if ((atsState == TrainEntity.atsStateWarning || atsState == TrainEntity.atsStatePWarning) && !ats.isAtsAcknowledgedFlag()) {
+        if (atsState == TrainEntity.atsStateWarning && !ats.isAtsAcknowledgedFlag()) {
             ats.acknowledge();
             return;
         }
 
-        if ((atsState == TrainEntity.atsStateEmergency || atsState == TrainEntity.atsStatePEmergency) && Math.abs(train.getSpeed() * 72.0) <= 0.2 && train.control().getThrottleNotch() <= 0) {
+        if ((atsState == TrainEntity.atsStateEmergency || atsState == TrainEntity.atsStatePEmergency || atsState == TrainEntity.atsStateSAcknowledged)
+                && Math.abs(train.getSpeed() * 72.0) <= 0.2 && train.control().getThrottleNotch() <= 0) {
             ats.acknowledge();
         }
     }

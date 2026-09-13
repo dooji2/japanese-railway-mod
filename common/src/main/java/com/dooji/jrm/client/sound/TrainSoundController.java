@@ -45,6 +45,7 @@ public class TrainSoundController {
     private TrainLoopingSound compressorLoop;
     private TrainLoopingSound flangeFrontLoop;
     private TrainLoopingSound flangeRearLoop;
+    private TrainLoopingSound atsLoop;
     private int lastMotorIndex = -1;
     private int lastMotorP1Index = Integer.MIN_VALUE;
     private int lastMotorP2Index = Integer.MIN_VALUE;
@@ -106,6 +107,8 @@ public class TrainSoundController {
         stopLoop(compressorLoop);
         stopLoop(flangeFrontLoop);
         stopLoop(flangeRearLoop);
+        stopLoop(atsLoop);
+        atsLoop = null;
     }
 
     public void playHorn(Minecraft client) {
@@ -659,16 +662,25 @@ public class TrainSoundController {
         }
 
         int state = ats.getAtsState();
-        if (state == lastAtsState) {
-            return;
+        if (state != lastAtsState) {
+            stopLoop(atsLoop);
+            atsLoop = null;
+            lastAtsState = state;
+            if (state == TrainEntity.atsStatePWarning || state == TrainEntity.atsStatePService || state == TrainEntity.atsStatePEmergency) {
+                playOneShotAt(client, atsSounds.get(0), 1.0f, 1.0f, sourcePanel());
+            }
         }
 
-        lastAtsState = state;
-        if (state == 1 || state == 3) {
-            playOneShotAt(client, atsSounds.get(0), 1.0f, 1.0f, sourcePanel());
-        } else if (state == 2 || state == 5) {
-            ResourceLocation alertSoundId = atsSounds.size() > 1 ? atsSounds.get(1) : atsSounds.get(0);
-            playOneShotAt(client, alertSoundId, 1.0f, 1.0f, sourcePanel());
+        if (state == TrainEntity.atsStateWarning || state == TrainEntity.atsStateEmergency || state == TrainEntity.atsStateSAcknowledged) {
+            if (atsLoop == null) {
+                int soundIndex = state == TrainEntity.atsStateSAcknowledged && atsSounds.size() > 1 ? 1 : 0;
+                atsLoop = startLoop(client, atsSounds.get(soundIndex));
+            }
+
+            if (atsLoop != null) {
+                Vec3 source = sourcePanel();
+                atsLoop.update(JRMClientConfig.trainVolume(), 1.0f, source.x, source.y, source.z);
+            }
         }
     }
 

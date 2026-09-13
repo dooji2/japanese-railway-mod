@@ -11,6 +11,7 @@ import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMEntities;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainDefinition;
+import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -326,16 +327,32 @@ public final class TrainRailState {
         train.setMissingBogieRecoveryTicks(0);
     }
 
-    public void shiftAlongRail(double distanceDelta) {
+    public void shiftAlongRail(double distanceDelta, boolean driving) {
         TrainBogieEntity front = train.findBogie(train.getFrontBogieUuid());
         TrainBogieEntity rear = train.findBogie(train.getRearBogieUuid());
         if (front == null || rear == null) {
             return;
         }
 
-        front.advance(distanceDelta);
-        rear.advance(distanceDelta);
+        if (driving) {
+            advanceBogies(front, rear, distanceDelta);
+        } else {
+            front.advance(distanceDelta);
+            rear.advance(distanceDelta);
+        }
+
         updateFromBogies(front, rear);
+    }
+
+    void advanceBogies(TrainBogieEntity front, TrainBogieEntity rear, double distanceDelta) {
+        int driveSign = train.control().getDriveSign();
+        boolean useFrontBogie = driveSign == train.control().getForwardSign();
+        boolean forwardTravel = distanceDelta * driveSign > 0.0;
+        RailCursor.RailMovement railMovement = Math.abs(distanceDelta) > 1.0e-6
+                ? (segment, from, to, entered) -> TrainAtsSystem.onRailTravel(train, segment, from, to, entered, forwardTravel)
+                : null;
+        front.advance(distanceDelta, useFrontBogie ? railMovement : null);
+        rear.advance(distanceDelta, useFrontBogie ? null : railMovement);
     }
 
     public void shiftAlongRailProjected(double projectedDistance, TrainCouplerEnd couplerEnd, Vec3 worldDirection) {
@@ -354,7 +371,7 @@ public final class TrainRailState {
             return;
         }
 
-        shiftAlongRail(chosenDelta);
+        shiftAlongRail(chosenDelta, false);
     }
 
     public int driveSignTowardPoint(TrainCouplerEnd couplerEnd, Vec3 targetPoint) {

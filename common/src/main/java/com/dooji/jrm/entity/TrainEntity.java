@@ -58,24 +58,12 @@ public class TrainEntity extends Entity {
     public static final int atsStatePWarning = 3;
     public static final int atsStatePService = 4;
     public static final int atsStatePEmergency = 5;
+    public static final int atsStateSAcknowledged = 6;
 
-    public static final double atsSpeedToleranceKmh = 0.5;
-    public static final double atsReleaseHysteresisKmh = 0.5;
-    public static final double atsPServiceOnKmh = 1.0;
-    public static final double atsPServiceOffKmh = 2.0;
-
-    public static final int atsEmergencyDelayTicks = 40;
     public static final int atsSAckWindowTicks = 5 * 20;
-    public static final int atsPAckWindowTicks = 5 * 20;
-
-    public static final double atsBeaconCrossEps = 0.1;
-    public static final double atsBeaconClearEps = 0.5;
-
     public static final int atsPSourceNone = 0;
     public static final int atsPSourceSpeedLimit = 1;
     public static final int atsPSourceSignal = 2;
-
-    public static final double atsBlockToM = 1.0;
 
     private RailAnchor railAnchor;
     private double frontDistance = Double.NaN;
@@ -296,7 +284,7 @@ public class TrainEntity extends Entity {
         TrainCouplingManager.tick(level());
         ScenarioTrainDriverController.tick(this);
         TrainConsist consist = getConsist();
-        updateServerSpeedState(consist, front);
+        updateServerSpeedState(consist, control.getDriveSign() == control.getForwardSign() ? front : rear);
         tickDoors();
         tickServerRailMovement(consist, front, rear);
         seats.tickSpawn();
@@ -399,8 +387,7 @@ public class TrainEntity extends Entity {
     }
 
     private void moveSingleCar(TrainBogieEntity front, TrainBogieEntity rear, double travelDelta) {
-        front.advance(travelDelta);
-        rear.advance(travelDelta);
+        railState.advanceBogies(front, rear, travelDelta);
         if (front.isBlocked() || rear.isBlocked()) {
             resetMotionState();
         }

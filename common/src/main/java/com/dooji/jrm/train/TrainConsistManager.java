@@ -269,7 +269,7 @@ public class TrainConsistManager {
             return;
         }
 
-        lead.rail().shiftAlongRail(travelDelta);
+        lead.rail().shiftAlongRail(travelDelta, true);
         for (int i = 1; i < cars.size(); i++) {
             TrainConsist.CarState previousCar = cars.get(i - 1);
             TrainConsist.CarState currentCar = cars.get(i);

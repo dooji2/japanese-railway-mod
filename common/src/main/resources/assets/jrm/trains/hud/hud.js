@@ -133,7 +133,7 @@ metrics = graphics.getFontMetrics();
 var atsBaseY = by + (blockH - metrics.getHeight() * 2) / 2 + metrics.getAscent();
 var atsState = Math.round(Number(train.ats_state));
 var atsType = String(train.ats_type).replace(/[-_]/g, " ");
-var atsStatus = atsState == 2 || atsState == 5 ? "EMG" : atsState == 1 || atsState == 3 ? "WARN" : atsState == 4 ? "SRV" : "OK";
+var atsStatus = atsState == 2 || atsState == 5 ? "EMG" : atsState == 1 || atsState == 3 ? "WARN" : atsState == 4 ? "SRV" : atsState == 6 ? "ACK" : "OK";
 graphics.setColor(color(242, 242, 242, 255));
 graphics.drawString(atsType, bx + (68 - metrics.stringWidth(atsType)) / 2, atsBaseY);
 

@@ -13,7 +13,9 @@ import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailTrace;
+import com.dooji.jrm.speed.SpeedLimitMarker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -65,7 +67,8 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             return;
         }
 
-        float yaw = blockEntity.getPlacementYaw();
+        float placementYaw = blockEntity.getPlacementYaw();
+        float yaw = placementYaw;
         Vec3 origin = new Vec3(0.5, 0.0, 0.5);
         RailAnchor railAnchor = blockEntity.getRailAnchor();
         if (railAnchor != null) {
@@ -77,6 +80,13 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             Vec3 horizontalTangent = new Vec3(tangent.x, 0.0, tangent.z);
             if (horizontalTangent.lengthSqr() > 1e-9) {
                 yaw = (float) (-Math.atan2(horizontalTangent.x, horizontalTangent.z) * Mth.RAD_TO_DEG);
+                if (modelBlock == JRMBlocks.atsPBeacon || modelBlock == JRMBlocks.atsPStopBeacon) {
+                    int direction = RailSegmentRegistry.computeSignDirection(railSegment, tangent, placementYaw);
+                    boolean forwardNormalized = RailSegmentRegistry.normalizedDirection(railSegment, true);
+                    if ((direction == SpeedLimitMarker.directionForward) != forwardNormalized) {
+                        yaw += 180.0f;
+                    }
+                }
             }
 
             RailModelRegistry.RailModel railModel = RailModelRegistry.get(RailClientSegmentCache.getModelId(blockEntity.getLevel(), railSegment));

@@ -7,7 +7,7 @@
         "mtlPath": "tracks/default/model/default_1067mm.mtl"
       },
       "railHeight": 0.115,
-      "componentHeight": 0.11,
+      "componentHeight": 0.114048,
       "pieceLength": 0.62048,
       "gauge": 1.067,
       "proceduralJunction": {

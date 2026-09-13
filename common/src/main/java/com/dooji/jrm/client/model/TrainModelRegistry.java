@@ -298,25 +298,14 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     if (train.has("atsP") && train.get("atsP").isJsonObject()) {
                         JsonObject atsP = train.getAsJsonObject("atsP");
                         double serviceDecelKmhPerSec = GsonHelper.getAsDouble(atsP, "serviceDecelKmhPerSec", fallback.serviceBrakeDecelKmhPerSec());
-                        double emergencyDecelKmhPerSec = GsonHelper.getAsDouble(atsP, "emergencyDecelKmhPerSec", fallback.emergencyBrakeDecelKmhPerSec());
                         double patternMarginM = GsonHelper.getAsDouble(atsP, "patternMarginM", atsPConfig != null ? atsPConfig.patternMarginM() : 30.0);
                         double warningSpeedMarginKmh = GsonHelper.getAsDouble(atsP, "warningSpeedMarginKmh", atsPConfig != null ? atsPConfig.warningSpeedMarginKmh() : 2.0);
                         double brakeDelayS = GsonHelper.getAsDouble(atsP, "brakeDelayS", atsPConfig != null ? atsPConfig.brakeDelayS() : 0.8);
-                        double approachSpeedKmh = GsonHelper.getAsDouble(atsP, "approachSpeedKmh", atsPConfig != null ? atsPConfig.approachSpeedKmh() : 45.0);
-                        double serviceOverspeedTimeS = GsonHelper.getAsDouble(atsP, "serviceOverspeedTimeS", atsPConfig != null ? atsPConfig.serviceOverspeedTimeS() : 0.2);
-                        double emergencyOverspeedTimeS = GsonHelper.getAsDouble(atsP, "emergencyOverspeedTimeS", atsPConfig != null ? atsPConfig.emergencyOverspeedTimeS() : 0.5);
                         double releaseHysteresisKmh = GsonHelper.getAsDouble(atsP, "releaseHysteresisKmh", atsPConfig != null ? atsPConfig.releaseHysteresisKmh() : 1.0);
-                        double speedFilterTauS = GsonHelper.getAsDouble(atsP, "speedFilterTauS", atsPConfig != null ? atsPConfig.speedFilterTauS() : 0.0);
-                        double emergencyOverspeedKmh = GsonHelper.getAsDouble(atsP, "emergencyOverspeedKmh", atsPConfig != null ? atsPConfig.emergencyOverspeedKmh() : 8.0);
-                        double serviceToEmergencyDelayS = GsonHelper.getAsDouble(atsP, "serviceToEmergencyDelayS", atsPConfig != null ? atsPConfig.serviceToEmergencyDelayS() : 2.0);
                         double brakeReleaseDelayS = GsonHelper.getAsDouble(atsP, "brakeReleaseDelayS", atsPConfig != null ? atsPConfig.brakeReleaseDelayS() : 0.5);
-                        double stopPointWindowM = GsonHelper.getAsDouble(atsP, "stopPointWindowM", atsPConfig != null ? atsPConfig.stopPointWindowM() : 0.5);
-                        double stopPointSpeedKmh = GsonHelper.getAsDouble(atsP, "stopPointSpeedKmh", atsPConfig != null ? atsPConfig.stopPointSpeedKmh() : 1.0);
                         atsPConfig = new TrainAtsPConfig(
-                                serviceDecelKmhPerSec, emergencyDecelKmhPerSec, patternMarginM, warningSpeedMarginKmh,
-                                brakeDelayS, approachSpeedKmh, serviceOverspeedTimeS, emergencyOverspeedTimeS,
-                                releaseHysteresisKmh, speedFilterTauS, emergencyOverspeedKmh, serviceToEmergencyDelayS,
-                                brakeReleaseDelayS, stopPointWindowM, stopPointSpeedKmh
+                                serviceDecelKmhPerSec, patternMarginM, warningSpeedMarginKmh,
+                                brakeDelayS, releaseHysteresisKmh, brakeReleaseDelayS
                         );
                     }
 

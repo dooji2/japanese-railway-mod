@@ -11,7 +11,6 @@ import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
-import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
@@ -161,13 +160,9 @@ public final class ScriptTrainData {
         vars.put("tail_lights_on", scriptBool(control.areTailLightsOn()));
 
         int directionSign = control.getDriveSign() >= 0 ? 1 : -1;
-        RailAnchor frontAnchor = null;
 
         frontBogie = bogieEntity(train, train.getFrontBogieEntityId());
         rearBogie = bogieEntity(train, train.getRearBogieEntityId());
-        if (frontBogie != null) {
-            frontAnchor = frontBogie.getAnchor();
-        }
 
         Vec3 movement = train.getDeltaMovement();
         if (bogie != null) {
@@ -182,17 +177,20 @@ public final class ScriptTrainData {
             }
         }
 
-        if (frontAnchor != null) {
-            boolean increasingRawDistance = signalDirectionMatchesAts(train, frontAnchor);
+        boolean reverse = reverser == 0 ? directionSign < 0 : reverser < 0;
+        TrainBogieEntity leadingBogie = reverse ? rearBogie : frontBogie;
+        RailAnchor railAnchor = leadingBogie != null ? leadingBogie.syncedRailAnchor() : null;
+        if (railAnchor != null) {
+            boolean increasingRawDistance = (leadingBogie.syncedRailDirection() > 0.0f) != reverse;
 
-            List<RailSignalRegistry.SignalDistance> upcomingSignals = RailSignalRegistry.get(train.level()).findUpcomingSignals(train.level(), frontAnchor, increasingRawDistance, 1, 100000.0);
+            List<RailSignalRegistry.SignalDistance> upcomingSignals = RailSignalRegistry.get(train.level()).findUpcomingSignals(train.level(), railAnchor, increasingRawDistance, 1, 100000.0);
             if (!upcomingSignals.isEmpty()) {
                 RailSignalRegistry.SignalDistance nextSignal = upcomingSignals.get(0);
                 vars.put("next_signal_distance_m", nextSignal.distanceMeters());
                 stringVars.put("next_signal_aspect", nextSignal.aspect().name().toLowerCase());
             }
 
-            List<RailSegmentRegistry.SpeedLimitDistance> upcomingSpeedLimits = RailSegmentRegistry.get(train.level()).findUpcomingSpeedLimits(train.level(), frontAnchor, increasingRawDistance, 1, 100000.0);
+            List<RailSegmentRegistry.SpeedLimitDistance> upcomingSpeedLimits = RailSegmentRegistry.get(train.level()).findUpcomingSpeedLimits(train.level(), railAnchor, increasingRawDistance, 1, 100000.0);
             if (!upcomingSpeedLimits.isEmpty()) {
                 RailSegmentRegistry.SpeedLimitDistance nextSpeedLimit = upcomingSpeedLimits.get(0);
                 vars.put("next_speed_limit_distance_m", nextSpeedLimit.distanceMeters());
@@ -433,7 +431,6 @@ public final class ScriptTrainData {
             case "ats_p_pattern_target_speed_kmh" -> ats.getAtsPPatternTargetSpeedKmh();
             case "ats_p_pattern_distance_m" -> ats.getAtsPPatternDistanceM();
             case "ats_p_service_pattern_speed_kmh" -> ats.getAtsPServicePatternSpeedKmh();
-            case "ats_p_emergency_pattern_speed_kmh" -> ats.getAtsPEmergencyPatternSpeedKmh();
             case "ats_p_pattern_source" -> (double) ats.getAtsPPatternSource();
             case "ats_p_service_active" -> scriptBool(ats.isAtsPServiceBrakeActive());
             case "ats_p_emergency_active" -> scriptBool(ats.isAtsPEmergencyActive());
@@ -768,20 +765,6 @@ public final class ScriptTrainData {
     static RailAnchor bogieAnchor(TrainEntity train, int bogieEntityId) {
         TrainBogieEntity bogie = bogieEntity(train, bogieEntityId);
         return bogie != null ? bogie.getAnchor() : null;
-    }
-
-    static boolean signalDirectionMatchesAts(TrainEntity train, RailAnchor railAnchor) {
-        RailSegment railSegment = railAnchor.railSegment();
-        double rawDistance = railAnchor.distanceAlong();
-        TrainControlState control = train.control();
-        TrainAtsState ats = train.ats();
-        boolean increasingRawDistance = control.getDriveSign() >= 0;
-        boolean sameSegmentAsPrevious = ats.isAtsPrevValid() && railSegment.startPos().equals(ats.getAtsPrevSegment().startPos()) && railSegment.endPos().equals(ats.getAtsPrevSegment().endPos());
-        if (sameSegmentAsPrevious && Math.abs(rawDistance - ats.getAtsPrevRawDistance()) > 1.0e-4) {
-            increasingRawDistance = rawDistance >= ats.getAtsPrevRawDistance();
-        }
-
-        return increasingRawDistance;
     }
 
     private Vec3 bogieFacing(float partialTicks) {

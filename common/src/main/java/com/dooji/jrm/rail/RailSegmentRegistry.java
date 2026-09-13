@@ -300,7 +300,10 @@ public final class RailSegmentRegistry extends SavedData {
         }
 
         RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
-        Vec3 tangent = railTrace.sampleAtDistance(distanceAlong).tangent();
+        return computeSignDirection(railSegment, railTrace.sampleAtDistance(distanceAlong).tangent(), yawDegrees);
+    }
+
+    public static int computeSignDirection(RailSegment railSegment, Vec3 tangent, float yawDegrees) {
         Vec3 signForward = forwardFromYaw(yawDegrees + 180.0f);
 
         boolean forwardRaw = signForward.dot(tangent) >= 0.0;

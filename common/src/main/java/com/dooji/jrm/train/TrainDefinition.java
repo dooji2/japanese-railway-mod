@@ -163,9 +163,7 @@ public record TrainDefinition(
         }
 
         if (atsPConfig == null) {
-            atsPConfig = new TrainAtsPConfig(serviceBrakeDecelKmhPerSec, emergencyBrakeDecelKmhPerSec,
-                    30.0, 2.0, 0.8, 45.0,
-                    0.2, 0.5, 1.0, 0.0, 8.0, 2.0, 0.5, 0.5, 1.0);
+            atsPConfig = new TrainAtsPConfig(serviceBrakeDecelKmhPerSec, 30.0, 2.0, 0.8, 1.0, 0.5);
         }
 
         if (suspension == null) {

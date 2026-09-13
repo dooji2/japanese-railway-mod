@@ -7,12 +7,10 @@ import com.dooji.jrm.entity.TrainBrakeState;
 import com.dooji.jrm.entity.TrainControlState;
 import com.dooji.jrm.entity.TrainSafetyState;
 import com.dooji.jrm.rail.RailAnchor;
-import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
 import com.dooji.jrm.train.script.ServerTrainScriptVars;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
@@ -237,16 +235,8 @@ public class TrainPersistence {
             ats.setAtsEmergencyActiveFlag(tag.getBoolean("AtsEmergency"));
         }
 
-        if (tag.contains("AtsOverspeedTicks")) {
-            ats.setAtsOverspeedTicks(tag.getInt("AtsOverspeedTicks"));
-        }
-
         if (tag.contains("AtsAcknowledged")) {
             ats.setAtsAcknowledgedFlag(tag.getBoolean("AtsAcknowledged"));
-        }
-
-        if (tag.contains("AtsResetRequested")) {
-            ats.setAtsResetRequestedFlag(tag.getBoolean("AtsResetRequested"));
         }
 
         if (tag.contains("AtsAckTicks")) {
@@ -263,32 +253,21 @@ public class TrainPersistence {
             ats.setAtsServiceBrakeActiveFlag(tag.getBoolean("AtsServiceBrakeActive"));
         }
 
-        if (tag.contains("AtsPrevValid")) {
-            ats.setAtsPrevValid(tag.getBoolean("AtsPrevValid"));
+        if (tag.contains("AtsPDriveSign")) {
+            ats.setAtsPDriveSign(tag.getInt("AtsPDriveSign"));
         }
 
-        if (tag.contains("AtsPrevSegment", Tag.TAG_COMPOUND)) {
-            ats.setAtsPrevSegment(loadSegment(tag.getCompound("AtsPrevSegment")));
+        if (tag.contains("AtsPSignalDistanceM")) {
+            BlockPos signalPos = tag.contains("AtsPSignalPos", Tag.TAG_LONG) ? BlockPos.of(tag.getLong("AtsPSignalPos")) : null;
+            ats.setAtsPSignal(signalPos, tag.getDouble("AtsPSignalDistanceM"));
         }
 
-        if (tag.contains("AtsPrevRawDistance")) {
-            ats.setAtsPrevRawDistance(tag.getDouble("AtsPrevRawDistance"));
+        if (tag.contains("AtsPSpeedLimitKmh")) {
+            ats.setAtsPSpeedLimitKmh(tag.getInt("AtsPSpeedLimitKmh"));
         }
 
-        if (tag.contains("AtsPrevNormDistance")) {
-            ats.setAtsPrevNormDistance(tag.getDouble("AtsPrevNormDistance"));
-        }
-
-        if (tag.contains("AtsLastBeaconValid")) {
-            ats.setAtsLastBeaconValid(tag.getBoolean("AtsLastBeaconValid"));
-        }
-
-        if (tag.contains("AtsLastBeaconSegment", Tag.TAG_COMPOUND)) {
-            ats.setAtsLastBeaconSegment(loadSegment(tag.getCompound("AtsLastBeaconSegment")));
-        }
-
-        if (tag.contains("AtsLastBeaconDistance")) {
-            ats.setAtsLastBeaconDistance(tag.getDouble("AtsLastBeaconDistance"));
+        if (tag.contains("AtsPNextSpeedLimitDistanceM")) {
+            ats.setAtsPNextSpeedLimit(tag.getInt("AtsPNextSpeedLimitKmh"), tag.getDouble("AtsPNextSpeedLimitDistanceM"));
         }
 
         if (tag.contains("AtsPPatternActive")) {
@@ -307,24 +286,8 @@ public class TrainPersistence {
             ats.setAtsPPatternSourceValue(tag.getInt("AtsPPatternSource"));
         }
 
-        if (tag.contains("AtsPSpeedFilteredKmh")) {
-            ats.setAtsPSpeedFilteredKmh(tag.getDouble("AtsPSpeedFilteredKmh"));
-        }
-
-        if (tag.contains("AtsPServiceOverspeedTicks")) {
-            ats.setAtsPServiceOverspeedTicks(tag.getInt("AtsPServiceOverspeedTicks"));
-        }
-
-        if (tag.contains("AtsPEmergencyOverspeedTicks")) {
-            ats.setAtsPEmergencyOverspeedTicks(tag.getInt("AtsPEmergencyOverspeedTicks"));
-        }
-
         if (tag.contains("AtsPReleaseTicks")) {
             ats.setAtsPReleaseTicks(tag.getInt("AtsPReleaseTicks"));
-        }
-
-        if (tag.contains("AtsPEmergencyReleaseTicks")) {
-            ats.setAtsPEmergencyReleaseTicks(tag.getInt("AtsPEmergencyReleaseTicks"));
         }
 
         if (tag.contains("AtsPWarningActive")) {
@@ -351,10 +314,6 @@ public class TrainPersistence {
 
         if (tag.contains("AtsPServicePatternSpeed")) {
             train.data().set(TrainEntityDataKeys.dataAtsPServicePatternSpeed, tag.getFloat("AtsPServicePatternSpeed"));
-        }
-
-        if (tag.contains("AtsPEmergencyPatternSpeed")) {
-            train.data().set(TrainEntityDataKeys.dataAtsPEmergencyPatternSpeed, tag.getFloat("AtsPEmergencyPatternSpeed"));
         }
 
         if (tag.contains("AtsPPatternTargetSpeed")) {
@@ -611,16 +570,8 @@ public class TrainPersistence {
             tag.putBoolean("AtsEmergency", true);
         }
 
-        if (ats.getAtsOverspeedTicks() != 0) {
-            tag.putInt("AtsOverspeedTicks", ats.getAtsOverspeedTicks());
-        }
-
         if (ats.isAtsAcknowledgedFlag()) {
             tag.putBoolean("AtsAcknowledged", true);
-        }
-
-        if (ats.isAtsResetRequestedFlag()) {
-            tag.putBoolean("AtsResetRequested", true);
         }
 
         if (ats.getAtsAckTicksValue() != 0) {
@@ -635,23 +586,25 @@ public class TrainPersistence {
             tag.putBoolean("AtsServiceBrakeActive", true);
         }
 
-        if (ats.isAtsPrevValid()) {
-            tag.putBoolean("AtsPrevValid", true);
-            CompoundTag prevSeg = saveSegment(ats.getAtsPrevSegment());
-            if (prevSeg != null) {
-                tag.put("AtsPrevSegment", prevSeg);
-            }
-            tag.putDouble("AtsPrevRawDistance", ats.getAtsPrevRawDistance());
-            tag.putDouble("AtsPrevNormDistance", ats.getAtsPrevNormDistance());
+        if (ats.getAtsPDriveSign() != 0) {
+            tag.putInt("AtsPDriveSign", ats.getAtsPDriveSign());
         }
 
-        if (ats.isAtsLastBeaconValid()) {
-            tag.putBoolean("AtsLastBeaconValid", true);
-            CompoundTag lastSeg = saveSegment(ats.getAtsLastBeaconSegment());
-            if (lastSeg != null) {
-                tag.put("AtsLastBeaconSegment", lastSeg);
+        if (Double.isFinite(ats.getAtsPSignalDistanceM())) {
+            tag.putDouble("AtsPSignalDistanceM", ats.getAtsPSignalDistanceM());
+            BlockPos signalPos = ats.getAtsPSignalPos();
+            if (signalPos != null) {
+                tag.putLong("AtsPSignalPos", signalPos.asLong());
             }
-            tag.putDouble("AtsLastBeaconDistance", ats.getAtsLastBeaconDistance());
+        }
+
+        if (ats.getAtsPSpeedLimitKmh() > 0) {
+            tag.putInt("AtsPSpeedLimitKmh", ats.getAtsPSpeedLimitKmh());
+        }
+
+        if (Double.isFinite(ats.getAtsPNextSpeedLimitDistanceM())) {
+            tag.putInt("AtsPNextSpeedLimitKmh", ats.getAtsPNextSpeedLimitKmh());
+            tag.putDouble("AtsPNextSpeedLimitDistanceM", ats.getAtsPNextSpeedLimitDistanceM());
         }
 
         if (ats.isAtsPPatternActiveFlag()) {
@@ -661,24 +614,8 @@ public class TrainPersistence {
             tag.putInt("AtsPPatternSource", ats.getAtsPPatternSourceValue());
         }
 
-        if (Double.isFinite(ats.getAtsPSpeedFilteredKmh()) && ats.getAtsPSpeedFilteredKmh() != 0.0) {
-            tag.putDouble("AtsPSpeedFilteredKmh", ats.getAtsPSpeedFilteredKmh());
-        }
-
-        if (ats.getAtsPServiceOverspeedTicks() != 0) {
-            tag.putInt("AtsPServiceOverspeedTicks", ats.getAtsPServiceOverspeedTicks());
-        }
-
-        if (ats.getAtsPEmergencyOverspeedTicks() != 0) {
-            tag.putInt("AtsPEmergencyOverspeedTicks", ats.getAtsPEmergencyOverspeedTicks());
-        }
-
         if (ats.getAtsPReleaseTicks() != 0) {
             tag.putInt("AtsPReleaseTicks", ats.getAtsPReleaseTicks());
-        }
-
-        if (ats.getAtsPEmergencyReleaseTicks() != 0) {
-            tag.putInt("AtsPEmergencyReleaseTicks", ats.getAtsPEmergencyReleaseTicks());
         }
 
         if (ats.isAtsPWarningActiveFlag()) {
@@ -690,11 +627,6 @@ public class TrainPersistence {
             tag.putFloat("AtsPServicePatternSpeed", servicePattern);
         }
 
-        float emergencyPattern = train.data().get(TrainEntityDataKeys.dataAtsPEmergencyPatternSpeed);
-        if (emergencyPattern != 0.0f) {
-            tag.putFloat("AtsPEmergencyPatternSpeed", emergencyPattern);
-        }
-
         if (control.getLineCurrentA() != 0.0) {
             tag.putDouble("LineCurrentA", control.getLineCurrentA());
         }
@@ -702,42 +634,6 @@ public class TrainPersistence {
         if (control.getTractionCurrentA() != 0.0) {
             tag.putDouble("TractionCurrentA", control.getTractionCurrentA());
         }
-    }
-
-    private static CompoundTag saveSegment(RailSegment railSegment) {
-        if (railSegment == null) {
-            return null;
-        }
-
-        CompoundTag tag = new CompoundTag();
-        tag.putLong("Start", railSegment.startPos().asLong());
-        tag.putLong("End", railSegment.endPos().asLong());
-        Direction startDir = railSegment.startFacing();
-        Direction endDir = railSegment.endFacing();
-        tag.putString("StartDir", startDir != null ? startDir.getName() : "north");
-        tag.putString("EndDir", endDir != null ? endDir.getName() : "north");
-        return tag;
-    }
-
-    private static RailSegment loadSegment(CompoundTag tag) {
-        if (tag == null || !tag.contains("Start") || !tag.contains("End")) {
-            return null;
-        }
-
-        BlockPos start = BlockPos.of(tag.getLong("Start"));
-        BlockPos end = BlockPos.of(tag.getLong("End"));
-        Direction startDir = Direction.byName(tag.getString("StartDir"));
-        Direction endDir = Direction.byName(tag.getString("EndDir"));
-
-        if (startDir == null) {
-            startDir = Direction.NORTH;
-        }
-
-        if (endDir == null) {
-            endDir = Direction.NORTH;
-        }
-
-        return new RailSegment(start, end, startDir, endDir);
     }
 
     private static ListTag writeDoubleList(double[] values) {
