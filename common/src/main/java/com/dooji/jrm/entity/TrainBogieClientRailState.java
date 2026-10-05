@@ -28,7 +28,6 @@ final class TrainBogieClientRailState {
     private long railPredictionSourceEnd = Long.MIN_VALUE;
     private double lerpDistance;
     private float lastSyncedRailDistance = Float.NaN;
-    private float lastSyncedRailDirection = Float.NaN;
     private long lastSyncedRailStart = Long.MIN_VALUE;
     private long lastSyncedRailEnd = Long.MIN_VALUE;
     private int repeatedSyncedRailTicks;
@@ -61,7 +60,6 @@ final class TrainBogieClientRailState {
         railPredictionSourceEnd = Long.MIN_VALUE;
         lerpDistance = 0.0;
         lastSyncedRailDistance = Float.NaN;
-        lastSyncedRailDirection = Float.NaN;
         lastSyncedRailStart = Long.MIN_VALUE;
         lastSyncedRailEnd = Long.MIN_VALUE;
         repeatedSyncedRailTicks = 0;
@@ -303,15 +301,14 @@ final class TrainBogieClientRailState {
         }
 
         tangent = tangent.normalize();
-        if (bogie.syncedRailDirection() < 0.0f) {
-            tangent = tangent.scale(-1.0);
-        }
-
-        if (bogie.syncedRailDirection() == lastSyncedRailDirection) {
+        if (railStart == bogie.syncedRailStart() && railEnd == bogie.syncedRailEnd()) {
+            if (bogie.syncedRailDirection() < 0.0f) {
+                tangent = tangent.scale(-1.0);
+            }
+        } else {
             tangent = orientRenderTangent(tangent);
         }
 
-        lastSyncedRailDirection = bogie.syncedRailDirection();
         bogie.setRailRoll(tangent.dot(sample.tangent()) < 0.0 ? sample.rollRadians() : -sample.rollRadians());
         double tx = Math.abs(tangent.x) < 1e-4 ? 0.0 : tangent.x;
         double tz = Math.abs(tangent.z) < 1e-4 ? 0.0 : tangent.z;

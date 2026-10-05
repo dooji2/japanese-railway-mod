@@ -283,15 +283,15 @@ public final class ScriptTrainData {
         Map<String, ScriptState> statesByContext = statesByTrain.computeIfAbsent(train, key -> new HashMap<>());
         ScriptState state = statesByContext.computeIfAbsent(stateKey(), key -> new ScriptState(gameTime));
         long deltaTicks = gameTime - state.lastGameTime;
-        if (deltaTicks < 0 || deltaTicks > 20) {
-            deltaTicks = 0;
+        if (deltaTicks > 0) {
+            state.movementDistance += state.lastMovementStep + movementStep * (deltaTicks <= 20 ? deltaTicks - 1 : 0);
         }
 
-        if (deltaTicks > 0) {
+        if (deltaTicks > 0 && deltaTicks <= 20) {
             state.distance += movementStep * deltaTicks;
-            state.movementDistance += movementStep * deltaTicks;
-            state.lastGameTime = gameTime;
         }
+        state.lastGameTime = gameTime;
+        state.lastMovementStep = movementStep;
 
         vars.put("distance", state.distance + movementStep * partialTicks);
         vars.put("movement_distance", state.movementDistance + movementStep * partialTicks);
@@ -792,6 +792,7 @@ public final class ScriptTrainData {
         private long lastGameTime;
         private double distance;
         private double movementDistance;
+        private double lastMovementStep;
 
         private ScriptState(long gameTime) {
             this.lastGameTime = gameTime;
