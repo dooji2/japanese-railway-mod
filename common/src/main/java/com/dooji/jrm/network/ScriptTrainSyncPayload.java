@@ -46,7 +46,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                         buffer.writeVarInt(driverState.runtime().globalTargetIndex());
                         buffer.writeBoolean(driverState.runtime().dwelling());
                         buffer.writeUtf(driverState.runtime().platformDoorSide(), 16);
-                        buffer.writeVarInt(driverState.runtime().occupiedPassengerSeatCount());
+                        buffer.writeVarInt(driverState.runtime().onboardPassengerCount());
                         buffer.writeLong(driverState.runtime().scheduledTargetArrivalTimeMillis());
                     }
                 }
@@ -160,7 +160,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     driverRuntime.globalTargetIndex(),
                     driverRuntime.dwelling(),
                     driverRuntime.platformDoorSide(),
-                    driverRuntime.occupiedPassengerSeatCount(),
+                    driverRuntime.onboardPassengerCount(),
                     driverRuntime.scheduledTargetArrivalTimeMillis()
             );
             driverStatesByConsist.add(new DriverState(
@@ -221,7 +221,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                             runtime.globalTargetIndex(),
                             runtime.dwelling(),
                             runtime.platformDoorSide(),
-                            runtime.occupiedPassengerSeatCount(),
+                            runtime.onboardPassengerCount(),
                             runtime.scheduledTargetArrivalTimeMillis()
                     ),
                     serviceType,
@@ -232,7 +232,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
         }
     }
 
-    public record DriverRuntime(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount, long scheduledTargetArrivalTimeMillis) {}
+    public record DriverRuntime(int globalTargetIndex, boolean dwelling, String platformDoorSide, int onboardPassengerCount, long scheduledTargetArrivalTimeMillis) {}
 
     public record ScriptVarState(UUID trainId, List<ScriptVar> vars) {}
 

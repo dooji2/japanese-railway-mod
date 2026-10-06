@@ -13,6 +13,7 @@ import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -191,7 +192,7 @@ final class ScenarioTrainAiRuntime {
                 sameTarget ? previousRuntime.platformDoorSide() : "none",
                 sameTarget ? previousRuntime.remainingDistance() : Double.POSITIVE_INFINITY,
                 scheduleContext.scheduledTaskStartTimeMillis() > 0L ? Math.max(0L, (ScenarioWorldState.nowMillis(level) - scheduleContext.scheduledTaskStartTimeMillis()) / 50L - plannedElapsedTicks) : 0L,
-                occupiedPassengerSeatCount(level, leadTrainId),
+                onboardPassengerCount(level, leadTrainId),
                 sameTarget && previousRuntime.requiredPlatformDoorsOpened()
         );
 
@@ -221,7 +222,7 @@ final class ScenarioTrainAiRuntime {
         }
 
         double remainingDistance = routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
-        int occupiedPassengerSeatCount = occupiedPassengerSeatCount(level, activeRoute.leadTrainId);
+        int onboardPassengerCount = onboardPassengerCount(level, activeRoute.leadTrainId);
         long delayTicks = currentDelayTicks(level, activeRoute, gameTime);
         applyScriptState(level, consistId, remainingDistance, dwellTicksRemaining);
         Vec3 persistedSearchCenter = resolveSearchCenter(level, consistId, activeRoute.leadTrainId, activeRoute.searchCenter);
@@ -246,7 +247,7 @@ final class ScenarioTrainAiRuntime {
                 platformDoorSide,
                 remainingDistance,
                 delayTicks,
-                occupiedPassengerSeatCount,
+                onboardPassengerCount,
                 activeRoute.requiredPlatformDoorsOpened
         );
 
@@ -331,11 +332,11 @@ final class ScenarioTrainAiRuntime {
 
         return previousRuntime.globalTargetIndex() != nextRuntime.globalTargetIndex()
                 || previousRuntime.dwelling() != nextRuntime.dwelling()
-                || previousRuntime.occupiedPassengerSeatCount() != nextRuntime.occupiedPassengerSeatCount()
+                || previousRuntime.onboardPassengerCount() != nextRuntime.onboardPassengerCount()
                 || !previousRuntime.platformDoorSide().equals(nextRuntime.platformDoorSide());
     }
 
-    static int occupiedPassengerSeatCount(ServerLevel level, UUID leadTrainId) {
+    static int onboardPassengerCount(ServerLevel level, UUID leadTrainId) {
         if (level == null || leadTrainId == null) {
             return 0;
         }
@@ -347,25 +348,25 @@ final class ScenarioTrainAiRuntime {
 
         TrainConsist consist = TrainConsistManager.getConsist(leadTrain);
         if (consist == null) {
-            return occupiedPassengerSeatCount(leadTrain);
+            return onboardPassengerCount(leadTrain);
         }
 
-        int occupiedPassengerSeatCount = 0;
+        int onboardPassengerCount = 0;
         for (TrainConsist.CarState car : consist.cars()) {
-            occupiedPassengerSeatCount += occupiedPassengerSeatCount(car.train());
+            onboardPassengerCount += onboardPassengerCount(car.train());
         }
 
-        return occupiedPassengerSeatCount;
+        return onboardPassengerCount;
     }
 
-    static int occupiedPassengerSeatCount(TrainEntity train) {
+    static int onboardPassengerCount(TrainEntity train) {
         if (train == null || train.level() == null) {
             return 0;
         }
 
         double searchRange = Math.max(8.0, train.getDefinition().bodyLength() * 0.75);
         AABB aabb = train.getBoundingBox().inflate(searchRange);
-        int occupiedPassengerSeatCount = 0;
+        int onboardPassengerCount = train.walking().walkingPassengerCount();
         for (TrainSeatEntity seatEntity : train.level().getEntitiesOfClass(TrainSeatEntity.class, aabb)) {
             TrainEntity owner = seatEntity.getTrain();
             if (owner == null || !owner.getUUID().equals(train.getUUID())) {
@@ -376,12 +377,12 @@ final class ScenarioTrainAiRuntime {
                 continue;
             }
 
-            if (!seatEntity.getPassengers().isEmpty()) {
-                occupiedPassengerSeatCount++;
+            if (seatEntity.getFirstPassenger() instanceof ServerPlayer player && player.isAlive()) {
+                onboardPassengerCount++;
             }
         }
 
-        return occupiedPassengerSeatCount;
+        return onboardPassengerCount;
     }
 
     static long dwellTicksRemaining(ActiveRoute activeRoute, long gameTime) {

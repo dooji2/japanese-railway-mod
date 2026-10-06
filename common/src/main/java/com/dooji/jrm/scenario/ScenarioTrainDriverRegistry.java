@@ -170,7 +170,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 runtimeTag.putString("PlatformDoorSide", normalizePlatformDoorSide(driverState.runtime().platformDoorSide()));
                 runtimeTag.putDouble("RemainingDistance", driverState.runtime().remainingDistance());
                 runtimeTag.putLong("DelayTicks", driverState.runtime().delayTicks());
-                runtimeTag.putInt("OccupiedPassengerSeatCount", driverState.runtime().occupiedPassengerSeatCount());
+                runtimeTag.putInt("OnboardPassengerCount", driverState.runtime().onboardPassengerCount());
                 runtimeTag.putBoolean("RequiredPlatformDoorsOpened", driverState.runtime().requiredPlatformDoorsOpened());
                 stateTag.put("Runtime", runtimeTag);
             }
@@ -248,7 +248,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                 normalizePlatformDoorSide(runtimeTag.getString("PlatformDoorSide")),
                 runtimeTag.contains("RemainingDistance", Tag.TAG_DOUBLE) ? runtimeTag.getDouble("RemainingDistance") : Double.POSITIVE_INFINITY,
                 Math.max(0L, runtimeTag.contains("DelayTicks", Tag.TAG_LONG) ? runtimeTag.getLong("DelayTicks") : 0L),
-                Math.max(0, runtimeTag.getInt("OccupiedPassengerSeatCount")),
+                Math.max(0, runtimeTag.getInt("OnboardPassengerCount")),
                 runtimeTag.contains("RequiredPlatformDoorsOpened", Tag.TAG_BYTE) && runtimeTag.getBoolean("RequiredPlatformDoorsOpened")
         );
     }
@@ -294,7 +294,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                         normalizePlatformDoorSide(runtime.platformDoorSide()),
                         runtime.remainingDistance(),
                         runtime.delayTicks(),
-                        runtime.occupiedPassengerSeatCount(),
+                        runtime.onboardPassengerCount(),
                         runtime.requiredPlatformDoorsOpened()
                 );
             }
@@ -320,10 +320,10 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
             String platformDoorSide,
             double remainingDistance,
             long delayTicks,
-            int occupiedPassengerSeatCount,
+            int onboardPassengerCount,
             boolean requiredPlatformDoorsOpened
     ) {
-        public static DriverRuntime script(int globalTargetIndex, boolean dwelling, String platformDoorSide, int occupiedPassengerSeatCount, long scheduledTargetArrivalTimeMillis) {
+        public static DriverRuntime script(int globalTargetIndex, boolean dwelling, String platformDoorSide, int onboardPassengerCount, long scheduledTargetArrivalTimeMillis) {
             return new DriverRuntime(
                     null,
                     false,
@@ -341,7 +341,7 @@ public final class ScenarioTrainDriverRegistry extends SavedData {
                     normalizePlatformDoorSide(platformDoorSide),
                     Double.POSITIVE_INFINITY,
                     0L,
-                    Math.max(0, occupiedPassengerSeatCount),
+                    Math.max(0, onboardPassengerCount),
                     false
             );
         }

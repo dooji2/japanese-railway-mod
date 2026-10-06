@@ -72,6 +72,11 @@ public class JRMSettingsScreen extends Screen {
                     JRMClientConfig.persistentHints(), JRMClientConfig::setPersistentHints
             ));
             addEntry(new ToggleEntry(
+                    Component.translatable("screen.jrm.settings.text_driving_hud"),
+                    Component.translatable("screen.jrm.settings.text_driving_hud.description"),
+                    JRMClientConfig.textDrivingHud(), JRMClientConfig::setTextDrivingHud
+            ));
+            addEntry(new ToggleEntry(
                     Component.translatable("screen.jrm.settings.reduce_visual_effects"),
                     Component.translatable("screen.jrm.settings.reduce_visual_effects.description"),
                     JRMClientConfig.reduceVisualEffects(), JRMClientConfig::setReduceVisualEffects

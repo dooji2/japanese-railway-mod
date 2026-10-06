@@ -120,6 +120,18 @@ public final class TrainWalkingController {
         }
     }
 
+    public int walkingPassengerCount() {
+        int count = 0;
+        for (UUID playerUuid : states.keySet()) {
+            ServerPlayer player = getPlayerEntity(playerUuid);
+            if (player != null && !player.isPassenger() && !shouldClear(player)) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     public void onRemoved() {
         if (train.level().isClientSide) {
             return;

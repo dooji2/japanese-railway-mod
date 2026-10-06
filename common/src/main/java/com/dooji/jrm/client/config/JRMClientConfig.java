@@ -62,6 +62,16 @@ public final class JRMClientConfig {
         config.persistentHints = show;
     }
 
+    public static boolean textDrivingHud() {
+        load();
+        return config.textDrivingHud;
+    }
+
+    public static void setTextDrivingHud(boolean enabled) {
+        load();
+        config.textDrivingHud = enabled;
+    }
+
     public static boolean reduceVisualEffects() {
         load();
         return config.reduceVisualEffects;
@@ -166,6 +176,7 @@ public final class JRMClientConfig {
         private int trainRenderDistanceChunks;
         private boolean hideCurrentConsist;
         private boolean persistentHints = true;
+        private boolean textDrivingHud;
         private boolean reduceVisualEffects;
         private boolean showTrainCollisionBoxes;
         private float trainVolume = 1.0f;
