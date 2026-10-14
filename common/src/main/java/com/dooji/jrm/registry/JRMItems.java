@@ -21,6 +21,7 @@ public class JRMItems {
     public static final Item fluorescentLightCeiling = new BlockItem(JRMBlocks.fluorescentLightCeiling, new Item.Properties());
     public static final Item railwaySign = new BlockItem(JRMBlocks.railwaySign, new Item.Properties());
     public static final Item railwayPids1980 = new BlockItem(JRMBlocks.railwayPids1980, new Item.Properties());
+    public static final Item lcdRailwayPids = new BlockItem(JRMBlocks.lcdRailwayPids, new Item.Properties());
     public static final Item canopyPole = new BlockItem(JRMBlocks.canopyPole, new Item.Properties());
     public static final Item canopyPoleFascia = new BlockItem(JRMBlocks.canopyPoleFascia, new Item.Properties());
     public static final Item canopyPoleFasciaTeeSouth = new BlockItem(JRMBlocks.canopyPoleFasciaTeeSouth, new Item.Properties());

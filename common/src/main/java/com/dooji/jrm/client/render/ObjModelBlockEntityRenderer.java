@@ -1,10 +1,12 @@
 package com.dooji.jrm.client.render;
 
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
+import com.dooji.jrm.client.model.PidsModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
+import com.dooji.jrm.client.script.RailwayPidsDisplay;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -58,7 +60,8 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             return;
         }
 
-        ObjModel model = ObjBlockModelRegistry.get(blockEntity.getModelId());
+        PidsModelRegistry.PidsModel pidsModel = blockEntity.isRailwayPids() ? PidsModelRegistry.get(blockEntity.railwayPidsModelId()) : null;
+        ObjModel model = pidsModel != null ? pidsModel.model() : ObjBlockModelRegistry.get(blockEntity.getModelId());
         if (model == null) {
             return;
         }
@@ -112,12 +115,12 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         poseStack.pushPose();
         poseStack.translate(origin.x + standingSignFenceNudge.x, origin.y + standingSignFenceNudge.y, origin.z + standingSignFenceNudge.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
-        renderModel(model, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
+        renderModel(model, pidsModel, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
     private static void renderModel(
-            ObjModel model, ObjModelBlockEntity blockEntity, ObjModelBlock modelBlock, float partialTick,
+            ObjModel model, PidsModelRegistry.PidsModel pidsModel, ObjModelBlockEntity blockEntity, ObjModelBlock modelBlock, float partialTick,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay
     ) {
         ObjModel.Bounds modelBounds = model.bounds();
@@ -149,6 +152,14 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
             }
         }
 
+        poseStack.translate(offsetX, offsetY, offsetZ);
+        poseStack.scale((float) scale, (float) scale, (float) scale);
+
+        if (pidsModel != null && pidsModel.script() != null) {
+            ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, RailwayPidsDisplay.renderOptions(blockEntity, pidsModel));
+            return;
+        }
+
         Map<String, Integer> ledTints = buildLedTints(model, blockEntity);
         Map<String, ObjTransform> transforms = new HashMap<>(blockEntity.buildPartTransforms(model, partialTick));
         Map<String, Integer> emissiveTints = buildLedEmissiveTints(model, blockEntity);
@@ -156,9 +167,6 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
                 && blockEntity.getBlockState().getValue(BlockStateProperties.LIT)
                 ? Set.of("light")
                 : Set.of();
-
-        poseStack.translate(offsetX, offsetY, offsetZ);
-        poseStack.scale((float) scale, (float) scale, (float) scale);
 
         ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(true)

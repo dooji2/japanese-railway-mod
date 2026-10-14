@@ -42,6 +42,11 @@ public final class ScenarioPidsArrivalsService {
         return arrivalsSnapshot(level).platformArrivals(platformMarkerId);
     }
 
+    public static String getPlatformNumber(ServerLevel level, int platformMarkerId) {
+        PlatformMarker marker = arrivalsSnapshot(level).markersById().get(platformMarkerId);
+        return marker != null ? marker.platformNumber() : "";
+    }
+
     public static List<PlatformArrival> getStationArrivals(ServerLevel level, UUID stationId) {
         if (level == null || stationId == null) {
             return List.of();
@@ -133,7 +138,7 @@ public final class ScenarioPidsArrivalsService {
             snapshotArrivalsByPlatformMarkerId.put(entry.getKey(), List.copyOf(platformArrivals));
         }
 
-        return new ArrivalsSnapshot(snapshotTick, platformRevision, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
+        return new ArrivalsSnapshot(snapshotTick, platformRevision, markersById, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
     }
 
     private static int normalizePlatformTargetIndex(ServerLevel level, UUID consistId, int globalTargetIndex) {
@@ -482,7 +487,7 @@ public final class ScenarioPidsArrivalsService {
     private record StopVisitPreview(int stopIndex, ScenarioAssignedRouteStops.AssignedStop assignedStop, int stopsAway) {
     }
 
-    private record ArrivalsSnapshot(long snapshotTick, long platformRevision, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId) {
+    private record ArrivalsSnapshot(long snapshotTick, long platformRevision, Map<Integer, PlatformMarker> markersById, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId) {
         private List<PlatformArrival> platformArrivals(int platformMarkerId) {
             List<PlatformArrival> arrivals = arrivalsByPlatformMarkerId.get(platformMarkerId);
             return arrivals != null ? arrivals : List.of();

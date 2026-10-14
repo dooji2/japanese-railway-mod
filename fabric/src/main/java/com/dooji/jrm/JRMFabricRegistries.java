@@ -79,6 +79,9 @@ public class JRMFabricRegistries {
         ResourceLocation railwayPids1980Id = resourceId("railway_pids_1980");
         registerBlockWithItem(railwayPids1980Id, JRMBlocks.railwayPids1980, JRMItems.railwayPids1980);
 
+        ResourceLocation lcdRailwayPidsId = resourceId("lcd_railway_pids");
+        registerBlockWithItem(lcdRailwayPidsId, JRMBlocks.lcdRailwayPids, JRMItems.lcdRailwayPids);
+
         ResourceLocation canopyPoleId = resourceId("canopy_pole");
         registerBlockWithItem(canopyPoleId, JRMBlocks.canopyPole, JRMItems.canopyPole);
 
@@ -267,6 +270,7 @@ public class JRMFabricRegistries {
                     output.accept(JRMItems.stationSignEntrance);
                     output.accept(JRMItems.railwaySign);
                     output.accept(JRMItems.railwayPids1980);
+                    output.accept(JRMItems.lcdRailwayPids);
                     output.accept(JRMItems.stationFence);
                     output.accept(JRMItems.stationFenceCorner);
                     output.accept(JRMItems.bench1);

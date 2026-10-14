@@ -63,6 +63,7 @@ public class JRMBlocks {
     public static final Block fluorescentLightCeiling = registerFluorescentLightCeilingBlock("fluorescent_light_ceiling", 1.0f, "", false);
     public static final Block railwaySign = registerRailwaySignBlock("railway_sign", 1.0f, "pole", true, false);
     public static final Block railwayPids1980 = registerRailwayPidsBlock("railway_pids_1980", 1.0f, "", true, false);
+    public static final Block lcdRailwayPids = registerRailwayPidsBlock("lcd_railway_pids", 1.0f, "", true, false);
     public static final Block canopyPole = registerLightPassDirectionalBlock();
     public static final Block canopyPoleFascia = registerLightPassDirectionalBlock();
     public static final Block canopyPoleFasciaTeeSouth = registerLightPassDirectionalBlock();

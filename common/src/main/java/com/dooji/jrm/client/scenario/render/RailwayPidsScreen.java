@@ -1,6 +1,8 @@
 package com.dooji.jrm.client.scenario.render;
 
 import com.dooji.jrm.client.gui.RailwayPidsOverlayScreen;
+import com.dooji.jrm.client.model.PidsModelRegistry;
+import com.dooji.jrm.client.model.PidsModelRegistry.PidsModel;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
 import com.dooji.jrm.network.RailwayPidsConfigPayload;
@@ -36,11 +38,14 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     private final List<Integer> watchedPlatformIds = new ArrayList<>();
     private EditBox watchedSearchBox;
     private EditBox availableSearchBox;
+    private EditBox directionHeadingBox;
     private String watchedSearch = "";
     private String availableSearch = "";
+    private String directionHeading = "";
     private int watchedPage;
     private int availablePage;
     private boolean stateLoaded;
+    private boolean legacyModel;
 
     public RailwayPidsScreen(RailwayPidsMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -75,6 +80,14 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         });
         availableSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
 
+        Component directionHeadingLabel = Component.translatable("screen.jrm.railway_pids.direction_heading");
+        directionHeadingBox = addRenderableWidget(new EditBox(font, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight, directionHeadingLabel));
+        directionHeadingBox.setMaxLength(ObjModelBlockEntity.maxRailwayPidsDirectionHeadingLength);
+        directionHeadingBox.setValue(directionHeading);
+        directionHeadingBox.setResponder(value -> directionHeading = value);
+        directionHeadingBox.setHint(directionHeadingLabel);
+        directionHeadingBox.visible = stateLoaded && !legacyModel;
+
         setInitialFocus(watchedSearchBox);
         Services.PLATFORM.sendToServer(new ScenarioMarkersRequestPayload());
         loadStateFromBlockEntity();
@@ -103,6 +116,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         }
 
         if (availableSearchBox != null && availableSearchBox.isFocused() && availableSearchBox.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+
+        if (directionHeadingBox.canConsumeInput() && minecraft.options.keyInventory.matches(keyCode, scanCode)) {
             return true;
         }
 
@@ -165,7 +182,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
 
         ScenarioEditorPanels.renderPager(guiGraphics, leftListX, topPos + leftPagerY, watchedPage, ScenarioEditorPanels.pages(watchedOptions.size(), leftRows), mouseX, mouseY);
         ScenarioEditorPanels.renderPager(guiGraphics, rightListX, topPos + rightPagerY, availablePage, ScenarioEditorPanels.pages(availableOptions.size(), rightRows), mouseX, mouseY);
-        ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.overlays"));
+        if (legacyModel) {
+            ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.overlays"));
+        }
+
         ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.save"));
         ScenarioEditorPanels.renderActionButton(guiGraphics, leftListX, topPos + closeY, listWidth, ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, topPos + closeY, listWidth, ScenarioEditorPanels.actionButtonHeight), ScenarioEditorPanels.translate("screen.jrm.railway_pids.close"));
     }
@@ -222,7 +242,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             return true;
         }
 
-        if (ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
+        if (legacyModel && ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
             if (minecraft != null && minecraft.player != null) {
                 minecraft.setScreen(new RailwayPidsOverlayScreen(menu, minecraft.player.getInventory(), Component.translatable("screen.jrm.railway_pids_overlay.title")));
             }
@@ -231,7 +251,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         }
 
         if (ScenarioEditorPanels.hover((int) mouseX, (int) mouseY, leftListX, topPos + saveY, listWidth, ScenarioEditorPanels.actionButtonHeight)) {
-            Services.PLATFORM.sendToServer(new RailwayPidsConfigPayload(menu.getBlockPos(), List.copyOf(watchedPlatformIds)));
+            if (stateLoaded) {
+                Services.PLATFORM.sendToServer(new RailwayPidsConfigPayload(menu.getBlockPos(), List.copyOf(watchedPlatformIds), directionHeading));
+            }
+
             return true;
         }
 
@@ -276,6 +299,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         if (minecraft.level.getBlockEntity(menu.getBlockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
             watchedPlatformIds.clear();
             watchedPlatformIds.addAll(blockEntity.railwayPidsWatchedPlatformIds());
+            directionHeadingBox.setValue(blockEntity.railwayPidsDirectionHeading());
+            PidsModel model = PidsModelRegistry.get(blockEntity.railwayPidsModelId());
+            legacyModel = model == null || model.script() == null;
+            directionHeadingBox.visible = !legacyModel;
             stateLoaded = true;
             clampPages();
         }

@@ -1,0 +1,18 @@
+{
+  "pids": [
+    {
+      "id": "jrm:lcd_railway_pids",
+      "model": {
+        "obj": "jrm:pids/lcd_railway_pids/model/lcd_railway_pids.obj",
+        "mtl": "jrm:pids/lcd_railway_pids/model/lcd_railway_pids.mtl"
+      },
+      "screenMaterial": "screen",
+      "script": "screen.js",
+      "ui": {
+        "icon": "jrm:textures/item/lcd_railway_pids.png",
+        "details": "jrm:textures/gui/pids/lcd_railway_pids.png",
+        "descriptionText": "jrm:pids/lcd_railway_pids/description.txt"
+      }
+    }
+  ]
+}

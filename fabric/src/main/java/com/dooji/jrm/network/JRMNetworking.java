@@ -3,6 +3,7 @@ package com.dooji.jrm.network;
 import com.dooji.jrm.api.CompatibleModulesSyncPayload;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.obj.RailwayPidsBlock;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.block.AbstractSpeedLimitSignBlockEntity;
@@ -280,7 +281,8 @@ public final class JRMNetworking {
     private static void handleOpenModelPickerRequest(OpenModelPickerScreenPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
-            if (player.hasPermissions(4)) {
+            if (player.hasPermissions(4) && (payload.targetType() != OpenModelPickerScreenPayload.TargetType.PIDS
+                    || RailwayPidsBlock.modelPickerTarget(player, payload.blockPos()) != null)) {
                 ServerPlayNetworking.send(player, payload);
             }
         });
@@ -303,6 +305,13 @@ public final class JRMNetworking {
                     if (player.level().getBlockEntity(railSegment.startPos()) instanceof RailNodeBlockEntity startNode && player.level().getBlockEntity(railSegment.endPos()) instanceof RailNodeBlockEntity endNode) {
                         startNode.setLinkModel(railSegment.endPos(), payload.modelId(), payload.railHeight(), payload.gauge(), payload.electrified(), payload.cant());
                         endNode.setLinkModel(railSegment.startPos(), payload.modelId(), payload.railHeight(), payload.gauge(), payload.electrified(), -payload.cant());
+                    }
+                }
+
+                case PIDS -> {
+                    ObjModelBlockEntity blockEntity = RailwayPidsBlock.modelPickerTarget(player, payload.blockPos());
+                    if (blockEntity != null) {
+                        blockEntity.setRailwayPidsModelId(payload.modelId());
                     }
                 }
 
@@ -635,7 +644,7 @@ public final class JRMNetworking {
             }
 
             if (player.level().getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity && blockEntity.isRailwayPids()) {
-                blockEntity.setRailwayPidsWatchedPlatformIds(payload.watchedPlatformIds());
+                blockEntity.setRailwayPidsConfig(payload.watchedPlatformIds(), payload.directionHeading());
             }
         });
     }

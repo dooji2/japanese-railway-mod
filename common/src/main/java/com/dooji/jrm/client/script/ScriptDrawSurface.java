@@ -24,16 +24,24 @@ public final class ScriptDrawSurface {
     private DynamicTexture texture;
     private boolean dirty = true;
 
-    private ScriptDrawSurface(String key, int width, int height) {
-        textureLocation = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dynamic/script/" + Integer.toHexString(key.hashCode()));
+    ScriptDrawSurface(ResourceLocation textureLocation, int width, int height) {
+        this.textureLocation = textureLocation;
         resize(width, height);
+    }
+
+    void close() {
+        graphics.dispose();
+        if (texture != null) {
+            Minecraft.getInstance().getTextureManager().release(textureLocation);
+        }
     }
 
     static ScriptDrawSurface get(String ownerKey, String material, int width, int height) {
         String key = ownerKey + "|" + material;
         ScriptDrawSurface surface = surfacesByKey.get(key);
         if (surface == null) {
-            surface = new ScriptDrawSurface(key, width, height);
+            ResourceLocation textureLocation = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dynamic/script/" + Integer.toHexString(key.hashCode()));
+            surface = new ScriptDrawSurface(textureLocation, width, height);
             surfacesByKey.put(key, surface);
             return surface;
         }

@@ -78,6 +78,8 @@ public class ObjBlockModelRegistry implements ResourceManagerReloadListener {
 
             models.put(modelId, model);
         }
+
+        PidsModelRegistry.reload(resourceManager);
     }
 
     public String getName() {

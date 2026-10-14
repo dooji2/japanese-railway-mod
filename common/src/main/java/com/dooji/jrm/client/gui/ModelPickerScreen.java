@@ -2,12 +2,14 @@ package com.dooji.jrm.client.gui;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.model.GantryModelRegistry;
+import com.dooji.jrm.client.model.PidsModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.network.ApplyModelOptionPayload;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailConfig;
@@ -74,6 +76,13 @@ public class ModelPickerScreen extends Screen {
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
                     .toList();
             activeModelId = ScenarioEditorClient.activeGantryModelId();
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.PIDS) {
+            modelOptions = PidsModelRegistry.listOptions().stream()
+                    .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
+                    .toList();
+            if (this.minecraft.level.getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity) {
+                activeModelId = blockEntity.railwayPidsModelId();
+            }
         } else {
             modelOptions = TrainModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
@@ -275,6 +284,8 @@ public class ModelPickerScreen extends Screen {
             Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forRail(payload.railSegment(), activeModelId, railHeight, gauge, electrified, cant));
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.GANTRY) {
             ScenarioEditorClient.startGantryMarkerMode(this.minecraft, activeModelId);
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.PIDS) {
+            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forPids(payload.blockPos(), activeModelId));
         } else {
             CompoundTag runtimeProfile = null;
             double couplerFrontOffset = Double.NaN;

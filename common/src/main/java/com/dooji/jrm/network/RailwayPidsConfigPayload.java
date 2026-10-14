@@ -1,6 +1,7 @@
 package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-public record RailwayPidsConfigPayload(BlockPos blockPos, List<Integer> watchedPlatformIds) implements CustomPacketPayload {
+public record RailwayPidsConfigPayload(BlockPos blockPos, List<Integer> watchedPlatformIds, String directionHeading) implements CustomPacketPayload {
     public static final Type<RailwayPidsConfigPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "railway_pids_config"));
     public static final StreamCodec<RegistryFriendlyByteBuf, RailwayPidsConfigPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -19,6 +20,8 @@ public record RailwayPidsConfigPayload(BlockPos blockPos, List<Integer> watchedP
                 for (Integer watchedPlatformId : payload.watchedPlatformIds()) {
                     buffer.writeVarInt(watchedPlatformId);
                 }
+
+                buffer.writeUtf(payload.directionHeading(), ObjModelBlockEntity.maxRailwayPidsDirectionHeadingLength);
             },
             buffer -> {
                 BlockPos blockPos = buffer.readBlockPos();
@@ -28,7 +31,7 @@ public record RailwayPidsConfigPayload(BlockPos blockPos, List<Integer> watchedP
                     watchedPlatformIds.add(buffer.readVarInt());
                 }
 
-                return new RailwayPidsConfigPayload(blockPos, List.copyOf(watchedPlatformIds));
+                return new RailwayPidsConfigPayload(blockPos, List.copyOf(watchedPlatformIds), buffer.readUtf(ObjModelBlockEntity.maxRailwayPidsDirectionHeadingLength));
             }
     );
 

@@ -1,0 +1,3 @@
+JR East LCD PIDS
+
+A JR East Chūō–Sōbu Line departure board.

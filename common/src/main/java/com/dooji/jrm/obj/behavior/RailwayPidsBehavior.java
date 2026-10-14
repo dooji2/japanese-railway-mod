@@ -21,13 +21,15 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
         List<ScenarioPidsArrivalsService.PlatformArrival> arrivals = watchedArrivals(level, watchedPlatformIds);
         ObjModelBlockEntity.RailwayPidsRowDisplay firstRow = arrivals.isEmpty() ? ObjModelBlockEntity.RailwayPidsRowDisplay.empty() : rowDisplay(arrivals.get(0));
         ObjModelBlockEntity.RailwayPidsRowDisplay secondRow = arrivals.size() < 2 ? ObjModelBlockEntity.RailwayPidsRowDisplay.empty() : rowDisplay(arrivals.get(1));
-        blockEntity.setRailwayPidsRows(firstRow, secondRow);
+        String platformNumber = watchedPlatformIds.isEmpty() ? "" : ScenarioPidsArrivalsService.getPlatformNumber(level, watchedPlatformIds.getFirst());
+        blockEntity.setRailwayPidsDisplay(firstRow, secondRow, platformNumber);
     }
 
     private static ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay(ScenarioPidsArrivalsService.PlatformArrival arrival) {
         long arrivalTicks = quantizedArrivalTicks(arrival.getEstimatedArrivalTicks());
         return new ObjModelBlockEntity.RailwayPidsRowDisplay(
                 arrival.getDestinationStationName(),
+                arrival.getRouteName(),
                 "",
                 "",
                 "",

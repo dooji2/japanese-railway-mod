@@ -2,17 +2,19 @@ package com.dooji.jrm.network;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.rail.RailSegment;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment railSegment, int trainEntityId) implements CustomPacketPayload {
+public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment railSegment, int trainEntityId, BlockPos blockPos) implements CustomPacketPayload {
     public enum TargetType {
         RAIL_SEGMENT,
         TRAIN_ENTITY,
-        GANTRY
+        GANTRY,
+        PIDS
     }
 
     public static final Type<OpenModelPickerScreenPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "open_model_picker"));
@@ -27,6 +29,8 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                     buffer.writeEnum(railSegment.endFacing());
                 } else if (payload.targetType() == TargetType.TRAIN_ENTITY) {
                     buffer.writeVarInt(payload.trainEntityId());
+                } else if (payload.targetType() == TargetType.PIDS) {
+                    buffer.writeBlockPos(payload.blockPos());
                 }
             },
             buffer -> {
@@ -40,20 +44,24 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                     return forTrainEntity(buffer.readVarInt());
                 }
 
-                return forGantry();
+                return targetType == TargetType.PIDS ? forPids(buffer.readBlockPos()) : forGantry();
             }
     );
 
     public static OpenModelPickerScreenPayload forRail(RailSegment railSegment) {
-        return new OpenModelPickerScreenPayload(TargetType.RAIL_SEGMENT, railSegment, -1);
+        return new OpenModelPickerScreenPayload(TargetType.RAIL_SEGMENT, railSegment, -1, null);
     }
 
     public static OpenModelPickerScreenPayload forTrainEntity(int trainEntityId) {
-        return new OpenModelPickerScreenPayload(TargetType.TRAIN_ENTITY, null, trainEntityId);
+        return new OpenModelPickerScreenPayload(TargetType.TRAIN_ENTITY, null, trainEntityId, null);
     }
 
     public static OpenModelPickerScreenPayload forGantry() {
-        return new OpenModelPickerScreenPayload(TargetType.GANTRY, null, -1);
+        return new OpenModelPickerScreenPayload(TargetType.GANTRY, null, -1, null);
+    }
+
+    public static OpenModelPickerScreenPayload forPids(BlockPos blockPos) {
+        return new OpenModelPickerScreenPayload(TargetType.PIDS, null, -1, blockPos);
     }
 
     @Override

@@ -68,6 +68,8 @@ public class JRMNeoForgeRegistries {
     private static final DeferredHolder<Item, Item> railwaySignItem = items.register("railway_sign", () -> JRMItems.railwaySign);
     private static final DeferredHolder<Block, Block> railwayPids1980Block = blocks.register("railway_pids_1980", () -> JRMBlocks.railwayPids1980);
     private static final DeferredHolder<Item, Item> railwayPids1980Item = items.register("railway_pids_1980", () -> JRMItems.railwayPids1980);
+    private static final DeferredHolder<Block, Block> lcdRailwayPidsBlock = blocks.register("lcd_railway_pids", () -> JRMBlocks.lcdRailwayPids);
+    private static final DeferredHolder<Item, Item> lcdRailwayPidsItem = items.register("lcd_railway_pids", () -> JRMItems.lcdRailwayPids);
     private static final DeferredHolder<Block, Block> canopyPoleBlock = blocks.register("canopy_pole", () -> JRMBlocks.canopyPole);
     private static final DeferredHolder<Item, Item> canopyPoleItem = items.register("canopy_pole", () -> JRMItems.canopyPole);
     private static final DeferredHolder<Block, Block> canopyPoleFasciaBlock = blocks.register("canopy_pole_fascia", () -> JRMBlocks.canopyPoleFascia);
@@ -253,6 +255,7 @@ public class JRMNeoForgeRegistries {
                         output.accept(JRMItems.stationSignEntrance);
                         output.accept(JRMItems.railwaySign);
                         output.accept(JRMItems.railwayPids1980);
+                        output.accept(JRMItems.lcdRailwayPids);
                         output.accept(JRMItems.stationFence);
                         output.accept(JRMItems.stationFenceCorner);
                         output.accept(JRMItems.bench1);

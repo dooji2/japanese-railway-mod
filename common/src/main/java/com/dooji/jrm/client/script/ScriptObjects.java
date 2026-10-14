@@ -9,6 +9,7 @@ import com.dooji.jrm.network.TrainPantographPayload;
 import com.dooji.jrm.network.TrainReverserPayload;
 import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsRowDisplay;
 import com.dooji.jrm.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -77,6 +78,35 @@ final class ScriptObjects {
         ScriptableObject.putProperty(scope, "graphics", Context.javaToJS(surface.graphics(), scope));
         ScriptableObject.putProperty(scope, "g", Context.javaToJS(surface.rawGraphics(), scope));
         return scope;
+    }
+
+    static Scriptable createPidsScope(Context context, RailwayPidsDisplay display, RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow, int platformCount, String directionHeading, String platformNumber) {
+        Scriptable scope = createChildScope(context);
+        ScriptableObject.putProperty(scope, "platform_count", platformCount);
+        ScriptableObject.putProperty(scope, "platform_number", platformNumber);
+        ScriptableObject.putProperty(scope, "direction_heading", directionHeading);
+        Object[] rows = {pidsRow(context, scope, firstRow), pidsRow(context, scope, secondRow)};
+        ScriptableObject.putProperty(scope, "arrivals", context.newArray(scope, rows));
+        bindFunction(scope, "drawMat", args -> args.length >= 4
+                ? Context.javaToJS(display.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3), boolArg(args, 4)), scope)
+                : Undefined.instance);
+        bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(stringArg(args, 0)), scope));
+        bindFunction(scope, "readImg", args -> Context.javaToJS(copyImage(readImageResource(stringArg(args, 0))), scope));
+        return scope;
+    }
+
+    private static Scriptable pidsRow(Context context, Scriptable scope, RailwayPidsRowDisplay display) {
+        Scriptable row = context.newObject(scope);
+        ScriptableObject.putProperty(row, "destination", display.destinationName());
+        ScriptableObject.putProperty(row, "route_name", display.routeName());
+        ScriptableObject.putProperty(row, "platform", display.platformText());
+        ScriptableObject.putProperty(row, "service_type", display.serviceType());
+        ScriptableObject.putProperty(row, "service_name", display.serviceName());
+        ScriptableObject.putProperty(row, "service_background_color", display.serviceBackgroundColor());
+        ScriptableObject.putProperty(row, "service_text_color", display.serviceTextColor());
+        ScriptableObject.putProperty(row, "estimated_arrival_ticks", (double) display.estimatedArrivalTicks());
+        ScriptableObject.putProperty(row, "scheduled_arrival_time_ms", (double) display.scheduledArrivalTimeMillis());
+        return row;
     }
 
     private static Scriptable createChildScope(Context context) {
