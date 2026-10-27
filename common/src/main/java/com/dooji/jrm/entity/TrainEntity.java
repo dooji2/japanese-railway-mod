@@ -211,6 +211,7 @@ public class TrainEntity extends Entity {
         TrainPersistence.read(this, tag);
         if (isServerSide()) {
             syncConsistIdData();
+            entityData.set(TrainEntityDataKeys.dataBodyCenterProgress, (float) getBodyCenterProgress());
         }
     }
 
@@ -552,6 +553,10 @@ public class TrainEntity extends Entity {
         }
 
         return TrainRegistry.get(getTrainType());
+    }
+
+    public double getBodyCenterProgress() {
+        return level().isClientSide ? entityData.get(TrainEntityDataKeys.dataBodyCenterProgress) : getDefinition().bodyCenterProgress();
     }
 
     public TrainDefinition getRuntimeDefinition() {

@@ -281,7 +281,7 @@ public class TrainConsistManager {
         }
     }
 
-    private static void register(TrainConsist consist) {
+    public static void register(TrainConsist consist) {
         List<TrainEntity> trains = new ArrayList<>();
         for (TrainConsist.CarState car : consist.cars()) {
             trains.add(car.train());

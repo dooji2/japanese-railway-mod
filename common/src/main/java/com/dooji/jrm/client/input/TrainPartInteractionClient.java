@@ -14,6 +14,7 @@ import com.dooji.jrm.network.ScriptTrainSyncPayload;
 import com.dooji.jrm.network.TrainPartInteractPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.script.TrainScriptAccess;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
@@ -392,7 +393,7 @@ public final class TrainPartInteractionClient {
             if (front != null && rear != null) {
                 Vec3 frontPos = front.getPosition(partialTicks);
                 Vec3 rearPos = rear.getPosition(partialTicks);
-                Vec3 center = frontPos.add(rearPos).scale(0.5);
+                Vec3 center = TrainBodyPose.centerPosition(frontPos, rearPos, train.getBodyCenterProgress());
                 Vec3 direction = frontPos.subtract(rearPos);
                 if (direction.lengthSqr() < 1.0e-9) {
                     direction = new Vec3(Mth.sin(-bodyYaw * Mth.DEG_TO_RAD), 0.0, Mth.cos(-bodyYaw * Mth.DEG_TO_RAD));

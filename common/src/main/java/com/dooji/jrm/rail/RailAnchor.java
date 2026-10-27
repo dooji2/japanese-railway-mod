@@ -3,10 +3,21 @@ package com.dooji.jrm.rail;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public record RailAnchor(BlockPos startPos, BlockPos endPos, Direction startFacing, Direction endFacing, double distanceAlong) {
+    public RailAnchor(RailSegment railSegment, double distanceAlong) {
+        this(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), distanceAlong);
+    }
+
     public RailSegment railSegment() {
         return new RailSegment(startPos, endPos, startFacing, endFacing);
+    }
+
+    public Vec3 position(Level level) {
+        RailSegment railSegment = railSegment();
+        return RailTrace.cached(railSegment).sampleAtDistance(distanceAlong, RailNodeBlockEntity.getSegmentCant(level, railSegment)).position();
     }
 
     public void save(CompoundTag tag) {

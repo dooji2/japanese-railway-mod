@@ -80,6 +80,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioTrainSpawnPayload.TYPE, ScenarioTrainSpawnPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC);
@@ -97,6 +98,7 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playS2C().register(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(ScenarioTrainSpawnResultPayload.TYPE, ScenarioTrainSpawnResultPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioEditorHudPayload.TYPE, ScenarioEditorHudPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioRejoinPayload.TYPE, ScenarioRejoinPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(ScenarioCompletePayload.TYPE, ScenarioCompletePayload.STREAM_CODEC);
@@ -137,6 +139,7 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioRoutePayload.TYPE, JRMNetworking::handleSaveScenarioRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioRouteDeletePayload.TYPE, JRMNetworking::handleScenarioRouteDelete);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioTrainRoutePayload.TYPE, JRMNetworking::handleSaveScenarioTrainRoute);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainSpawnPayload.TYPE, JRMNetworking::handleScenarioTrainSpawn);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverTogglePayload.TYPE, JRMNetworking::handleScenarioTrainDriverToggle);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverLoopPayload.TYPE, JRMNetworking::handleScenarioTrainDriverLoop);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverStartPayload.TYPE, JRMNetworking::handleScenarioTrainDriverStart);
@@ -618,6 +621,10 @@ public final class JRMNetworking {
                 payload.serviceBackgroundColor(),
                 payload.serviceTextColor()
         ));
+    }
+
+    private static void handleScenarioTrainSpawn(ScenarioTrainSpawnPayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> ScenarioTrainDriverHandlers.handleSpawn(context.player(), payload));
     }
 
     private static void handleScenarioTrainDriverToggle(ScenarioTrainDriverTogglePayload payload, ServerPlayNetworking.Context context) {

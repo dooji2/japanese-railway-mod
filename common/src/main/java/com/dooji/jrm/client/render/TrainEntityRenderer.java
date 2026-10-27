@@ -13,6 +13,7 @@ import com.dooji.jrm.client.script.TrainScriptRuntime;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorAxis;
 import com.dooji.jrm.train.door.TrainDoorConfig;
@@ -92,7 +93,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             Vec3 frontPos = front.getPosition(partialTicks);
             Vec3 rearPos = rear.getPosition(partialTicks);
 
-            Vec3 center = frontPos.add(rearPos).scale(0.5);
+            Vec3 center = TrainBodyPose.centerPosition(frontPos, rearPos, entity.getBodyCenterProgress());
             Vec3 direction = frontPos.subtract(rearPos);
 
             if (direction.lengthSqr() < 1e-9) {

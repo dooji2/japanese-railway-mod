@@ -9,6 +9,7 @@ import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.registry.JRMEntities;
+import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
@@ -89,7 +90,7 @@ public final class TrainRailState {
             }
 
             if (Double.isNaN(centerDistance) && !Double.isNaN(train.getFrontDistance()) && !Double.isNaN(train.getRearDistance())) {
-                centerDistance = (train.getFrontDistance() + train.getRearDistance()) * 0.5;
+                centerDistance = TrainBodyPose.centerPosition(train.getFrontDistance(), train.getRearDistance(), definitionBeforeChange.bodyCenterProgress());
             }
 
             RailTrace railTrace = sourceSegment != null ? RailTrace.build(sourceSegment, RailTrace.sampleCount(sourceSegment)) : ensureRailTrace();
@@ -107,7 +108,7 @@ public final class TrainRailState {
                         railSegment.endFacing(), train.getRearDistance()));
 
                 initializePlacement(railTrace, train.getFrontDistance(), train.getRearDistance());
-                double nextCenterDistance = (train.getFrontDistance() + train.getRearDistance()) * 0.5;
+                double nextCenterDistance = TrainBodyPose.centerPosition(train.getFrontDistance(), train.getRearDistance(), def.bodyCenterProgress());
                 train.setAnchorLocal(new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(),
                         railSegment.endFacing(), nextCenterDistance));
             } else {
@@ -169,17 +170,11 @@ public final class TrainRailState {
             return 0.0;
         }
 
-        Vec3 currentPosition = sampleAnchorPosition(anchor);
-        if (currentPosition == null) {
-            return 0.0;
-        }
+        Vec3 currentPosition = anchor.position(train.level());
 
         RailCursor cursor = new RailCursor(train.level(), anchor.railSegment(), anchor.distanceAlong(), bogie.getRailMotionDirection());
         cursor.move(distanceDelta);
-        Vec3 shiftedPosition = sampleAnchorPosition(cursor.toAnchor());
-        if (shiftedPosition == null) {
-            return 0.0;
-        }
+        Vec3 shiftedPosition = cursor.toAnchor().position(train.level());
 
         return shiftedPosition.subtract(currentPosition).dot(axis);
     }
@@ -207,9 +202,10 @@ public final class TrainRailState {
         }
 
         RailSegment railSegment = railTrace.railSegment();
-        RailAnchor frontAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), frontDist);
-        RailAnchor rearAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), rearDist);
+        return spawnBogies(new RailAnchor(railSegment, frontDist), new RailAnchor(railSegment, rearDist));
+    }
 
+    public boolean spawnBogies(RailAnchor frontAnchor, RailAnchor rearAnchor) {
         TrainBogieEntity front = new TrainBogieEntity(JRMEntities.trainBogie, train.level());
         front.setTrainType(train.getTrainType());
         front.setTrainId(train.getUUID());
@@ -284,11 +280,17 @@ public final class TrainRailState {
             directionVector = front.getTangent();
         }
 
-        Vec3 middlePosition = frontPos.add(rearPos).scale(0.5);
+        double centerProgress = train.getBodyCenterProgress();
+        Vec3 bodyPosition = TrainBodyPose.centerPosition(frontPos, rearPos, centerProgress);
         Vec3 averageTangent = front.getTangent().add(rear.getTangent()).scale(0.5);
-        train.applyPose(middlePosition, directionVector, averageTangent);
+        train.applyPose(bodyPosition, directionVector, averageTangent);
         if (!train.level().isClientSide) {
-            updateAnchorFromBogies(front, rear, middlePosition);
+            float syncedProgress = (float) centerProgress;
+            if (train.data().get(TrainEntityDataKeys.dataBodyCenterProgress) != syncedProgress) {
+                train.data().set(TrainEntityDataKeys.dataBodyCenterProgress, syncedProgress);
+            }
+
+            updateAnchorFromBogies(front, rear, bodyPosition);
         }
     }
 
@@ -309,8 +311,8 @@ public final class TrainRailState {
         Vec3 rearPos = rearSample.position();
         Vec3 directionVector = frontPos.subtract(rearPos);
         Vec3 averageTangent = frontSample.tangent().add(rearSample.tangent()).scale(0.5);
-        Vec3 middlePosition = frontPos.add(rearPos).scale(0.5);
-        train.applyPose(middlePosition, directionVector, averageTangent);
+        Vec3 bodyPosition = TrainBodyPose.centerPosition(frontPos, rearPos, train.getBodyCenterProgress());
+        train.applyPose(bodyPosition, directionVector, averageTangent);
     }
 
     boolean hasBlockedBogies() {
@@ -454,8 +456,8 @@ public final class TrainRailState {
         }
     }
 
-    private void updateAnchorFromBogies(TrainBogieEntity front, TrainBogieEntity rear, Vec3 middlePosition) {
-        RailHit centerHit = RailSegmentIndex.get(train.level()).findNearest(train.level(), middlePosition, 16.0);
+    private void updateAnchorFromBogies(TrainBogieEntity front, TrainBogieEntity rear, Vec3 bodyPosition) {
+        RailHit centerHit = RailSegmentIndex.get(train.level()).findNearest(train.level(), bodyPosition, 16.0);
         if (centerHit == null) {
             return;
         }
@@ -505,29 +507,16 @@ public final class TrainRailState {
         frontCursor.move(distanceDelta);
         rearCursor.move(distanceDelta);
 
-        Vec3 frontPosition = sampleAnchorPosition(frontCursor.toAnchor());
-        Vec3 rearPosition = sampleAnchorPosition(rearCursor.toAnchor());
-        if (frontPosition == null || rearPosition == null) {
-            return null;
-        }
+        Vec3 frontPosition = frontCursor.toAnchor().position(train.level());
+        Vec3 rearPosition = rearCursor.toAnchor().position(train.level());
 
-        Vec3 centerPosition = frontPosition.add(rearPosition).scale(0.5);
+        Vec3 centerPosition = TrainBodyPose.centerPosition(frontPosition, rearPosition, train.getBodyCenterProgress());
         Vec3 bodyAxis = frontPosition.subtract(rearPosition);
         if (bodyAxis.lengthSqr() <= 1.0e-9) {
             bodyAxis = train.getRailDirection();
         }
 
         return couplerPose(centerPosition, bodyAxis, couplerEnd);
-    }
-
-    private Vec3 sampleAnchorPosition(RailAnchor anchor) {
-        if (anchor == null) {
-            return null;
-        }
-
-        RailSegment segment = anchor.railSegment();
-        RailTrace trace = RailTrace.cached(segment);
-        return trace.sampleAtDistance(anchor.distanceAlong(), RailNodeBlockEntity.getSegmentCant(train.level(), segment)).position();
     }
 
     private CouplerPose couplerPose(Vec3 centerPosition, Vec3 bodyAxis, TrainCouplerEnd couplerEnd) {

@@ -12,6 +12,7 @@ import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.rail.RailSegmentRegistry.SegmentKey;
 import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioTrainInterlocking;
 import com.dooji.jrm.speed.SpeedLimitMarker;
 import com.dooji.jrm.entity.TrainBogieEntity;
@@ -555,6 +556,18 @@ public class RailSignalRegistry extends SavedData {
         }
 
         return best;
+    }
+
+    public boolean isPathOccupied(Level level, List<PathSection> pathSections) {
+        List<SegmentRange> ranges = new ArrayList<>();
+        for (PathSection pathSection : pathSections) {
+            RailSegment railSegment = pathSection.railSegment();
+            double start = RailSegmentRegistry.normalizeDistance(railSegment, pathSection.startDistanceAlong());
+            double end = RailSegmentRegistry.normalizeDistance(railSegment, pathSection.endDistanceAlong());
+            ranges.add(new SegmentRange(SegmentKey.from(railSegment), start, end));
+        }
+
+        return isOccupied(level, ranges);
     }
 
     private boolean isOccupied(Level level, List<SegmentRange> ranges) {

@@ -20,7 +20,7 @@ final class TrainDefaultDefinition {
     private TrainDefaultDefinition() {
     }
 
-    static TrainDefinition create(ResourceLocation trainId) {
+    static TrainDefinition create(ResourceLocation trainId, boolean motorized) {
         List<TrainMotorEntry> motorP1 = parseMotorEntries(TrainDefaultMotorP1Data.DATA);
         List<TrainMotorEntry> motorP2 = parseMotorEntries(TrainDefaultMotorP2Data.DATA);
         List<TrainMotorEntry> motorB1 = List.copyOf(motorP1.subList(1, motorP1.size()));
@@ -48,8 +48,8 @@ final class TrainDefaultDefinition {
                 0.72, 120.0, 300.0, 4.0,
                 TrainAtsType.ATS_P, new TrainAtsPConfig(3.0, 30.0, 2.0, 0.8, 1.0, 0.5),
                 new TrainElectricConfig(1500.0, 100.0, 300.0, 1860.0, 5.6, 0.43, 4, 300.0, 0.0, 0.0, 0.0, 0.9, List.of(80.0, 158.0, 231.0, 300.0, 300.0), 200.0, 400.0),
-                false, false, 0.0, 0.0,
-                false, TrainSuspensionConfig.defaults(), 3.190002 * 0.45, 0.0,
+                motorized, motorized, motorized ? 6.75 : 0.0, motorized ? 300.0 : 0.0,
+                motorized, TrainSuspensionConfig.defaults(), 3.190002 * 0.45, 0.0,
                 List.of(), TrainCollisionArea.EMPTY
         );
     }
@@ -106,19 +106,16 @@ final class TrainDefaultDefinition {
         return new TrainDoorConfig(
                 0.65, 1.0, 0.0, 2.0, 2.0,
                 List.of(
-                        new TrainDoorPart("left", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, numberedParts("door_L_", 8)),
-                        new TrainDoorPart("right", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, numberedParts("door_R_", 8))
+                        new TrainDoorPart("left_1", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, List.of("door_L_1", "door_L_2")),
+                        new TrainDoorPart("left_2", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, List.of("door_L_3", "door_L_4")),
+                        new TrainDoorPart("left_3", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, List.of("door_L_5", "door_L_6")),
+                        new TrainDoorPart("left_4", TrainDoorSide.LEFT, TrainDoorAxis.Z, 0.65, 1.0, List.of("door_L_7", "door_L_8")),
+                        new TrainDoorPart("right_1", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, List.of("door_R_1", "door_R_2")),
+                        new TrainDoorPart("right_2", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, List.of("door_R_3", "door_R_4")),
+                        new TrainDoorPart("right_3", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, List.of("door_R_5", "door_R_6")),
+                        new TrainDoorPart("right_4", TrainDoorSide.RIGHT, TrainDoorAxis.Z, 0.65, -1.0, List.of("door_R_7", "door_R_8"))
                 )
         );
-    }
-
-    private static List<String> numberedParts(String prefix, int count) {
-        List<String> parts = new ArrayList<>(count);
-        for (int i = 1; i <= count; i++) {
-            parts.add(prefix + i);
-        }
-
-        return List.copyOf(parts);
     }
 
     private static List<TrainSeatDefinition> defaultSeats() {

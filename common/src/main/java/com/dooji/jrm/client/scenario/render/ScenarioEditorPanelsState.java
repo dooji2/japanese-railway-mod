@@ -217,28 +217,25 @@ final class ScenarioEditorPanelsState {
         int top = ScenarioEditorPanels.layoutTop(currentScreen.height, scale);
         int bottomY = top + ScenarioEditorPanels.scaled(ScenarioEditorPanels.topHeight + ScenarioEditorPanels.contentGapY, scale);
 
-        boolean showBrowse = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.BROWSE;
-        boolean showName = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
-        boolean showPicker = activeTab == Tab.NETWORK && activeSection != Section.HOME && activeSection != Section.TRAINS && activeMode == Mode.EDIT;
+        boolean networkEditor = activeSection == Section.STATIONS || activeSection == Section.ROUTES;
+        boolean showBrowse = activeTab == Tab.NETWORK && (networkEditor || activeSection == Section.SIDINGS) && activeMode == Mode.BROWSE;
+        boolean showEditor = activeTab == Tab.NETWORK && networkEditor && activeMode == Mode.EDIT;
         boolean showTrainFields = activeTab == Tab.NETWORK
                 && activeSection == Section.TRAINS
                 && ScenarioEditorClient.selectedTrainConsistId() != null;
 
         if (showBrowse) {
-            show(browseSearchBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.browseSearchY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), null);
+            show(browseSearchBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.browseSearchY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale),
+                    activeSection == Section.SIDINGS ? Component.translatable("screen.jrm.scenario_editor.find_sidings").withStyle(ChatFormatting.GRAY) : null);
         } else {
             hide(browseSearchBox);
         }
 
-        if (showName) {
+        if (showEditor) {
             show(nameBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.editorNameFieldY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.station_name" : "screen.jrm.scenario_editor.route_name").withStyle(ChatFormatting.GRAY));
-        } else {
-            hide(nameBox);
-        }
-
-        if (showPicker) {
             show(pickerSearchBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding + ScenarioEditorPanels.sidebarWidth + ScenarioEditorPanels.columnGap, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.pickerSearchY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.find_platforms" : "screen.jrm.scenario_editor.find_all").withStyle(ChatFormatting.GRAY));
         } else {
+            hide(nameBox);
             hide(pickerSearchBox);
         }
 
@@ -514,7 +511,8 @@ final class ScenarioEditorPanelsState {
         HOME,
         STATIONS,
         ROUTES,
-        TRAINS
+        TRAINS,
+        SIDINGS
     }
 
     enum Mode {

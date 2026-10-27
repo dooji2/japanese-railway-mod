@@ -179,6 +179,10 @@ public record TrainDefinition(
         }
     }
 
+    public double coupledLength() {
+        return couplerFrontOffset - couplerRearOffset;
+    }
+
     public double resolvedFrontOffset() {
         if (frontBogieOffset != 0.0 || rearBogieOffset != 0.0) {
             return bodyLength * 0.5 - frontBogieOffset;
@@ -195,6 +199,12 @@ public record TrainDefinition(
 
         double inset = Math.max(0.0, (bodyLength - bogieSpacing) * 0.5);
         return -bodyLength * 0.5 + inset;
+    }
+
+    public double bodyCenterProgress() {
+        double rearOffset = resolvedRearOffset();
+        double spacing = resolvedFrontOffset() - rearOffset;
+        return spacing > 0.0 && Double.isFinite(spacing) ? -rearOffset / spacing : 0.5;
     }
 
     public double accelForNotch(int notch, double speedKmh) {

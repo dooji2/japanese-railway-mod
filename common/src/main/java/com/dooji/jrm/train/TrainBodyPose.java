@@ -38,6 +38,14 @@ public final class TrainBodyPose {
         this.bodyHuntYaw = bodyHuntYaw;
     }
 
+    public static double centerPosition(double front, double rear, double progress) {
+        return progress == 0.5 ? (front + rear) * 0.5 : Mth.lerp(progress, rear, front);
+    }
+
+    public static Vec3 centerPosition(Vec3 front, Vec3 rear, double progress) {
+        return progress == 0.5 ? front.add(rear).scale(0.5) : rear.lerp(front, progress);
+    }
+
     public static TrainBodyPose of(TrainEntity train, float partialTicks) {
         return of(train, train.getPosition(partialTicks), train.getYRot(), Mth.lerp(partialTicks, train.xRotO, train.getXRot()), 0.0f, partialTicks);
     }
@@ -49,7 +57,7 @@ public final class TrainBodyPose {
 
         Vec3 frontPosition = front.getPosition(partialTicks);
         Vec3 rearPosition = rear.getPosition(partialTicks);
-        Vec3 center = frontPosition.add(rearPosition).scale(0.5);
+        Vec3 center = centerPosition(frontPosition, rearPosition, train.getBodyCenterProgress());
         Vec3 direction = frontPosition.subtract(rearPosition);
         if (direction.lengthSqr() < 1.0e-9) {
             float yaw = train.getYRot();

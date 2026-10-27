@@ -10,6 +10,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioRejoinClient;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
+import com.dooji.jrm.client.scenario.render.ScenarioTrainConsistScreen;
 import com.dooji.jrm.client.sound.TrainSoundManager;
 import com.dooji.jrm.client.render.RailWorldRenderer;
 import com.dooji.jrm.client.script.ScriptTrainData;
@@ -95,6 +96,7 @@ public final class JRMNetworking {
         registrar.playToServer(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioRoute);
         registrar.playToServer(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioRouteDelete);
         registrar.playToServer(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioTrainRoute);
+        registrar.playToServer(ScenarioTrainSpawnPayload.TYPE, ScenarioTrainSpawnPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainSpawn);
         registrar.playToServer(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverToggle);
         registrar.playToServer(ScenarioTrainDriverLoopPayload.TYPE, ScenarioTrainDriverLoopPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverLoop);
         registrar.playToServer(ScenarioTrainDriverStartPayload.TYPE, ScenarioTrainDriverStartPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverStart);
@@ -115,6 +117,7 @@ public final class JRMNetworking {
         registrar.playToClient(ScenarioMapDataPayload.TYPE, ScenarioMapDataPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDataClient);
         registrar.playToClient(ScenarioMapDynamicPayload.TYPE, ScenarioMapDynamicPayload.STREAM_CODEC, JRMNetworking::handleScenarioMapDynamicClient);
         registrar.playToClient(ScenarioSelectedTrainSyncPayload.TYPE, ScenarioSelectedTrainSyncPayload.STREAM_CODEC, JRMNetworking::handleScenarioSelectedTrainSyncClient);
+        registrar.playToClient(ScenarioTrainSpawnResultPayload.TYPE, ScenarioTrainSpawnResultPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainSpawnResultClient);
         registrar.playToClient(ScenarioEditorHudPayload.TYPE, ScenarioEditorHudPayload.STREAM_CODEC, JRMNetworking::handleScenarioEditorHudClient);
         registrar.playToClient(ScenarioRejoinPayload.TYPE, ScenarioRejoinPayload.STREAM_CODEC, JRMNetworking::handleScenarioRejoinClient);
         registrar.playToClient(ScenarioCompletePayload.TYPE, ScenarioCompletePayload.STREAM_CODEC, JRMNetworking::handleScenarioCompleteClient);
@@ -674,6 +677,11 @@ public final class JRMNetworking {
         ));
     }
 
+    private static void handleScenarioTrainSpawn(ScenarioTrainSpawnPayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleSpawn(player, payload));
+    }
+
     private static void handleScenarioTrainDriverToggle(ScenarioTrainDriverTogglePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleToggle(player, payload.consistId(), payload.enabled()));
@@ -761,6 +769,10 @@ public final class JRMNetworking {
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
+    }
+
+    private static void handleScenarioTrainSpawnResultClient(ScenarioTrainSpawnResultPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ScenarioTrainConsistScreen.applySpawnResult(payload));
     }
 
     private static void handleScenarioEditorHudClient(ScenarioEditorHudPayload payload, IPayloadContext context) {

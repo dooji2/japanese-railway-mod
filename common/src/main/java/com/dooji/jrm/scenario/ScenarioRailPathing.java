@@ -187,7 +187,10 @@ public final class ScenarioRailPathing {
             return new SegmentPoint(firstSection.railSegment(), firstSection.startDistanceAlong());
         }
 
-        double targetDistance = totalLength * 0.5;
+        return pointAtDistance(pathSections, totalLength * 0.5);
+    }
+
+    public static SegmentPoint pointAtDistance(List<PathSection> pathSections, double targetDistance) {
         double currentDistance = 0.0;
         for (PathSection pathSection : pathSections) {
             double sectionLength = Math.abs(pathSection.endDistanceAlong() - pathSection.startDistanceAlong());

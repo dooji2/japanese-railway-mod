@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix4f;
+
+import java.util.Map;
 
 public final class JRMLearnSceneRenderer {
     private JRMLearnSceneRenderer() {
@@ -40,6 +44,7 @@ public final class JRMLearnSceneRenderer {
 
     public static void render(GuiGraphics guiGraphics, JRMLearnRailScene learnScene) {
         RailModelRegistry.RailModel railModel = RailModelRegistry.getDefault();
+        double railHeight = railModel != null ? railModel.railHeight() : 0.0;
 
         renderGround(guiGraphics, learnScene);
         for (JRMLearnRailScene.RailNode railNode : learnScene.railNodes()) {
@@ -57,14 +62,14 @@ public final class JRMLearnSceneRenderer {
         guiGraphics.bufferSource().endBatch();
         for (JRMLearnRailScene.Train train : learnScene.trains()) {
             if (train.time() <= learnScene.time() && learnScene.trainOpacity(train) >= 1.0f) {
-                renderTrain(guiGraphics, railModel, learnScene, train, learnScene.trainBogieHighlight());
+                renderTrain(guiGraphics, railHeight, learnScene, train, learnScene.trainBogieHighlight());
             }
         }
 
         guiGraphics.bufferSource().endBatch();
         for (JRMLearnRailScene.Train train : learnScene.trains()) {
             if (train.time() <= learnScene.time() && learnScene.trainOpacity(train) < 1.0f) {
-                renderTrain(guiGraphics, railModel, learnScene, train, learnScene.trainBogieHighlight());
+                renderTrain(guiGraphics, railHeight, learnScene, train, learnScene.trainBogieHighlight());
             }
         }
 
@@ -121,22 +126,62 @@ public final class JRMLearnSceneRenderer {
         poseStack.popPose();
     }
 
-    private static void renderTrain(GuiGraphics guiGraphics, RailModelRegistry.RailModel railModel, JRMLearnRailScene scene, JRMLearnRailScene.Train train, JRMLearnRailScene.TrainBogieHighlight highlight) {
-        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(scene.trainType(train));
+    private static void renderTrain(GuiGraphics guiGraphics, double railHeight, JRMLearnRailScene scene, JRMLearnRailScene.Train train, JRMLearnRailScene.TrainBogieHighlight highlight) {
+        ResourceLocation trainType = scene.trainType(train);
+        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(trainType);
         if (model == null || model.body() == null) {
             return;
         }
 
-        TrainDefinition definition = TrainRegistry.get(scene.trainType(train));
-        Direction facing = scene.trainFacing(train);
-        Vec3 position = scene.trainPosition(train);
-        float opacity = scene.trainOpacity(train);
+        renderTrain(guiGraphics, railHeight, model, TrainRegistry.get(trainType), trainType, scene.trainFacing(train), scene.trainPosition(train),
+                scene.trainOpacity(train), scene.trainScriptVars(train), highlight != null && highlight.train() == train ? highlight : null);
+    }
+
+    public static void renderTrainPreview(GuiGraphics guiGraphics, TrainDefinition definition, boolean inverted, int x, int y, int width, int height) {
+        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(definition.id());
+        if (model == null || model.body() == null) {
+            return;
+        }
+
+        ObjModel.Bounds bounds = trainModelBounds(model.body(), model.bodyTransform());
+        double minY = bounds.minY() + definition.trackHeightOffset();
+        double maxY = bounds.maxY() + definition.trackHeightOffset();
+        double minZ = bounds.minZ();
+        double maxZ = bounds.maxZ();
+        if (model.bogie() != null) {
+            ObjModel.Bounds bogieBounds = trainModelBounds(model.bogie(), model.bogieTransform());
+            minY = Math.min(minY, bogieBounds.minY());
+            maxY = Math.max(maxY, bogieBounds.maxY());
+            double frontOffset = definition.resolvedFrontOffset();
+            double rearOffset = definition.resolvedRearOffset();
+            minZ = Math.min(minZ, bogieBounds.minZ() - Math.max(frontOffset, rearOffset));
+            maxZ = Math.max(maxZ, bogieBounds.maxZ() - Math.min(frontOffset, rearOffset));
+        }
+
+        double trainLength = Math.max(definition.bodyLength(), maxZ - minZ);
+        float scale = (float) Math.min(width / trainLength, height / (maxY - minY));
+        double centerY = (minY + maxY) * 0.5;
+        double centerZ = (minZ + maxZ) * 0.5;
+        Direction facing = inverted ? Direction.WEST : Direction.EAST;
+
+        PoseStack poseStack = guiGraphics.pose();
+        guiGraphics.flush();
+        poseStack.pushPose();
+        poseStack.translate(x + width * 0.5, y + height * 0.5, 200.0);
+        poseStack.scale(scale, -scale, scale);
+        poseStack.translate(-facing.getStepX() * centerZ, -centerY, 0.0);
+        renderTrain(guiGraphics, 0.0, model, definition, definition.id(), facing, Vec3.ZERO, 1.0f, Map.of(), null);
+        guiGraphics.flush();
+        poseStack.popPose();
+    }
+
+    private static void renderTrain(GuiGraphics guiGraphics, double railHeight, TrainModelRegistry.TrainModel model, TrainDefinition definition,
+                                    ResourceLocation trainType, Direction facing, Vec3 position, float opacity, Map<String, Double> scriptVars, JRMLearnRailScene.TrainBogieHighlight highlight) {
         float yaw = (float) Math.toDegrees(Math.atan2(facing.getStepX(), facing.getStepZ()));
-        double railHeight = railModel != null ? railModel.railHeight() : 0.0;
         TrainScriptRuntime.ScriptResult bodyScripts = TrainScriptRuntime.evaluate(
                 model.body(),
-                TrainScriptRegistry.getScripts(scene.trainType(train), TrainScriptTarget.BODY),
-                scene.trainScriptVars(train)
+                TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BODY),
+                scriptVars
         );
 
         PoseStack poseStack = guiGraphics.pose();
@@ -153,16 +198,15 @@ public final class JRMLearnSceneRenderer {
         if (model.bogie() != null) {
             TrainScriptRuntime.ScriptResult bogieScripts = TrainScriptRuntime.evaluate(
                     model.bogie(),
-                    TrainScriptRegistry.getScripts(scene.trainType(train), TrainScriptTarget.BOGIE),
-                    scene.trainScriptVars(train)
+                    TrainScriptRegistry.getScripts(trainType, TrainScriptTarget.BOGIE),
+                    scriptVars
             );
-            renderBogie(guiGraphics, railModel, model, position, facing, definition.resolvedFrontOffset(), opacity, highlight != null && highlight.train() == train && highlight.front(), bogieScripts);
-            renderBogie(guiGraphics, railModel, model, position, facing, definition.resolvedRearOffset(), opacity, highlight != null && highlight.train() == train && !highlight.front(), bogieScripts);
+            renderBogie(guiGraphics, railHeight, model, position, facing, definition.resolvedFrontOffset(), opacity, highlight != null && highlight.front(), bogieScripts);
+            renderBogie(guiGraphics, railHeight, model, position, facing, definition.resolvedRearOffset(), opacity, highlight != null && !highlight.front(), bogieScripts);
         }
     }
 
-    private static void renderBogie(GuiGraphics guiGraphics, RailModelRegistry.RailModel railModel, TrainModelRegistry.TrainModel model, Vec3 trainPosition, Direction facing, double offset, float opacity, boolean highlight, TrainScriptRuntime.ScriptResult scripts) {
-        double railHeight = railModel != null ? railModel.railHeight() : 0.0;
+    private static void renderBogie(GuiGraphics guiGraphics, double railHeight, TrainModelRegistry.TrainModel model, Vec3 trainPosition, Direction facing, double offset, float opacity, boolean highlight, TrainScriptRuntime.ScriptResult scripts) {
         float yaw = (float) Math.toDegrees(Math.atan2(facing.getStepX(), facing.getStepZ()));
         Vec3 position = trainPosition.add(-facing.getStepX() * offset, 0.0, -facing.getStepZ() * offset);
 
@@ -175,20 +219,43 @@ public final class JRMLearnSceneRenderer {
         poseStack.popPose();
     }
 
-    private static void renderTrainModel(GuiGraphics guiGraphics, TrainModelRegistry.TrainModel trainModel, ObjModel model, ModelTransform transform, float opacity, boolean highlight, TrainScriptRuntime.ScriptResult scripts) {
+    private static ObjModel.Bounds trainModelBounds(ObjModel model, ModelTransform transform) {
         ObjModel.Bounds bounds = model.bounds();
+        PoseStack poseStack = new PoseStack();
+        applyTransform(poseStack, transform, bounds.minY());
+        Matrix4f pose = poseStack.last().pose();
+
+        double halfX = bounds.sizeX() * 0.5;
+        double halfY = bounds.sizeY() * 0.5;
+        double halfZ = bounds.sizeZ() * 0.5;
+        double x = bounds.minX() + halfX;
+        double y = bounds.minY() + halfY;
+        double z = bounds.minZ() + halfZ;
+        double centerX = pose.m00() * x + pose.m10() * y + pose.m20() * z + pose.m30();
+        double centerY = pose.m01() * x + pose.m11() * y + pose.m21() * z + pose.m31();
+        double centerZ = pose.m02() * x + pose.m12() * y + pose.m22() * z + pose.m32();
+        double extentX = Math.abs(pose.m00()) * halfX + Math.abs(pose.m10()) * halfY + Math.abs(pose.m20()) * halfZ;
+        double extentY = Math.abs(pose.m01()) * halfX + Math.abs(pose.m11()) * halfY + Math.abs(pose.m21()) * halfZ;
+        double extentZ = Math.abs(pose.m02()) * halfX + Math.abs(pose.m12()) * halfY + Math.abs(pose.m22()) * halfZ;
+        return new ObjModel.Bounds(centerX - extentX, centerY - extentY, centerZ - extentZ, centerX + extentX, centerY + extentY, centerZ + extentZ);
+    }
+
+    private static void applyTransform(PoseStack poseStack, ModelTransform transform, double minY) {
         Vec3 scale = transform.scale();
         Vec3 offset = transform.offset();
         Vec3 rotation = transform.rotation();
-
-        PoseStack poseStack = guiGraphics.pose();
-        poseStack.pushPose();
         poseStack.translate(offset.x, offset.y, offset.z);
         poseStack.mulPose(Axis.XP.rotationDegrees((float) rotation.x));
         poseStack.mulPose(Axis.YP.rotationDegrees((float) rotation.y));
         poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotation.z));
-        poseStack.translate(0.0, -bounds.minY(), 0.0);
+        poseStack.translate(0.0, -minY, 0.0);
         poseStack.scale((float) scale.x, (float) scale.y, (float) scale.z);
+    }
+
+    private static void renderTrainModel(GuiGraphics guiGraphics, TrainModelRegistry.TrainModel trainModel, ObjModel model, ModelTransform transform, float opacity, boolean highlight, TrainScriptRuntime.ScriptResult scripts) {
+        PoseStack poseStack = guiGraphics.pose();
+        poseStack.pushPose();
+        applyTransform(poseStack, transform, model.bounds().minY());
         ObjRenderer.render(model, poseStack, guiGraphics.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ObjRenderer.ObjRenderOptions.builder()
                 .backfaceCulling(trainModel.backfaceCulling())
                 .additiveMaterials(trainModel.additiveMaterials())

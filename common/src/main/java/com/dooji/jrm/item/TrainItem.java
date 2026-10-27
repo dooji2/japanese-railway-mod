@@ -6,7 +6,6 @@ import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.rail.RailAnchor;
-import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailQuery;
 import com.dooji.jrm.rail.RailSegment;
@@ -63,27 +62,46 @@ public class TrainItem extends Item {
 
         TrainDefinition def = TrainRegistry.getDefault();
         RailSegment railSegment = railHit.railSegment();
-        RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+        RailTrace railTrace = RailTrace.cached(railSegment);
         double segmentLength = railTrace.length();
         double centerDistanceAlong = railHit.bestDistanceAlong();
-        RailGeometry.RailCant cant = RailNodeBlockEntity.getSegmentCant(level, railSegment);
-        RailGeometry.RailSample centerSample = railTrace.sampleAtDistance(centerDistanceAlong, cant);
-        int directionSign = resolveForwardSign(centerSample.tangent(), lookDirection);
+        Vec3 tangent = railTrace.sampleAtDistance(centerDistanceAlong).tangent();
+        int forwardSign = resolveForwardSign(tangent, lookDirection);
         double frontOffset = def.resolvedFrontOffset();
         double rearOffset = def.resolvedRearOffset();
-        double frontDistanceAlong = centerDistanceAlong + frontOffset * directionSign;
-        double rearDistanceAlong = centerDistanceAlong + rearOffset * directionSign;
+        double frontDistanceAlong = centerDistanceAlong + frontOffset * forwardSign;
+        double rearDistanceAlong = centerDistanceAlong + rearOffset * forwardSign;
         double minDistanceAlong = Math.min(frontDistanceAlong, rearDistanceAlong);
         double maxDistanceAlong = Math.max(frontDistanceAlong, rearDistanceAlong);
 
-        if (minDistanceAlong < 0.0 || maxDistanceAlong > segmentLength) {
+        if (!(minDistanceAlong >= 0.0 && maxDistanceAlong <= segmentLength)) {
             return InteractionResult.FAIL;
         }
 
-        Vec3 frontPos = railTrace.sampleAtDistance(frontDistanceAlong, cant).position();
-        Vec3 rearPos = railTrace.sampleAtDistance(rearDistanceAlong, cant).position();
+        RailAnchor centerAnchor = new RailAnchor(railSegment, centerDistanceAlong);
+        RailAnchor frontAnchor = new RailAnchor(railSegment, frontDistanceAlong);
+        RailAnchor rearAnchor = new RailAnchor(railSegment, rearDistanceAlong);
+        TrainPlacement placement = preparePlacement(level, def, centerAnchor, frontAnchor, rearAnchor, forwardSign);
+        if (placement == null) {
+            return InteractionResult.FAIL;
+        }
 
-        double railHeight = RailNodeBlockEntity.getSegmentRailHeight(level, railSegment);
+        TrainEntity train = spawnTrain(level, placement);
+        if (train == null) {
+            return InteractionResult.FAIL;
+        }
+
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
+
+        return InteractionResult.SUCCESS;
+    }
+
+    public static TrainPlacement preparePlacement(Level level, TrainDefinition def, RailAnchor centerAnchor, RailAnchor frontAnchor, RailAnchor rearAnchor, int forwardSign) {
+        Vec3 frontPos = frontAnchor.position(level);
+        Vec3 rearPos = rearAnchor.position(level);
+        double railHeight = RailNodeBlockEntity.getSegmentRailHeight(level, centerAnchor.railSegment());
         double bodyBaseY = Math.min(frontPos.y, rearPos.y) + railHeight + def.trackHeightOffset();
         double halfWidth = def.bodyWidth() * 0.5;
 
@@ -96,43 +114,43 @@ public class TrainItem extends Item {
 
         AABB aabb = new AABB(minX, minY, minZ, maxX, maxY, maxZ);
         if (!level.noCollision(aabb)) {
-            return InteractionResult.FAIL;
+            return null;
         }
 
-        if (!level.getEntitiesOfClass(TrainEntity.class, aabb.inflate(2.0)).isEmpty()) {
-            return InteractionResult.FAIL;
+        AABB entityBounds = aabb.inflate(2.0);
+        if (!level.getEntitiesOfClass(TrainEntity.class, entityBounds).isEmpty()) {
+            return null;
         }
 
-        if (!level.getEntitiesOfClass(TrainBogieEntity.class, aabb.inflate(2.0)).isEmpty()) {
-            return InteractionResult.FAIL;
+        if (!level.getEntitiesOfClass(TrainBogieEntity.class, entityBounds).isEmpty()) {
+            return null;
         }
 
-        RailAnchor railAnchor = new RailAnchor(railSegment.startPos(), railSegment.endPos(), railSegment.startFacing(), railSegment.endFacing(), centerDistanceAlong);
+        return new TrainPlacement(def, centerAnchor, frontAnchor, rearAnchor, forwardSign, railHeight);
+    }
+
+    public static TrainEntity spawnTrain(Level level, TrainPlacement placement) {
+        TrainDefinition def = placement.definition();
         TrainEntity train = new TrainEntity(JRMEntities.train, level);
 
         train.setRuntimeDefinition(def);
         train.setTrainType(def.id());
         train.setCouplerOffsets(def.couplerFrontOffset(), def.couplerRearOffset());
-        train.control().setForwardSign(directionSign);
-        train.setRailHeight(railHeight);
-        train.setAnchor(railAnchor);
-        train.rail().initializePlacement(railTrace, frontDistanceAlong, rearDistanceAlong);
+        train.control().setForwardSign(placement.forwardSign());
+        train.setRailHeight(placement.railHeight());
+        train.setAnchor(placement.centerAnchor());
 
-        if (!train.rail().spawnBogies()) {
-            return InteractionResult.FAIL;
+        if (!train.rail().spawnBogies(placement.frontAnchor(), placement.rearAnchor())) {
+            return null;
         }
 
         boolean added = level.addFreshEntity(train);
         if (!added) {
             train.rail().discardBogies();
-            return InteractionResult.FAIL;
+            return null;
         }
 
-        if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
-        }
-
-        return InteractionResult.SUCCESS;
+        return train;
     }
 
     private static int resolveForwardSign(Vec3 tangent, Vec3 lookDirection) {
@@ -145,4 +163,6 @@ public class TrainItem extends Item {
         double dot = horizontalTangent.normalize().dot(horizontalLookDirection.normalize());
         return dot >= 0.0 ? 1 : -1;
     }
+
+    public record TrainPlacement(TrainDefinition definition, RailAnchor centerAnchor, RailAnchor frontAnchor, RailAnchor rearAnchor, int forwardSign, double railHeight) {}
 }

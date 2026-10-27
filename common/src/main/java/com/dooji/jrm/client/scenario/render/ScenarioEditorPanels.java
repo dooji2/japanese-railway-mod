@@ -13,6 +13,7 @@ import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry.RouteDefinition;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry.StationDefinition;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -134,6 +135,7 @@ final class ScenarioEditorPanels {
         Font font = Minecraft.getInstance().font;
         int x = padding;
         drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.train_select"), x + sidebarWidth / 2, top + editorTitleY, 0xFFFFFFFF);
+        renderActionButton(guiGraphics, x, top + browseAddY, sidebarWidth, hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.create_consist"));
         renderActionButton(guiGraphics, x, top + browseBackY, sidebarWidth, hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
@@ -203,9 +205,9 @@ final class ScenarioEditorPanels {
 
         drawCenteredBold(guiGraphics, font, translate(depotPickerMode ? "screen.jrm.scenario_editor.available_depots" : "screen.jrm.scenario_editor.available_tasks"), rightX + sidebarWidth / 2, panelY + 44, 0xFFFFFFFF);
         List<String> labels = depotPickerMode
-                ? page(depots(), availablePage, availableRows).stream().map(Depot::displayName).toList()
+                ? page(filteredSidings(""), availablePage, availableRows).stream().map(SidingMarker::displayName).toList()
                 : page(availableTrainTasks(), availablePage, availableRows).stream().map(AvailableTrainTask::displayName).toList();
-        int availableCount = depotPickerMode ? depots().size() : availableTrainTasks().size();
+        int availableCount = depotPickerMode ? filteredSidings("").size() : availableTrainTasks().size();
         for (int i = 0; i < labels.size(); i++) {
             String label = labels.get(i);
             int y = listStartY + i * rowHeight;
@@ -235,23 +237,27 @@ final class ScenarioEditorPanels {
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
 
-    static void renderBrowse(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, List<String> names, int page, int totalPages) {
+    static void renderBrowse(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, List<String> names, int page, int totalPages, boolean sidingPicker) {
         Font font = Minecraft.getInstance().font;
         int x = padding;
         for (int i = 0; i < names.size(); i++) {
             int y = top + browseListY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, x, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, x, y, hovered);
-            guiGraphics.drawString(font, fit(names.get(i), sidebarWidth - 34), x + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(names.get(i), sidebarWidth - (sidingPicker ? 8 : 34)), x + 4, y + 5, 0xFFFFFFFF, true);
 
-            if (hovered) {
+            if (hovered && !sidingPicker) {
                 guiGraphics.drawString(font, "\u270E", x + sidebarWidth - 20, y + 5, 0xFFFFFFFF, true);
                 guiGraphics.drawString(font, "x", x + sidebarWidth - 11, y + 5, 0xFFFFFFFF, true);
             }
         }
 
         renderPager(guiGraphics, x, top + browsePagerY, page, totalPages, mouseX, mouseY);
-        renderActionButton(guiGraphics, x, top + browseAddY, sidebarWidth, hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.add"));
+        if (!sidingPicker) {
+            renderActionButton(guiGraphics, x, top + browseAddY, sidebarWidth, hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.add"));
+        } else if (names.isEmpty()) {
+            drawCenteredShadow(guiGraphics, font, translate("screen.jrm.scenario_editor.no_sidings"), x + sidebarWidth / 2, top + browseListY + 5, 0xFFFFFFFF);
+        }
         renderActionButton(guiGraphics, x, top + browseBackY, sidebarWidth, hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
     }
@@ -457,15 +463,16 @@ final class ScenarioEditorPanels {
         return options;
     }
 
-    static List<Depot> depots() {
+    static List<SidingMarker> filteredSidings(String search) {
+        String lowered = search.toLowerCase();
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) {
             return List.of();
         }
 
         return ScenarioSidingMarkerRegistry.get(client.level).markers().stream()
-                .sorted(Comparator.comparing(ScenarioSidingMarkerRegistry.SidingMarker::displayName, String.CASE_INSENSITIVE_ORDER))
-                .map(marker -> new Depot(marker.markerId(), marker.displayName()))
+                .filter(marker -> lowered.isEmpty() || marker.displayName().toLowerCase().contains(lowered))
+                .sorted(Comparator.comparing(SidingMarker::displayName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
@@ -484,9 +491,11 @@ final class ScenarioEditorPanels {
             return translate("screen.jrm.scenario_editor.task_no_siding_selected");
         }
 
-        for (Depot depot : depots()) {
-            if (depot.markerId() == markerId) {
-                return depot.displayName();
+        Minecraft client = Minecraft.getInstance();
+        if (client.level != null) {
+            SidingMarker siding = ScenarioSidingMarkerRegistry.get(client.level).marker(markerId);
+            if (siding != null) {
+                return siding.displayName();
             }
         }
 
@@ -631,5 +640,4 @@ final class ScenarioEditorPanels {
     record Draft(String name, List<Integer> markerIds) {}
     record TrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName, String detailText) {}
     record AvailableTrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName) {}
-    record Depot(int markerId, String displayName) {}
 }

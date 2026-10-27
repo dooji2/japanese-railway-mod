@@ -1,5 +1,9 @@
 package com.dooji.jrm.scenario;
 
+import com.dooji.jrm.rail.RailNetworkRegistry;
+import com.dooji.jrm.rail.RailSegment;
+import com.dooji.jrm.rail.RailSegmentIndex;
+import com.dooji.jrm.rail.RailTrace;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
 import net.minecraft.core.HolderLookup;
@@ -80,6 +84,53 @@ public final class ScenarioSidingMarkerRegistry extends SavedData {
 
     public List<SidingMarker> markers() {
         return List.copyOf(markers);
+    }
+
+    public SidingMarker marker(int markerId) {
+        for (SidingMarker marker : markers) {
+            if (marker.markerId() == markerId) {
+                return marker;
+            }
+        }
+
+        return null;
+    }
+
+    public List<PathSection> spawnPath(ServerLevel level, int markerId) {
+        SidingMarker marker = marker(markerId);
+        if (marker == null) {
+            return List.of();
+        }
+
+        RailNetworkRegistry network = RailNetworkRegistry.get(level);
+        List<PathSection> sections = new ArrayList<>();
+        for (PathSection section : marker.pathSections()) {
+            RailSegment railSegment = section.railSegment();
+            if (!railSegment.equals(network.createSegment(railSegment.startPos(), railSegment.endPos()))) {
+                return List.of();
+            }
+
+            long key = RailSegmentIndex.pairKey(railSegment.startPos(), railSegment.endPos());
+            if (ScenarioTrainInterlocking.hasReservedPath(level, List.of(key))) {
+                return List.of();
+            }
+
+            double length = RailTrace.cached(railSegment).length();
+            double start = section.startDistanceAlong();
+            double end = section.endDistanceAlong();
+            if (!(start >= 0.0 && start <= length && end >= 0.0 && end <= length)) {
+                return List.of();
+            }
+
+            if (start > end) {
+                RailSegment reversed = network.createSegment(railSegment.endPos(), railSegment.startPos());
+                sections.add(new PathSection(reversed, length - start, length - end));
+            } else {
+                sections.add(section);
+            }
+        }
+
+        return sections;
     }
 
     public boolean removeInvalidMarkers(Level level) {

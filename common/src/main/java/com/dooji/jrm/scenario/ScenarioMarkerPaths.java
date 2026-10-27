@@ -92,6 +92,10 @@ public final class ScenarioMarkerPaths {
         return false;
     }
 
-    public record SegmentPoint(RailSegment railSegment, double distanceAlong) {}
+    public record SegmentPoint(RailSegment railSegment, double distanceAlong) {
+        public RailAnchor toAnchor() {
+            return new RailAnchor(railSegment, distanceAlong);
+        }
+    }
     public record PathSection(RailSegment railSegment, double startDistanceAlong, double endDistanceAlong) {}
 }

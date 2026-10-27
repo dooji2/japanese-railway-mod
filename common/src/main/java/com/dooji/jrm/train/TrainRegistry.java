@@ -8,6 +8,7 @@ import java.util.Map;
 
 public final class TrainRegistry {
     public static final ResourceLocation defaultTrainId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "jnr_101_car");
+    private static final ResourceLocation defaultMotorTrainId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "jnr_101_motor_car");
     private static final Map<ResourceLocation, TrainDefinition> trains = new LinkedHashMap<>();
 
     private TrainRegistry() {
@@ -25,12 +26,17 @@ public final class TrainRegistry {
         return trains.isEmpty();
     }
 
+    public static boolean isBuiltIn(ResourceLocation trainId) {
+        return defaultTrainId.equals(trainId) || defaultMotorTrainId.equals(trainId);
+    }
+
     public static void ensureDefault() {
         if (!trains.isEmpty()) {
             return;
         }
 
-        register(defaultTrainId, TrainDefaultDefinition.create(defaultTrainId));
+        register(defaultTrainId, TrainDefaultDefinition.create(defaultTrainId, false));
+        register(defaultMotorTrainId, TrainDefaultDefinition.create(defaultMotorTrainId, true));
     }
 
     public static void register(ResourceLocation trainId, TrainDefinition def) {
