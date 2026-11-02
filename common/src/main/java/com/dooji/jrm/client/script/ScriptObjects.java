@@ -13,6 +13,7 @@ import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsRowDisplay;
 import com.dooji.jrm.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import org.mozilla.javascript.BaseFunction;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.NativeArray;
@@ -47,7 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-final class ScriptObjects {
+public final class ScriptObjects {
     private static final Map<ResourceLocation, Font> fontCache = new HashMap<>();
     private static final Map<ResourceLocation, BufferedImage> imageCache = new HashMap<>();
     private static Scriptable sharedBaseScope;
@@ -63,7 +64,8 @@ final class ScriptObjects {
         ScriptableObject.putProperty(scope, "train", new TrainObject(execution, scope));
         ScriptableObject.putProperty(scope, "input", new InputObject(execution, scope));
         ScriptableObject.putProperty(scope, "part", new PartObject(execution, scope));
-        putGlobals(scope, execution);
+        putGlobals(scope, execution.vars());
+        putGlobals(scope, execution.stringVars());
         putFunctions(scope, execution);
         return scope;
     }
@@ -92,6 +94,41 @@ final class ScriptObjects {
                 : Undefined.instance);
         bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(stringArg(args, 0)), scope));
         bindFunction(scope, "readImg", args -> Context.javaToJS(copyImage(readImageResource(stringArg(args, 0))), scope));
+        return scope;
+    }
+
+    static Scriptable createTracksideScope(Context context, TracksideScriptRuntime display, Map<String, ?> data, String overlayId) {
+        Scriptable scope = createChildScope(context);
+        putGlobals(scope, data);
+        ScriptableObject.putProperty(scope, "overlay_id", overlayId.isEmpty() ? null : overlayId);
+        bindFunction(scope, "drawMat", args -> args.length >= 4
+                ? Context.javaToJS(display.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3), boolArg(args, 4)), scope)
+                : Undefined.instance);
+        bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(stringArg(args, 0)), scope));
+        bindFunction(scope, "readImg", args -> Context.javaToJS(copyImage(readImageResource(stringArg(args, 0))), scope));
+        bindFunction(scope, "emissiveMat", args -> {
+            if (args.length >= 2) {
+                boolean fullBright = boolArg(args, 3);
+                Integer color = null;
+                if (args.length >= 3 && args[2] instanceof Boolean) {
+                    fullBright = Context.toBoolean(args[2]);
+                } else {
+                    color = colorArg(args, 2);
+                }
+
+                display.emissiveMaterial(stringArg(args, 0), numberArg(args, 1), color, fullBright);
+            }
+
+            return Undefined.instance;
+        });
+        bindFunction(scope, "rotate", args -> {
+            if (args.length >= 3) {
+                display.rotate(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2),
+                        new Vec3(numberArg(args, 3), numberArg(args, 4), numberArg(args, 5)));
+            }
+
+            return Undefined.instance;
+        });
         return scope;
     }
 
@@ -127,12 +164,8 @@ final class ScriptObjects {
         return sharedBaseScope;
     }
 
-    private static void putGlobals(Scriptable scope, ScriptExecution execution) {
-        for (Map.Entry<String, Double> entry : execution.vars().entrySet()) {
-            ScriptableObject.putProperty(scope, entry.getKey(), entry.getValue());
-        }
-
-        for (Map.Entry<String, String> entry : execution.stringVars().entrySet()) {
+    static void putGlobals(Scriptable scope, Map<String, ?> values) {
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
             ScriptableObject.putProperty(scope, entry.getKey(), entry.getValue());
         }
     }
@@ -391,6 +424,11 @@ final class ScriptObjects {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("Invalid hex color: " + raw, exception);
         }
+    }
+
+    public static void clearAssetCaches() {
+        fontCache.clear();
+        imageCache.clear();
     }
 
     private static Font readFont(String raw) {

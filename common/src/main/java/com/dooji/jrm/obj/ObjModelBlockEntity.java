@@ -11,8 +11,10 @@ import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.signal.RailSignalRegistry.SignalRouteAspects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -38,6 +40,7 @@ import java.util.Map;
 import java.util.Collections;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Objects;
 
 public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     public enum AttachFace {
@@ -61,6 +64,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private boolean tintOffWhenOff = true;
     private int offTintColor = 0x111111;
     private @Nullable RailAnchor railAnchor;
+    private ResourceLocation tracksideModelId;
     private String stationSignOverlayId = "";
     private String railwaySignOverlayId = "";
     private String railwayPidsOverlayId = "";
@@ -204,6 +208,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         behavior.onLinkMarkersChanged(this, linkMarkers);
     }
 
+    public @Nullable SignalRouteAspects signalAspects() {
+        return behavior.signalAspects(this);
+    }
+
     public boolean isCrossingActive() {
         return behavior.isCrossingActive();
     }
@@ -295,6 +303,18 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     public void setRailwaySignOverlayId(String overlayId) {
         railwaySignOverlayId = sanitizeOverlayId(overlayId);
         sync();
+    }
+
+    public @Nullable ResourceLocation tracksideModelId() {
+        return tracksideModelId;
+    }
+
+    public void setTracksideModelId(ResourceLocation modelId) {
+        ResourceLocation selectedModelId = modelId.equals(BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock())) ? null : modelId;
+        if (!Objects.equals(tracksideModelId, selectedModelId)) {
+            tracksideModelId = selectedModelId;
+            sync();
+        }
     }
 
     public ResourceLocation railwayPidsModelId() {
@@ -401,6 +421,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             }
         }
 
+        tracksideModelId = tag.contains("TracksideModelId", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("TracksideModelId")) : null;
         stationSignOverlayId = sanitizeOverlayId(tag.getString("StationSignOverlayId"));
         railwaySignOverlayId = sanitizeOverlayId(tag.getString("RailwaySignOverlayId"));
         railwayPidsOverlayId = sanitizeOverlayId(tag.getString("RailwayPidsOverlayId"));
@@ -444,6 +465,10 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             }
 
             tag.put("LedStates", ledStatesTag);
+        }
+
+        if (tracksideModelId != null) {
+            tag.putString("TracksideModelId", tracksideModelId.toString());
         }
 
         if (isStationSign() && !stationSignOverlayId.isEmpty()) {

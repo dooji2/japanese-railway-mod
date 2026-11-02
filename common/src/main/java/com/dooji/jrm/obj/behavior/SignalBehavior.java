@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Objects;
 
 public class SignalBehavior implements ObjBlockBehavior {
+    private static final List<SignalAspect> headAspects = List.of(SignalAspect.GREEN, SignalAspect.YELLOW, SignalAspect.RED);
+
     private final String[] ledPartNames;
     private final int[] ledColors;
     private final boolean tintOffWhenOff;
@@ -89,6 +91,11 @@ public class SignalBehavior implements ObjBlockBehavior {
         }
     }
 
+    @Override
+    public RailSignalRegistry.SignalRouteAspects signalAspects(ObjModelBlockEntity blockEntity) {
+        return new RailSignalRegistry.SignalRouteAspects(headAspect(blockEntity, 0), null);
+    }
+
     final void ensureSignalRegistered(ObjModelBlockEntity blockEntity) {
         if (!pendingSignalRegister) {
             return;
@@ -97,19 +104,20 @@ public class SignalBehavior implements ObjBlockBehavior {
         onLinkMarkersChanged(blockEntity, blockEntity.linkMarkers());
     }
 
+    final SignalAspect headAspect(ObjModelBlockEntity blockEntity, int offset) {
+        for (int index = 0; index < headAspects.size() && offset + index < ledPartNames.length; index++) {
+            if (Boolean.TRUE.equals(blockEntity.getLedStates().get(ledPartNames[offset + index]))) {
+                return headAspects.get(index);
+            }
+        }
+
+        return null;
+    }
+
     final boolean applyHeadAspect(ObjModelBlockEntity blockEntity, int offset, SignalAspect aspect) {
         boolean changed = false;
-
-        if (ledPartNames.length > offset) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[offset], aspect == SignalAspect.GREEN);
-        }
-
-        if (ledPartNames.length > offset + 1) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[offset + 1], aspect == SignalAspect.YELLOW);
-        }
-
-        if (ledPartNames.length > offset + 2) {
-            changed |= blockEntity.setLedStateInternal(ledPartNames[offset + 2], aspect == SignalAspect.RED);
+        for (int index = 0; index < headAspects.size() && offset + index < ledPartNames.length; index++) {
+            changed |= blockEntity.setLedStateInternal(ledPartNames[offset + index], aspect == headAspects.get(index));
         }
 
         return changed;

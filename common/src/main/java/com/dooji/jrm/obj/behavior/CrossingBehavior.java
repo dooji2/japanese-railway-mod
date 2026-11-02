@@ -146,10 +146,8 @@ public class CrossingBehavior implements ObjBlockBehavior {
         boolean secondLampOn = false;
 
         if (crossingActive) {
-            long gameTime = level.getGameTime();
-            boolean isFirstLampPhase = ((gameTime / 10L) & 1L) == 0L;
-            firstLampOn = isFirstLampPhase;
-            secondLampOn = !isFirstLampPhase;
+            firstLampOn = isFirstLampPhase(level.getGameTime());
+            secondLampOn = !firstLampOn;
         }
 
         boolean changed = false;
@@ -165,6 +163,10 @@ public class CrossingBehavior implements ObjBlockBehavior {
         if (changed) {
             blockEntity.markDirty();
         }
+    }
+
+    public static boolean isFirstLampPhase(long gameTime) {
+        return ((gameTime / 10L) & 1L) == 0L;
     }
 
     @Override

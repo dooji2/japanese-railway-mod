@@ -6,6 +6,7 @@ import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
+import com.dooji.jrm.signal.RailSignalRegistry.SignalRouteAspects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -53,6 +54,10 @@ public interface ObjBlockBehavior {
 
     default Map<String, ObjTransform> buildPartTransforms(ObjModel model, ObjModelBlockEntity blockEntity, float partialTick) {
         return Map.of();
+    }
+
+    default @Nullable SignalRouteAspects signalAspects(ObjModelBlockEntity blockEntity) {
+        return null;
     }
 
     default boolean isCrossingActive() {

@@ -3,10 +3,12 @@ package com.dooji.jrm.client.render;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.PidsModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
+import com.dooji.jrm.client.model.TracksideModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.client.script.RailwayPidsDisplay;
+import com.dooji.jrm.client.script.TracksideScriptRuntime;
 import com.dooji.jrm.obj.ObjModelBlock;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.registry.JRMBlocks;
@@ -61,7 +63,16 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         }
 
         PidsModelRegistry.PidsModel pidsModel = blockEntity.isRailwayPids() ? PidsModelRegistry.get(blockEntity.railwayPidsModelId()) : null;
-        ObjModel model = pidsModel != null ? pidsModel.model() : ObjBlockModelRegistry.get(blockEntity.getModelId());
+        TracksideModelRegistry.TracksideModel tracksideModel = TracksideModelRegistry.get(blockEntity.getBlockState(), blockEntity.tracksideModelId());
+        ObjModel model;
+        if (pidsModel != null) {
+            model = pidsModel.model();
+        } else if (tracksideModel != null) {
+            model = tracksideModel.model();
+        } else {
+            model = ObjBlockModelRegistry.get(blockEntity.getModelId());
+        }
+
         if (model == null) {
             return;
         }
@@ -115,16 +126,16 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
         poseStack.pushPose();
         poseStack.translate(origin.x + standingSignFenceNudge.x, origin.y + standingSignFenceNudge.y, origin.z + standingSignFenceNudge.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
-        renderModel(model, pidsModel, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
+        renderModel(model, pidsModel, tracksideModel, blockEntity, modelBlock, partialTick, poseStack, buffers, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
     private static void renderModel(
-            ObjModel model, PidsModelRegistry.PidsModel pidsModel, ObjModelBlockEntity blockEntity, ObjModelBlock modelBlock, float partialTick,
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay
+            ObjModel model, PidsModelRegistry.PidsModel pidsModel, TracksideModelRegistry.TracksideModel tracksideModel, ObjModelBlockEntity blockEntity,
+            ObjModelBlock modelBlock, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay
     ) {
         ObjModel.Bounds modelBounds = model.bounds();
-        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds(modelBlock.getAnchorPartPrefix());
+        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds(tracksideModel != null ? tracksideModel.anchorPartPrefix() : modelBlock.getAnchorPartPrefix());
         double sizeX = Math.max(modelBounds.sizeX(), 1e-6);
         double sizeY = Math.max(modelBounds.sizeY(), 1e-6);
         double sizeZ = Math.max(modelBounds.sizeZ(), 1e-6);
@@ -157,6 +168,11 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
 
         if (pidsModel != null && pidsModel.script() != null) {
             ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, RailwayPidsDisplay.renderOptions(blockEntity, pidsModel));
+            return;
+        }
+
+        if (tracksideModel != null) {
+            ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, TracksideScriptRuntime.renderOptions(blockEntity, tracksideModel, partialTick));
             return;
         }
 

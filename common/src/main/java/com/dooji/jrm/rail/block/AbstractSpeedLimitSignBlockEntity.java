@@ -3,11 +3,14 @@ package com.dooji.jrm.rail.block;
 import com.dooji.jrm.rail.menu.SpeedLimitSignMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +20,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Objects;
+
 public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity implements MenuProvider {
     protected static final double signMaxDistance = 2.5;
     private static final int maxOverlayIdLength = 256;
@@ -25,6 +30,7 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
     private float placementYaw = 0.0f;
     private boolean pendingRegister = true;
     private String overlayId = "";
+    private ResourceLocation tracksideModelId;
 
     protected AbstractSpeedLimitSignBlockEntity(BlockEntityType<?> type, BlockPos blockPos, BlockState state) {
         super(type, blockPos, state);
@@ -36,6 +42,18 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
 
     public float getPlacementYaw() {
         return placementYaw;
+    }
+
+    public @Nullable ResourceLocation tracksideModelId() {
+        return tracksideModelId;
+    }
+
+    public void setTracksideModelId(ResourceLocation modelId) {
+        ResourceLocation selectedModelId = modelId.equals(BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock())) ? null : modelId;
+        if (!Objects.equals(tracksideModelId, selectedModelId)) {
+            tracksideModelId = selectedModelId;
+            sync();
+        }
     }
 
     public String getOverlayId() {
@@ -82,6 +100,7 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         speedLimit = tag.getInt("SpeedLimit");
         placementYaw = snapYaw(tag.getFloat("PlacementYaw"));
         overlayId = sanitizeOverlayId(tag.getString("OverlayId"));
+        tracksideModelId = tag.contains("TracksideModelId", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("TracksideModelId")) : null;
         pendingRegister = true;
     }
 
@@ -92,6 +111,10 @@ public abstract class AbstractSpeedLimitSignBlockEntity extends BlockEntity impl
         tag.putFloat("PlacementYaw", placementYaw);
         if (!overlayId.isEmpty()) {
             tag.putString("OverlayId", overlayId);
+        }
+
+        if (tracksideModelId != null) {
+            tag.putString("TracksideModelId", tracksideModelId.toString());
         }
     }
 

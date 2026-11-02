@@ -14,14 +14,15 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
     public enum TargetType {
         RAIL_SEGMENT,
         TRAIN_ENTITY,
-        PIDS
+        PIDS,
+        TRACKSIDE
     }
 
     public static final Type<ApplyModelOptionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "set_model"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ApplyModelOptionPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
                 buffer.writeEnum(payload.targetType());
-                if (payload.targetType() == TargetType.PIDS) {
+                if (payload.targetType() == TargetType.PIDS || payload.targetType() == TargetType.TRACKSIDE) {
                     buffer.writeBlockPos(payload.blockPos());
                     buffer.writeResourceLocation(payload.modelId());
                     return;
@@ -57,6 +58,10 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
                 TargetType targetType = buffer.readEnum(TargetType.class);
                 if (targetType == TargetType.PIDS) {
                     return forPids(buffer.readBlockPos(), buffer.readResourceLocation());
+                }
+
+                if (targetType == TargetType.TRACKSIDE) {
+                    return forTrackside(buffer.readBlockPos(), buffer.readResourceLocation());
                 }
 
                 if (targetType == TargetType.RAIL_SEGMENT) {
@@ -97,6 +102,10 @@ public record ApplyModelOptionPayload(TargetType targetType, RailSegment railSeg
 
     public static ApplyModelOptionPayload forPids(BlockPos blockPos, ResourceLocation modelId) {
         return new ApplyModelOptionPayload(TargetType.PIDS, null, -1, modelId, 0.0, 0.0, false, 0.0, null, Double.NaN, Double.NaN, blockPos);
+    }
+
+    public static ApplyModelOptionPayload forTrackside(BlockPos blockPos, ResourceLocation modelId) {
+        return new ApplyModelOptionPayload(TargetType.TRACKSIDE, null, -1, modelId, 0.0, 0.0, false, 0.0, null, Double.NaN, Double.NaN, blockPos);
     }
 
     @Override

@@ -14,7 +14,8 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
         RAIL_SEGMENT,
         TRAIN_ENTITY,
         GANTRY,
-        PIDS
+        PIDS,
+        TRACKSIDE
     }
 
     public static final Type<OpenModelPickerScreenPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "open_model_picker"));
@@ -29,7 +30,7 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                     buffer.writeEnum(railSegment.endFacing());
                 } else if (payload.targetType() == TargetType.TRAIN_ENTITY) {
                     buffer.writeVarInt(payload.trainEntityId());
-                } else if (payload.targetType() == TargetType.PIDS) {
+                } else if (payload.targetType() == TargetType.PIDS || payload.targetType() == TargetType.TRACKSIDE) {
                     buffer.writeBlockPos(payload.blockPos());
                 }
             },
@@ -42,6 +43,10 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
                 
                 if (targetType == TargetType.TRAIN_ENTITY) {
                     return forTrainEntity(buffer.readVarInt());
+                }
+
+                if (targetType == TargetType.TRACKSIDE) {
+                    return forTrackside(buffer.readBlockPos());
                 }
 
                 return targetType == TargetType.PIDS ? forPids(buffer.readBlockPos()) : forGantry();
@@ -62,6 +67,10 @@ public record OpenModelPickerScreenPayload(TargetType targetType, RailSegment ra
 
     public static OpenModelPickerScreenPayload forPids(BlockPos blockPos) {
         return new OpenModelPickerScreenPayload(TargetType.PIDS, null, -1, blockPos);
+    }
+
+    public static OpenModelPickerScreenPayload forTrackside(BlockPos blockPos) {
+        return new OpenModelPickerScreenPayload(TargetType.TRACKSIDE, null, -1, blockPos);
     }
 
     @Override

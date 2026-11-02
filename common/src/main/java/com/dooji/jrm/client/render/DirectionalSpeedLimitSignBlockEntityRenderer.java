@@ -2,8 +2,10 @@ package com.dooji.jrm.client.render;
 
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.model.ObjBlockModelRegistry;
+import com.dooji.jrm.client.model.TracksideModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
+import com.dooji.jrm.client.script.TracksideScriptRuntime;
 import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -26,7 +28,8 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
 
     @Override
     public void render(DirectionalSpeedLimitSignBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
-        ObjModel model = ObjBlockModelRegistry.get(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "sign_speed"));
+        TracksideModelRegistry.TracksideModel tracksideModel = TracksideModelRegistry.get(blockEntity.getBlockState(), blockEntity.tracksideModelId());
+        ObjModel model = tracksideModel != null ? tracksideModel.model() : ObjBlockModelRegistry.get(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "sign_speed"));
         if (model == null) {
             return;
         }
@@ -36,7 +39,7 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.translate(0.5, 0.0, 0.5);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - yaw));
 
-        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds("pole");
+        ObjModel.Bounds anchorBounds = model.resolveAnchorBounds(tracksideModel != null ? tracksideModel.anchorPartPrefix() : "pole");
         double scale = 1.0;
         double offsetX = -(anchorBounds.minX() + anchorBounds.maxX()) * 0.5;
         double offsetY = -anchorBounds.minY();
@@ -45,11 +48,15 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
         poseStack.translate(offsetX, offsetY, offsetZ);
         poseStack.scale((float) scale, (float) scale, (float) scale);
 
-        ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
-                .backfaceCulling(true)
-                .build());
-        renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
-        renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
+        if (tracksideModel != null) {
+            ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, TracksideScriptRuntime.renderOptions(blockEntity, tracksideModel));
+        } else {
+            ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+                    .backfaceCulling(true)
+                    .build());
+            renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
+            renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
+        }
 
         poseStack.popPose();
     }

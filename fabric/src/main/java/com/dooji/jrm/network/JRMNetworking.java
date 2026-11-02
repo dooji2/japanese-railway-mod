@@ -2,6 +2,7 @@ package com.dooji.jrm.network;
 
 import com.dooji.jrm.api.CompatibleModulesSyncPayload;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.item.WrenchItem;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.obj.RailwayPidsBlock;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
@@ -284,8 +285,16 @@ public final class JRMNetworking {
     private static void handleOpenModelPickerRequest(OpenModelPickerScreenPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
-            if (player.hasPermissions(4) && (payload.targetType() != OpenModelPickerScreenPayload.TargetType.PIDS
-                    || RailwayPidsBlock.modelPickerTarget(player, payload.blockPos()) != null)) {
+            if (!player.hasPermissions(4)) {
+                return;
+            }
+
+            boolean validTarget = switch (payload.targetType()) {
+                case PIDS -> RailwayPidsBlock.modelPickerTarget(player, payload.blockPos()) != null;
+                case TRACKSIDE -> WrenchItem.tracksideModelPickerTarget(player, payload.blockPos()) != null;
+                default -> true;
+            };
+            if (validTarget) {
                 ServerPlayNetworking.send(player, payload);
             }
         });
@@ -317,6 +326,8 @@ public final class JRMNetworking {
                         blockEntity.setRailwayPidsModelId(payload.modelId());
                     }
                 }
+
+                case TRACKSIDE -> WrenchItem.applyTracksideModel(player, payload.blockPos(), payload.modelId());
 
                 case TRAIN_ENTITY -> {
                     Entity entity = player.level().getEntity(payload.trainEntityId());

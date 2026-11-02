@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.model.GantryModelRegistry;
 import com.dooji.jrm.client.model.PidsModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
+import com.dooji.jrm.client.model.TracksideModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.entity.TrainEntity;
@@ -15,6 +16,7 @@ import com.dooji.jrm.rail.RailClientSegmentCache;
 import com.dooji.jrm.rail.RailConfig;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
+import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.TrainRegistry;
 import com.dooji.jrm.train.TrainRuntimeProfile;
@@ -24,10 +26,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -82,6 +87,18 @@ public class ModelPickerScreen extends Screen {
                     .toList();
             if (this.minecraft.level.getBlockEntity(payload.blockPos()) instanceof ObjModelBlockEntity blockEntity) {
                 activeModelId = blockEntity.railwayPidsModelId();
+            }
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.TRACKSIDE) {
+            ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(this.minecraft.level.getBlockState(payload.blockPos()).getBlock());
+            modelOptions = TracksideModelRegistry.listOptions(blockId).stream()
+                    .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
+                    .toList();
+
+            BlockEntity blockEntity = this.minecraft.level.getBlockEntity(payload.blockPos());
+            if (blockEntity instanceof DirectionalSpeedLimitSignBlockEntity sign) {
+                activeModelId = sign.tracksideModelId();
+            } else if (blockEntity instanceof ObjModelBlockEntity obj) {
+                activeModelId = obj.tracksideModelId();
             }
         } else {
             modelOptions = TrainModelRegistry.listOptions().stream()
@@ -177,6 +194,12 @@ public class ModelPickerScreen extends Screen {
             guiGraphics.blit(modelPickerTexture, x, y, 143, 125, 143, 37, 320, 320);
         } else {
             guiGraphics.blit(modelPickerTexture, x, y, 0, 125, 143, 37, 320, 320);
+        }
+
+        if (option.icon() == null) {
+            guiGraphics.renderItem(new ItemStack(BuiltInRegistries.BLOCK.get(option.modelId())), iconX + 6, iconY + 6);
+            guiGraphics.drawString(font, Component.translatable("screen.jrm.model_picker.default"), detailsX + 3, iconY + 10, 0xFFFFFFFF, true);
+            return;
         }
 
         guiGraphics.blit(option.icon(), iconX, iconY, 0, 0, 29, 29, 29, 29);
@@ -286,6 +309,8 @@ public class ModelPickerScreen extends Screen {
             ScenarioEditorClient.startGantryMarkerMode(this.minecraft, activeModelId);
         } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.PIDS) {
             Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forPids(payload.blockPos(), activeModelId));
+        } else if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.TRACKSIDE) {
+            Services.PLATFORM.sendToServer(ApplyModelOptionPayload.forTrackside(payload.blockPos(), activeModelId));
         } else {
             CompoundTag runtimeProfile = null;
             double couplerFrontOffset = Double.NaN;

@@ -5,6 +5,7 @@ import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.render.RailwayPidsRenderHelper;
 import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
+import com.dooji.jrm.client.script.ScriptObjects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -27,6 +28,7 @@ public class ObjBlockModelRegistry implements ResourceManagerReloadListener {
         BmpTextureLoader.reset();
         ObjStaticRenderCache.clear();
         RailwayPidsRenderHelper.onResourcesReloaded();
+        ScriptObjects.clearAssetCaches();
         models.clear();
         Map<String, ResourceLocation> objByFolder = new HashMap<>();
         Map<String, ResourceLocation> mtlByFolder = new HashMap<>();
@@ -80,6 +82,7 @@ public class ObjBlockModelRegistry implements ResourceManagerReloadListener {
         }
 
         PidsModelRegistry.reload(resourceManager);
+        TracksideModelRegistry.reload(resourceManager);
     }
 
     public String getName() {

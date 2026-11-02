@@ -1,9 +1,15 @@
 package com.dooji.jrm.item;
 
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.obj.ObjModelBlockEntity;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.rail.RailHit;
 import com.dooji.jrm.rail.RailQuery;
+import com.dooji.jrm.rail.block.DirectionalSpeedLimitSignBlockEntity;
+import com.dooji.jrm.registry.JRMBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -12,6 +18,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 public class WrenchItem extends Item {
@@ -37,7 +44,34 @@ public class WrenchItem extends Item {
             return InteractionResult.FAIL;
         }
 
+        BlockPos blockPos = context.getClickedPos();
+        if (JRMBlocks.supportsTracksideModel(level.getBlockState(blockPos).getBlock())) {
+            if (level.isClientSide) {
+                Services.PLATFORM.sendToServer(OpenModelPickerScreenPayload.forTrackside(blockPos));
+            }
+
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         return tryOpenModelPicker(level, player);
+    }
+
+    public static BlockEntity tracksideModelPickerTarget(ServerPlayer player, BlockPos blockPos) {
+        if (!player.canInteractWithBlock(blockPos, 1.0) || player.serverLevel().getChunkSource().getChunkNow(blockPos.getX() >> 4, blockPos.getZ() >> 4) == null) {
+            return null;
+        }
+
+        BlockEntity blockEntity = player.serverLevel().getBlockEntity(blockPos);
+        return blockEntity != null && JRMBlocks.supportsTracksideModel(blockEntity.getBlockState().getBlock()) ? blockEntity : null;
+    }
+
+    public static void applyTracksideModel(ServerPlayer player, BlockPos blockPos, ResourceLocation modelId) {
+        BlockEntity blockEntity = tracksideModelPickerTarget(player, blockPos);
+        if (blockEntity instanceof DirectionalSpeedLimitSignBlockEntity sign) {
+            sign.setTracksideModelId(modelId);
+        } else if (blockEntity instanceof ObjModelBlockEntity obj) {
+            obj.setTracksideModelId(modelId);
+        }
     }
 
     private InteractionResult tryOpenModelPicker(Level level, Player player) {

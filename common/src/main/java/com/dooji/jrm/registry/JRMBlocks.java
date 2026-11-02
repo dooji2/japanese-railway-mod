@@ -391,6 +391,10 @@ public class JRMBlocks {
         return 1.0;
     }
 
+    public static boolean supportsTracksideModel(Block block) {
+        return block instanceof ObjSignalBlock || block instanceof ObjCrossingBlock || block instanceof DirectionalSpeedLimitSignBlock;
+    }
+
     public static Collection<ObjModelBlock> getObjBlocks() {
         return Collections.unmodifiableCollection(objBlocks.values());
     }

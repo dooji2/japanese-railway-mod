@@ -113,6 +113,7 @@
   "screen.jrm.speed_sign_overlay.cancel": "Cancel",
   "screen.jrm.station_sign_overlay.save": "Save",
   "screen.jrm.station_sign_overlay.cancel": "Cancel",
+  "screen.jrm.model_picker.default": "Default",
   "screen.jrm.model_picker.no_description": "No description provided.",
   "screen.jrm.model_picker.electrified_on": "Electrified",
   "screen.jrm.model_picker.electrified_off": "Not Electrified",
