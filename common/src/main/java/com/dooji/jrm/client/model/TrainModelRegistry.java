@@ -89,6 +89,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         TrainSoundRegistry.clear();
         TrainScriptRegistry.clear();
         TrainRegistry.bootstrap();
+        TrainCollisionArea defaultCollisionArea = TrainRegistry.getDefault().collisionArea();
         Map<ResourceLocation, Resource> resources = manager.listResources("trains", path -> path.getPath().endsWith("train.json"));
         for (Map.Entry<ResourceLocation, Resource> file : resources.entrySet()) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getValue().open(), StandardCharsets.UTF_8))) {
@@ -260,6 +261,9 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     List<TrainCabCamera> cabCameras = parseCabCameras(train);
                     double collisionOffsetY = bodyTransform.offset().y - body.bounds().minY();
                     TrainCollisionArea collisionAreas = TrainCollisionArea.fromJson(train).translatedY(collisionOffsetY);
+                    if (!train.has("collisionArea") && TrainRegistry.isBuiltIn(trainId)) {
+                        collisionAreas = defaultCollisionArea;
+                    }
                     double carLengthMeters = train.has("carLength_m") ? GsonHelper.getAsDouble(train, "carLength_m") : length;
                     double carMassKg = train.has("carMass_kg") ? GsonHelper.getAsDouble(train, "carMass_kg") : mass * 1000.0;
                     double couplerFront = 10.02;

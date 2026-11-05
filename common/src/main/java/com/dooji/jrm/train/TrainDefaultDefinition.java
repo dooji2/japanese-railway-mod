@@ -11,7 +11,10 @@ import com.dooji.jrm.train.seat.TrainSeatFacing;
 import com.dooji.jrm.train.seat.TrainSeatType;
 import com.dooji.jrm.train.simulation.TrainPressureConfig;
 import com.dooji.jrm.train.walk.TrainCollisionArea;
+import com.dooji.jrm.train.walk.TrainCollisionBox;
+import com.dooji.jrm.train.walk.TrainDoorway;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +53,7 @@ final class TrainDefaultDefinition {
                 new TrainElectricConfig(1500.0, 100.0, 300.0, 1860.0, 5.6, 0.43, 4, 300.0, 0.0, 0.0, 0.0, 0.9, List.of(80.0, 158.0, 231.0, 300.0, 300.0), 200.0, 400.0),
                 motorized, motorized, motorized ? 6.75 : 0.0, motorized ? 300.0 : 0.0,
                 motorized, TrainSuspensionConfig.defaults(), 3.190002 * 0.45, 0.0,
-                List.of(), TrainCollisionArea.EMPTY
+                List.of(), defaultCollisionArea()
         );
     }
 
@@ -100,6 +103,36 @@ final class TrainDefaultDefinition {
         }
 
         return List.copyOf(entries);
+    }
+
+    private static TrainCollisionArea defaultCollisionArea() {
+        TrainCollisionBox floor = new TrainCollisionBox("floor", new Vec3(-1.36, 0.75, -9.73), new Vec3(1.36, 0.95, 8.5));
+        List<TrainCollisionBox> solids = new ArrayList<>();
+        List<TrainDoorway> doorways = new ArrayList<>();
+        solids.add(new TrainCollisionBox("cab_wall", new Vec3(-1.3, 0.95, 8.5), new Vec3(1.3, 3.2, 8.52)));
+        solids.add(new TrainCollisionBox("rear_wall", new Vec3(-1.3, 0.95, -9.75), new Vec3(1.3, 3.2, -9.73)));
+
+        for (TrainDoorSide doorSide : List.of(TrainDoorSide.LEFT, TrainDoorSide.RIGHT)) {
+            int side = doorSide == TrainDoorSide.LEFT ? 1 : -1;
+            String prefix = doorSide == TrainDoorSide.LEFT ? "left_" : "right_";
+
+            solids.add(new TrainCollisionBox(prefix + "wall_1", new Vec3(side * 1.3, 0.95, 7.8), new Vec3(side * 1.34, 3.06, 8.5)));
+            solids.add(new TrainCollisionBox(prefix + "wall_2", new Vec3(side * 1.3, 0.95, 3.03), new Vec3(side * 1.34, 3.06, 6.5)));
+            solids.add(new TrainCollisionBox(prefix + "wall_3", new Vec3(side * 1.3, 0.95, -1.73), new Vec3(side * 1.34, 3.06, 1.73)));
+            solids.add(new TrainCollisionBox(prefix + "wall_4", new Vec3(side * 1.3, 0.95, -6.5), new Vec3(side * 1.34, 3.06, -3.03)));
+            solids.add(new TrainCollisionBox(prefix + "wall_5", new Vec3(side * 1.3, 0.95, -9.73), new Vec3(side * 1.34, 3.06, -7.8)));
+            solids.add(new TrainCollisionBox(prefix + "bench_1", new Vec3(side * 0.75, 1.23, 3.26), new Vec3(side * 1.3, 1.73, 6.27)));
+            solids.add(new TrainCollisionBox(prefix + "bench_2", new Vec3(side * 0.75, 1.23, -1.5), new Vec3(side * 1.3, 1.73, 1.5)));
+            solids.add(new TrainCollisionBox(prefix + "bench_3", new Vec3(side * 0.75, 1.23, -6.27), new Vec3(side * 1.3, 1.73, -3.26)));
+            solids.add(new TrainCollisionBox(prefix + "bench_4", new Vec3(side * 0.75, 1.23, -9.63), new Vec3(side * 1.3, 1.73, -8.03)));
+
+            doorways.add(new TrainDoorway(prefix + "1", doorSide, new Vec3(side * 1.34, 0.95, 6.5), new Vec3(side * 1.36, 2.8, 7.8)));
+            doorways.add(new TrainDoorway(prefix + "2", doorSide, new Vec3(side * 1.34, 0.95, 1.73), new Vec3(side * 1.36, 2.8, 3.03)));
+            doorways.add(new TrainDoorway(prefix + "3", doorSide, new Vec3(side * 1.34, 0.95, -3.03), new Vec3(side * 1.36, 2.8, -1.73)));
+            doorways.add(new TrainDoorway(prefix + "4", doorSide, new Vec3(side * 1.34, 0.95, -7.8), new Vec3(side * 1.36, 2.8, -6.5)));
+        }
+
+        return new TrainCollisionArea(List.of(floor), solids, doorways, List.of());
     }
 
     private static TrainDoorConfig defaultDoors() {

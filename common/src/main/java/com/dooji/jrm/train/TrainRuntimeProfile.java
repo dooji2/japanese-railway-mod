@@ -196,7 +196,7 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "SuspensionPivotY", fallback.suspensionPivotY()),
                 readDouble(tag, "SuspensionPivotZ", fallback.suspensionPivotZ()),
                 fallback.cabCameras(),
-                fallback.collisionArea() == null ? TrainCollisionArea.EMPTY : fallback.collisionArea()
+                id.equals(fallback.id()) ? fallback.collisionArea() : TrainCollisionArea.EMPTY
         );
     }
 

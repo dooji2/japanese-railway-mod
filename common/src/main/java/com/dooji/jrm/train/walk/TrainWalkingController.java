@@ -222,7 +222,7 @@ public final class TrainWalkingController {
 
     private boolean inScanArea(Entity player) {
         TrainDefinition definition = train.getDefinition();
-        if (definition.collisionArea().isEmpty()) {
+        if (!definition.id().equals(train.getTrainType()) || definition.collisionArea().isEmpty()) {
             return false;
         }
 
