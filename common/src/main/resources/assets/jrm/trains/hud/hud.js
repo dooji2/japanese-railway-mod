@@ -49,6 +49,14 @@ graphics.fill(p2d);
 graphics.setColor(color(38, 38, 38, 255));
 graphics.fillRoundRect(bx, by, 64, blockH, 6, 6);
 
+if (state.pantographUp == null) {
+    state.pantographUp = readImg("jrm:trains/hud/pantograph_up.png");
+    state.pantographDown = readImg("jrm:trains/hud/pantograph_down.png");
+}
+
+var pantographIcon = Number(train.pantograph_raised) > 0 ? state.pantographUp : state.pantographDown;
+graphics.drawImage(pantographIcon, bx + 15, by + 4, 34, 29, null);
+
 graphics.setFont(latinFont.deriveFont(Font.PLAIN, 11));
 var metrics = graphics.getFontMetrics();
 var ampsText = Number(train.line_current_a).toFixed(2) + " Amps";
@@ -223,12 +231,17 @@ metrics = graphics.getFontMetrics();
 var now = new Date();
 var clock = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) + ":" + ("0" + now.getSeconds()).slice(-2);
 var iconW = 14;
-var iconGap = 6;
+var iconGap = 3;
 var clockW = iconW + iconGap + metrics.stringWidth(clock);
 var clockX = rightX + (rightW - clockW) / 2;
 var clockY = buttonY + buttonH * 2 + buttonGap + 5;
 var clockH = y + tallH - clockY - 6;
 var clockBase = clockY + (clockH - metrics.getHeight()) / 2 + metrics.getAscent();
 graphics.setColor(color(242, 242, 242, 255));
+if (state.clockIcon == null) {
+    state.clockIcon = readImg("jrm:trains/hud/clock.png");
+}
+
+graphics.drawImage(state.clockIcon, clockX, clockBase - iconW, iconW, iconW, null);
 graphics.drawString(clock, clockX + iconW + iconGap, clockBase);
 graphics.setTransform(hudTransform);
