@@ -15,12 +15,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix4f;
-
-import java.util.Map;
 
 public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntityRenderer<DirectionalSpeedLimitSignBlockEntity> {
     public DirectionalSpeedLimitSignBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
@@ -54,14 +50,19 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
             ObjRenderer.renderOptimized(model, poseStack, buffers, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
                     .backfaceCulling(true)
                     .build());
-            renderOverlay(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
-            renderSpeedText(blockEntity, model, poseStack, buffers, packedLight, packedOverlay);
+            ObjModel.Bounds face = model.partBounds().get("Cube.001");
+            if (face == null) {
+                face = model.bounds();
+            }
+
+            renderOverlay(blockEntity, face, poseStack, buffers, packedLight, packedOverlay);
+            renderSpeedText(blockEntity.getSpeedLimit(), face, poseStack, buffers, packedLight, packedOverlay);
         }
 
         poseStack.popPose();
     }
 
-    private static void renderOverlay(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel model, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+    private static void renderOverlay(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel.Bounds face, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
         String overlayId = blockEntity.getOverlayId();
         if (overlayId.isEmpty()) {
             return;
@@ -72,73 +73,33 @@ public class DirectionalSpeedLimitSignBlockEntityRenderer implements BlockEntity
             return;
         }
 
-        ObjModel.Bounds face = model.partBounds().get("Cube.001");
-        if (face == null) {
-            face = model.bounds();
+        renderFace(texture, (float) face.minX(), (float) face.maxX(), (float) face.minY(), (float) face.maxY(),
+                (float) face.maxZ() + 0.0005f, poseStack, buffers, packedLight, packedOverlay);
+    }
+
+    private static void renderSpeedText(int speedLimit, ObjModel.Bounds face, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
+        if (speedLimit == 0) {
+            ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/block/unlimited.png");
+            renderFace(texture, (float) face.minX(), (float) face.maxX(), (float) face.minY(), (float) face.maxY(),
+                    (float) face.maxZ() + 0.001f, poseStack, buffers, packedLight, packedOverlay);
+            return;
         }
 
-        float insetX = (float) (face.sizeX() * 0.01);
-        float insetY = (float) (face.sizeY() * 0.01);
-        float minX = (float) face.minX() + insetX;
-        float maxX = (float) face.maxX() - insetX;
-        float minY = (float) face.minY() + insetY;
-        float maxY = (float) face.maxY() - insetY;
-        float frontZ = (float) face.maxZ() + 0.0005f;
+        int textureWidth = (int) Math.round(512 * face.sizeX() / face.sizeY());
+        ResourceLocation texture = RailwayPidsRenderHelper.textTexture(Integer.toString(speedLimit), 0x00000000, 0xFF000000, false, 0.9, 1.05, textureWidth, 512);
+        float insetX = (float) (face.sizeX() * 0.03);
+        float insetY = (float) (face.sizeY() * 0.03);
+        renderFace(texture, (float) face.minX() + insetX, (float) face.maxX() - insetX,
+                (float) face.minY() + insetY, (float) face.maxY() - insetY,
+                (float) face.maxZ() + 0.001f, poseStack, buffers, packedLight, packedOverlay);
+    }
+
+    private static void renderFace(ResourceLocation texture, float minX, float maxX, float minY, float maxY, float frontZ, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
         Matrix4f matrix = poseStack.last().pose();
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutout(texture));
         consumer.addVertex(matrix, minX, minY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
         consumer.addVertex(matrix, maxX, minY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
         consumer.addVertex(matrix, maxX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
         consumer.addVertex(matrix, minX, maxY, frontZ).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
-    }
-
-    private static void renderSpeedText(DirectionalSpeedLimitSignBlockEntity blockEntity, ObjModel model, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
-        Map<String, ObjModel.Bounds> parts = model.partBounds();
-        ObjModel.Bounds face = parts.get("Cube.001");
-        if (face == null) {
-            face = model.bounds();
-        }
-
-        double centerX = (face.minX() + face.maxX()) * 0.5;
-        double centerY = (face.minY() + face.maxY()) * 0.5;
-        double frontZ = face.maxZ();
-
-        int speedLimit = blockEntity.getSpeedLimit();
-        poseStack.pushPose();
-        poseStack.translate(centerX, centerY, frontZ + 0.001);
-        if (speedLimit == 0) {
-            renderUnlimitedSymbol(buffers, poseStack, packedLight, packedOverlay, face);
-        } else {
-            ResourceLocation texture = RailwayPidsRenderHelper.textTexture(Integer.toString(speedLimit), 0x00000000, 0xFF000000, false, 0.78, 0.78, 512, 512);
-            float size = (float) (Math.min(face.sizeX(), face.sizeY()) * 0.94);
-            float halfSize = size * 0.5f;
-            Matrix4f matrix = poseStack.last().pose();
-            VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
-            consumer.addVertex(matrix, -halfSize, -halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(0.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
-            consumer.addVertex(matrix, halfSize, -halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(1.0f, 1.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
-            consumer.addVertex(matrix, halfSize, halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(1.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
-            consumer.addVertex(matrix, -halfSize, halfSize, 0.0f).setColor(255, 255, 255, 255).setUv(0.0f, 0.0f).setOverlay(packedOverlay).setLight(packedLight).setNormal(0.0f, 0.0f, 1.0f);
-        }
-        
-        poseStack.popPose();
-    }
-
-    private static void renderUnlimitedSymbol(MultiBufferSource buffers, PoseStack poseStack, int packedLight, int packedOverlay, ObjModel.Bounds face) {
-        TextureAtlasSprite sprite = getSprite(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "block/unlimited"));
-        double size = Math.min(face.sizeX(), face.sizeY()) * 0.4;
-        Matrix4f matrix = poseStack.last().pose();
-        VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS));
-        buffer.addVertex(matrix, (float) -size, (float) -size, 0).setColor(255, 255, 255, 255)
-                .setUv(sprite.getU0(), sprite.getV1()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
-        buffer.addVertex(matrix, (float) size, (float) -size, 0).setColor(255, 255, 255, 255)
-                .setUv(sprite.getU1(), sprite.getV1()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
-        buffer.addVertex(matrix, (float) size, (float) size, 0).setColor(255, 255, 255, 255)
-                .setUv(sprite.getU1(), sprite.getV0()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
-        buffer.addVertex(matrix, (float) -size, (float) size, 0).setColor(255, 255, 255, 255)
-                .setUv(sprite.getU0(), sprite.getV0()).setOverlay(packedOverlay).setLight(packedLight).setNormal(0, 0, 1);
-    }
-
-    private static TextureAtlasSprite getSprite(ResourceLocation location) {
-        return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(location);
     }
 }
