@@ -9,14 +9,12 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ScenarioCompletePayload(int score, double distance, long averageDelayMillis, long worstDelayMillis, int bonus, int penalty, List<StopResult> stops) implements CustomPacketPayload {
+public record ScenarioCompletePayload(int score, double distance, int bonus, int penalty, List<StopResult> stops) implements CustomPacketPayload {
     public static final Type<ScenarioCompletePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_complete"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioCompletePayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
                 buffer.writeVarInt(payload.score());
                 buffer.writeDouble(payload.distance());
-                buffer.writeLong(payload.averageDelayMillis());
-                buffer.writeLong(payload.worstDelayMillis());
                 buffer.writeVarInt(payload.bonus());
                 buffer.writeVarInt(payload.penalty());
                 buffer.writeVarInt(payload.stops().size());
@@ -32,8 +30,6 @@ public record ScenarioCompletePayload(int score, double distance, long averageDe
             buffer -> {
                 int score = buffer.readVarInt();
                 double distance = buffer.readDouble();
-                long averageDelayMillis = buffer.readLong();
-                long worstDelayMillis = buffer.readLong();
                 int bonus = buffer.readVarInt();
                 int penalty = buffer.readVarInt();
                 int count = buffer.readVarInt();
@@ -49,7 +45,7 @@ public record ScenarioCompletePayload(int score, double distance, long averageDe
                     ));
                 }
 
-                return new ScenarioCompletePayload(score, distance, averageDelayMillis, worstDelayMillis, bonus, penalty, stops);
+                return new ScenarioCompletePayload(score, distance, bonus, penalty, stops);
             }
     );
 

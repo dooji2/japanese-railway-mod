@@ -472,36 +472,29 @@ public final class ScenarioWorldController {
     private static ScenarioCompletePayload result(ServerLevel level) {
         RunStats stats = runs.get(level.dimension());
         if (stats == null) {
-            return new ScenarioCompletePayload(startScore, 0.0, -1L, -1L, 0, 0, List.of());
+            return new ScenarioCompletePayload(startScore, 0.0, 0, 0, List.of());
         }
         if (stats.arrivals.isEmpty()) {
             int penalty = runPenalty(stats);
             int score = Math.max(0, startScore - penalty);
-            return new ScenarioCompletePayload(score, stats.distance, -1L, -1L, 0, penalty, List.of());
+            return new ScenarioCompletePayload(score, stats.distance, 0, penalty, List.of());
         }
 
-        long totalDelay = 0L;
-        long worstDelay = 0L;
         int stopPenalty = 0;
         int bonus = 0;
         List<ScenarioCompletePayload.StopResult> stops = new ArrayList<>(stats.arrivals.size());
         for (ScenarioCompletePayload.StopResult stop : stats.arrivals) {
-            totalDelay += stop.delayMillis();
-            worstDelay = Math.max(worstDelay, stop.delayMillis());
             stopPenalty += Math.max(0, (int) Math.ceil((stop.delayMillis() - delayGraceMillis) / 1000.0));
             stopPenalty += stopErrorPenalty(stop.stopError());
             bonus += earlyBonus(stop.earlyMillis());
             stops.add(stop);
         }
 
-        long averageDelay = Math.round((double) totalDelay / stats.arrivals.size());
         int penalty = stopPenalty + runPenalty(stats);
         int score = Math.max(0, startScore + bonus - penalty);
         return new ScenarioCompletePayload(
                 score,
                 stats.distance,
-                averageDelay,
-                worstDelay,
                 bonus,
                 penalty,
                 stops
