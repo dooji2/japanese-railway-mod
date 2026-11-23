@@ -3,6 +3,7 @@ package com.dooji.jrm.client.model;
 import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.obj.BmpTextureLoader;
 import com.dooji.jrm.client.obj.ObjModel;
+import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.render.cache.ObjStaticRenderCache;
 import com.dooji.jrm.client.render.cache.RailJunctionRenderCache;
 import com.dooji.jrm.client.render.cache.RailSegmentRenderCache;
@@ -18,9 +19,11 @@ import net.minecraft.util.GsonHelper;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class RailModelRegistry implements ResourceManagerReloadListener {
     public static final RailModelRegistry instance = new RailModelRegistry();
@@ -99,7 +102,8 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
                     ResourceLocation details = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "details"));
                     ResourceLocation descriptionText = JRMResources.parsePath(GsonHelper.getAsString(uiObject, "descriptionText"));
 
-                    models.put(railModelId, new RailModel(model, transform, pieceLength, railHeight, componentHeight, gauge, proceduralJunction));
+                    ObjRenderer.ObjRenderOptions nonRailOptions = buildNonRailOptions(model, proceduralJunction);
+                    models.put(railModelId, new RailModel(model, transform, pieceLength, railHeight, componentHeight, gauge, proceduralJunction, nonRailOptions));
                     options.put(railModelId, new RailModelOption(railModelId, icon, details, descriptionText));
                 }
             } catch (Exception e) {
@@ -112,7 +116,18 @@ public class RailModelRegistry implements ResourceManagerReloadListener {
         return List.copyOf(options.values());
     }
 
-    public record RailModel(ObjModel model, ModelTransform transform, double pieceLength, double railHeight, double componentHeight, double gauge, ProceduralJunction proceduralJunction) {}
+    private static ObjRenderer.ObjRenderOptions buildNonRailOptions(ObjModel model, ProceduralJunction proceduralJunction) {
+        if (proceduralJunction == null) {
+            return null;
+        }
+
+        Set<String> materials = new HashSet<>(model.materialMeshes().keySet());
+        materials.remove(proceduralJunction.railMaterial());
+
+        return materials.isEmpty() ? null : ObjRenderer.ObjRenderOptions.builder().includeMaterials(materials).build();
+    }
+
+    public record RailModel(ObjModel model, ModelTransform transform, double pieceLength, double railHeight, double componentHeight, double gauge, ProceduralJunction proceduralJunction, ObjRenderer.ObjRenderOptions nonRailOptions) {}
     public record RailModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
     public record ProceduralJunction(String railMaterial, double gauge, double railFootWidth, double railHeadWidth, double bladeLength, double bladeTaperLength, double bladeOpenGap, double flangewayWidth, double checkRailLength, double wingRailLength) {
         private static ProceduralJunction fromJson(JsonObject json, double gauge) {

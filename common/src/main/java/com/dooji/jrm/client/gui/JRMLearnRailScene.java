@@ -1,11 +1,14 @@
 package com.dooji.jrm.client.gui;
 
+import com.dooji.jrm.rail.RailLinkManager;
+import com.dooji.jrm.rail.RailNodeBlock;
+import com.dooji.jrm.registry.JRMBlocks;
 import com.dooji.jrm.train.TrainRegistry;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -14,55 +17,45 @@ import java.util.Map;
 
 public class JRMLearnRailScene extends JRMLearnScene {
     private final List<RailNode> railNodes = new ArrayList<>();
-    private final List<RailLink> railLinks = new ArrayList<>();
     private final List<RailClick> railClicks = new ArrayList<>();
     private final List<Train> trains = new ArrayList<>();
 
+    public JRMLearnRailScene() {
+        addAction(() -> {
+            for (int x = railStartX() - 1; x <= railEndX() + 1; x++) {
+                for (int z = railStartZ() - 1; z <= railEndZ() + 1; z++) {
+                    setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK.defaultBlockState(), null);
+                }
+            }
+        });
+    }
+
     public RailNode placeRailNode(BlockPos blockPos, Direction facing, Component message) {
-        RailNode railNode = new RailNode(duration(), blockPos, facing);
+        RailNode railNode = new RailNode(blockPos.immutable());
         railNodes.add(railNode);
-        super.pointAt(railNodePoint(railNode), message);
+        placeBlock(railNode.blockPos(), JRMBlocks.railNode.defaultBlockState().setValue(RailNodeBlock.facing, facing));
+        pointAt(railNodePoint(railNode), message);
         return railNode;
     }
 
     public JRMLearnRailScene rightClickRailNode(RailNode railNode, int duration, Component message) {
         railClicks.add(new RailClick(duration(), duration, railNode));
-        super.pointAt(railNodePoint(railNode), message);
-        super.idle(duration);
+        pointAt(railNodePoint(railNode), message);
+        idle(duration);
         return this;
     }
 
     public JRMLearnRailScene linkRailNodes(RailNode firstRailNode, RailNode secondRailNode, Component message) {
-        railLinks.add(new RailLink(duration(), firstRailNode, secondRailNode));
-        super.pointAt(railNodePoint(firstRailNode).add(railNodePoint(secondRailNode)).scale(0.5), message);
+        addAction(() -> RailLinkManager.connect(level(), firstRailNode.blockPos(), secondRailNode.blockPos()));
+        pointAt(railNodePoint(firstRailNode).add(railNodePoint(secondRailNode)).scale(0.5), message);
         return this;
     }
 
     public Train placeTrain(Vec3 position, Direction facing, Component message) {
         Train train = new Train(duration(), position, facing);
         trains.add(train);
-        super.pointAt(position, message);
+        pointAt(position, message);
         return train;
-    }
-
-    @Override
-    public JRMLearnRailScene pointAt(Vec3 target, Component message) {
-        super.pointAt(target, message);
-        return this;
-    }
-
-    @Override
-    public JRMLearnRailScene idle(int ticks) {
-        super.idle(ticks);
-        return this;
-    }
-
-    public List<RailNode> railNodes() {
-        return railNodes;
-    }
-
-    public List<RailLink> railLinks() {
-        return railLinks;
     }
 
     public List<Train> trains() {
@@ -104,11 +97,6 @@ public class JRMLearnRailScene extends JRMLearnScene {
         return Math.min(width / 7.0f, height / 5.0f) * 7.0f / railSize;
     }
 
-    @Override
-    protected void render(GuiGraphics guiGraphics) {
-        JRMLearnSceneRenderer.render(guiGraphics, this);
-    }
-
     public int railStartZ() {
         return railNodes.stream().mapToInt(railNode -> railNode.blockPos().getZ()).min().orElse(0);
     }
@@ -135,27 +123,12 @@ public class JRMLearnRailScene extends JRMLearnScene {
         return null;
     }
 
-    public boolean isRailNodeVisible(RailNode railNode) {
-        if (railNode.time() > time()) {
-            return false;
-        }
-
-        for (RailLink railLink : railLinks) {
-            if (railLink.time() <= time() && (railLink.firstNode() == railNode || railLink.secondNode() == railNode)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private static Vec3 railNodePoint(RailNode railNode) {
         BlockPos blockPos = railNode.blockPos();
         return new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 0.125, blockPos.getZ() + 0.5);
     }
 
-    public record RailNode(int time, BlockPos blockPos, Direction facing) {}
-    public record RailLink(int time, RailNode firstNode, RailNode secondNode) {}
+    public record RailNode(BlockPos blockPos) {}
     public record RailClick(int time, int duration, RailNode railNode) {}
     public record Train(int time, Vec3 position, Direction facing) {}
     public record TrainBogieHighlight(Train train, boolean front) {}

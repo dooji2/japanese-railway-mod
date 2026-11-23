@@ -184,14 +184,7 @@ public class ObjModelBlock extends Block implements EntityBlock {
             if (placementMode != PlacementMode.SNAP_ATTACHMENT) {
                 blockEntity.setPlacementYaw(placer.getYRot());
             } else {
-                BlockState placedState = level.getBlockState(blockPos);
-                AttachFace resolvedAttachFace = placedState.getValue(attachFace);
-                Direction resolvedFacing = placedState.getValue(facing);
-                blockEntity.setPlacement(switch (resolvedAttachFace) {
-                    case FLOOR -> ObjModelBlockEntity.AttachFace.FLOOR;
-                    case CEILING -> ObjModelBlockEntity.AttachFace.CEILING;
-                    case WALL -> ObjModelBlockEntity.AttachFace.WALL;
-                }, resolvedFacing.toYRot());
+                blockEntity.setPlacement(level.getBlockState(blockPos));
             }
 
             blockEntity.onPlaced(placer, stack);

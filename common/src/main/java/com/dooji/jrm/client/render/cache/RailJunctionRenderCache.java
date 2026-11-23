@@ -7,7 +7,9 @@ import com.dooji.jrm.client.render.ProceduralJunctionGeometry;
 import com.dooji.jrm.client.render.ProceduralJunctionGeometry.Path;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailSegment;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -77,14 +79,27 @@ public final class RailJunctionRenderCache {
         ProceduralJunctionGeometry.clear();
     }
 
+    public static void renderScene(ProceduralJunctionGeometry.Layout layout, PoseStack poseStack, MultiBufferSource buffers, int packedLight) {
+        poseStack.pushPose();
+        poseStack.translate(layout.origin().x, layout.origin().y, layout.origin().z);
+        renderJunction(layout, poseStack.last(), buffers, packedLight);
+        poseStack.popPose();
+    }
+
     private static CachedJunction buildJunction(ProceduralJunctionGeometry.Layout layout, int packedLight) {
+        RenderCacheBuffers.CaptureBufferSource capture = new RenderCacheBuffers.CaptureBufferSource();
+        renderJunction(layout, new PoseStack().last(), capture, packedLight);
+        List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
+        return draws.isEmpty() ? null : new CachedJunction(draws, packedLight);
+    }
+
+    private static void renderJunction(ProceduralJunctionGeometry.Layout layout, PoseStack.Pose pose, MultiBufferSource buffers, int packedLight) {
         RailProfile railProfile = findRailProfile(RailModelRegistry.get(layout.modelId()).model(), layout.config());
         if (railProfile == null) {
-            return null;
+            return;
         }
 
-        RenderCacheBuffers.CaptureBufferSource capture = new RenderCacheBuffers.CaptureBufferSource();
-        RenderContext context = new RenderContext(layout, railProfile, capture, packedLight);
+        RenderContext context = new RenderContext(layout, railProfile, pose, buffers, packedLight);
         double halfGauge = layout.config().gauge() * 0.5;
         int divergingSide = layout.divergingSide();
         Path straight = layout.straight();
@@ -106,8 +121,6 @@ public final class RailJunctionRenderCache {
         renderCrossingRail(context, diverging, divergingCrossingDistance, -divergingSide * halfGauge, straight, straightCrossingDistance, divergingSide * halfGauge);
         renderCheckRail(context, straight, straightCrossingDistance, -divergingSide * halfGauge, divergingSide);
         renderCheckRail(context, diverging, divergingCrossingDistance, divergingSide * halfGauge, -divergingSide);
-        List<RenderCacheBuffers.CachedDraw> draws = capture.bakeDraws();
-        return draws.isEmpty() ? null : new CachedJunction(draws, packedLight);
     }
 
     private static void renderBlade(RenderContext context, Path route, Path stockRoute, double lateralOffset, int stockSide, boolean closed, double endDistance) {
@@ -255,7 +268,7 @@ public final class RailJunctionRenderCache {
             double length = first.center().distanceTo(second.center());
             double textureStart = textureDistance;
             ObjRenderer.renderDeformed(context.railProfile().model(), context.railProfile().mesh(), context.railProfile().triangles(),
-                    context.capture(), context.packedLight(), OverlayTexture.NO_OVERLAY, vertex -> {
+                    context.pose(), context.buffers(), context.packedLight(), OverlayTexture.NO_OVERLAY, vertex -> {
                         double progress = (vertex.z() - context.railProfile().minZ()) / (context.railProfile().maxZ() - context.railProfile().minZ());
                         Vec3 center = first.center().lerp(second.center(), progress);
                         Vec3 tangent = flatten(firstTangent.lerp(secondTangent, progress));
@@ -321,7 +334,7 @@ public final class RailJunctionRenderCache {
 
     private record JunctionKey(ResourceKey<Level> dimension, ResourceLocation modelId, RailSegment stem, RailSegment straight, RailSegment diverging, int side, boolean divergingSelected) {}
 
-    private record RenderContext(ProceduralJunctionGeometry.Layout layout, RailProfile railProfile, RenderCacheBuffers.CaptureBufferSource capture, int packedLight) {}
+    private record RenderContext(ProceduralJunctionGeometry.Layout layout, RailProfile railProfile, PoseStack.Pose pose, MultiBufferSource buffers, int packedLight) {}
     private record RailProfile(ObjModel model, ObjModel.Mesh mesh, List<ObjModel.Triangle> triangles, double centerX, double minZ, double maxZ, double footY) {}
     private record Section(Vec3 center, double headScale, double footScale) {}
     private record CachedJunction(List<RenderCacheBuffers.CachedDraw> draws, int packedLight) {

@@ -56,7 +56,7 @@ public final class ScriptObjects {
     private ScriptObjects() {
     }
 
-    static Scriptable createScope(Context context, ScriptExecution execution, Scriptable stateObject) {
+    static Scriptable createScope(Context context, ScriptExecution execution, Scriptable stateObject, boolean controls) {
         Scriptable scope = createChildScope(context);
         stateObject.setParentScope(scope);
         stateObject.setPrototype(ScriptableObject.getObjectPrototype(scope));
@@ -66,12 +66,12 @@ public final class ScriptObjects {
         ScriptableObject.putProperty(scope, "part", new PartObject(execution, scope));
         putGlobals(scope, execution.vars());
         putGlobals(scope, execution.stringVars());
-        putFunctions(scope, execution);
+        putFunctions(scope, execution, controls);
         return scope;
     }
 
     static Scriptable createHudScope(Context context, ScriptExecution execution, Scriptable stateObject, ScriptDrawSurface surface, int width, int height, double guiScale) {
-        Scriptable scope = createScope(context, execution, stateObject);
+        Scriptable scope = createScope(context, execution, stateObject, true);
         ScriptableObject.putProperty(scope, "width", width);
         ScriptableObject.putProperty(scope, "height", height);
         ScriptableObject.putProperty(scope, "gui_scale", guiScale);
@@ -170,7 +170,7 @@ public final class ScriptObjects {
         }
     }
 
-    private static void putFunctions(Scriptable scope, ScriptExecution execution) {
+    private static void putFunctions(Scriptable scope, ScriptExecution execution, boolean controls) {
         bindFunction(scope, "rotate", args -> {
             if (args.length >= 3) {
                 execution.rotate(stringArg(args, 0), ScriptAxis.fromString(stringArg(args, 1)), numberArg(args, 2));
@@ -272,14 +272,14 @@ public final class ScriptObjects {
         bindFunction(scope, "routeStopName", args -> args.length >= 1 ? execution.routeStopName(intArg(args, 0)) : "");
         bindFunction(scope, "routeStopPlatform", args -> args.length >= 1 ? execution.routeStopPlatform(intArg(args, 0)) : "");
         bindFunction(scope, "throttle", args -> {
-            if (args.length >= 1) {
+            if (controls && args.length >= 1) {
                 Services.PLATFORM.sendToServer(new TrainThrottlePayload(intArg(args, 0)));
             }
 
             return Undefined.instance;
         });
         bindFunction(scope, "throttleNotch", args -> {
-            if (args.length >= 1) {
+            if (controls && args.length >= 1) {
                 Object current = execution.getTrainPropertyValue("throttle_notch");
                 if (current instanceof Number number) {
                     int delta = intArg(args, 0) - number.intValue();
@@ -292,37 +292,52 @@ public final class ScriptObjects {
             return Undefined.instance;
         });
         bindFunction(scope, "reverser", args -> {
-            if (args.length >= 1) {
+            if (controls && args.length >= 1) {
                 Services.PLATFORM.sendToServer(new TrainReverserPayload(intArg(args, 0)));
             }
 
             return Undefined.instance;
         });
         bindFunction(scope, "door", args -> {
-            if (args.length >= 1) {
+            if (controls && args.length >= 1) {
                 Services.PLATFORM.sendToServer(new TrainDoorPayload(stringArg(args, 0), false));
             }
 
             return Undefined.instance;
         });
         bindFunction(scope, "atsAck", args -> {
-            Services.PLATFORM.sendToServer(new TrainAtsAckPayload());
+            if (controls) {
+                Services.PLATFORM.sendToServer(new TrainAtsAckPayload());
+            }
+
             return Undefined.instance;
         });
         bindFunction(scope, "interiorLights", args -> {
-            Services.PLATFORM.sendToServer(new TrainInteriorLightsPayload());
+            if (controls) {
+                Services.PLATFORM.sendToServer(new TrainInteriorLightsPayload());
+            }
+
             return Undefined.instance;
         });
         bindFunction(scope, "headTailLights", args -> {
-            Services.PLATFORM.sendToServer(new TrainHeadTailLightsPayload());
+            if (controls) {
+                Services.PLATFORM.sendToServer(new TrainHeadTailLightsPayload());
+            }
+
             return Undefined.instance;
         });
         bindFunction(scope, "pantograph", args -> {
-            Services.PLATFORM.sendToServer(new TrainPantographPayload());
+            if (controls) {
+                Services.PLATFORM.sendToServer(new TrainPantographPayload());
+            }
+
             return Undefined.instance;
         });
         bindFunction(scope, "takeLead", args -> {
-            Services.PLATFORM.sendToServer(new TrainTakeLeadPayload());
+            if (controls) {
+                Services.PLATFORM.sendToServer(new TrainTakeLeadPayload());
+            }
+
             return Undefined.instance;
         });
         bindFunction(scope, "readFont", args -> Context.javaToJS(readFont(args.length >= 1 ? stringArg(args, 0) : ""), scope));

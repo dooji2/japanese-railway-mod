@@ -57,10 +57,8 @@ public class RailLinkManager {
             return;
         }
 
-        RailNodeBlockEntity a = (RailNodeBlockEntity) level.getBlockEntity(selection.blockPos());
-        RailNodeBlockEntity b = (RailNodeBlockEntity) level.getBlockEntity(blockPos);
         clearHint(player);
-        if (!connect(level, a, selection.blockPos(), b, blockPos)) {
+        if (!connect(level, selection.blockPos(), blockPos)) {
             player.displayClientMessage(Component.translatable("message.jrm.rail_link.link_failed"), true);
         }
         selections.remove(player.getUUID());
@@ -90,7 +88,9 @@ public class RailLinkManager {
         }
     }
 
-    private static boolean connect(ServerLevel level, RailNodeBlockEntity a, BlockPos aPos, RailNodeBlockEntity b, BlockPos bPos) {
+    public static boolean connect(Level level, BlockPos aPos, BlockPos bPos) {
+        RailNodeBlockEntity a = (RailNodeBlockEntity) level.getBlockEntity(aPos);
+        RailNodeBlockEntity b = (RailNodeBlockEntity) level.getBlockEntity(bPos);
         boolean addedA = a.addLink(bPos);
         boolean addedB = b.addLink(aPos);
         if (!addedA || !addedB) {
@@ -105,10 +105,13 @@ public class RailLinkManager {
             return false;
         }
 
-        RailNetworkRegistry.get(level).refreshNode(level, aPos);
-        RailNetworkRegistry.get(level).refreshNode(level, bPos);
-        RailSegmentIndex.get(level).refreshNode(level, aPos);
-        RailSegmentIndex.get(level).refreshNode(level, bPos);
+        if (!level.isClientSide) {
+            RailNetworkRegistry.get(level).refreshNode(level, aPos);
+            RailNetworkRegistry.get(level).refreshNode(level, bPos);
+            RailSegmentIndex.get(level).refreshNode(level, aPos);
+            RailSegmentIndex.get(level).refreshNode(level, bPos);
+        }
+
         return true;
     }
 
@@ -128,16 +131,19 @@ public class RailLinkManager {
         RailSegmentIndex.get(level).refreshNode(level, blockPos);
 
         for (BlockPos link : links) {
-            BlockEntity otherBlockEntity = level.getBlockEntity(link);
-            if (otherBlockEntity instanceof RailNodeBlockEntity other && other.hasLink(blockPos)) {
-                other.removeLink(blockPos);
-                RailNetworkRegistry.get(level).refreshNode(level, link);
-                RailSegmentIndex.get(level).refreshNode(level, link);
-            }
+            removeLink(level, link, blockPos);
         }
 
         ScenarioPlatformMarkerRegistry.removeInvalidMarkers(level);
         return true;
+    }
+
+    public static void removeLink(Level level, BlockPos blockPos, BlockPos link) {
+        BlockEntity blockEntity = level.getBlockEntity(blockPos);
+        if (blockEntity instanceof RailNodeBlockEntity node && node.removeLink(link) && !level.isClientSide) {
+            RailNetworkRegistry.get(level).refreshNode(level, blockPos);
+            RailSegmentIndex.get(level).refreshNode(level, blockPos);
+        }
     }
 
     private static void showHint(ServerPlayer player, String messageKey) {

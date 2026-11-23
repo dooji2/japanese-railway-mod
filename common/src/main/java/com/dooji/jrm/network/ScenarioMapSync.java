@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 public final class ScenarioMapSync {
     private static final double overlayOverlapDistance = 0.35;
@@ -34,6 +35,13 @@ public final class ScenarioMapSync {
     }
 
     public static ScenarioMapDataPayload build(Level level, ScenarioMapRequestPayload request) {
+        RailNetworkRegistry rails = RailNetworkRegistry.get(level);
+        List<RailSegment> segments = rails.getSegments(request.minX(), request.maxX(), request.minY(), request.maxY(), request.minZ(), request.maxZ());
+        return build(request, segments, ScenarioPlatformMarkerRegistry.get(level).markers(), ScenarioSidingMarkerRegistry.get(level).markers(),
+                pos -> rails.getSegments(pos.getX() - 1, pos.getX() + 1, pos.getY() - 1, pos.getY() + 1, pos.getZ() - 1, pos.getZ() + 1));
+    }
+
+    public static ScenarioMapDataPayload build(ScenarioMapRequestPayload request, List<RailSegment> segments, List<PlatformMarker> platformMarkers, List<SidingMarker> sidingMarkers, Function<BlockPos, List<RailSegment>> nearbySegments) {
         int minX = request.minX();
         int maxX = request.maxX();
         int minY = request.minY();
@@ -42,23 +50,22 @@ public final class ScenarioMapSync {
         int maxZ = request.maxZ();
 
         List<ScenarioMapDataPayload.Line> lines = new ArrayList<>();
-        List<PlatformMarker> platformMarkers = ScenarioPlatformMarkerRegistry.get(level).markers();
         Map<RailSegment, List<SegmentRange>> platformMarkerRangesBySegment = platformMarkerRangesBySegment(platformMarkers);
-        Map<RailSegment, List<SegmentRange>> sidingMarkerRangesBySegment = sidingMarkerRangesBySegment(ScenarioSidingMarkerRegistry.get(level).markers());
-        for (RailSegment railSegment : RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ)) {
+        Map<RailSegment, List<SegmentRange>> sidingMarkerRangesBySegment = sidingMarkerRangesBySegment(sidingMarkers);
+        for (RailSegment railSegment : segments) {
             List<SegmentRange> excludedRanges = new ArrayList<>(segmentRanges(platformMarkerRangesBySegment, railSegment));
             excludedRanges.addAll(segmentRanges(sidingMarkerRangesBySegment, railSegment));
             addRailSegmentLines(minX, maxX, minZ, maxZ, lines, railSegment, excludedRanges, 0xFFE8E8E8);
         }
 
         addPlatformMarkerLines(minX, maxX, minZ, maxZ, lines, platformMarkers);
-        addSidingMarkerLines(minX, maxX, minZ, maxZ, lines, ScenarioSidingMarkerRegistry.get(level).markers());
+        addSidingMarkerLines(minX, maxX, minZ, maxZ, lines, sidingMarkers);
 
         List<ScenarioMapDataPayload.Marker> markers = new ArrayList<>();
-        addDeadEndMarkers(level, minX, maxX, minY, maxY, minZ, maxZ, markers);
+        addDeadEndMarkers(segments, nearbySegments, markers);
         List<ScenarioMapDataPayload.Label> labels = new ArrayList<>();
         addPlatformMarkerLabels(minX, maxX, minZ, maxZ, labels, platformMarkers);
-        addSidingMarkerLabels(minX, maxX, minZ, maxZ, labels, ScenarioSidingMarkerRegistry.get(level).markers());
+        addSidingMarkerLabels(minX, maxX, minZ, maxZ, labels, sidingMarkers);
         return new ScenarioMapDataPayload(minX, maxX, minY, maxY, minZ, maxZ, lines, markers, labels);
     }
 
@@ -113,18 +120,18 @@ public final class ScenarioMapSync {
         return trains;
     }
 
-    private static void addDeadEndMarkers(Level level, int minX, int maxX, int minY, int maxY, int minZ, int maxZ, List<ScenarioMapDataPayload.Marker> markers) {
-        for (RailSegment railSegment : RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ)) {
+    private static void addDeadEndMarkers(List<RailSegment> segments, Function<BlockPos, List<RailSegment>> nearbySegments, List<ScenarioMapDataPayload.Marker> markers) {
+        for (RailSegment railSegment : segments) {
             RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
             Vec3 startInward = railTrace.sampleAtDistance(0.0).tangent();
-            if (!hasContinuation(level, railSegment.startPos(), railSegment)) {
+            if (!hasContinuation(nearbySegments.apply(railSegment.startPos()), railSegment.startPos(), railSegment)) {
                 Vec3 position = RailGeometry.sampleAtProgress(railSegment, railTrace.progressAtDistance(0.0));
                 markers.add(new ScenarioMapDataPayload.Marker(position.x, position.z, ScenarioMapDataPayload.markerDeadEnd, startInward.x, startInward.z));
             }
 
             double endDistance = railTrace.length();
             Vec3 endOutward = railTrace.sampleAtDistance(endDistance).tangent();
-            if (!hasContinuation(level, railSegment.endPos(), railSegment)) {
+            if (!hasContinuation(nearbySegments.apply(railSegment.endPos()), railSegment.endPos(), railSegment)) {
                 Vec3 position = RailGeometry.sampleAtProgress(railSegment, railTrace.progressAtDistance(endDistance));
                 Vec3 endInward = endOutward.scale(-1.0);
                 markers.add(new ScenarioMapDataPayload.Marker(position.x, position.z, ScenarioMapDataPayload.markerDeadEnd, endInward.x, endInward.z));
@@ -132,14 +139,8 @@ public final class ScenarioMapSync {
         }
     }
 
-    private static boolean hasContinuation(Level level, BlockPos nodePos, RailSegment railSegment) {
-        int minX = nodePos.getX() - 1;
-        int maxX = nodePos.getX() + 1;
-        int minY = nodePos.getY() - 1;
-        int maxY = nodePos.getY() + 1;
-        int minZ = nodePos.getZ() - 1;
-        int maxZ = nodePos.getZ() + 1;
-        for (RailSegment nearbySegment : RailNetworkRegistry.get(level).getSegments(minX, maxX, minY, maxY, minZ, maxZ)) {
+    private static boolean hasContinuation(List<RailSegment> segments, BlockPos nodePos, RailSegment railSegment) {
+        for (RailSegment nearbySegment : segments) {
             if (RailGraph.sameSegment(nearbySegment, railSegment)) {
                 continue;
             }

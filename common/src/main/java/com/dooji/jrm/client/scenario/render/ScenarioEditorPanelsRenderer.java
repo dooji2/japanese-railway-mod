@@ -8,6 +8,7 @@ import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
 import com.dooji.jrm.network.OpenModelPickerScreenPayload;
+import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.scenario.MarkerType;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
@@ -30,14 +31,17 @@ public final class ScenarioEditorPanelsRenderer {
         ScenarioEditorPanelsState.initScreen(screen);
     }
 
-    public static void renderInteraction(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
-            return;
-        }
+    public static void renderInteraction(GuiGraphics guiGraphics, int mouseX, int mouseY, ScenarioMapDataPayload mapData, boolean markers) {
+        if (mapData == null) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.player == null || !ScenarioEditorClient.isHoldingScenarioEditor(client.player)) {
+                return;
+            }
 
-        applyWidgetLayout();
-        syncTrainEditorState();
+            applyWidgetLayout();
+            syncTrainEditorState();
+            markers = activeTab == Tab.MARKERS;
+        }
 
         float scale = ScenarioEditorPanels.layoutScale(guiGraphics.guiWidth(), guiGraphics.guiHeight());
         int left = ScenarioEditorPanels.layoutLeft(guiGraphics.guiWidth(), scale);
@@ -53,16 +57,16 @@ public final class ScenarioEditorPanelsRenderer {
         int bottomY = ScenarioEditorPanels.topHeight + ScenarioEditorPanels.contentGapY;
 
         ScenarioEditorPanels.renderBase(guiGraphics);
-        ScenarioEditorPanels.renderTabs(guiGraphics, activeTab == Tab.NETWORK);
+        ScenarioEditorPanels.renderTabs(guiGraphics, !markers);
 
-        if (activeTab == Tab.MARKERS) {
-            ScenarioEditorPanels.renderMarkers(guiGraphics, bottomY, localMouseX, localMouseY);
+        if (markers) {
+            ScenarioEditorPanels.renderMarkers(guiGraphics, bottomY, localMouseX, localMouseY, mapData);
             guiGraphics.pose().popPose();
             return;
         }
 
-        if (activeSection == Section.HOME) {
-            ScenarioEditorPanels.renderHome(guiGraphics, bottomY, localMouseX, localMouseY);
+        if (mapData != null || activeSection == Section.HOME) {
+            ScenarioEditorPanels.renderHome(guiGraphics, bottomY, localMouseX, localMouseY, mapData);
             guiGraphics.pose().popPose();
             return;
         }

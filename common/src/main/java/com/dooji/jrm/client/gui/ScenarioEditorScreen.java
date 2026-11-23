@@ -3,6 +3,7 @@ package com.dooji.jrm.client.gui;
 import com.dooji.jrm.client.scenario.ScenarioEditorMap;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorMapRenderer;
 import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsRenderer;
+import com.dooji.jrm.network.ScenarioMapDataPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Renderable;
@@ -12,13 +13,28 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public class ScenarioEditorScreen extends Screen {
+    private final ScenarioMapDataPayload mapData;
+    private final boolean markers;
+
     public ScenarioEditorScreen() {
         super(Component.translatable("screen.jrm.scenario_editor"));
+        this.mapData = null;
+        this.markers = false;
+    }
+
+    public ScenarioEditorScreen(ScenarioMapDataPayload mapData, boolean markers) {
+        super(Component.translatable("screen.jrm.scenario_editor"));
+        this.mapData = mapData;
+        this.markers = markers;
     }
 
     @Override
     protected void init() {
         super.init();
+        if (mapData != null) {
+            return;
+        }
+
         ScenarioEditorMap.captureCenterAtScreenOpen(Minecraft.getInstance());
         ScenarioEditorMapRenderer.onScreenOpened();
         ScenarioEditorPanelsRenderer.initScreen(this);
@@ -27,8 +43,10 @@ public class ScenarioEditorScreen extends Screen {
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        ScenarioEditorPanelsRenderer.renderInteraction(guiGraphics, mouseX, mouseY, partialTick);
-        ScenarioEditorPanelsRenderer.renderWidgets(guiGraphics, mouseX, mouseY, partialTick);
+        ScenarioEditorPanelsRenderer.renderInteraction(guiGraphics, mouseX, mouseY, mapData, markers);
+        if (mapData == null) {
+            ScenarioEditorPanelsRenderer.renderWidgets(guiGraphics, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override

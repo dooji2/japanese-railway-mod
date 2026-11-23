@@ -32,16 +32,27 @@ public class TraceGuideScreen extends Screen {
 
     @Override
     protected void init() {
-        scene = guide.sceneFactory().get();
-        cameraFocus = scene.cameraFocus();
-        cameraZoom = scene.cameraZoom();
-        replayButton = addRenderableWidget(Button.builder(replay, button -> scene.replay())
+        if (scene == null) {
+            startScene();
+        }
+
+        replayButton = addRenderableWidget(Button.builder(replay, button -> {
+            startScene();
+            updateButtons();
+        })
                 .bounds(width / 2 - 154, height - 28, 150, 20)
                 .build());
-        replayButton.visible = false;
         backButton = addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
                 .bounds(width / 2 - 75, height - 28, 150, 20)
                 .build());
+        updateButtons();
+    }
+
+    private void startScene() {
+        scene = guide.sceneFactory().get();
+        scene.runActions();
+        cameraFocus = scene.cameraFocus();
+        cameraZoom = scene.cameraZoom();
     }
 
     @Override
@@ -50,26 +61,40 @@ public class TraceGuideScreen extends Screen {
         scene.tick();
         cameraFocus = cameraFocus.lerp(scene.cameraFocus(), 0.05);
         cameraZoom = Mth.lerp(0.05f, cameraZoom, scene.cameraZoom());
+        updateButtons();
+    }
+
+    private void updateButtons() {
         replayButton.visible = scene.isFinished();
         backButton.setX(scene.isFinished() ? width / 2 + 4 : width / 2 - 75);
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-
-        int sceneWidth = Math.max(1, Math.min(240, width - 32));
-        int sceneX = width / 2 - sceneWidth / 2;
         int sceneAreaTop = 24;
         int sceneAreaHeight = Math.max(1, height - 60);
-        int sceneHeight = Math.min(150, sceneAreaHeight);
-        int sceneY = sceneAreaTop + (sceneAreaHeight - sceneHeight) / 2;
+        Screen screen = scene.screen();
+        Vec2 target;
+        if (screen == null) {
+            int sceneWidth = Math.max(1, Math.min(240, width - 32));
+            int sceneX = width / 2 - sceneWidth / 2;
+            int sceneHeight = Math.min(150, sceneAreaHeight);
+            int sceneY = sceneAreaTop + (sceneAreaHeight - sceneHeight) / 2;
 
-        Vec2 target = TraceRenderer.render(guiGraphics, scene, sceneX, sceneY, sceneWidth, sceneHeight, cameraFocus, cameraZoom);
+            renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+            target = TraceRenderer.render(guiGraphics, scene, sceneX, sceneY, sceneWidth, sceneHeight, cameraFocus, cameraZoom);
+        } else {
+            if (screen.width != width || screen.height != height) {
+                screen.init(minecraft, width, height);
+            }
+
+            screen.render(guiGraphics, -1, -1, partialTick);
+            target = new Vec2(width / 2.0F, height / 2.0F);
+        }
+
         RenderSystem.disableDepthTest();
-        scene.renderGui(guiGraphics, 8, sceneAreaTop, Math.max(1, width - 16), sceneAreaHeight, partialTick);
+        target = scene.renderGui(guiGraphics, 8, sceneAreaTop, Math.max(1, width - 16), sceneAreaHeight, partialTick, target);
         guiGraphics.flush();
-        target = scene.instructionTarget(8, sceneAreaTop, Math.max(1, width - 16), sceneAreaHeight, target);
         replayButton.render(guiGraphics, mouseX, mouseY, partialTick);
         backButton.render(guiGraphics, mouseX, mouseY, partialTick);
         guiGraphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFF);
@@ -89,11 +114,14 @@ public class TraceGuideScreen extends Screen {
         int tooltipHeight = lines.size() * font.lineHeight + 10;
         boolean right = target.x < width / 2.0f;
         int tooltipX = right ? (int) target.x + 28 : (int) target.x - tooltipWidth - 28;
-        int tooltipY = Mth.clamp((int) target.y - tooltipHeight / 2, 28, Math.max(28, height - tooltipHeight - 40));
+        int targetY = (int) target.y;
+        int tooltipY = Mth.clamp(targetY < 48 ? targetY + 16 : targetY - tooltipHeight / 2, 28, Math.max(28, height - tooltipHeight - 40));
         tooltipX = Mth.clamp(tooltipX, 8, Math.max(8, width - tooltipWidth - 8));
         int lineEndX = right ? tooltipX : tooltipX + tooltipWidth;
         int lineY = tooltipY + tooltipHeight / 2;
 
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0.0F, 0.0F, 400.0F);
         guiGraphics.fill(tooltipX - 1, tooltipY - 1, tooltipX + tooltipWidth + 1, tooltipY + tooltipHeight + 1, 0xFF374451);
         guiGraphics.fill(tooltipX, tooltipY, tooltipX + tooltipWidth, tooltipY + tooltipHeight, 0xE61B2229);
         drawInstructionLine(guiGraphics, target, lineEndX, lineY);
@@ -103,6 +131,7 @@ public class TraceGuideScreen extends Screen {
 
         guiGraphics.fill(tooltipX + 1, tooltipY + tooltipHeight - 2, tooltipX + tooltipWidth - 1, tooltipY + tooltipHeight - 1, 0xFF20272E);
         guiGraphics.fill(tooltipX + 1, tooltipY + tooltipHeight - 2, tooltipX + 1 + (int) ((tooltipWidth - 2) * remaining), tooltipY + tooltipHeight - 1, 0xFF374451);
+        guiGraphics.pose().popPose();
     }
 
     private void drawInstructionLine(GuiGraphics guiGraphics, Vec2 target, int lineEndX, int lineEndY) {

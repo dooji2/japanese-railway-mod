@@ -203,7 +203,7 @@ public class ObjRenderer {
         }
     }
 
-    public static void renderDeformed(ObjModel model, ObjModel.Mesh mesh, Iterable<ObjModel.Triangle> triangles, MultiBufferSource bufferSource, int packedLight, int packedOverlay, Function<ObjModel.Vertex, DeformedVertex> deformer) {
+    public static void renderDeformed(ObjModel model, ObjModel.Mesh mesh, Iterable<ObjModel.Triangle> triangles, PoseStack.Pose pose, MultiBufferSource bufferSource, int packedLight, int packedOverlay, Function<ObjModel.Vertex, DeformedVertex> deformer) {
         int tint = model.materialColor(mesh.material());
         int red = FastColor.ARGB32.red(tint);
         int green = FastColor.ARGB32.green(tint);
@@ -224,18 +224,18 @@ public class ObjRenderer {
             }
 
             Vec3 normal = cross.normalize();
-            deformedVertex(vertices, a, normal, packedLight, packedOverlay, red, green, blue, opacity);
-            deformedVertex(vertices, b, normal, packedLight, packedOverlay, red, green, blue, opacity);
-            deformedVertex(vertices, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
-            deformedVertex(vertices, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, pose, a, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, pose, b, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, pose, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
+            deformedVertex(vertices, pose, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
         }
     }
 
-    private static void deformedVertex(VertexConsumer vertices, DeformedVertex vertex, Vec3 normal, int light, int overlay, int red, int green, int blue, float opacity) {
-        vertices.addVertex((float) vertex.position().x, (float) vertex.position().y, (float) vertex.position().z)
+    private static void deformedVertex(VertexConsumer vertices, PoseStack.Pose pose, DeformedVertex vertex, Vec3 normal, int light, int overlay, int red, int green, int blue, float opacity) {
+        vertices.addVertex(pose, (float) vertex.position().x, (float) vertex.position().y, (float) vertex.position().z)
                 .setColor(red, green, blue, (int) (opacity * 255.0f))
                 .setUv(vertex.u(), vertex.v()).setOverlay(overlay).setLight(light)
-                .setNormal((float) normal.x, (float) normal.y, (float) normal.z);
+                .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     public static void renderBoundsHighlight(ObjModel model, PoseStack poseStack, MultiBufferSource bufferSource, float red, float green, float blue, float alpha) {

@@ -29,7 +29,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -50,14 +49,6 @@ public class ObjModelBlockEntityRenderer implements BlockEntityRenderer<ObjModel
 
     @Override
     public void render(ObjModelBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
-        renderBlockEntity(blockEntity, partialTick, poseStack, buffers, packedLight, packedOverlay);
-    }
-
-    public static void renderSceneBlock(ObjModelBlockEntity blockEntity, PoseStack poseStack, MultiBufferSource buffers) {
-        renderBlockEntity(blockEntity, 0.0f, poseStack, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-    }
-
-    private static void renderBlockEntity(ObjModelBlockEntity blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int packedLight, int packedOverlay) {
         if (blockEntity.getModelId() == null) {
             return;
         }

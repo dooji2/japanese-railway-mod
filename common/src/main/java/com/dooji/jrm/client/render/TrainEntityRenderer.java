@@ -156,7 +156,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
                     model.backfaceCulling(), doorOffsets, null,
                     null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials());
-            renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling());
+            renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling(), 1.0f);
 
             renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult, model.translucentMaterials());
         }
@@ -169,7 +169,7 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
         return texture;
     }
 
-    static void renderObjects(TrainScriptRuntime.ScriptResult scripts, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling) {
+    public static void renderObjects(TrainScriptRuntime.ScriptResult scripts, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, float opacity) {
         for (TrainScriptRuntime.ScriptObj object : scripts.objects()) {
             ObjModel model = ObjBlockModelRegistry.get(object.modelId());
             if (model == null || scripts.hiddenParts().contains(object.name())) {
@@ -201,12 +201,17 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
                 poseStack.translate(objectOffset.x, objectOffset.y, objectOffset.z);
             }
 
-            ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, ObjRenderer.ObjRenderOptions.builder()
+            ObjRenderer.ObjRenderOptions options = ObjRenderer.ObjRenderOptions.builder()
                     .backfaceCulling(backfaceCulling)
                     .emissive(scripts.emissive().containsKey(object.name()) ? Map.of(object.name(), scripts.emissive().get(object.name())) : Map.of())
                     .tints(scripts.emissiveColors().containsKey(object.name()) ? Map.of(object.name(), scripts.emissiveColors().get(object.name())) : Map.of())
                     .fullBrightParts(scripts.fullBrightParts().contains(object.name()) ? Set.of(object.name()) : Set.of())
-                    .build());
+                    .build();
+            if (opacity < 1.0f) {
+                ObjRenderer.render(model, poseStack, buffer, packedLight, packedOverlay, options, opacity);
+            } else {
+                ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, packedOverlay, options);
+            }
             poseStack.popPose();
         }
     }

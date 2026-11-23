@@ -32,7 +32,9 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-final class ScenarioMarkerRenderer {
+public final class ScenarioMarkerRenderer {
+    private static final RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
+
     private ScenarioMarkerRenderer() {
     }
 
@@ -44,7 +46,6 @@ final class ScenarioMarkerRenderer {
 
         Vec3 playerPosition = client.player.getEyePosition();
         PoseStack.Pose pose = poseStack.last();
-        RenderType markerRenderType = RenderType.entityCutoutNoCull(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/panel_test.png"));
         RenderType translucentRenderType = RenderType.entityTranslucent(ResourceLocation.withDefaultNamespace("textures/misc/white.png"));
         double previewHeight = 0.0;
         if (!ScenarioMarkerClient.previewPathSections.isEmpty()) {
@@ -86,7 +87,6 @@ final class ScenarioMarkerRenderer {
             if (marker.markerType() == MarkerType.SOUND) {
                 renderSoundPreview(
                         bufferSource,
-                        markerRenderType,
                         translucentRenderType,
                         pose,
                         cameraPosition,
@@ -114,7 +114,6 @@ final class ScenarioMarkerRenderer {
                 float pulse = (float) ((Math.sin(client.player.tickCount * 0.25) + 1.0) * 0.5);
                 renderSoundPreview(
                         bufferSource,
-                        markerRenderType,
                         translucentRenderType,
                         pose,
                         cameraPosition,
@@ -141,7 +140,7 @@ final class ScenarioMarkerRenderer {
                 renderPlatformDoorPreview(client.level, bufferSource.getBuffer(markerRenderType), pose, cameraPosition, previewHeight);
             } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.SOUND) {
                 if (ScenarioMarkerClient.currentBlockPoint != null) {
-                    renderSoundPreview(bufferSource, markerRenderType, translucentRenderType, pose, cameraPosition, ScenarioMarkerClient.currentBlockPoint, 10.0, 10.0, 0.0, 0.25f);
+                    renderSoundPreview(bufferSource, translucentRenderType, pose, cameraPosition, ScenarioMarkerClient.currentBlockPoint, 10.0, 10.0, 0.0, 0.25f);
                 }
             } else if (ScenarioEditorClient.activeMarkerType() == MarkerType.LINK) {
                 if (ScenarioMarkerClient.pendingLinkBlockPos != null && ScenarioMarkerClient.currentRailPoint != null) {
@@ -170,6 +169,25 @@ final class ScenarioMarkerRenderer {
         }
 
         renderMarkerNames(poseStack, bufferSource);
+    }
+
+    public static void renderPath(PoseStack poseStack, MultiBufferSource buffers, MarkerType markerType, List<PathSection> pathSections, double componentHeight) {
+        if (pathSections.isEmpty()) {
+            return;
+        }
+
+        VertexConsumer consumer = buffers.getBuffer(markerRenderType);
+        PoseStack.Pose pose = poseStack.last();
+        for (PathSection pathSection : pathSections) {
+            drawPath(consumer, pose, Vec3.ZERO, markerType, pathSection.railSegment(), pathSection.startDistanceAlong(), pathSection.endDistanceAlong(), componentHeight, 0.06, 1.0f);
+        }
+
+        PathSection first = pathSections.getFirst();
+        PathSection last = pathSections.getLast();
+        Vec3 start = RailTrace.cached(first.railSegment()).pointAtDistance(first.startDistanceAlong());
+        Vec3 end = RailTrace.cached(last.railSegment()).pointAtDistance(last.endDistanceAlong());
+        drawCircle(consumer, pose, Vec3.ZERO, markerType, start, componentHeight, 0.36, 1.0f);
+        drawCircle(consumer, pose, Vec3.ZERO, markerType, end, componentHeight, 0.36, 1.0f);
     }
 
     static PlatformDoorPreview findPlatformDoorPreview(Level level, Vec3 rayOrigin, Vec3 rayDirection) {
@@ -259,7 +277,7 @@ final class ScenarioMarkerRenderer {
         }
     }
 
-    private static void renderSoundPreview(MultiBufferSource bufferSource, RenderType markerRenderType, RenderType translucentRenderType, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 position, double horizontalRadius, double verticalTop, double verticalBottom, float pulse) {
+    private static void renderSoundPreview(MultiBufferSource bufferSource, RenderType translucentRenderType, PoseStack.Pose pose, Vec3 cameraPosition, Vec3 position, double horizontalRadius, double verticalTop, double verticalBottom, float pulse) {
         if (position == null) {
             return;
         }
@@ -469,7 +487,7 @@ final class ScenarioMarkerRenderer {
     private static void addPath(List<LineSprite> lineSprites, RailSegment railSegment, double startDistanceAlong, double endDistanceAlong, double componentHeight) {
         double delta = endDistanceAlong - startDistanceAlong;
         int sampleCount = Math.max(2, (int) Math.ceil(Math.abs(delta) / 0.18));
-        RailTrace railTrace = RailTrace.build(railSegment, RailTrace.sampleCount(railSegment));
+        RailTrace railTrace = RailTrace.cached(railSegment);
         for (int sampleIndex = 0; sampleIndex < sampleCount; sampleIndex++) {
             double sampleStartProgress = (double) sampleIndex / sampleCount;
             double sampleEndProgress = (double) (sampleIndex + 1) / sampleCount;
@@ -642,10 +660,10 @@ final class ScenarioMarkerRenderer {
 
     private static void drawTexturedQuad(VertexConsumer vertexConsumer, PoseStack.Pose pose, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, float u0, float v0, float u1, float v1, float red, float green, float blue, float alpha) {
         Matrix4f matrix = pose.pose();
-        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(red, green, blue, alpha).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(red, green, blue, alpha).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(red, green, blue, alpha).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
-        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(red, green, blue, alpha).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p1.x, (float) p1.y, (float) p1.z).setColor(red, green, blue, alpha).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(pose, 0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p2.x, (float) p2.y, (float) p2.z).setColor(red, green, blue, alpha).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(pose, 0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p3.x, (float) p3.y, (float) p3.z).setColor(red, green, blue, alpha).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(pose, 0.0f, 1.0f, 0.0f);
+        vertexConsumer.addVertex(matrix, (float) p4.x, (float) p4.y, (float) p4.z).setColor(red, green, blue, alpha).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0x00F000F0).setNormal(pose, 0.0f, 1.0f, 0.0f);
     }
 
     private static float[] markerLineUv(MarkerType markerType) {

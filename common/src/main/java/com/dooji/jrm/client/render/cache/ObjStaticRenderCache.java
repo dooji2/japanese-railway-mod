@@ -3,7 +3,9 @@ package com.dooji.jrm.client.render.cache;
 import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -24,6 +26,10 @@ public final class ObjStaticRenderCache {
     }
 
     public static boolean renderStatic(ObjModel model, PoseStack poseStack, int packedLight, int packedOverlay, ObjRenderer.ObjRenderOptions options) {
+        if (RenderSystem.getVertexSorting() == VertexSorting.ORTHOGRAPHIC_Z) {
+            return false;
+        }
+
         List<RenderCacheBuffers.CachedDraw> draws = getDraws(model, packedLight, packedOverlay, options);
         if (draws.isEmpty()) {
             return false;

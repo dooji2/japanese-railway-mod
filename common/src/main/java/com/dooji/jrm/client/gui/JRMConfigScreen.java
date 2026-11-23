@@ -67,7 +67,7 @@ public class JRMConfigScreen extends Screen {
                 Component.translatable("screen.jrm.learn.replay")
         )))
                 .bounds(buttonX + buttonWidth + 4, buttonY, buttonWidth, 20)
-                .build());
+                .build()).active = minecraft.level != null;
         addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
                 .bounds(buttonX, buttonY + 20 + backButtonGap, contentWidth, 20)
                 .build());

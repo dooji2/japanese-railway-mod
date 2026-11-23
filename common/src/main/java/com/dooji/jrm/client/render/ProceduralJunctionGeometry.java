@@ -7,6 +7,8 @@ import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
+import com.google.common.collect.Lists;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -34,40 +36,57 @@ public final class ProceduralJunctionGeometry {
             return Frame.EMPTY;
         }
 
+        return buildFrame(level, RailNetworkRegistry.get(level), Lists.transform(visibleSegments, RailClientSegmentCache.CachedRailSegment::railSegment), true);
+    }
+
+    public static Frame collect(Level level, RailNetworkRegistry railNetwork, List<RailSegment> railSegments) {
+        if (railSegments.isEmpty()) {
+            return Frame.EMPTY;
+        }
+
+        return buildFrame(level, railNetwork, railSegments, false);
+    }
+
+    private static Frame buildFrame(Level level, RailNetworkRegistry railNetwork, List<RailSegment> railSegments, boolean cacheLayouts) {
         Set<BlockPos> endpoints = new HashSet<>();
-        for (RailClientSegmentCache.CachedRailSegment cached : visibleSegments) {
-            endpoints.add(cached.railSegment().startPos());
-            endpoints.add(cached.railSegment().endPos());
+        for (RailSegment segment : railSegments) {
+            endpoints.add(segment.startPos());
+            endpoints.add(segment.endPos());
         }
 
         List<Layout> layouts = new ArrayList<>();
         Map<Long, SegmentTrim> trims = new HashMap<>();
         for (BlockPos anchor : endpoints) {
-            RailNetworkRegistry.JunctionState state = RailNetworkRegistry.get(level).junctionState(level, anchor);
+            RailNetworkRegistry.JunctionState state = railNetwork.junctionState(level, anchor);
             if (state == null) {
                 continue;
             }
 
-            List<RailClientSegmentCache.CachedRailSegment> connections = new ArrayList<>();
-            for (RailClientSegmentCache.CachedRailSegment cached : visibleSegments) {
-                RailSegment segment = cached.railSegment();
+            List<RailSegment> connections = new ArrayList<>();
+            for (RailSegment segment : railSegments) {
                 if (segment.startPos().distManhattan(anchor) <= 1 || segment.endPos().distManhattan(anchor) <= 1) {
-                    connections.add(cached);
+                    connections.add(segment);
                 }
             }
 
-            if (connections.size() > 3) {
+            if (connections.size() < 2 || connections.size() > 3) {
                 continue;
             }
 
-            ResourceLocation modelId = connections.get(0).modelId();
-            RailModelRegistry.RailModel railModel = connections.stream().allMatch(connection -> modelId.equals(connection.modelId())) ? RailModelRegistry.get(modelId) : null;
+            ResourceLocation modelId = modelId(level, railNetwork, connections.get(0));
+            RailModelRegistry.RailModel railModel = connections.stream().skip(1).allMatch(connection -> modelId.equals(modelId(level, railNetwork, connection))) ? RailModelRegistry.get(modelId) : null;
             if (railModel == null || railModel.proceduralJunction() == null) {
                 continue;
             }
 
-            LayoutKey layoutKey = new LayoutKey(anchor, state.facing(), modelId, connections.stream().map(RailClientSegmentCache.CachedRailSegment::railSegment).sorted(Comparator.comparingLong(segment -> RailSegmentIndex.pairKey(segment.startPos(), segment.endPos()))).toList());
-            Layout layout = layoutCache.computeIfAbsent(layoutKey, ignored -> Optional.ofNullable(buildLayout(anchor, state.facing(), modelId, railModel.proceduralJunction(), railModel.pieceLength(), connections))).orElse(null);
+            Layout layout;
+            if (cacheLayouts) {
+                LayoutKey layoutKey = new LayoutKey(anchor, state.facing(), modelId, connections.stream().sorted(Comparator.comparingLong(segment -> RailSegmentIndex.pairKey(segment.startPos(), segment.endPos()))).toList());
+                layout = layoutCache.computeIfAbsent(layoutKey, ignored -> Optional.ofNullable(buildLayout(level, railNetwork, anchor, state.facing(), modelId, railModel, connections))).orElse(null);
+            } else {
+                layout = buildLayout(level, railNetwork, anchor, state.facing(), modelId, railModel, connections);
+            }
+
             if (layout == null) {
                 continue;
             }
@@ -94,12 +113,17 @@ public final class ProceduralJunctionGeometry {
         layoutCache.clear();
     }
 
-    private static Layout buildLayout(BlockPos anchor, Direction facing, ResourceLocation modelId, RailModelRegistry.ProceduralJunction config, double pieceLength, List<RailClientSegmentCache.CachedRailSegment> connections) {
+    private static ResourceLocation modelId(Level level, RailNetworkRegistry railNetwork, RailSegment segment) {
+        return level instanceof ClientLevel ? RailClientSegmentCache.getModelId(level, segment) : railNetwork.getModelId(segment);
+    }
+
+    private static Layout buildLayout(Level level, RailNetworkRegistry railNetwork, BlockPos anchor, Direction facing, ResourceLocation modelId, RailModelRegistry.RailModel railModel, List<RailSegment> connections) {
+        RailModelRegistry.ProceduralJunction config = railModel.proceduralJunction();
         List<Path> paths = new ArrayList<>();
         Vec3 originSum = Vec3.ZERO;
-        for (RailClientSegmentCache.CachedRailSegment cached : connections) {
-            RailSegment segment = cached.railSegment();
-            Path path = new Path(segment, RailTrace.build(segment, RailTrace.sampleCount(segment)), cached.cant(), segment.startPos().distManhattan(anchor) <= segment.endPos().distManhattan(anchor));
+        for (RailSegment segment : connections) {
+            RailGeometry.RailCant cant = level instanceof ClientLevel ? RailClientSegmentCache.getCant(level, segment) : railNetwork.getCant(segment);
+            Path path = new Path(segment, RailTrace.cached(segment), cant, segment.startPos().distManhattan(anchor) <= segment.endPos().distManhattan(anchor));
             paths.add(path);
             originSum = originSum.add(path.sample(0.0).position());
         }
@@ -140,6 +164,7 @@ public final class ProceduralJunctionGeometry {
             return null;
         }
 
+        double pieceLength = railModel.pieceLength();
         double stemRenderLength = stem == null ? pieceLength * 0.5 : Math.min(maxStemLength, Math.max(pieceLength * 1.5, 0.75));
         return new Layout(modelId, config, origin, stem, straight, diverging, divergingSide, crossing, stemRenderLength, outgoingRenderLength, bladeHeelDistance, false);
     }
@@ -260,6 +285,7 @@ public final class ProceduralJunctionGeometry {
 
     public record Frame(List<Layout> layouts, Map<Long, SegmentTrim> trims) {
         private static final Frame EMPTY = new Frame(List.of(), Map.of());
+
         public SegmentTrim trim(RailSegment segment) {
             return trims.getOrDefault(RailSegmentIndex.pairKey(segment.startPos(), segment.endPos()), SegmentTrim.NONE);
         }

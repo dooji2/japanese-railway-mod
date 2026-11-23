@@ -1,9 +1,13 @@
 package com.dooji.jrm.client.gui;
 
+import com.dooji.jrm.client.render.ProceduralJunctionGeometry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 public class JRMLearnJunctionScene extends JRMLearnRailScene {
     public JRMLearnJunctionScene() {
@@ -26,5 +30,16 @@ public class JRMLearnJunctionScene extends JRMLearnRailScene {
         idle(80);
         placeBlock(stem.blockPos().below(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Component.translatable("screen.jrm.learn.junctions.redstone"));
         idle(100);
+    }
+
+    @Override
+    public Vec3 cameraFocus() {
+        List<ProceduralJunctionGeometry.Layout> layouts = junctionFrame().layouts();
+        return layouts.isEmpty() ? super.cameraFocus() : layouts.getFirst().origin().add(0.0, 0.3, 1.0);
+    }
+
+    @Override
+    public float cameraZoom() {
+        return junctionFrame().layouts().isEmpty() ? 1.0f : 2.4f;
     }
 }

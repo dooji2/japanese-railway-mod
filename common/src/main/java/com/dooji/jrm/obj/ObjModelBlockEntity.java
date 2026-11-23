@@ -31,6 +31,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
@@ -107,9 +108,13 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         syncToClient();
     }
 
-    public void setPlacement(AttachFace attachFace, float yaw) {
-        placementYaw = snapYaw(yaw);
-        this.attachFace = attachFace;
+    public void setPlacement(BlockState state) {
+        placementYaw = snapYaw(state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot());
+        attachFace = switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
+            case FLOOR -> AttachFace.FLOOR;
+            case CEILING -> AttachFace.CEILING;
+            case WALL -> AttachFace.WALL;
+        };
         behavior.onPlacementYawChanged(this);
         syncToClient();
     }

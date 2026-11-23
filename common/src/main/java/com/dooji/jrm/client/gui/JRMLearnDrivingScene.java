@@ -21,7 +21,7 @@ public class JRMLearnDrivingScene extends JRMLearnRailScene {
     private int reverser;
     private int throttleNotch;
     private double speedMs;
-    private double positionZ;
+    private double positionZ = -6.0;
     private double tractionCurrentA;
     private double brakeCylinderKpa;
     private float pantographProgress;
@@ -43,7 +43,6 @@ public class JRMLearnDrivingScene extends JRMLearnRailScene {
         idle(180);
 
         definition = TrainRegistry.get(trainType);
-        replay();
     }
 
     @Override
@@ -81,18 +80,6 @@ public class JRMLearnDrivingScene extends JRMLearnRailScene {
         speedMs = Mth.clamp(nextSpeedMs, 0.0, definition.maxSpeedKmh() / 3.6);
         positionZ = Mth.clamp(positionZ + speedMs / 20.0, -20.0, 20.0);
         super.tick();
-    }
-
-    @Override
-    public void replay() {
-        reverser = 0;
-        throttleNotch = 0;
-        speedMs = 0.0;
-        positionZ = -6.0;
-        tractionCurrentA = 0.0;
-        brakeCylinderKpa = 0.0;
-        pantographProgress = 0.0f;
-        super.replay();
     }
 
     @Override

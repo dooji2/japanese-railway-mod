@@ -57,7 +57,7 @@ public class TrainScriptRuntime {
                             + "|" + script.scriptId()
                             + "|" + (bogie != null ? "bogie:" + bogie.getId() : "train");
                     Scriptable stateObject = stateObjects.computeIfAbsent(stateKey, ignored -> new NativeObject());
-                    Scriptable scope = ScriptObjects.createScope(context, execution, stateObject);
+                    Scriptable scope = ScriptObjects.createScope(context, execution, stateObject, train != null || bogie != null);
                     script.program().exec(context, scope, scope);
                 } catch (RuntimeException exception) {
                     Constants.LOGGER.warn("Failed to execute script {}", script.scriptId(), exception);

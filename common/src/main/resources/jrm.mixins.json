@@ -21,7 +21,8 @@
     "CreateWorldScreenMixin",
     "PauseScreenMixin",
     "WorldOpenFlowsMixin",
-    "WorldSelectionListWorldListEntryMixin"
+    "WorldSelectionListWorldListEntryMixin",
+    "StructureTemplateAccessor"
   ],
   "server": [],
   "injectors": {

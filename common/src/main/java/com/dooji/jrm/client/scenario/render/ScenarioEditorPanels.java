@@ -4,6 +4,7 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
+import com.dooji.jrm.network.ScenarioMapDataPayload;
 import com.dooji.jrm.network.ScenarioRouteDeletePayload;
 import com.dooji.jrm.network.SaveScenarioRoutePayload;
 import com.dooji.jrm.network.ScenarioStationDeletePayload;
@@ -123,12 +124,12 @@ final class ScenarioEditorPanels {
         renderTab(guiGraphics, x, y, width, !networkActive, translate("screen.jrm.scenario_editor.markers"), 48, 0);
     }
 
-    static void renderHome(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
+    static void renderHome(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, ScenarioMapDataPayload mapData) {
         int x = padding;
         renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.stations"), 16, 0);
         renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"), 0, 0);
         renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"), 32, 0);
-        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, mapData);
     }
 
     static void renderTrains(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
@@ -137,7 +138,7 @@ final class ScenarioEditorPanels {
         drawCenteredBold(guiGraphics, font, translate("screen.jrm.scenario_editor.train_select"), x + sidebarWidth / 2, top + editorTitleY, 0xFFFFFFFF);
         renderActionButton(guiGraphics, x, top + browseAddY, sidebarWidth, hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.create_consist"));
         renderActionButton(guiGraphics, x, top + browseBackY, sidebarWidth, hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
-        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, null);
     }
 
     static void renderTrainEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, int taskPage, int availablePage, boolean depotPickerMode) {
@@ -225,7 +226,7 @@ final class ScenarioEditorPanels {
         renderActionButton(guiGraphics, backButtonX, buttonY, sidebarWidth, hover(mouseX, mouseY, backButtonX, buttonY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
     }
 
-    static void renderMarkers(GuiGraphics guiGraphics, int top, int mouseX, int mouseY) {
+    static void renderMarkers(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, ScenarioMapDataPayload mapData) {
         int x = padding;
         renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.platform"), 48, 0);
         renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.siding"), 80, 0);
@@ -234,7 +235,7 @@ final class ScenarioEditorPanels {
         renderIconButton(guiGraphics, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFiveY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.sound_marker"), 112, 0);
         renderIconButton(guiGraphics, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSixY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.gantry_marker"), 16, 16);
         renderIconButton(guiGraphics, x, top + homeButtonSevenY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonSevenY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.manage_markers"), 0, 16);
-        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, mapData);
     }
 
     static void renderBrowse(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, List<String> names, int page, int totalPages, boolean sidingPicker) {
@@ -259,7 +260,7 @@ final class ScenarioEditorPanels {
             drawCenteredShadow(guiGraphics, font, translate("screen.jrm.scenario_editor.no_sidings"), x + sidebarWidth / 2, top + browseListY + 5, 0xFFFFFFFF);
         }
         renderActionButton(guiGraphics, x, top + browseBackY, sidebarWidth, hover(mouseX, mouseY, x, top + browseBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
-        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight);
+        renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, null);
     }
 
     static void renderEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, boolean stationsSection, boolean createMode, List<String> selectedNames, int selectedPage, int selectedPages, List<String> pickerNames, int pickerPage, int pickerPages) {
@@ -303,7 +304,7 @@ final class ScenarioEditorPanels {
         }
 
         renderPager(guiGraphics, secondaryX, top + pickerPagerY, pickerPage, pickerPages, mouseX, mouseY);
-        renderMap(guiGraphics, mapX, top + padding, screenWidth - mapX - padding, mapHeight);
+        renderMap(guiGraphics, mapX, top + padding, screenWidth - mapX - padding, mapHeight, null);
     }
 
     static List<BrowseEntry> browseEntries(boolean stationsSection, String search) {
@@ -570,9 +571,9 @@ final class ScenarioEditorPanels {
         drawNine(guiGraphics, x, y, sidebarWidth, trainTaskRowHeight, 323, hovered ? 91 : 76, 74, 15, 2);
     }
 
-    static void renderMap(GuiGraphics guiGraphics, int x, int y, int width, int height) {
+    static void renderMap(GuiGraphics guiGraphics, int x, int y, int width, int height, ScenarioMapDataPayload mapData) {
         drawNine(guiGraphics, x, y, width, height, 291, 76, 32, 33, 2);
-        ScenarioEditorMapRenderer.render(guiGraphics, x, y, width, height);
+        ScenarioEditorMapRenderer.render(guiGraphics, x, y, width, height, mapData);
     }
 
     static void renderIconButton(GuiGraphics guiGraphics, int x, int y, int width, int height, boolean hovered, String text, int iconU, int iconV) {

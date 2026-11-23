@@ -20,11 +20,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class RailSegmentRenderCache {
     private static final int piecesPerChunk = 4;
@@ -150,22 +148,7 @@ public final class RailSegmentRenderCache {
             double halfPieceLength = pieceLength * 0.5;
             boolean replaceRail = startTrim > 0.0 || endTrim > 0.0;
             boolean hasOrdinaryRail = usableEnd - usableStart >= 0.03;
-            ObjRenderer.ObjRenderOptions bedOnly = null;
-            RailModelRegistry.ProceduralJunction junction = railModel.proceduralJunction();
-            if (replaceRail && junction != null) {
-                Set<String> materials = new HashSet<>();
-                for (ObjModel.PreparedMesh mesh : railModel.model().preparedMeshes()) {
-                    if (!mesh.material().equals(junction.railMaterial())) {
-                        materials.add(mesh.material());
-                    }
-                }
-
-                if (!materials.isEmpty()) {
-                    bedOnly = ObjRenderer.ObjRenderOptions.builder()
-                            .includeMaterials(materials)
-                            .build();
-                }
-            }
+            ObjRenderer.ObjRenderOptions bedOnly = replaceRail ? railModel.nonRailOptions() : null;
 
             int pieceCount = Math.max(1, (int) Math.ceil(totalLength / pieceLength));
             BlockPos[] lightSamplePositions = new BlockPos[pieceCount + 1];

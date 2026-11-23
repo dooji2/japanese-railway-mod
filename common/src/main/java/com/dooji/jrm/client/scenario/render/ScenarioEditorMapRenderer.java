@@ -76,18 +76,23 @@ public final class ScenarioEditorMapRenderer {
         renderScale = scale;
     }
 
-    static void render(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-        Minecraft client = Minecraft.getInstance();
-        Level level = client.level;
-        if (level == null || ScenarioEditorMap.dimension() == null || !level.dimension().equals(ScenarioEditorMap.dimension())) {
-            return;
-        }
-
+    static void render(GuiGraphics guiGraphics, int x, int y, int width, int height, ScenarioMapDataPayload mapData) {
         int innerX = x + 1;
         int innerY = y + 1;
         int innerWidth = Math.max(0, width - 2);
         int innerHeight = Math.max(0, height - 2);
         if (innerWidth <= 0 || innerHeight <= 0) {
+            return;
+        }
+
+        if (mapData != null) {
+            renderMap(guiGraphics, innerX, innerY, innerWidth, innerHeight, 6.0, mapData);
+            return;
+        }
+
+        Minecraft client = Minecraft.getInstance();
+        Level level = client.level;
+        if (level == null || ScenarioEditorMap.dimension() == null || !level.dimension().equals(ScenarioEditorMap.dimension())) {
             return;
         }
 
@@ -111,16 +116,24 @@ public final class ScenarioEditorMapRenderer {
             requestMapData(viewMinX - mapPaddingBlocks, viewMaxX + mapPaddingBlocks, minY, maxY, viewMinZ - mapPaddingBlocks, viewMaxZ + mapPaddingBlocks);
         }
 
-        guiGraphics.fill(innerX, innerY, innerX + innerWidth, innerY + innerHeight, 0xFF0D0D0D);
-        renderGrid(guiGraphics, innerX, innerY, innerWidth, innerHeight, centerX, centerY, pixelsPerBlock);
+        renderMap(guiGraphics, innerX, innerY, innerWidth, innerHeight, pixelsPerBlock, null);
+    }
 
-        for (ScenarioMapDataPayload.Line line : staticLines) {
+    private static void renderMap(GuiGraphics guiGraphics, int innerX, int innerY, int innerWidth, int innerHeight, double pixelsPerBlock, ScenarioMapDataPayload mapData) {
+        double centerX = innerX + innerWidth * 0.5;
+        double centerY = innerY + innerHeight * 0.5;
+        double worldX = mapData == null ? ScenarioEditorMap.centerWorldX() : (mapData.minX() + mapData.maxX()) * 0.5;
+        double worldZ = mapData == null ? ScenarioEditorMap.centerWorldZ() : (mapData.minZ() + mapData.maxZ()) * 0.5;
+        guiGraphics.fill(innerX, innerY, innerX + innerWidth, innerY + innerHeight, 0xFF0D0D0D);
+        renderGrid(guiGraphics, innerX, innerY, innerWidth, innerHeight, centerX, centerY, pixelsPerBlock, worldX, worldZ);
+
+        for (ScenarioMapDataPayload.Line line : mapData == null ? staticLines : mapData.lines()) {
             drawLine(
                     guiGraphics,
-                    worldToScreenX(line.x1(), centerX, pixelsPerBlock),
-                    worldToScreenY(line.z1(), centerY, pixelsPerBlock),
-                    worldToScreenX(line.x2(), centerX, pixelsPerBlock),
-                    worldToScreenY(line.z2(), centerY, pixelsPerBlock),
+                    worldToScreen(line.x1(), worldX, centerX, pixelsPerBlock),
+                    worldToScreen(line.z1(), worldZ, centerY, pixelsPerBlock),
+                    worldToScreen(line.x2(), worldX, centerX, pixelsPerBlock),
+                    worldToScreen(line.z2(), worldZ, centerY, pixelsPerBlock),
                     line.color(),
                     innerX,
                     innerY,
@@ -129,7 +142,8 @@ public final class ScenarioEditorMapRenderer {
             );
         }
 
-        for (ScenarioMapDataPayload.Line line : dynamicLines) {
+        List<ScenarioMapDataPayload.Line> lines = mapData == null ? dynamicLines : List.of();
+        for (ScenarioMapDataPayload.Line line : lines) {
             drawLine(
                     guiGraphics,
                     worldToScreenX(line.x1(), centerX, pixelsPerBlock),
@@ -146,17 +160,23 @@ public final class ScenarioEditorMapRenderer {
 
         enableViewportScissor(guiGraphics, innerX, innerY, innerWidth, innerHeight);
         try {
-            for (ScenarioMapDataPayload.Marker marker : staticMarkers) {
-                drawMarker(guiGraphics, marker, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
+            for (ScenarioMapDataPayload.Marker marker : mapData == null ? staticMarkers : mapData.markers()) {
+                drawMarker(guiGraphics, marker, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight, worldX, worldZ);
             }
 
-            for (ScenarioMapDataPayload.Marker marker : dynamicMarkers) {
-                drawMarker(guiGraphics, marker, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
+            List<ScenarioMapDataPayload.Marker> markers = mapData == null ? dynamicMarkers : List.of();
+            for (ScenarioMapDataPayload.Marker marker : markers) {
+                drawMarker(guiGraphics, marker, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight, worldX, worldZ);
             }
 
-            renderLabels(guiGraphics, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
+            renderLabels(guiGraphics, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight, worldX, worldZ, mapData == null ? staticLabels : mapData.labels());
+            if (mapData != null) {
+                return;
+            }
+
             renderTrains(guiGraphics, centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
 
+            Minecraft client = Minecraft.getInstance();
             if (client.player != null) {
                 drawPlayer(guiGraphics, client.player.getX(), client.player.getZ(), centerX, centerY, pixelsPerBlock, innerX, innerY, innerWidth, innerHeight);
             }
@@ -335,32 +355,32 @@ public final class ScenarioEditorMapRenderer {
         Services.PLATFORM.sendToServer(new ScenarioMapRequestPayload(minX, maxX, minY, maxY, minZ, maxZ));
     }
 
-    private static void renderGrid(GuiGraphics guiGraphics, int x, int y, int width, int height, double centerX, double centerY, double pixelsPerBlock) {
+    private static void renderGrid(GuiGraphics guiGraphics, int x, int y, int width, int height, double centerX, double centerY, double pixelsPerBlock, double centerWorldX, double centerWorldZ) {
         double halfWidthBlocks = width / (pixelsPerBlock * 2.0);
         double halfHeightBlocks = height / (pixelsPerBlock * 2.0);
-        int minGridX = (int) Math.floor((ScenarioEditorMap.centerWorldX() - halfWidthBlocks) / 16.0) * 16;
-        int maxGridX = (int) Math.ceil((ScenarioEditorMap.centerWorldX() + halfWidthBlocks) / 16.0) * 16;
-        int minGridZ = (int) Math.floor((ScenarioEditorMap.centerWorldZ() - halfHeightBlocks) / 16.0) * 16;
-        int maxGridZ = (int) Math.ceil((ScenarioEditorMap.centerWorldZ() + halfHeightBlocks) / 16.0) * 16;
+        int minGridX = (int) Math.floor((centerWorldX - halfWidthBlocks) / 16.0) * 16;
+        int maxGridX = (int) Math.ceil((centerWorldX + halfWidthBlocks) / 16.0) * 16;
+        int minGridZ = (int) Math.floor((centerWorldZ - halfHeightBlocks) / 16.0) * 16;
+        int maxGridZ = (int) Math.ceil((centerWorldZ + halfHeightBlocks) / 16.0) * 16;
 
         for (int worldX = minGridX; worldX <= maxGridX; worldX += 16) {
-            int lineX = (int) Math.round(worldToScreenX(worldX, centerX, pixelsPerBlock));
+            int lineX = (int) Math.round(worldToScreen(worldX, centerWorldX, centerX, pixelsPerBlock));
             if (lineX >= x && lineX < x + width) {
                 guiGraphics.fill(lineX, y, lineX + 1, y + height, 0x66383838);
             }
         }
 
         for (int worldZ = minGridZ; worldZ <= maxGridZ; worldZ += 16) {
-            int lineY = (int) Math.round(worldToScreenY(worldZ, centerY, pixelsPerBlock));
+            int lineY = (int) Math.round(worldToScreen(worldZ, centerWorldZ, centerY, pixelsPerBlock));
             if (lineY >= y && lineY < y + height) {
                 guiGraphics.fill(x, lineY, x + width, lineY + 1, 0x66383838);
             }
         }
     }
 
-    private static void drawMarker(GuiGraphics guiGraphics, ScenarioMapDataPayload.Marker marker, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height) {
-        double drawX = worldToScreenX(marker.x(), centerX, pixelsPerBlock);
-        double drawY = worldToScreenY(marker.z(), centerY, pixelsPerBlock);
+    private static void drawMarker(GuiGraphics guiGraphics, ScenarioMapDataPayload.Marker marker, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height, double worldX, double worldZ) {
+        double drawX = worldToScreen(marker.x(), worldX, centerX, pixelsPerBlock);
+        double drawY = worldToScreen(marker.z(), worldZ, centerY, pixelsPerBlock);
         switch (marker.kind()) {
             case ScenarioMapDataPayload.markerSignalRed -> drawMapIcon(guiGraphics, drawX, drawY, 0, 30, 16, 16, x, y, width, height);
             case ScenarioMapDataPayload.markerSignalYellow -> drawMapIcon(guiGraphics, drawX, drawY, 16, 30, 16, 16, x, y, width, height);
@@ -381,21 +401,21 @@ public final class ScenarioEditorMapRenderer {
         }
     }
 
-    private static void renderLabels(GuiGraphics guiGraphics, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height) {
+    private static void renderLabels(GuiGraphics guiGraphics, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height, double worldX, double worldZ, List<ScenarioMapDataPayload.Label> labels) {
         Font font = Minecraft.getInstance().font;
-        for (ScenarioMapDataPayload.Label label : staticLabels) {
-            drawLabel(guiGraphics, font, label, centerX, centerY, pixelsPerBlock, x, y, width, height);
+        for (ScenarioMapDataPayload.Label label : labels) {
+            drawLabel(guiGraphics, font, label, centerX, centerY, pixelsPerBlock, x, y, width, height, worldX, worldZ);
         }
     }
 
-    private static void drawLabel(GuiGraphics guiGraphics, Font font, ScenarioMapDataPayload.Label label, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height) {
+    private static void drawLabel(GuiGraphics guiGraphics, Font font, ScenarioMapDataPayload.Label label, double centerX, double centerY, double pixelsPerBlock, int x, int y, int width, int height, double worldX, double worldZ) {
         String text = label.text();
         if (text == null || text.isBlank()) {
             return;
         }
 
-        double drawX = worldToScreenX(label.x(), centerX, pixelsPerBlock);
-        double drawY = worldToScreenY(label.z(), centerY, pixelsPerBlock);
+        double drawX = worldToScreen(label.x(), worldX, centerX, pixelsPerBlock);
+        double drawY = worldToScreen(label.z(), worldZ, centerY, pixelsPerBlock);
         int margin = 48;
         if (drawX < x - margin || drawX > x + width + margin || drawY < y - margin || drawY > y + height + margin) {
             return;
@@ -634,12 +654,16 @@ public final class ScenarioEditorMapRenderer {
         }
     }
 
+    private static double worldToScreen(double position, double worldCenter, double center, double pixelsPerBlock) {
+        return center + (position - worldCenter) * pixelsPerBlock;
+    }
+
     private static double worldToScreenX(double worldX, double centerX, double pixelsPerBlock) {
-        return centerX + (worldX - ScenarioEditorMap.centerWorldX()) * pixelsPerBlock;
+        return worldToScreen(worldX, ScenarioEditorMap.centerWorldX(), centerX, pixelsPerBlock);
     }
 
     private static double worldToScreenY(double worldZ, double centerY, double pixelsPerBlock) {
-        return centerY + (worldZ - ScenarioEditorMap.centerWorldZ()) * pixelsPerBlock;
+        return worldToScreen(worldZ, ScenarioEditorMap.centerWorldZ(), centerY, pixelsPerBlock);
     }
 
     private static double screenToWorldX(double screenX, double centerX, double pixelsPerBlock) {

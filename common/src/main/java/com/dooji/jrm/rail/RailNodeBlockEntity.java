@@ -5,6 +5,7 @@ import com.dooji.jrm.registry.JRMBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -154,17 +155,8 @@ public class RailNodeBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains("LinkA")) {
-            linkPosA = BlockPos.of(tag.getLong("LinkA"));
-        } else {
-            linkPosA = null;
-        }
-
-        if (tag.contains("LinkB")) {
-            linkPosB = BlockPos.of(tag.getLong("LinkB"));
-        } else {
-            linkPosB = null;
-        }
+        linkPosA = NbtUtils.readBlockPos(tag, "LinkA").map(worldPosition::offset).orElse(null);
+        linkPosB = NbtUtils.readBlockPos(tag, "LinkB").map(worldPosition::offset).orElse(null);
 
         if (tag.contains("LinkModelA")) {
             linkModelIdA = ResourceLocation.tryParse(tag.getString("LinkModelA"));
@@ -206,11 +198,11 @@ public class RailNodeBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (linkPosA != null) {
-            tag.putLong("LinkA", linkPosA.asLong());
+            tag.put("LinkA", NbtUtils.writeBlockPos(linkPosA.subtract(worldPosition)));
         }
 
         if (linkPosB != null) {
-            tag.putLong("LinkB", linkPosB.asLong());
+            tag.put("LinkB", NbtUtils.writeBlockPos(linkPosB.subtract(worldPosition)));
         }
 
         if (linkModelIdA != null) {
@@ -244,10 +236,7 @@ public class RailNodeBlockEntity extends BlockEntity {
     private void sync() {
         setChanged();
         if (level != null) {
-            if (!level.isClientSide) {
-                updateConnectedState();
-            }
-
+            updateConnectedState();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
@@ -264,7 +253,11 @@ public class RailNodeBlockEntity extends BlockEntity {
         
         boolean connected = linkPosA != null || linkPosB != null;
         if (state.getValue(RailNodeBlock.connected) != connected) {
-            level.setBlock(worldPosition, state.setValue(RailNodeBlock.connected, connected), 3);
+            if (level.isClientSide) {
+                setBlockState(state.setValue(RailNodeBlock.connected, connected));
+            } else {
+                level.setBlock(worldPosition, state.setValue(RailNodeBlock.connected, connected), 3);
+            }
         }
     }
 

@@ -500,7 +500,7 @@ public final class RailNetworkRegistry extends SavedData {
         double distance = 0.0;
         BlockPos nodePos = start ? railSegment.startPos() : railSegment.endPos();
 
-        while (distance * RailGeometry.cantRate < RailGeometry.maxCant) {
+        for (int hop = 0; hop < segmentDataByKey.size() * 2 && distance * RailGeometry.cantRate < RailGeometry.maxCant; hop++) {
             SegmentData connectedData = findConnection(nodePos, railSegment);
             if (connectedData == null) {
                 return 0.0;
