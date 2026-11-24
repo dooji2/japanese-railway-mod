@@ -257,4 +257,16 @@ final class TraceLevel extends Level implements LightChunk, LightChunkGetter {
     public BlockGetter getLevel() {
         return this;
     }
+
+    public void setDayTimeFraction(float dayTimeFraction) {}
+
+    public float getDayTimeFraction() {
+        return 0.0F;
+    }
+
+    public float getDayTimePerTick() {
+        return -1.0F;
+    }
+
+    public void setDayTimePerTick(float dayTimePerTick) {}
 }
