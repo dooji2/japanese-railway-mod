@@ -54,7 +54,7 @@ if (state.pantographUp == null) {
     state.pantographDown = readImg("jrm:trains/hud/pantograph_down.png");
 }
 
-var pantographIcon = Number(train.pantograph_raised) > 0 ? state.pantographUp : state.pantographDown;
+var pantographIcon = Number(train.consist_pantograph_raised) > 0 ? state.pantographUp : state.pantographDown;
 graphics.drawImage(pantographIcon, bx + 15, by + 4, 34, 29, null);
 
 graphics.setFont(latinFont.deriveFont(Font.PLAIN, 11));

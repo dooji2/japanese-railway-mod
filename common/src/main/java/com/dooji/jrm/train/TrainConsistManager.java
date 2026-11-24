@@ -277,7 +277,7 @@ public class TrainConsistManager {
                 return;
             }
 
-            snapTrailingTrain(previousCar, currentCar);
+            snapTrailingTrain(previousCar, currentCar, travelDelta);
         }
     }
 
@@ -420,18 +420,20 @@ public class TrainConsistManager {
 
         List<TrainConsist.CarState> cars = consist.mutableCars();
         for (int i = 1; i < cars.size(); i++) {
-            snapTrailingTrain(cars.get(i - 1), cars.get(i));
+            snapTrailingTrain(cars.get(i - 1), cars.get(i), 0.0);
         }
     }
 
-    private static void snapTrailingTrain(TrainConsist.CarState previousCar, TrainConsist.CarState currentCar) {
+    private static void snapTrailingTrain(TrainConsist.CarState previousCar, TrainConsist.CarState currentCar, double travelDelta) {
         TrainEntity previousTrain = previousCar != null ? previousCar.train() : null;
         TrainEntity currentTrain = currentCar != null ? currentCar.train() : null;
         if (previousTrain == null || currentTrain == null || previousTrain.level() != currentTrain.level()) {
             return;
         }
 
-        for (int iteration = 0; iteration < 8; iteration++) {
+        int iterations = 8;
+        double maxCorrection = 0.25 + Math.abs(travelDelta) / iterations;
+        for (int iteration = 0; iteration < iterations; iteration++) {
             Vec3 desiredCouplerPosition = previousTrain.getCouplerPosition(previousCar.consistRearEnd());
             Vec3 currentCouplerPosition = currentTrain.getCouplerPosition(currentCar.consistFrontEnd());
             Vec3 couplerAxis = currentTrain.getCouplerAxis(currentCar.consistFrontEnd());
@@ -445,7 +447,7 @@ public class TrainConsistManager {
                 break;
             }
 
-            currentTrain.rail().shiftAlongRailProjected(Mth.clamp(correction, -0.25, 0.25), currentCar.consistFrontEnd(), couplerAxis);
+            currentTrain.rail().shiftAlongRailProjected(Mth.clamp(correction, -maxCorrection, maxCorrection), currentCar.consistFrontEnd(), couplerAxis);
         }
     }
 

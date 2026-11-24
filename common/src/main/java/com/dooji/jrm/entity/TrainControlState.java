@@ -432,6 +432,10 @@ public final class TrainControlState {
         return isClientSide() ? train.data().get(TrainEntityDataKeys.dataPantographRaised) : pantographRaised;
     }
 
+    public boolean isConsistPantographRaised() {
+        return isPantographRaised() || train.data().get(TrainEntityDataKeys.dataConsistPantographRaised);
+    }
+
     public void setPantographRaised(boolean raised) {
         boolean wasInitialized = pantographInitialized;
         pantographRaised = raised && train.getDefinition().hasPantograph();

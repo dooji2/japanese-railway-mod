@@ -110,15 +110,9 @@ final class TrainBodyMotionState {
         double curvature = 0.0;
         double bogieSpacing = front.position().distanceTo(rear.position());
         if (bogieSpacing > 1.0) {
-            Vec3 frontTangent = front.getTangent();
-            Vec3 rearTangent = rear.getTangent();
-            double frontYawRadians = Math.atan2(frontTangent.x, frontTangent.z);
-            double rearYawRadians = Math.atan2(rearTangent.x, rearTangent.z);
-            double deltaYaw = Mth.wrapDegrees(Mth.RAD_TO_DEG * (frontYawRadians - rearYawRadians)) * Mth.DEG_TO_RAD;
-            curvature = deltaYaw / bogieSpacing;
+            curvature = Mth.wrapDegrees(rear.getYRot() - front.getYRot()) * Mth.DEG_TO_RAD / bogieSpacing;
         }
 
-        curvature *= directionSign;
         double railRoll = (front.getRailRoll(1.0f) + rear.getRailRoll(1.0f)) * 0.5;
         double lateralAccel = speedMetersPerSecond * speedMetersPerSecond * curvature * Math.cos(railRoll) - 9.80665 * Math.sin(railRoll);
         double lateralAccelRateRaw = (lateralAccel - lastLateralAccelMs2) / deltaTimeSeconds;

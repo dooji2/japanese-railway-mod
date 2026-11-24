@@ -465,6 +465,7 @@ public final class ScriptTrainData {
             case "car_count" -> getVar("car_count");
             case "lead_index" -> getVar("lead_index");
             case "pantograph_raised" -> scriptBool(control.isPantographRaised());
+            case "consist_pantograph_raised" -> scriptBool(control.isConsistPantographRaised());
             case "driver_enabled" -> getVar("driver_enabled");
             case "driver_running" -> getVar("driver_running");
             case "driver_use_rear_anchor" -> getVar("driver_use_rear_anchor");

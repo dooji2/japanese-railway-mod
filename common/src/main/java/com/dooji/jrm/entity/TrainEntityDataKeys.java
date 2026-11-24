@@ -43,6 +43,7 @@ public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Boolean> dataFrontTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataRearTailLights = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> dataPantographRaised = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> dataConsistPantographRaised = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Float> dataPantographProgress = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Boolean> dataLinePowered = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<String> dataTrainType = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.STRING);
@@ -100,6 +101,7 @@ public class TrainEntityDataKeys {
         builder.define(dataFrontTailLights, false);
         builder.define(dataRearTailLights, false);
         builder.define(dataPantographRaised, false);
+        builder.define(dataConsistPantographRaised, false);
         builder.define(dataPantographProgress, 0.0f);
         builder.define(dataLinePowered, false);
         builder.define(dataTrainType, TrainRegistry.defaultTrainId.toString());

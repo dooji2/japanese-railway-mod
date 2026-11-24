@@ -251,7 +251,7 @@ final class TrainBogieClientRailState {
         railEnd = nextEnd;
         lerpDistance = distanceOnNextSegment(nextOffset, nextBoundary, nextLength);
         applyDistanceSample();
-        lastDistanceStep = Double.NaN;
+        lastDistanceStep = nextBoundary == 0.0 ? nextOffset - previousOffset : previousOffset - nextOffset;
         lastSyncedDelta = Double.NaN;
         railPredictionAhead = false;
         return true;
@@ -386,7 +386,7 @@ final class TrainBogieClientRailState {
             return 0.0;
         }
 
-        double direction = 1.0;
+        double direction = 0.0;
         if (!Double.isNaN(lastSyncedDelta) && Math.abs(lastSyncedDelta) > 0.005) {
             direction = Math.signum(lastSyncedDelta);
         } else if (!Double.isNaN(lastDistanceStep) && Math.abs(lastDistanceStep) > 0.005) {

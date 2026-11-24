@@ -3,6 +3,7 @@ package com.dooji.jrm.train;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainBrakeState;
 import com.dooji.jrm.entity.TrainControlState;
+import com.dooji.jrm.entity.TrainEntityDataKeys;
 import com.dooji.jrm.train.simulation.BrakeMode;
 import com.dooji.jrm.train.simulation.BrakePipeModel;
 import com.dooji.jrm.train.simulation.OrificeFlow;
@@ -486,10 +487,12 @@ public class TrainConsist {
         boolean headLights = leadControl != null && leadControl.areHeadLightsOn();
         boolean tailLights = leadControl != null && leadControl.areTailLightsOn();
         boolean forward = leadControl == null || leadControl.getReverser() >= 0;
+        boolean pantographRaised = cars.stream().anyMatch(car -> car.train.control().isPantographRaised());
         Vec3 leadDir = lead != null ? lead.getRailDirection() : new Vec3(0.0, 0.0, 1.0);
         for (int carIndex = 0; carIndex < cars.size(); carIndex++) {
             CarState car = cars.get(carIndex);
             car.train.setSpeed(speed);
+            car.train.data().set(TrainEntityDataKeys.dataConsistPantographRaised, pantographRaised);
             car.train.brakes().applyConsistBrakeState(car);
             double lineCurrent = car.lineCurrentA;
             if (lead != null && car.train == lead) {

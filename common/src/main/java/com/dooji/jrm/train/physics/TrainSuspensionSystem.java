@@ -108,7 +108,7 @@ public class TrainSuspensionSystem {
 
         double movingBlend = speedBlend(absSpeedKmh, 3.0, 15.0);
         double rollSpeedFactor = speedBlend(absSpeedKmh, 10.0, 35.0);
-        double targetRollRaw = rollGain * motionScale * rollResponse * filteredLatAccel * rollSpeedFactor;
+        double targetRollRaw = -rollGain * motionScale * rollResponse * filteredLatAccel * rollSpeedFactor;
         double targetRollSoft = softLimit(targetRollRaw, rollComfort);
 
         targetRollSoft = approach(lastTargetRollSoft, targetRollSoft, rollRate * deltaTimeSeconds);

@@ -161,6 +161,7 @@ public class TrainEntity extends Entity {
         this.consistId = consistId;
         if (isServerSide()) {
             syncConsistIdData();
+            entityData.set(TrainEntityDataKeys.dataConsistPantographRaised, false);
         }
     }
 
