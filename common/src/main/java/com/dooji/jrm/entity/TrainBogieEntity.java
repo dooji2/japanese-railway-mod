@@ -681,7 +681,6 @@ public class TrainBogieEntity extends Entity {
 
         lastClientTrainType = syncedTrainType;
         lastClientIsFront = syncedIsFront;
-        clientRail.reset();
         refreshDimensions();
     }
 

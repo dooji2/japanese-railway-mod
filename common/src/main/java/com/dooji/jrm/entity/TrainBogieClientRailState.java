@@ -55,27 +55,6 @@ final class TrainBogieClientRailState {
         update();
     }
 
-    void reset() {
-        lastLerpTick = Long.MIN_VALUE;
-        railStart = Long.MIN_VALUE;
-        railEnd = Long.MIN_VALUE;
-        railTrace = null;
-        railPoseInitialized = false;
-        railPredictionAhead = false;
-        railPredictionSourceStart = Long.MIN_VALUE;
-        railPredictionSourceEnd = Long.MIN_VALUE;
-        lerpDistance = 0.0;
-        lastSyncedRailDistance = Float.NaN;
-        lastSyncedRailStart = Long.MIN_VALUE;
-        lastSyncedRailEnd = Long.MIN_VALUE;
-        repeatedSyncedRailTicks = 0;
-        lastAppliedYaw = Float.NaN;
-        lastAppliedTangent = null;
-        lastSyncedDelta = Double.NaN;
-        lastSyncedStepMagnitude = Double.NaN;
-        lastDistanceStep = Double.NaN;
-    }
-
     void update() {
         if (bogie.level() == null) {
             return;
@@ -180,7 +159,7 @@ final class TrainBogieClientRailState {
             return false;
         }
 
-        if (railPredictionSourceStart != start || railPredictionSourceEnd != end) {
+        if (railPredictionSourceStart != start || railPredictionSourceEnd != end || !canPredictRailMovement()) {
             railPredictionAhead = false;
             return false;
         }
@@ -203,7 +182,7 @@ final class TrainBogieClientRailState {
 
     private double resolveDesiredStep(float syncedDistance, boolean sameSyncedRailTarget) {
         double desiredClientStep = (syncedDistance - lerpDistance) / 3.0;
-        if (!sameSyncedRailTarget || repeatedSyncedRailTicks > maxRepeatedTargetPredictionTicks) {
+        if (!sameSyncedRailTarget || repeatedSyncedRailTicks > maxRepeatedTargetPredictionTicks || !canPredictRailMovement()) {
             return desiredClientStep;
         }
 
@@ -375,6 +354,11 @@ final class TrainBogieClientRailState {
 
     private double limitLerpStep(double desiredStep) {
         return Mth.clamp(desiredStep, -maxLerpStep(), maxLerpStep());
+    }
+
+    private boolean canPredictRailMovement() {
+        TrainEntity train = bogie.getTrain();
+        return train == null || Math.abs(train.getSpeed()) > 0.005;
     }
 
     private double predictedRailStep() {
