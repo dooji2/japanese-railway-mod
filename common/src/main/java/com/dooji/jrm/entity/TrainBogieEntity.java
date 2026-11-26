@@ -64,7 +64,7 @@ public class TrainBogieEntity extends Entity {
     private boolean isFront = true;
     private int currentSpeedLimit = 0;
     private boolean blocked;
-    private long clientSeatSampledGameTime = Long.MIN_VALUE;
+    private long clientSeatSampledTick = Long.MIN_VALUE;
     private double clientSeatSampledXo;
     private double clientSeatSampledYo;
     private double clientSeatSampledZo;
@@ -575,8 +575,8 @@ public class TrainBogieEntity extends Entity {
             return;
         }
 
-        long gameTime = level().getGameTime();
-        if (clientRail.wasUpdatedThisTick(gameTime)) {
+        long tick = TrainBogieClientRailState.clientTickCount();
+        if (clientRail.wasUpdatedThisTick(tick)) {
             return;
         }
 
@@ -590,12 +590,12 @@ public class TrainBogieEntity extends Entity {
         clientSeatSampledYRotO = yRotO;
         clientSeatSampledXRotO = xRotO;
         clientSeatSampledRailRoll = railRoll;
-        clientSeatSampledGameTime = gameTime;
+        clientSeatSampledTick = tick;
         clientRail.update();
     }
 
     private void restoreClientSeatSampledOldPose() {
-        if (clientSeatSampledGameTime != level().getGameTime()) {
+        if (clientSeatSampledTick != TrainBogieClientRailState.clientTickCount()) {
             return;
         }
 
@@ -608,7 +608,7 @@ public class TrainBogieEntity extends Entity {
         yRotO = clientSeatSampledYRotO;
         xRotO = clientSeatSampledXRotO;
         railRollO = clientSeatSampledRailRoll;
-        clientSeatSampledGameTime = Long.MIN_VALUE;
+        clientSeatSampledTick = Long.MIN_VALUE;
     }
 
     private void updateFromAnchor() {

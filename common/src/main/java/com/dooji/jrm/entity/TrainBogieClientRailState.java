@@ -1,5 +1,6 @@
 package com.dooji.jrm.entity;
 
+import com.dooji.jrm.mixin.MinecraftAccessor;
 import com.dooji.jrm.rail.RailGeometry;
 import com.dooji.jrm.rail.RailNodeBlockEntity;
 import com.dooji.jrm.rail.RailHit;
@@ -7,6 +8,7 @@ import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailSegment;
 import com.dooji.jrm.rail.RailSegmentIndex;
 import com.dooji.jrm.rail.RailTrace;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -18,7 +20,7 @@ final class TrainBogieClientRailState {
 
     private final TrainBogieEntity bogie;
 
-    private long lastLerpGameTime = Long.MIN_VALUE;
+    private long lastLerpTick = Long.MIN_VALUE;
     private long railStart = Long.MIN_VALUE;
     private long railEnd = Long.MIN_VALUE;
     private RailTrace railTrace;
@@ -41,8 +43,12 @@ final class TrainBogieClientRailState {
         this.bogie = bogie;
     }
 
-    boolean wasUpdatedThisTick(long gameTime) {
-        return lastLerpGameTime == gameTime;
+    static long clientTickCount() {
+        return ((MinecraftAccessor) Minecraft.getInstance()).getClientTickCount();
+    }
+
+    boolean wasUpdatedThisTick(long tick) {
+        return lastLerpTick == tick;
     }
 
     void tick() {
@@ -50,7 +56,7 @@ final class TrainBogieClientRailState {
     }
 
     void reset() {
-        lastLerpGameTime = Long.MIN_VALUE;
+        lastLerpTick = Long.MIN_VALUE;
         railStart = Long.MIN_VALUE;
         railEnd = Long.MIN_VALUE;
         railTrace = null;
@@ -75,12 +81,12 @@ final class TrainBogieClientRailState {
             return;
         }
 
-        long gameTime = bogie.level().getGameTime();
-        if (lastLerpGameTime == gameTime) {
+        long tick = clientTickCount();
+        if (lastLerpTick == tick) {
             return;
         }
 
-        lastLerpGameTime = gameTime;
+        lastLerpTick = tick;
         float syncedDistance = bogie.syncedRailDistance();
         if (syncedDistance < 0.0f) {
             return;
