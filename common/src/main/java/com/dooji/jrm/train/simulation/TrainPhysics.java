@@ -15,7 +15,7 @@ public class TrainPhysics {
             double massKg, double massTons, int reverser, Vec3 railDir,
             double tractionCurrentA, int emergencyNotch, int driveSign, int forwardSign) {
         double tractionForce = computeTractionForce(def, notch, speedMs, massKg, massTons, reverser, railDir, tractionCurrentA);
-        double brakeForce = computeBrakeForce(def, brakePressureKpa, notch, massKg, massTons, emergencyNotch, def.brakeForcePerKpaN(), def.brakeEfficiency(), def.maxBrakeForcePerCarN(), railDir);
+        double brakeForce = computeBrakeForce(def, brakePressureKpa, speedMs, notch, massKg, massTons, emergencyNotch, def.brakeForcePerKpaN(), def.brakeEfficiency(), def.maxBrakeForcePerCarN(), railDir);
         brakeForce += computeMotorBrakeForce(def, notch, speedMs, massKg, emergencyNotch, railDir, brakeForce);
 
         if (Math.abs(speedMs) > 1.0e-4) {
@@ -27,7 +27,7 @@ public class TrainPhysics {
         int speedAxisSign = driveSign * forwardSign;
         double gradeForce = computeGradeForce(massKg, railDir.y * speedAxisSign);
         double rollingResistanceForce = computeRollingResistance(def, speedMs, massKg, railDir);
-        double aerodynamicDragForce = computeAeroDrag(def, speedMs);
+        double aerodynamicDragForce = computeAeroDrag(def, speedMs, 2);
         return tractionForce - brakeForce - gradeForce - rollingResistanceForce - aerodynamicDragForce;
     }
 
@@ -61,7 +61,13 @@ public class TrainPhysics {
         TrainElectricConfig electric = def.electric();
         if (electric != null && electric.isValid()) {
             double clampedCurrentA = Math.max(0.0, currentA);
-            tractionForce = electric.maxForceN(tractionSpeedMs, clampedCurrentA);
+            if (electric.useAccelCurves() && !def.accelCurves().isEmpty()) {
+                double targetA = electric.targetCurrentA(notch, def.powerNotches(), def.carMassKg(), massKg);
+                double force = def.carMassKg() * (def.accelForNotch(notch, tractionSpeedMs * 3.6) / 3.6);
+                tractionForce = targetA > 0.0 ? force * Math.min(1.0, clampedCurrentA / targetA) : 0.0;
+            } else {
+                tractionForce = electric.maxForceN(tractionSpeedMs, clampedCurrentA);
+            }
         } else {
             double accelKmhPerSec = def.accelForNotch(notch, tractionSpeedMs * 3.6);
             if (def.accelCurves().isEmpty()) {
@@ -95,7 +101,7 @@ public class TrainPhysics {
 
         double transitionSpeedMs = electric.transitionSpeedMs();
         double absSpeedMs = Math.abs(speedMs);
-        if (absSpeedMs < transitionSpeedMs) {
+        if ((!electric.useAccelCurves() || def.accelCurves().isEmpty()) && absSpeedMs < transitionSpeedMs) {
             return absForceN / forcePerAmp;
         }
         
@@ -104,35 +110,39 @@ public class TrainPhysics {
         return denominator > 0.0 ? power / denominator : 0.0;
     }
 
-    public static double computeBrakeForce(TrainDefinition def, double pressureKpa, int notch, double massKg,
+    public static double computeBrakeForce(TrainDefinition def, double pressureKpa, double speedMs, int notch, double massKg,
             double massTons, int emergencyNotch, double brakeForcePerKpaN, double brakeEfficiency,
             double maxBrakeForceN, Vec3 railDir) {
         double force;
+        boolean emergency = notch <= emergencyNotch;
+        double maxDecelKmhPerSec = emergency ? def.emergencyBrakeDecel(Math.abs(speedMs) * 3.6) : def.serviceBrakeDecelKmhPerSec();
         if (brakeForcePerKpaN > 0.0) {
             force = brakeForcePerKpaN * pressureKpa * Math.max(0.0, brakeEfficiency);
             if (maxBrakeForceN > 0.0) {
                 force = Math.min(force, maxBrakeForceN);
             }
 
+            if (emergency && !def.decelCurves().isEmpty()) {
+                force = Math.min(force, massKg * (maxDecelKmhPerSec / 3.6));
+            }
+
             return Math.min(force, def.staticFriction() * normalForce(massKg, railDir));
         }
 
         TrainPressureConfig pressure = def.pressure();
-        boolean emergency = notch <= emergencyNotch;
-        double maxDecelKmhPerSec = emergency ? def.emergencyBrakeDecelKmhPerSec() : def.serviceBrakeDecelKmhPerSec();
         double maxPressureKpa = emergency ? pressure.brakeCylinderEmergencyMaxKpa() : pressure.brakeCylinderServiceMaxKpa();
         if (maxPressureKpa <= 0.0) {
             return 0.0;
         }
 
-        if (def.accelCurves().isEmpty()) {
+        if (def.accelCurves().isEmpty() && def.decelCurves().isEmpty()) {
             double massScale = TrainEntity.massRef / Math.max(1.0, massTons);
             maxDecelKmhPerSec *= massScale;
         }
 
         double maxDecelMs2 = maxDecelKmhPerSec / 3.6;
         double kBrake = (massKg * maxDecelMs2) / maxPressureKpa;
-        force = kBrake * pressureKpa;
+        force = kBrake * (emergency && !def.decelCurves().isEmpty() ? Math.min(pressureKpa, maxPressureKpa) : pressureKpa);
         return Math.min(force, def.staticFriction() * normalForce(massKg, railDir));
     }
 
@@ -147,8 +157,7 @@ public class TrainPhysics {
             return 0.0;
         }
 
-        int maxBrake = Math.max(1, def.brakeNotches());
-        double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+        double ratio = def.brakeRatioForNotch(notch, speedKmh);
         double decelKmhPerSec = 0.5 * (def.maxAccelKmhPerSec() + def.serviceBrakeDecelKmhPerSec());
         double force = massKg * (decelKmhPerSec / 3.6) * ratio;
         if (brakeControlSystem == 2) {
@@ -169,23 +178,27 @@ public class TrainPhysics {
             return 0.0;
         }
 
-        double rollingCoef = def.rollingResistance();
+        double rollingCoef = def.rollingResistance() + def.rollingResistancePerKmh() * (Math.abs(speedMs) * 3.6);
         double rollingForce = rollingCoef * normalForce(massKg, railDir);
         return Math.copySign(rollingForce, speedMs);
     }
 
-    public static double computeAeroDrag(TrainDefinition def, double speedMs) {
+    public static double computeAeroDrag(TrainDefinition def, double speedMs, int exposedEnds) {
         if (Math.abs(speedMs) < 1e-3) {
             return 0.0;
         }
 
         double frontalArea = def.bodyWidth() * def.bodyHeight();
         double aeroDrag = def.aeroDrag();
-        if (!Double.isFinite(aeroDrag) || aeroDrag <= 0.0) {
+        if (!Double.isFinite(aeroDrag) || aeroDrag < 0.0 || (aeroDrag == 0.0 && def.dragAreaPerMeter() < 0.0)) {
             aeroDrag = defaultAeroDrag;
         }
 
         double dragArea = aeroDrag * frontalArea;
+        if (def.dragAreaPerMeter() >= 0.0) {
+            dragArea = dragArea * exposedEnds * 0.5 + def.dragAreaPerMeter() * def.carLengthMeters();
+        }
+
         double dragForce = 0.5 * airDensity * dragArea * speedMs * speedMs;
         return Math.copySign(dragForce, speedMs);
     }

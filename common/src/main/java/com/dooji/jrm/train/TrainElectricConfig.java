@@ -6,7 +6,7 @@ public record TrainElectricConfig(
         double lineVoltageV, double motorRatedPowerKw, double motorRatedCurrentA, double motorRatedSpeedRpm,
         double gearRatio, double wheelRadiusM, int motorCount, double currentLimitA,
         double currentLimitEmptyA, double currentLimitFullA, double fullLoadMassKg, double efficiency,
-        List<Double> notchCurrentA, double currentRiseRateAps, double currentFallRateAps
+        List<Double> notchCurrentA, double currentRiseRateAps, double currentFallRateAps, boolean useAccelCurves
 ) {
     public TrainElectricConfig {
         if (!Double.isFinite(lineVoltageV) || lineVoltageV <= 0.0) {

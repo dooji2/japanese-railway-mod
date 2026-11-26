@@ -32,13 +32,17 @@ public class TrainMotionSystem {
         double speedMs = train.getSpeed() * 20.0;
 
         TrainDefinition def = train.getDefinition();
+        if (!def.decelCurves().isEmpty() && brakes.getBrakeCylinderMode() == BrakeMode.EMERGENCY) {
+            notch = train.getEmergencyBrakeNotch();
+        }
+
         double netForce = TrainPhysics.computeNetForce(def, speedMs, brakes.getBrakeCylinderKpa(), notch, massKg, brakes.getMass(), control.getReverser(), train.getRailDirection(), control.getTractionCurrentA(), train.getEmergencyBrakeNotch(), control.getDriveSign(), control.getForwardSign());
 
         double tractiveForceAtStop = TrainPhysics.computeTractionForce(def, notch, 0.0, massKg, brakes.getMass(), control.getReverser(), train.getRailDirection(), control.getTractionCurrentA());
         int speedAxisSign = control.getDriveSign() * control.getForwardSign();
         double gradeForce = TrainPhysics.computeGradeForce(massKg, train.getRailDirection().y * speedAxisSign);
         double brakeForceCurrent = TrainPhysics.computeBrakeForce(
-                def, brakes.getBrakeCylinderKpa(), notch, massKg,
+                def, brakes.getBrakeCylinderKpa(), speedMs, notch, massKg,
                 brakes.getMass(), train.getEmergencyBrakeNotch(), def.brakeForcePerKpaN(), def.brakeEfficiency(),
                 def.maxBrakeForcePerCarN(), train.getRailDirection()
         );

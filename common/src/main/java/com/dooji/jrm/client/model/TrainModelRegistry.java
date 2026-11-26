@@ -207,7 +207,7 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     }
 
                     if (trainDatPath == null) {
-                        ResourceLocation basePath = soundConfigPath != null ? soundConfigPath : bodyModelPath;
+                        ResourceLocation basePath = train.has("soundCfg") ? soundConfigPath : bodyModelPath;
                         if (basePath != null) {
                             String folder = basePath.getPath();
                             int lastSlashIndex = folder.lastIndexOf('/');
@@ -249,10 +249,13 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                     double brakeControlSpeedKmh = train.has("brakeControlSpeedKmh") ? GsonHelper.getAsDouble(train, "brakeControlSpeedKmh") : (trainDat != null ? trainDat.brakeControlSpeedKmh() : fallback.brakeControlSpeedKmh());
                     double staticFriction = train.has("staticFriction") ? GsonHelper.getAsDouble(train, "staticFriction") : (trainDat != null ? trainDat.staticFriction() : fallback.staticFriction());
                     double rollingResistance = trainDat != null ? trainDat.rollingResistance() : (train.has("rollingResistance") ? GsonHelper.getAsDouble(train, "rollingResistance") : fallback.rollingResistance());
+                    double rollingResistancePerKmh = GsonHelper.getAsDouble(train, "rollingResistancePerKmh", fallback.rollingResistancePerKmh());
                     double aeroDrag = trainDat != null ? trainDat.aeroDrag() : (train.has("aeroDrag") ? GsonHelper.getAsDouble(train, "aeroDrag") : fallback.aeroDrag());
+                    double dragAreaPerMeter = GsonHelper.getAsDouble(train, "dragAreaPerMeter", fallback.dragAreaPerMeter());
                     TrainPressureConfig pressure = parsePressure(train, trainDat != null ? trainDat.pressure() : fallback.pressure());
                     TrainMotorTable motorTable = parseMotorTable(train, trainDat != null ? trainDat.motorTable() : fallback.motorTable());
-                    List<TrainAccelCurve> accelCurves = parseAccelCurves(train, trainDat != null && !trainDat.accelCurves().isEmpty() ? trainDat.accelCurves() : fallback.accelCurves());
+                    List<TrainAccelCurve> accelCurves = parseAccelCurves(train, "accelCurves", trainDat != null && !trainDat.accelCurves().isEmpty() ? trainDat.accelCurves() : fallback.accelCurves());
+                    List<TrainAccelCurve> decelCurves = parseAccelCurves(train, "decelCurves", fallback.decelCurves());
                     TrainSuspensionConfig suspension = parseSuspension(train, fallback.suspension());
                     List<TrainSeatDefinition> seats = parseSeats(train);
                     TrainDoorConfig doors = parseDoors(train);
@@ -350,11 +353,12 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
 
                             double currentRiseRateAps = GsonHelper.getAsDouble(electricData, "currentRiseRate_Aps", electric != null ? electric.currentRiseRateAps() : 0.0);
                             double currentFallRateAps = GsonHelper.getAsDouble(electricData, "currentFallRate_Aps", electric != null ? electric.currentFallRateAps() : 0.0);
+                            boolean useAccelCurves = GsonHelper.getAsBoolean(electricData, "useAccelCurves", electric != null && electric.useAccelCurves());
                             electric = new TrainElectricConfig(
                                     lineVoltageV, motorRatedPowerKw, motorRatedCurrentA, motorRatedSpeedRpm,
                                     gearRatio, wheelRadiusM, motorCount, currentLimitA,
                                     currentLimitEmptyA, currentLimitFullA, fullLoadMassKg, efficiency,
-                                    notchCurrentA, currentRiseRateAps, currentFallRateAps
+                                    notchCurrentA, currentRiseRateAps, currentFallRateAps, useAccelCurves
                             );
                         }
                     }
@@ -372,8 +376,8 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
                             maxSpeedKmh, accelKmhPerSec, mass, serviceBrake,
                             emergencyBrake, powerNotches, brakeNotches, brakeType,
                             brakeControlSystem, brakeControlSpeedKmh, staticFriction, rollingResistance,
-                            aeroDrag, pressure,
-                            motorTable, accelCurves, soundConfigPath, doors,
+                            rollingResistancePerKmh, aeroDrag, dragAreaPerMeter, pressure,
+                            motorTable, accelCurves, decelCurves, soundConfigPath, doors,
                             seats, interiorLights, scripts, carLengthMeters,
                             carMassKg, couplerFront, couplerRear, brakeForcePerKpaN,
                             brakeEfficiency, maxBrakeForcePerCarN, bcVolumeM3,
@@ -641,12 +645,12 @@ public class TrainModelRegistry implements ResourceManagerReloadListener {
         return parsed.isEmpty() ? List.of() : List.copyOf(parsed);
     }
 
-    private static List<TrainAccelCurve> parseAccelCurves(JsonObject train, List<TrainAccelCurve> fallback) {
-        if (!train.has("accelCurves") || !train.get("accelCurves").isJsonArray()) {
+    private static List<TrainAccelCurve> parseAccelCurves(JsonObject train, String key, List<TrainAccelCurve> fallback) {
+        if (!train.has(key) || !train.get(key).isJsonArray()) {
             return fallback;
         }
 
-        JsonArray accelCurveArray = train.getAsJsonArray("accelCurves");
+        JsonArray accelCurveArray = train.getAsJsonArray(key);
         if (accelCurveArray.isEmpty()) {
             return List.of();
         }

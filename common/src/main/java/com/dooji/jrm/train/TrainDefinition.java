@@ -16,9 +16,9 @@ public record TrainDefinition(
         float bogieWidth, float bogieHeight, float trackHeightOffset,
         double maxSpeedKmh, double accelerationKmhPerSec, double mass, double serviceBrakeDecelKmhPerSec,
         double emergencyBrakeDecelKmhPerSec, int powerNotches, int brakeNotches, int brakeType,
-        int brakeControlSystem, double brakeControlSpeedKmh, double staticFriction, double rollingResistance, double aeroDrag,
+        int brakeControlSystem, double brakeControlSpeedKmh, double staticFriction, double rollingResistance, double rollingResistancePerKmh, double aeroDrag, double dragAreaPerMeter,
         TrainPressureConfig pressure,
-        TrainMotorTable motorTable, List<TrainAccelCurve> accelCurves, ResourceLocation soundConfig, TrainDoorConfig doors,
+        TrainMotorTable motorTable, List<TrainAccelCurve> accelCurves, List<TrainAccelCurve> decelCurves, ResourceLocation soundConfig, TrainDoorConfig doors,
         List<TrainSeatDefinition> seats, List<String> interiorLights, List<TrainScriptDefinition> scripts, double carLengthMeters,
         double carMassKg, double couplerFrontOffset, double couplerRearOffset, double brakeForcePerKpaN,
         double brakeEfficiency, double maxBrakeForcePerCarN, double bcVolumeM3,
@@ -218,7 +218,24 @@ public record TrainDefinition(
         }
 
         int index = Math.min(accelCurves.size() - 1, Math.max(0, notch - 1));
-        TrainAccelCurve curve = accelCurves.get(index);
+        return accelAtSpeed(accelCurves.get(index), speedKmh);
+    }
+
+    public double brakeRatioForNotch(int notch, double speedKmh) {
+        if (decelCurves.isEmpty()) {
+            return Math.min(1.0, Math.abs(notch) / (double) Math.max(1, brakeNotches));
+        }
+
+        int maxNotch = Math.min(decelCurves.size(), brakeNotches);
+        int index = Math.min(maxNotch - 1, Math.abs(notch) - 1);
+        return Math.clamp(accelAtSpeed(decelCurves.get(index), speedKmh) / serviceBrakeDecelKmhPerSec, 0.0, 1.0);
+    }
+
+    public double emergencyBrakeDecel(double speedKmh) {
+        return decelCurves.size() > brakeNotches ? accelAtSpeed(decelCurves.get(brakeNotches), speedKmh) : emergencyBrakeDecelKmhPerSec;
+    }
+
+    private static double accelAtSpeed(TrainAccelCurve curve, double speedKmh) {
         double transitionSpeed1Kmh = Math.max(1.0e-6, curve.v1());
         double transitionSpeed2Kmh = Math.max(transitionSpeed1Kmh, curve.v2());
         double speed = Math.max(0.0, speedKmh);
@@ -243,7 +260,7 @@ public record TrainDefinition(
             return 0.0;
         }
 
-        if (electric != null && electric.isValid()) {
+        if (electric != null && electric.isValid() && (!electric.useAccelCurves() || accelCurves.isEmpty())) {
             double massKg = carMassKg > 0.0 ? carMassKg : mass * 1000.0;
             double current = electric.currentLimitA(carMassKg, carMassKg);
             double force = electric.maxForceN(0.0, current);

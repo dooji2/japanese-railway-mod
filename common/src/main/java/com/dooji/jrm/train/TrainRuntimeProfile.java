@@ -48,10 +48,13 @@ public class TrainRuntimeProfile {
         tag.putDouble("BrakeControlSpeedKmh", train.brakeControlSpeedKmh());
         tag.putDouble("StaticFriction", train.staticFriction());
         tag.putDouble("RollingResistance", train.rollingResistance());
+        tag.putDouble("RollingResistancePerKmh", train.rollingResistancePerKmh());
         tag.putDouble("AeroDrag", train.aeroDrag());
+        tag.putDouble("DragAreaPerMeter", train.dragAreaPerMeter());
         tag.put("Pressure", savePressure(train.pressure()));
         tag.put("MotorTable", saveMotorTable(train.motorTable()));
         tag.put("AccelCurves", saveAccelCurves(train.accelCurves()));
+        tag.put("DecelCurves", saveAccelCurves(train.decelCurves()));
         tag.put("Doors", saveDoors(train.doors()));
         tag.put("Seats", saveSeats(train.seats()));
         tag.putDouble("CarLengthMeters", train.carLengthMeters());
@@ -111,6 +114,9 @@ public class TrainRuntimeProfile {
         List<TrainAccelCurve> accelCurves = tag.contains("AccelCurves", Tag.TAG_LIST)
                 ? loadAccelCurves(tag.getList("AccelCurves", Tag.TAG_COMPOUND), fallback.accelCurves())
                 : fallback.accelCurves();
+        List<TrainAccelCurve> decelCurves = tag.contains("DecelCurves", Tag.TAG_LIST)
+                ? loadAccelCurves(tag.getList("DecelCurves", Tag.TAG_COMPOUND), List.of())
+                : fallback.decelCurves();
         TrainDoorConfig doors = tag.contains("Doors", Tag.TAG_COMPOUND)
                 ? loadDoors(tag.getCompound("Doors"), fallback.doors())
                 : fallback.doors();
@@ -159,10 +165,13 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "BrakeControlSpeedKmh", fallback.brakeControlSpeedKmh()),
                 readDouble(tag, "StaticFriction", fallback.staticFriction()),
                 readDouble(tag, "RollingResistance", fallback.rollingResistance()),
+                readDouble(tag, "RollingResistancePerKmh", fallback.rollingResistancePerKmh()),
                 readDouble(tag, "AeroDrag", fallback.aeroDrag()),
+                readDouble(tag, "DragAreaPerMeter", fallback.dragAreaPerMeter()),
                 pressure,
                 motorTable,
                 accelCurves,
+                decelCurves,
                 fallback.soundConfig(),
                 doors,
                 seats,
@@ -473,6 +482,7 @@ public class TrainRuntimeProfile {
         tag.putDouble("Efficiency", electric.efficiency());
         tag.putDouble("CurrentRiseRateAps", electric.currentRiseRateAps());
         tag.putDouble("CurrentFallRateAps", electric.currentFallRateAps());
+        tag.putBoolean("UseAccelCurves", electric.useAccelCurves());
         ListTag notchCurrent = new ListTag();
         for (Double value : electric.notchCurrentA()) {
             notchCurrent.add(DoubleTag.valueOf(value));
@@ -509,7 +519,8 @@ public class TrainRuntimeProfile {
                 readDouble(tag, "Efficiency", fallback != null ? fallback.efficiency() : 0.9),
                 notchCurrent,
                 readDouble(tag, "CurrentRiseRateAps", fallback != null ? fallback.currentRiseRateAps() : 0.0),
-                readDouble(tag, "CurrentFallRateAps", fallback != null ? fallback.currentFallRateAps() : 0.0)
+                readDouble(tag, "CurrentFallRateAps", fallback != null ? fallback.currentFallRateAps() : 0.0),
+                readBoolean(tag, "UseAccelCurves", fallback != null && fallback.useAccelCurves())
         );
     }
 

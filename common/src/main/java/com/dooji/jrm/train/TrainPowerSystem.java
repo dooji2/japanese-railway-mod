@@ -6,6 +6,7 @@ import com.dooji.jrm.rail.RailAnchor;
 import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
+import com.dooji.jrm.train.simulation.TrainPhysics;
 
 public final class TrainPowerSystem {
     private static final float pantographContactProgress = 1.0f;
@@ -53,7 +54,14 @@ public final class TrainPowerSystem {
             car.setLinePowered(electricLinePowered || hasOnboardPower(car.definition()));
             double targetCurrentA = electricLinePowered ? commandedCurrentTargetA(car.definition(), notch, lead.control().getReverser(), car.massKg(), car.massKg()) : 0.0;
             commandedTargetsA[carIndex] = targetCurrentA;
-            totalCommandedCurrentA += targetCurrentA;
+            TrainDefinition def = car.definition();
+            if (targetCurrentA > 0.0 && def.electric().useAccelCurves() && !def.accelCurves().isEmpty()) {
+                double speedMs = lead.getSpeed() * 20.0;
+                double force = TrainPhysics.computeTractionForce(def, notch, speedMs, car.massKg(), car.massTons(), lead.control().getReverser(), car.train().getRailDirection(), targetCurrentA);
+                totalCommandedCurrentA += TrainPhysics.estimateLineCurrent(def, speedMs, force);
+            } else {
+                totalCommandedCurrentA += targetCurrentA;
+            }
         }
 
         double scale = totalCommandedCurrentA > availableSourceCurrentA && totalCommandedCurrentA > 1.0e-6 ? availableSourceCurrentA / totalCommandedCurrentA : 1.0;

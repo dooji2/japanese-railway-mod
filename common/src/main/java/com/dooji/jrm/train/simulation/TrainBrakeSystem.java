@@ -22,13 +22,13 @@ public class TrainBrakeSystem {
         PneumaticReservoir mainReservoir = brakes.getMainReservoirReservoir();
 
         double pipeNormalKpa = Math.max(1.0, pressure.brakePipeNormalKpa());
+        double speedKmh = Math.abs(train.getSpeed() * 72.0);
         boolean emergencyHandle = notch <= train.getEmergencyBrakeNotch();
         double targetPipeKpa = pipeNormalKpa;
         if (emergencyHandle) {
             targetPipeKpa = 0.0;
         } else if (def.brakeType() == 2 && notch < 0) {
-            int maxBrake = Math.max(1, train.getMaxBrakeNotch());
-            double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+            double ratio = def.brakeRatioForNotch(notch, speedKmh);
             double fullServicePipeKpa = Math.max(0.0, def.emergencyBpAbsoluteKpa() + 25.0);
             double servicePipeDropKpa = Math.max(1.0, pipeNormalKpa - fullServicePipeKpa);
             targetPipeKpa = pipeNormalKpa - servicePipeDropKpa * ratio;
@@ -68,7 +68,6 @@ public class TrainBrakeSystem {
         double serviceMax = pressure.brakeCylinderServiceMaxKpa();
         double emergencyMax = pressure.brakeCylinderEmergencyMaxKpa();
         boolean emergencyCommand = emergencyHandle || localPipeKpa <= def.emergencyBpAbsoluteKpa() || brakes.getBrakePipeDropRateKpaPerSec() >= def.emergencyBpDropRateKpaPerS();
-        double speedKmh = Math.abs(train.getSpeed() * 72.0);
         boolean motorBrakeControl = def.motorized() && def.brakeType() != 2 && notch < 0 && !emergencyHandle;
         boolean motorBrakeCutsAir = motorBrakeControl && def.brakeControlSystem() == 1 && speedKmh >= def.brakeControlSpeedKmh();
         double targetBcKpa = 0.0;
@@ -81,8 +80,7 @@ public class TrainBrakeSystem {
             double ratio = Math.min(1.0, Math.max(0.0, (pipeNormalKpa - localPipeKpa) / servicePipeDropKpa));
             targetBcKpa = serviceMax * ratio;
         } else if (notch < 0 && !motorBrakeCutsAir) {
-            int maxBrake = Math.max(1, train.getMaxBrakeNotch());
-            double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+            double ratio = def.brakeRatioForNotch(notch, speedKmh);
             if (motorBrakeControl && def.brakeControlSystem() == 2 && speedKmh >= def.brakeControlSpeedKmh()) {
                 double dynamicDecel = 0.5 * (def.maxAccelKmhPerSec() + def.serviceBrakeDecelKmhPerSec());
                 ratio *= Math.max(0.0, def.serviceBrakeDecelKmhPerSec() - dynamicDecel) / Math.max(1.0e-6, def.serviceBrakeDecelKmhPerSec());

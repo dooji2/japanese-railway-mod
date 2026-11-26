@@ -609,12 +609,12 @@ public class TrainConsist {
         TrainPressureConfig leadPressure = def.pressure();
         double pipeNormalKpa = Math.max(1.0, def.pressure().brakePipeNormalKpa());
         boolean emergencyHandle = notch <= lead.getEmergencyBrakeNotch();
+        double speedKmh = Math.abs(speedMs) * 3.6;
         double targetPipeKpa = pipeNormalKpa;
         if (emergencyHandle) {
             targetPipeKpa = 0.0;
         } else if (def.brakeType() == 2 && notch < 0) {
-            int maxBrake = Math.max(1, def.brakeNotches());
-            double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+            double ratio = def.brakeRatioForNotch(notch, speedKmh);
             double fullServicePipeKpa = Math.max(0.0, def.emergencyBpAbsoluteKpa() + 25.0);
             double servicePipeDropKpa = Math.max(1.0, pipeNormalKpa - fullServicePipeKpa);
             targetPipeKpa = pipeNormalKpa - servicePipeDropKpa * ratio;
@@ -630,7 +630,6 @@ public class TrainConsist {
 
         brakePipe.step(deltaTimeSeconds, targetPipeKpa);
         totalBrakeForceN = 0.0;
-        double speedKmh = Math.abs(speedMs) * 3.6;
 
         for (CarState car : cars) {
             double localPipeKpa = brakePipe.localKpa(car.sampleDistanceMeters);
@@ -665,8 +664,7 @@ public class TrainConsist {
                 double ratio = Math.min(1.0, Math.max(0.0, (pipeNormalKpa - localPipeKpa) / servicePipeDropKpa));
                 targetBcKpa = serviceMax * ratio;
             } else if (notch < 0 && !motorBrakeCutsAir) {
-                int maxBrake = Math.max(1, car.definition.brakeNotches());
-                double ratio = Math.min(1.0, Math.abs(notch) / (double) maxBrake);
+                double ratio = car.definition.brakeRatioForNotch(notch, speedKmh);
                 if (motorBrakeControl && car.definition.brakeControlSystem() == 2 && speedKmh >= car.definition.brakeControlSpeedKmh()) {
                     double dynamicDecel = 0.5 * (car.definition.maxAccelKmhPerSec() + car.definition.serviceBrakeDecelKmhPerSec());
                     ratio *= Math.max(0.0, car.definition.serviceBrakeDecelKmhPerSec() - dynamicDecel) / Math.max(1.0e-6, car.definition.serviceBrakeDecelKmhPerSec());
@@ -739,8 +737,9 @@ public class TrainConsist {
         totalLineCurrentA = 0.0;
 
         for (CarState car : cars) {
+            int powerNotch = !car.definition.decelCurves().isEmpty() && car.brakeCylinderMode == BrakeMode.EMERGENCY ? 0 : notch;
             double force = TrainPhysics.computeTractionForce(
-                    car.definition, notch, speedMs, car.massKg,
+                    car.definition, powerNotch, speedMs, car.massKg,
                     car.massTons(), lead.control().getReverser(), car.train.getRailDirection(), car.tractionCurrentA
             );
             total += force;
@@ -756,13 +755,14 @@ public class TrainConsist {
         TrainEntity lead = lead();
         int emergencyNotch = lead != null ? lead.getEmergencyBrakeNotch() : -1;
         for (CarState car : cars) {
+            int brakeNotch = !car.definition.decelCurves().isEmpty() && car.brakeCylinderMode == BrakeMode.EMERGENCY ? emergencyNotch : notch;
             double force = TrainPhysics.computeBrakeForce(
-                    car.definition, car.brakeCylinderKpa, notch, car.massKg,
+                    car.definition, car.brakeCylinderKpa, speedMs, brakeNotch, car.massKg,
                     car.massTons(), emergencyNotch, car.brakeForcePerKpaN, car.brakeEfficiency,
                     car.maxBrakeForceN, car.train.getRailDirection()
             );
 
-            force += TrainPhysics.computeMotorBrakeForce(car.definition, notch, speedMs, car.massKg, emergencyNotch, car.train.getRailDirection(), force);
+            force += TrainPhysics.computeMotorBrakeForce(car.definition, brakeNotch, speedMs, car.massKg, emergencyNotch, car.train.getRailDirection(), force);
             total += force;
         }
 
@@ -781,8 +781,9 @@ public class TrainConsist {
 
     private double computeTotalAerodynamicDrag(double speedMs) {
         double total = 0.0;
-        for (CarState car : cars) {
-            total += TrainPhysics.computeAeroDrag(car.definition, speedMs);
+        for (int i = 0; i < cars.size(); i++) {
+            int exposedEnds = (i == 0 ? 1 : 0) + (i == cars.size() - 1 ? 1 : 0);
+            total += TrainPhysics.computeAeroDrag(cars.get(i).definition, speedMs, exposedEnds);
         }
 
         return total;
