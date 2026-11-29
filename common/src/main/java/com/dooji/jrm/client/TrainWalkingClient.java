@@ -22,11 +22,16 @@ public final class TrainWalkingClient {
             return;
         }
 
+        if (client.isPaused()) {
+            return;
+        }
+
         LocalPlayer player = client.player;
+        boolean shiftKeyDown = client.options.keyShift.isDown();
         TrainEntity train = TrainWalkingManager.clientTrain(player);
         if (train == null) {
             TrainWalkingManager.clearClientState();
-            if (!client.options.keyShift.isDown()) {
+            if (!shiftKeyDown) {
                 findTrain(player);
             }
             return;
@@ -38,15 +43,18 @@ public final class TrainWalkingClient {
         }
 
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
+        boolean confirmed = TrainWalkingManager.isClientConfirmed();
+        TrainCollisionResolver.LocalBody body = confirmed
+                ? TrainWalkingManager.predictClientBody(train, pose, player, shiftKeyDown)
+                : TrainWalkingManager.clientBody();
         if (player.isPassenger()) {
             TrainWalkingManager.clientBodyYawDelta(pose.bodyYawDegrees());
             return;
         }
 
-        TrainCollisionResolver.LocalBody body = TrainWalkingManager.clientBody();
         place(player, pose, body);
-        if (TrainWalkingManager.isClientConfirmed()) {
-            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza, client.options.keyShift.isDown()));
+        if (confirmed) {
+            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza, shiftKeyDown));
         }
     }
 

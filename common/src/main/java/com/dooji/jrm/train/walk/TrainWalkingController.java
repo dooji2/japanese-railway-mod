@@ -22,7 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class TrainWalkingController {
-    private static final int inputTimeoutTicks = 5;
+    static final int inputTimeoutTicks = 5;
+    static final double walkSpeed = 0.18;
 
     private final TrainEntity train;
     private final Map<UUID, PlayerState> states = new HashMap<>();
@@ -254,7 +255,7 @@ public final class TrainWalkingController {
         return level.getServer().getPlayerList().getPlayer(playerUuid);
     }
 
-    private TrainCollisionResolver.TrainCollisionContext getCollisionContext() {
+    TrainCollisionResolver.TrainCollisionContext getCollisionContext() {
         return new TrainCollisionResolver.TrainCollisionContext(train, train.getDefinition().collisionArea());
     }
 
@@ -380,16 +381,24 @@ public final class TrainWalkingController {
             return Vec3.ZERO;
         }
 
-        double strafe = state.strafe;
-        double forward = state.forward;
+        return inputMovement(player.getYRot(), state.strafe, state.forward, pose);
+    }
+
+    static Vec3 inputMovement(float yawDegrees, float strafe, float forward, TrainBodyPose pose) {
+        float length = Mth.sqrt(strafe * strafe + forward * forward);
+        if (length > 1.0f) {
+            strafe /= length;
+            forward /= length;
+        }
+
         if (Math.abs(strafe) < 1.0e-4 && Math.abs(forward) < 1.0e-4) {
             return Vec3.ZERO;
         }
 
-        double yaw = player.getYRot() * Math.PI / 180.0;
+        double yaw = yawDegrees * Math.PI / 180.0;
         Vec3 forwardWorld = new Vec3(-Math.sin(yaw), 0.0, Math.cos(yaw));
         Vec3 rightWorld = new Vec3(Math.cos(yaw), 0.0, Math.sin(yaw));
-        Vec3 worldDelta = forwardWorld.scale(forward).add(rightWorld.scale(strafe)).scale(0.18);
+        Vec3 worldDelta = forwardWorld.scale(forward).add(rightWorld.scale(strafe)).scale(walkSpeed);
         Vec3 localDelta = pose.worldDirectionToLocal(worldDelta);
         Vec3 horizontalLocalDelta = new Vec3(localDelta.x, 0.0, localDelta.z);
         double targetLength = worldDelta.horizontalDistance();
@@ -562,11 +571,6 @@ public final class TrainWalkingController {
             this.strafe = Float.isFinite(strafe) ? Mth.clamp(strafe, -1.0f, 1.0f) : 0.0f;
             this.forward = Float.isFinite(forward) ? Mth.clamp(forward, -1.0f, 1.0f) : 0.0f;
             lastInputTick = inputTick;
-            float length = Mth.sqrt(this.strafe * this.strafe + this.forward * this.forward);
-            if (length > 1.0f) {
-                this.strafe /= length;
-                this.forward /= length;
-            }
         }
 
         private float bodyYawDelta(float nextBodyYaw) {

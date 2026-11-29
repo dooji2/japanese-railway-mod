@@ -5,6 +5,7 @@ import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.train.TrainBodyPose;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -30,6 +31,44 @@ public final class TrainWalkingManager {
 
     public static TrainCollisionResolver.LocalBody clientBody() {
         return clientState.body;
+    }
+
+    public static TrainCollisionResolver.LocalBody predictClientBody(TrainEntity train, TrainBodyPose pose, Player player, boolean shiftKeyDown) {
+        ClientState state = clientState;
+        boolean bodyUpdated = state.bodyUpdated;
+        state.bodyUpdated = false;
+        double maxDistanceSquared = Mth.square(TrainWalkingController.walkSpeed * TrainWalkingController.inputTimeoutTicks) + 1.0e-8;
+        if (player.isPassenger() || shiftKeyDown || train.level().tickRateManager().isEntityFrozen(train)
+                || state.predictedBody.feetPos().distanceToSqr(state.body.feetPos()) > maxDistanceSquared) {
+            state.predictedBody = state.body;
+            state.idleTicks = 0;
+            state.lastMovement = Vec3.ZERO;
+            return state.predictedBody;
+        }
+
+        Vec3 movement = TrainWalkingController.inputMovement(player.getYRot(), player.xxa, player.zza, pose);
+        if (movement.equals(Vec3.ZERO)) {
+            Vec3 correction = state.body.feetPos().subtract(state.predictedBody.feetPos());
+            boolean serverAhead = bodyUpdated && correction.dot(state.lastMovement) > 0.0;
+            if (!serverAhead) {
+                state.idleTicks++;
+            }
+
+            if (serverAhead || state.idleTicks >= TrainWalkingController.inputTimeoutTicks) {
+                state.predictedBody = state.body;
+            }
+
+            return state.predictedBody;
+        }
+
+        state.idleTicks = 0;
+        state.lastMovement = movement;
+        TrainCollisionResolver.MoveResult result = TrainCollisionResolver.tryMove(state.predictedBody, movement, train.walking().getCollisionContext());
+        if (result.doorway() == null && result.body().feetPos().distanceToSqr(state.body.feetPos()) <= maxDistanceSquared) {
+            state.predictedBody = result.body();
+        }
+
+        return state.predictedBody;
     }
 
     public static boolean isClientWalking() {
@@ -86,6 +125,15 @@ public final class TrainWalkingManager {
         if (clientState == null || clientState.trainEntityId != payload.trainEntityId()) {
             clientState = new ClientState(payload.trainEntityId(), body);
         } else {
+            if (!clientState.confirmed) {
+                clientState.predictedBody = body;
+            }
+
+            if (!clientState.body.equals(body)) {
+                clientState.idleTicks = 0;
+                clientState.bodyUpdated = true;
+            }
+
             clientState.body = body;
         }
 
@@ -160,6 +208,10 @@ public final class TrainWalkingManager {
     private static final class ClientState {
         private final int trainEntityId;
         private TrainCollisionResolver.LocalBody body;
+        private TrainCollisionResolver.LocalBody predictedBody;
+        private int idleTicks;
+        private Vec3 lastMovement = Vec3.ZERO;
+        private boolean bodyUpdated;
         private boolean confirmed;
         private int pendingTicks;
         private Float bodyYaw;
@@ -168,6 +220,7 @@ public final class TrainWalkingManager {
         private ClientState(int trainEntityId, TrainCollisionResolver.LocalBody body) {
             this.trainEntityId = trainEntityId;
             this.body = body;
+            this.predictedBody = body;
         }
     }
 
