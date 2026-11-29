@@ -30,6 +30,10 @@ public final class TrainWalkingClient {
         boolean shiftKeyDown = client.options.keyShift.isDown();
         TrainEntity train = TrainWalkingManager.clientTrain(player);
         if (train == null) {
+            if (TrainWalkingManager.isClientWalking() && !player.isSpectator() && TrainWalkingManager.tickClientWalking()) {
+                return;
+            }
+
             TrainWalkingManager.clearClientState();
             if (!shiftKeyDown) {
                 findTrain(player);
