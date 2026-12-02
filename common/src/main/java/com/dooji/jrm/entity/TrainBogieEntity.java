@@ -42,6 +42,7 @@ public class TrainBogieEntity extends Entity {
     private static final EntityDataAccessor<Long> syncRailStart = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> syncRailEnd = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Float> syncRailDistance = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Long> syncRailGameTime = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Float> syncRailDirection = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> syncTanX = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> syncTanY = SynchedEntityData.defineId(TrainBogieEntity.class, EntityDataSerializers.FLOAT);
@@ -91,12 +92,21 @@ public class TrainBogieEntity extends Entity {
         builder.define(syncRailStart, 0L);
         builder.define(syncRailEnd, 0L);
         builder.define(syncRailDistance, -1.0f);
+        builder.define(syncRailGameTime, 0L);
         builder.define(syncRailDirection, 1.0f);
         builder.define(syncTanX, 0.0f);
         builder.define(syncTanY, 0.0f);
         builder.define(syncTanZ, 1.0f);
         builder.define(syncTrainType, TrainRegistry.defaultTrainId.toString());
         builder.define(syncIsFront, true);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key.equals(syncRailGameTime) && level().isClientSide) {
+            TrainBogieClientRailState.updateRailGameTime(level(), entityData.get(syncRailGameTime));
+        }
     }
 
     @Override
@@ -695,9 +705,16 @@ public class TrainBogieEntity extends Entity {
         }
 
         RailSegment anchorSegment = railAnchor.railSegment();
-        entityData.set(syncRailStart, anchorSegment.startPos().asLong());
-        entityData.set(syncRailEnd, anchorSegment.endPos().asLong());
-        entityData.set(syncRailDistance, (float) railAnchor.distanceAlong());
+        long start = anchorSegment.startPos().asLong();
+        long end = anchorSegment.endPos().asLong();
+        float distance = (float) railAnchor.distanceAlong();
+        if (entityData.get(syncRailStart) != start || entityData.get(syncRailEnd) != end || entityData.get(syncRailDistance) != distance) {
+            entityData.set(syncRailStart, start);
+            entityData.set(syncRailEnd, end);
+            entityData.set(syncRailDistance, distance);
+            entityData.set(syncRailGameTime, level().getGameTime());
+        }
+
         TrainEntity train = findTrain();
         boolean facesSegmentEnd = train == null || railDirection * train.control().getForwardSign() >= 0.0;
         entityData.set(syncRailDirection, facesSegmentEnd ? 1.0f : -1.0f);
@@ -729,6 +746,10 @@ public class TrainBogieEntity extends Entity {
 
     float syncedRailDistance() {
         return entityData.get(syncRailDistance);
+    }
+
+    long syncedRailGameTime() {
+        return entityData.get(syncRailGameTime);
     }
 
     public float syncedRailDirection() {

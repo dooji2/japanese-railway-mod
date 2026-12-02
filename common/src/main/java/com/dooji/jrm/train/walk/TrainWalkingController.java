@@ -16,9 +16,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.UUID;
 
 public final class TrainWalkingController {
@@ -78,7 +80,11 @@ public final class TrainWalkingController {
             return false;
         }
 
-        PlayerState state = new PlayerState(player.getUUID(), body, strafe, forward, train.level().getGameTime());
+        PlayerState state = new PlayerState(player.getUUID(), body);
+        if (!train.level().tickRateManager().isEntityFrozen(train)) {
+            state.queueInput(inputMovement(player.getYRot(), strafe, forward, pose), train.level().getServer().getTickCount());
+        }
+
         states.put(player.getUUID(), state);
         place(player, state, pose);
         stop(player);
@@ -99,11 +105,11 @@ public final class TrainWalkingController {
 
         state.shiftReleased = false;
         state.bodyYaw = null;
-        state.setInput(0.0f, 0.0f, train.level().getGameTime());
+        state.inputs.clear();
         return TrainBodyPose.ofBogieEntityIds(train, 1.0f).localToWorld(state.body.feetPos());
     }
 
-    public void setInput(ServerPlayer player, float strafe, float forward, boolean shiftKeyDown) {
+    public void queueInput(ServerPlayer player, float localX, float localZ, boolean shiftKeyDown) {
         PlayerState state = states.get(player.getUUID());
         if (state != null && !shouldClear(player) && !player.isPassenger()) {
             if (shiftKeyDown && state.shiftReleased) {
@@ -117,7 +123,12 @@ public final class TrainWalkingController {
                 state.shiftReleased = true;
             }
 
-            state.setInput(strafe, forward, train.level().getGameTime());
+            if (train.level().tickRateManager().isEntityFrozen(train)) {
+                state.inputs.clear();
+                return;
+            }
+
+            state.queueInput(new Vec3(localX, 0.0, localZ), train.level().getServer().getTickCount());
         }
     }
 
@@ -158,7 +169,7 @@ public final class TrainWalkingController {
                 continue;
             }
 
-            Vec3 move = getMove(player, state, pose);
+            Vec3 move = pollMove(state);
             TrainCollisionResolver.MoveResult moveResult = TrainCollisionResolver.tryMove(state.body, move, getCollisionContext());
             if (moveResult.doorway() != null) {
                 Vec3 exitPos = findExitPosition(player, pose, moveResult.body(), moveResult.doorway());
@@ -199,7 +210,7 @@ public final class TrainWalkingController {
                 continue;
             }
 
-            PlayerState state = new PlayerState(player.getUUID(), body, 0.0f, 0.0f, train.level().getGameTime());
+            PlayerState state = new PlayerState(player.getUUID(), body);
             states.put(player.getUUID(), state);
             place(player, state, pose);
             stop(player);
@@ -376,15 +387,18 @@ public final class TrainWalkingController {
         tag.put("WalkingPlayers", savedPlayers);
     }
 
-    private Vec3 getMove(ServerPlayer player, PlayerState state, TrainBodyPose pose) {
-        if (train.level().getGameTime() - state.lastInputTick > inputTimeoutTicks) {
-            return Vec3.ZERO;
+    private Vec3 pollMove(PlayerState state) {
+        int tick = train.level().getServer().getTickCount();
+        while (!state.inputs.isEmpty() && tick - state.inputs.peek().tick() > inputTimeoutTicks) {
+            state.inputs.remove();
         }
 
-        return inputMovement(player.getYRot(), state.strafe, state.forward, pose);
+        return state.inputs.isEmpty() ? Vec3.ZERO : state.inputs.remove().movement();
     }
 
-    static Vec3 inputMovement(float yawDegrees, float strafe, float forward, TrainBodyPose pose) {
+    public static Vec3 inputMovement(float yawDegrees, float strafe, float forward, TrainBodyPose pose) {
+        strafe = Float.isFinite(strafe) ? Mth.clamp(strafe, -1.0f, 1.0f) : 0.0f;
+        forward = Float.isFinite(forward) ? Mth.clamp(forward, -1.0f, 1.0f) : 0.0f;
         float length = Mth.sqrt(strafe * strafe + forward * forward);
         if (length > 1.0f) {
             strafe /= length;
@@ -552,25 +566,31 @@ public final class TrainWalkingController {
         Services.PLATFORM.sendToPlayersTrackingEntity(player, payload);
     }
 
+    private record Input(Vec3 movement, int tick) {}
+
     private static final class PlayerState {
         private final UUID playerUuid;
         private TrainCollisionResolver.LocalBody body;
-        private float strafe;
-        private float forward;
+        private final Queue<Input> inputs = new ArrayDeque<>();
         private boolean shiftReleased;
         private Float bodyYaw;
-        private long lastInputTick;
 
-        private PlayerState(UUID playerUuid, TrainCollisionResolver.LocalBody body, float strafe, float forward, long inputTick) {
+        private PlayerState(UUID playerUuid, TrainCollisionResolver.LocalBody body) {
             this.playerUuid = playerUuid;
             this.body = body;
-            setInput(strafe, forward, inputTick);
         }
 
-        private void setInput(float strafe, float forward, long inputTick) {
-            this.strafe = Float.isFinite(strafe) ? Mth.clamp(strafe, -1.0f, 1.0f) : 0.0f;
-            this.forward = Float.isFinite(forward) ? Mth.clamp(forward, -1.0f, 1.0f) : 0.0f;
-            lastInputTick = inputTick;
+        private void queueInput(Vec3 movement, int inputTick) {
+            double length = movement.length();
+            if (!Double.isFinite(length) || length <= 0.0) {
+                return;
+            }
+
+            if (inputs.size() >= inputTimeoutTicks) {
+                inputs.remove();
+            }
+
+            inputs.add(new Input(length > walkSpeed ? movement.scale(walkSpeed / length) : movement, inputTick));
         }
 
         private float bodyYawDelta(float nextBodyYaw) {

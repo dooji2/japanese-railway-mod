@@ -6,6 +6,7 @@ import com.dooji.jrm.network.TrainWalkingInputPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.walk.TrainCollisionResolver;
+import com.dooji.jrm.train.walk.TrainWalkingController;
 import com.dooji.jrm.train.walk.TrainWalkingManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -48,17 +49,24 @@ public final class TrainWalkingClient {
 
         TrainBodyPose pose = TrainBodyPose.ofBogieEntityIds(train, 1.0f);
         boolean confirmed = TrainWalkingManager.isClientConfirmed();
+        boolean passenger = player.isPassenger();
+        boolean canMove = confirmed && !passenger && !train.level().tickRateManager().isEntityFrozen(train);
+        Vec3 movement = canMove
+                ? TrainWalkingController.inputMovement(player.getYRot(), player.xxa, player.zza, pose)
+                : Vec3.ZERO;
+        float localX = (float) movement.x;
+        float localZ = (float) movement.z;
         TrainCollisionResolver.LocalBody body = confirmed
-                ? TrainWalkingManager.predictClientBody(train, pose, player, shiftKeyDown)
+                ? TrainWalkingManager.predictClientBody(train, canMove && !shiftKeyDown, new Vec3(localX, 0.0, localZ))
                 : TrainWalkingManager.clientBody();
-        if (player.isPassenger()) {
+        if (passenger) {
             TrainWalkingManager.clientBodyYawDelta(pose.bodyYawDegrees());
             return;
         }
 
         place(player, pose, body);
         if (confirmed) {
-            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), player.xxa, player.zza, shiftKeyDown));
+            Services.PLATFORM.sendToServer(new TrainWalkingInputPayload(train.getId(), localX, localZ, shiftKeyDown));
         }
     }
 

@@ -244,7 +244,7 @@ public final class JRMNetworking {
         context.enqueueWork(() -> {
             Entity entity = player.level().getEntity(payload.trainEntityId());
             if (entity instanceof TrainEntity train) {
-                train.walking().setInput(player, payload.strafe(), payload.forward(), payload.shiftKeyDown());
+                train.walking().queueInput(player, payload.localX(), payload.localZ(), payload.shiftKeyDown());
             }
         });
     }

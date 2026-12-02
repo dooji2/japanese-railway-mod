@@ -5,7 +5,6 @@ import com.dooji.jrm.network.TrainWalkingSyncPayload;
 import com.dooji.jrm.train.TrainBodyPose;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -33,20 +32,18 @@ public final class TrainWalkingManager {
         return clientState.body;
     }
 
-    public static TrainCollisionResolver.LocalBody predictClientBody(TrainEntity train, TrainBodyPose pose, Player player, boolean shiftKeyDown) {
+    public static TrainCollisionResolver.LocalBody predictClientBody(TrainEntity train, boolean canPredict, Vec3 movement) {
         ClientState state = clientState;
         boolean bodyUpdated = state.bodyUpdated;
         state.bodyUpdated = false;
         double maxDistanceSquared = Mth.square(TrainWalkingController.walkSpeed * TrainWalkingController.inputTimeoutTicks) + 1.0e-8;
-        if (player.isPassenger() || shiftKeyDown || train.level().tickRateManager().isEntityFrozen(train)
-                || state.predictedBody.feetPos().distanceToSqr(state.body.feetPos()) > maxDistanceSquared) {
+        if (!canPredict || state.predictedBody.feetPos().distanceToSqr(state.body.feetPos()) > maxDistanceSquared) {
             state.predictedBody = state.body;
             state.idleTicks = 0;
             state.lastMovement = Vec3.ZERO;
             return state.predictedBody;
         }
 
-        Vec3 movement = TrainWalkingController.inputMovement(player.getYRot(), player.xxa, player.zza, pose);
         if (movement.equals(Vec3.ZERO)) {
             Vec3 correction = state.body.feetPos().subtract(state.predictedBody.feetPos());
             boolean serverAhead = bodyUpdated && correction.dot(state.lastMovement) > 0.0;
