@@ -2,7 +2,6 @@ package com.dooji.jrm.client.render;
 
 import com.dooji.jrm.client.config.JRMClientConfig;
 import com.dooji.jrm.client.model.ModelTransform;
-import com.dooji.jrm.client.model.ObjBlockModelRegistry;
 import com.dooji.jrm.client.model.RailModelRegistry;
 import com.dooji.jrm.client.model.TrainModelRegistry;
 import com.dooji.jrm.client.obj.ObjModel;
@@ -10,10 +9,10 @@ import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.client.script.TrainScriptRegistry;
 import com.dooji.jrm.client.script.TrainScriptRuntime;
-import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.entity.TrainSeatEntity;
 import com.dooji.jrm.train.TrainBodyPose;
+import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorAxis;
 import com.dooji.jrm.train.door.TrainDoorConfig;
@@ -32,8 +31,9 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -81,87 +81,101 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
     @Override
     public void render(TrainEntity entity, float entityYaw, float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        Vec3 bodyPos = null;
-        float bodyYaw = entityYaw;
-        float bodyPitch = entity.getXRot();
-        float railRoll = 0.0f;
-
-        TrainBogieEntity front = findBogieById(entity, entity.getFrontBogieEntityId());
-        TrainBogieEntity rear = findBogieById(entity, entity.getRearBogieEntityId());
-
-        if (front != null && rear != null) {
-            Vec3 frontPos = front.getPosition(partialTicks);
-            Vec3 rearPos = rear.getPosition(partialTicks);
-
-            Vec3 center = TrainBodyPose.centerPosition(frontPos, rearPos, entity.getBodyCenterProgress());
-            Vec3 direction = frontPos.subtract(rearPos);
-
-            if (direction.lengthSqr() < 1e-9) {
-                direction = new Vec3(Mth.sin(-entityYaw * Mth.DEG_TO_RAD), 0, Mth.cos(-entityYaw * Mth.DEG_TO_RAD));
-            }
-
-            direction = direction.normalize();
-            bodyYaw = JRMMath.getYawFromVector(direction);
-            bodyPitch = JRMMath.getPitchFromVector(direction);
-            railRoll = (front.getRailRoll(partialTicks) + rear.getRailRoll(partialTicks)) * 0.5f;
-
-            Vec3 entityInterpolatedPos = entity.getPosition(partialTicks);
-            bodyPos = center.subtract(entityInterpolatedPos);
-        }
-
-        poseStack.pushPose();
-
-        if (bodyPos != null) {
-            poseStack.translate(bodyPos.x, bodyPos.y, bodyPos.z);
-            poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - bodyYaw));
-            poseStack.mulPose(Axis.XP.rotationDegrees(bodyPitch));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(railRoll * Mth.RAD_TO_DEG));
-        } else {
-            poseStack.mulPose(Axis.YP.rotationDegrees(180.0f - entityYaw));
-            float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
-            poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(entity.getTrainType());
+        if (model == null) {
+            return;
         }
 
         TrainDefinition def = entity.getDefinition();
-        double railHeight = 0.0;
         RailModelRegistry.RailModel railModel = RailModelRegistry.getDefault();
-        if (railModel != null) {
-            railHeight = railModel.railHeight();
-        }
+        double railHeight = railModel != null ? railModel.railHeight() : 0.0;
+        Vec3 origin = entity.getPosition(partialTicks);
+        Matrix4f bodyPose = TrainBodyPose.modelMatrix(entity, entityYaw, partialTicks, origin, railHeight);
+        poseStack.pushPose();
+        poseStack.mulPose(bodyPose);
 
-        poseStack.translate(0.0, railHeight + def.trackHeightOffset(), 0.0);
+        Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, def, partialTicks);
+        TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
+        renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                model.backfaceCulling(), doorOffsets, null,
+                null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials());
+        renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling(), 1.0f);
 
-        float heave = entity.getBodyHeave(partialTicks);
-        float roll = entity.getBodyRoll(partialTicks);
-        float extraPitch = entity.getBodyPitch(partialTicks);
-        float sway = entity.getBodySway(partialTicks);
-        float huntYaw = entity.getBodyHuntYaw(partialTicks);
-
-        double pivotY = def.suspensionPivotY();
-        double pivotZ = def.suspensionPivotZ();
-
-        poseStack.translate(sway, heave, pivotZ);
-        poseStack.translate(0.0, pivotY, 0.0);
-
-        poseStack.mulPose(Axis.ZP.rotationDegrees(roll * Mth.RAD_TO_DEG));
-        poseStack.mulPose(Axis.XP.rotationDegrees(extraPitch * Mth.RAD_TO_DEG));
-        poseStack.mulPose(Axis.YP.rotationDegrees(huntYaw * Mth.RAD_TO_DEG));
-        
-        poseStack.translate(0.0, -pivotY, -pivotZ);
-
-        TrainModelRegistry.TrainModel model = TrainModelRegistry.get(entity.getTrainType());
-        if (model != null && model.body() != null) {
-            Map<String, Vec3> doorOffsets = buildDoorOffsets(entity, def, partialTicks);
-            TrainScriptRuntime.ScriptResult scriptResult = TrainScriptRuntime.evaluate(entity, model.body(), TrainScriptRegistry.getScripts(entity.getTrainType(), TrainScriptTarget.BODY), partialTicks);
-            renderModel(model.body(), model.bodyTransform(), poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    model.backfaceCulling(), doorOffsets, null,
-                    null, model.additiveMaterials(), model.translucentMaterials(), scriptResult.hiddenParts(), scriptResult.transforms(), scriptResult.emissive(), scriptResult.emissiveColors(), scriptResult.materialTextures(), scriptResult.screenBrightness(), scriptResult.screenMaterials(), scriptResult.fullBrightParts(), scriptResult.fullBrightMaterials());
-            renderObjects(scriptResult, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, model.backfaceCulling(), 1.0f);
-
-            renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult, model.translucentMaterials());
-        }
+        renderInteriorLights(entity, def, model.body(), model.bodyTransform(), poseStack, buffer, model.backfaceCulling(), doorOffsets, scriptResult, model.translucentMaterials());
 
         poseStack.popPose();
+        renderCoupledObjects(entity, model.backfaceCulling(), scriptResult, bodyPose, partialTicks, origin, railHeight, poseStack, buffer, packedLight);
+    }
+
+    private static void renderCoupledObjects(TrainEntity entity, boolean backfaceCulling, TrainScriptRuntime.ScriptResult scripts, Matrix4f firstPose, float partialTicks, Vec3 origin, double railHeight, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        if (scripts.objects().isEmpty()) {
+            return;
+        }
+
+        for (TrainCouplerEnd firstEnd : TrainCouplerEnd.values()) {
+            TrainEntity secondTrain = null;
+            TrainCouplerEnd secondEnd = null;
+            Matrix4f cachedSecondPose = null;
+            for (TrainScriptRuntime.ScriptObj object : scripts.objects()) {
+                if (object.coupledEnd() != firstEnd || scripts.hiddenParts().contains(object.name())) {
+                    continue;
+                }
+
+                if (secondTrain == null) {
+                    secondTrain = entity.getCoupledTrain(firstEnd);
+                    secondEnd = secondTrain != null ? secondTrain.getCoupledEnd(entity.getId()) : null;
+                    if (secondEnd == null) {
+                        break;
+                    }
+                }
+
+                if (object.shared() && entity.getUUID().compareTo(secondTrain.getUUID()) > 0) {
+                    continue;
+                }
+
+                if (cachedSecondPose == null) {
+                    cachedSecondPose = TrainBodyPose.modelMatrix(secondTrain, Mth.lerp(partialTicks, secondTrain.yRotO, secondTrain.getYRot()), partialTicks, origin, railHeight);
+                }
+
+                Matrix4f secondPose = cachedSecondPose;
+                float firstSide = firstEnd == TrainCouplerEnd.FRONT ? -1.0f : 1.0f;
+                float secondSide = secondEnd == TrainCouplerEnd.FRONT ? -1.0f : 1.0f;
+                Vector3f second = new Vector3f();
+                Vec3 firstPos = object.pos();
+                Vec3 secondPos = object.otherPos();
+                ObjModel model = object.model();
+                if (object.rigid()) {
+                    secondPose.transformPosition((float) secondPos.x, (float) secondPos.y, (float) secondPos.z * secondSide, second);
+                    firstPose.invert(new Matrix4f()).transformPosition(second);
+                    Vec3 direction = new Vec3(second.x - firstPos.x, second.y - firstPos.y, second.z - firstPos.z * firstSide);
+                    poseStack.pushPose();
+                    poseStack.mulPose(firstPose);
+                    poseStack.translate(firstPos.x, firstPos.y, firstPos.z * firstSide);
+                    if (direction.lengthSqr() < 1.0e-9) {
+                        poseStack.mulPose(Axis.YP.rotationDegrees(firstEnd == TrainCouplerEnd.FRONT ? 180.0f : 0.0f));
+                    } else {
+                        poseStack.mulPose(Axis.YP.rotationDegrees(-JRMMath.getYawFromVector(direction)));
+                        poseStack.mulPose(Axis.XP.rotationDegrees(-JRMMath.getPitchFromVector(direction)));
+                    }
+
+                    ObjRenderer.renderOptimized(model, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, ObjRenderer.ObjRenderOptions.builder().backfaceCulling(backfaceCulling).build());
+                    poseStack.popPose();
+                    continue;
+                }
+
+                Vector3f first = new Vector3f();
+                ObjModel.Bounds bounds = model.bounds();
+                double length = bounds.maxZ() - bounds.minZ();
+                for (ObjModel.Mesh mesh : model.meshes()) {
+                    ObjRenderer.renderDeformed(model, mesh, mesh.triangles(), poseStack.last(), buffer, packedLight, OverlayTexture.NO_OVERLAY, backfaceCulling, vertex -> {
+                        firstPose.transformPosition((float) firstPos.x + vertex.x() * firstSide, (float) firstPos.y + vertex.y(), (float) firstPos.z * firstSide, first);
+                        secondPose.transformPosition((float) secondPos.x - vertex.x() * secondSide, (float) secondPos.y + vertex.y(), (float) secondPos.z * secondSide, second);
+                        first.lerp(second, (float) ((vertex.z() - bounds.minZ()) / length));
+                        return new ObjRenderer.DeformedVertex(new Vec3(first.x, first.y, first.z), vertex.u(), vertex.v());
+                    });
+                }
+            }
+        }
     }
 
     @Override
@@ -171,11 +185,11 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
 
     public static void renderObjects(TrainScriptRuntime.ScriptResult scripts, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean backfaceCulling, float opacity) {
         for (TrainScriptRuntime.ScriptObj object : scripts.objects()) {
-            ObjModel model = ObjBlockModelRegistry.get(object.modelId());
-            if (model == null || scripts.hiddenParts().contains(object.name())) {
+            if (object.coupledEnd() != null || scripts.hiddenParts().contains(object.name())) {
                 continue;
             }
 
+            ObjModel model = object.model();
             poseStack.pushPose();
             Vec3 pos = object.pos();
             Vec3 rot = object.rot();
@@ -214,19 +228,6 @@ public class TrainEntityRenderer extends EntityRenderer<TrainEntity> {
             }
             poseStack.popPose();
         }
-    }
-
-    private TrainBogieEntity findBogieById(TrainEntity train, int bogieEntityId) {
-        if (bogieEntityId == -1 || train.level() == null) {
-            return null;
-        }
-
-        Entity bogieEntity = train.level().getEntity(bogieEntityId);
-        if (bogieEntity instanceof TrainBogieEntity trainBogieEntity) {
-            return trainBogieEntity;
-        }
-
-        return null;
     }
 
     private static void renderModel(ObjModel model, ModelTransform transform, PoseStack poseStack,

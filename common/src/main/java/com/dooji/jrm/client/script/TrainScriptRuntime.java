@@ -5,6 +5,7 @@ import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.train.TrainCouplerEnd;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.mozilla.javascript.Context;
@@ -98,5 +99,5 @@ public class TrainScriptRuntime {
         }
     }
 
-    public record ScriptObj(String name, ResourceLocation modelId, Vec3 pos, Vec3 rot, double scale) {}
+    public record ScriptObj(String name, ObjModel model, Vec3 pos, Vec3 rot, double scale, TrainCouplerEnd coupledEnd, Vec3 otherPos, boolean shared, boolean rigid) {}
 }

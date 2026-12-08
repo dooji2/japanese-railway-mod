@@ -11,6 +11,7 @@ import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
 import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsRowDisplay;
 import com.dooji.jrm.platform.Services;
+import com.dooji.jrm.train.TrainCouplerEnd;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -213,6 +214,29 @@ public final class ScriptObjects {
             }
 
             return Undefined.instance;
+        });
+        bindFunction(scope, "renderCoupledObj", args -> {
+            if (args.length < 6) {
+                return false;
+            }
+
+            TrainCouplerEnd end = switch (stringArg(args, 2)) {
+                case "front" -> TrainCouplerEnd.FRONT;
+                case "rear" -> TrainCouplerEnd.REAR;
+                default -> null;
+            };
+            if (end == null) {
+                return false;
+            }
+
+            double x = numberArg(args, 3);
+            double y = numberArg(args, 4);
+            double z = numberArg(args, 5);
+            boolean hasOtherPos = args.length >= 10;
+            double otherX = numberArg(args, 7);
+            double otherY = numberArg(args, 8);
+            double otherZ = numberArg(args, 9);
+            return execution.renderCoupledObj(stringArg(args, 0), stringArg(args, 1), end, x, y, z, boolArg(args, 6), hasOtherPos, otherX, otherY, otherZ, boolArg(args, 10));
         });
         bindFunction(scope, "buttonPress", args -> {
             if (args.length >= 8) {

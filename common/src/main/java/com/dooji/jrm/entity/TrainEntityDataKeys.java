@@ -9,6 +9,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 public class TrainEntityDataKeys {
     public static final EntityDataAccessor<Integer> frontBogieId = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> rearBogieId = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
+    public static final EntityDataAccessor<Integer> frontCoupledTrainId = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
+    public static final EntityDataAccessor<Integer> rearCoupledTrainId = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> dataSpeed = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
     public static final EntityDataAccessor<Integer> dataThrottle = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Float> dataBrakeCylinder = SynchedEntityData.defineId(TrainEntity.class, EntityDataSerializers.FLOAT);
@@ -67,6 +69,8 @@ public class TrainEntityDataKeys {
     public static void define(SynchedEntityData.Builder builder) {
         builder.define(frontBogieId, -1);
         builder.define(rearBogieId, -1);
+        builder.define(frontCoupledTrainId, -1);
+        builder.define(rearCoupledTrainId, -1);
         builder.define(dataSpeed, 0.0f);
         builder.define(dataThrottle, 0);
         builder.define(dataBrakeCylinder, 0.0f);

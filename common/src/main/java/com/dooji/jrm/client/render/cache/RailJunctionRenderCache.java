@@ -268,7 +268,7 @@ public final class RailJunctionRenderCache {
             double length = first.center().distanceTo(second.center());
             double textureStart = textureDistance;
             ObjRenderer.renderDeformed(context.railProfile().model(), context.railProfile().mesh(), context.railProfile().triangles(),
-                    context.pose(), context.buffers(), context.packedLight(), OverlayTexture.NO_OVERLAY, vertex -> {
+                    context.pose(), context.buffers(), context.packedLight(), OverlayTexture.NO_OVERLAY, false, vertex -> {
                         double progress = (vertex.z() - context.railProfile().minZ()) / (context.railProfile().maxZ() - context.railProfile().minZ());
                         Vec3 center = first.center().lerp(second.center(), progress);
                         Vec3 tangent = flatten(firstTangent.lerp(secondTangent, progress));

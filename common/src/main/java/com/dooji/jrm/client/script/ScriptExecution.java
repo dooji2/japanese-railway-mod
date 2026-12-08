@@ -6,6 +6,7 @@ import com.dooji.jrm.client.obj.ObjModel;
 import com.dooji.jrm.client.obj.ObjTransform;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
+import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.util.JRMResources;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -294,12 +295,37 @@ public class ScriptExecution {
     }
 
     public void renderObj(String name, String model, double x, double y, double z, double rx, double ry, double rz, double scale) {
+        ObjModel objModel = resolveObjModel(model);
+        if (objModel != null) {
+            addObject(new TrainScriptRuntime.ScriptObj(name, objModel, new Vec3(x, y, z), new Vec3(rx, ry, rz), scale, null, null, false, false));
+        }
+    }
+
+    public boolean renderCoupledObj(String name, String model, TrainCouplerEnd end, double x, double y, double z, boolean shared, boolean hasOtherPos, double otherX, double otherY, double otherZ, boolean rigid) {
+        if (!trainData.canRenderCoupledObj(end)) {
+            return false;
+        }
+
+        ObjModel objModel = resolveObjModel(model);
+        if (objModel == null || !rigid && objModel.bounds().maxZ() <= objModel.bounds().minZ()) {
+            return false;
+        }
+
+        Vec3 pos = new Vec3(x, y, z);
+        Vec3 otherPos = hasOtherPos ? new Vec3(otherX, otherY, otherZ) : pos;
+        addObject(new TrainScriptRuntime.ScriptObj(name, objModel, pos, Vec3.ZERO, 1.0, end, otherPos, shared, rigid));
+        return true;
+    }
+
+    private static ObjModel resolveObjModel(String model) {
         String modelValue = model == null ? "" : model.trim();
         ResourceLocation modelId = modelValue.isEmpty() ? null : JRMResources.parseId(modelValue);
-        if (modelId != null && ObjBlockModelRegistry.get(modelId) != null) {
-            objects.add(new TrainScriptRuntime.ScriptObj(name, modelId, new Vec3(x, y, z), new Vec3(rx, ry, rz), scale));
-            patternCache.clear();
-        }
+        return modelId != null ? ObjBlockModelRegistry.get(modelId) : null;
+    }
+
+    private void addObject(TrainScriptRuntime.ScriptObj object) {
+        objects.add(object);
+        patternCache.clear();
     }
 
     public void buttonPress(String pattern, ScriptAxis axis, double startSeconds, double untilSeconds, double distance, double rotX, double rotY, double rotZ) {
@@ -410,10 +436,7 @@ public class ScriptExecution {
         Set<String> resolved = new LinkedHashSet<>();
         Map<String, ObjModel.Bounds> bounds = new HashMap<>(model.partBounds());
         for (TrainScriptRuntime.ScriptObj object : objects) {
-            ObjModel objModel = ObjBlockModelRegistry.get(object.modelId());
-            if (objModel != null) {
-                bounds.put(object.name(), objModel.bounds());
-            }
+            bounds.put(object.name(), object.model().bounds());
         }
 
         boolean hasWildcard = pattern.indexOf('*') >= 0 || pattern.indexOf('?') >= 0;

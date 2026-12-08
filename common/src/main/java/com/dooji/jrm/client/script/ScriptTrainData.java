@@ -20,6 +20,7 @@ import com.dooji.jrm.signal.RailSignalRegistry;
 import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainConsist;
 import com.dooji.jrm.train.TrainConsistManager;
+import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.door.TrainDoorPart;
 import com.dooji.jrm.train.door.TrainDoorSide;
@@ -402,7 +403,10 @@ public final class ScriptTrainData {
 
     Object getPropertyValue(String name) {
         if (train == null || train.level() == null) {
-            return vars.containsKey(name) ? vars.get(name) : stringVars.get(name);
+            return switch (name) {
+                case "front_coupled_model_id", "rear_coupled_model_id", "front_coupled_end", "rear_coupled_end" -> "";
+                default -> vars.containsKey(name) ? vars.get(name) : stringVars.get(name);
+            };
         }
 
         TrainControlState control = train.control();
@@ -455,6 +459,10 @@ public final class ScriptTrainData {
             case "rear_tail_lights" -> getVar("rear_tail_lights");
             case "consist_front" -> getVar("consist_front");
             case "consist_rear" -> getVar("consist_rear");
+            case "front_coupled_model_id" -> coupledModelId(TrainCouplerEnd.FRONT);
+            case "rear_coupled_model_id" -> coupledModelId(TrainCouplerEnd.REAR);
+            case "front_coupled_end" -> coupledEnd(TrainCouplerEnd.FRONT);
+            case "rear_coupled_end" -> coupledEnd(TrainCouplerEnd.REAR);
             case "door_left" -> getVar("door_left");
             case "door_right" -> getVar("door_right");
             case "pantograph_progress" -> (double) control.getPantographProgress();
@@ -521,6 +529,21 @@ public final class ScriptTrainData {
             case "delta" -> input.delta();
             default -> null;
         };
+    }
+
+    private String coupledModelId(TrainCouplerEnd end) {
+        TrainEntity other = train.getCoupledTrain(end);
+        return other != null ? other.getTrainType().toString() : "";
+    }
+
+    private String coupledEnd(TrainCouplerEnd end) {
+        TrainEntity other = train.getCoupledTrain(end);
+        TrainCouplerEnd otherEnd = other != null ? other.getCoupledEnd(train.getId()) : null;
+        return otherEnd == null ? "" : otherEnd == TrainCouplerEnd.FRONT ? "front" : "rear";
+    }
+
+    boolean canRenderCoupledObj(TrainCouplerEnd end) {
+        return train != null && bogie == null && train.getCoupledTrainEntityId(end) != -1;
     }
 
     Double contactWireY(double x, double y, double z) {

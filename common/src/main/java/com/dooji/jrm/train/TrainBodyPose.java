@@ -3,9 +3,11 @@ package com.dooji.jrm.train;
 import com.dooji.jrm.entity.TrainBogieEntity;
 import com.dooji.jrm.entity.TrainEntity;
 import com.dooji.jrm.util.JRMMath;
+import com.mojang.math.Axis;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 public final class TrainBodyPose {
     private final Vec3 referencePosition;
@@ -46,13 +48,13 @@ public final class TrainBodyPose {
         return progress == 0.5 ? front.add(rear).scale(0.5) : rear.lerp(front, progress);
     }
 
-    public static TrainBodyPose of(TrainEntity train, float partialTicks) {
-        return of(train, train.getPosition(partialTicks), train.getYRot(), Mth.lerp(partialTicks, train.xRotO, train.getXRot()), 0.0f, partialTicks);
+    public static TrainBodyPose ofBogies(TrainEntity train, TrainBogieEntity front, TrainBogieEntity rear, float partialTicks) {
+        return ofBogies(train, front, rear, train.getYRot(), partialTicks);
     }
 
-    public static TrainBodyPose ofBogies(TrainEntity train, TrainBogieEntity front, TrainBogieEntity rear, float partialTicks) {
+    private static TrainBodyPose ofBogies(TrainEntity train, TrainBogieEntity front, TrainBogieEntity rear, float yawDegrees, float partialTicks) {
         if (front == null || rear == null) {
-            return of(train, partialTicks);
+            return of(train, train.getPosition(partialTicks), yawDegrees, Mth.lerp(partialTicks, train.xRotO, train.getXRot()), 0.0f, partialTicks);
         }
 
         Vec3 frontPosition = front.getPosition(partialTicks);
@@ -60,8 +62,7 @@ public final class TrainBodyPose {
         Vec3 center = centerPosition(frontPosition, rearPosition, train.getBodyCenterProgress());
         Vec3 direction = frontPosition.subtract(rearPosition);
         if (direction.lengthSqr() < 1.0e-9) {
-            float yaw = train.getYRot();
-            direction = new Vec3(Mth.sin(-yaw * Mth.DEG_TO_RAD), 0.0, Mth.cos(-yaw * Mth.DEG_TO_RAD));
+            direction = new Vec3(Mth.sin(-yawDegrees * Mth.DEG_TO_RAD), 0.0, Mth.cos(-yawDegrees * Mth.DEG_TO_RAD));
         }
 
         direction = direction.normalize();
@@ -70,13 +71,33 @@ public final class TrainBodyPose {
     }
 
     public static TrainBodyPose ofBogieEntityIds(TrainEntity train, float partialTicks) {
-        if (train.level() == null) {
-            return of(train, partialTicks);
-        }
+        return ofBogieEntityIds(train, train.getYRot(), partialTicks);
+    }
 
+    private static TrainBodyPose ofBogieEntityIds(TrainEntity train, float yawDegrees, float partialTicks) {
         TrainBogieEntity front = findBogieById(train, train.getFrontBogieEntityId());
         TrainBogieEntity rear = findBogieById(train, train.getRearBogieEntityId());
-        return front != null && rear != null ? ofBogies(train, front, rear, partialTicks) : of(train, partialTicks);
+        return ofBogies(train, front, rear, yawDegrees, partialTicks);
+    }
+
+    public static Matrix4f modelMatrix(TrainEntity train, float yawDegrees, float partialTicks, Vec3 origin, double railHeight) {
+        TrainBodyPose pose = ofBogieEntityIds(train, yawDegrees, partialTicks);
+
+        Vec3 offset = pose.referencePosition.subtract(origin);
+        Matrix4f matrix = new Matrix4f();
+        matrix.translate((float) offset.x, (float) offset.y, (float) offset.z);
+        matrix.rotate(Axis.YP.rotationDegrees(180.0f - pose.yawDegrees));
+        matrix.rotate(Axis.XP.rotationDegrees(pose.pitchDegrees));
+        matrix.rotate(Axis.ZP.rotationDegrees(pose.railRoll * Mth.RAD_TO_DEG));
+        matrix.translate(0.0f, (float) (railHeight + pose.trackHeightOffset), 0.0f);
+
+        matrix.translate(pose.bodySway, pose.bodyHeave, (float) pose.pivotZ);
+        matrix.translate(0.0f, (float) pose.pivotY, 0.0f);
+        matrix.rotate(Axis.ZP.rotationDegrees(pose.bodyRoll * Mth.RAD_TO_DEG));
+        matrix.rotate(Axis.XP.rotationDegrees(pose.bodyPitch * Mth.RAD_TO_DEG));
+        matrix.rotate(Axis.YP.rotationDegrees(pose.bodyHuntYaw * Mth.RAD_TO_DEG));
+        matrix.translate(0.0f, (float) -pose.pivotY, (float) -pose.pivotZ);
+        return matrix;
     }
 
     public Vec3 localToWorld(Vec3 local) {

@@ -282,14 +282,10 @@ public class TrainConsistManager {
     }
 
     public static void register(TrainConsist consist) {
-        List<TrainEntity> trains = new ArrayList<>();
-        for (TrainConsist.CarState car : consist.cars()) {
-            trains.add(car.train());
-        }
-
+        List<TrainConsist.CarState> cars = consist.cars();
         Set<UUID> replacedConsistIds = new HashSet<>();
-        for (TrainEntity train : trains) {
-            TrainConsist oldConsist = consists.get(train.getUUID());
+        for (TrainConsist.CarState car : cars) {
+            TrainConsist oldConsist = consists.get(car.train().getUUID());
             if (oldConsist != null && oldConsist != consist) {
                 replacedConsistIds.add(oldConsist.consistId());
             }
@@ -300,8 +296,12 @@ public class TrainConsistManager {
         }
 
         consistsById.put(consist.consistId(), consist);
-        for (TrainEntity train : trains) {
+        for (int i = 0; i < cars.size(); i++) {
+            TrainConsist.CarState car = cars.get(i);
+            TrainEntity train = car.train();
             train.setConsistId(consist.consistId());
+            train.setCoupledTrain(car.consistFrontEnd(), i == 0 ? null : cars.get(i - 1).train());
+            train.setCoupledTrain(car.consistRearEnd(), i == cars.size() - 1 ? null : cars.get(i + 1).train());
             consists.put(train.getUUID(), consist);
         }
     }

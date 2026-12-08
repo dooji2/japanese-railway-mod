@@ -162,7 +162,31 @@ public class TrainEntity extends Entity {
         if (isServerSide()) {
             syncConsistIdData();
             entityData.set(TrainEntityDataKeys.dataConsistPantographRaised, false);
+            if (consistId == null) {
+                setCoupledTrain(TrainCouplerEnd.FRONT, null);
+                setCoupledTrain(TrainCouplerEnd.REAR, null);
+            }
         }
+    }
+
+    public void setCoupledTrain(TrainCouplerEnd end, TrainEntity train) {
+        entityData.set(end == TrainCouplerEnd.FRONT ? TrainEntityDataKeys.frontCoupledTrainId : TrainEntityDataKeys.rearCoupledTrainId, train == null ? -1 : train.getId());
+    }
+
+    public int getCoupledTrainEntityId(TrainCouplerEnd end) {
+        return entityData.get(end == TrainCouplerEnd.FRONT ? TrainEntityDataKeys.frontCoupledTrainId : TrainEntityDataKeys.rearCoupledTrainId);
+    }
+
+    public TrainEntity getCoupledTrain(TrainCouplerEnd end) {
+        return level().getEntity(getCoupledTrainEntityId(end)) instanceof TrainEntity train ? train : null;
+    }
+
+    public TrainCouplerEnd getCoupledEnd(int trainEntityId) {
+        if (getCoupledTrainEntityId(TrainCouplerEnd.FRONT) == trainEntityId) {
+            return TrainCouplerEnd.FRONT;
+        }
+
+        return getCoupledTrainEntityId(TrainCouplerEnd.REAR) == trainEntityId ? TrainCouplerEnd.REAR : null;
     }
 
     private boolean isServerSide() {

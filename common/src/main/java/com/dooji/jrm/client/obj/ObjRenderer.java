@@ -203,7 +203,7 @@ public class ObjRenderer {
         }
     }
 
-    public static void renderDeformed(ObjModel model, ObjModel.Mesh mesh, Iterable<ObjModel.Triangle> triangles, PoseStack.Pose pose, MultiBufferSource bufferSource, int packedLight, int packedOverlay, Function<ObjModel.Vertex, DeformedVertex> deformer) {
+    public static void renderDeformed(ObjModel model, ObjModel.Mesh mesh, Iterable<ObjModel.Triangle> triangles, PoseStack.Pose pose, MultiBufferSource bufferSource, int packedLight, int packedOverlay, boolean backfaceCulling, Function<ObjModel.Vertex, DeformedVertex> deformer) {
         int tint = model.materialColor(mesh.material());
         int red = FastColor.ARGB32.red(tint);
         int green = FastColor.ARGB32.green(tint);
@@ -213,17 +213,19 @@ public class ObjRenderer {
             return;
         }
 
-        VertexConsumer vertices = bufferSource.getBuffer(resolveRenderType(mesh.texture(), false, false, opacity < 1.0f, false));
+        VertexConsumer vertices = bufferSource.getBuffer(resolveRenderType(mesh.texture(), backfaceCulling, false, opacity < 1.0f, false));
         for (ObjModel.Triangle triangle : triangles) {
             DeformedVertex a = deformer.apply(triangle.a());
             DeformedVertex b = deformer.apply(triangle.b());
             DeformedVertex c = deformer.apply(triangle.c());
             Vec3 cross = b.position().subtract(a.position()).cross(c.position().subtract(a.position()));
-            if (cross.lengthSqr() < 1.0e-12) {
+            double lengthSqr = cross.lengthSqr();
+            if (lengthSqr < 1.0e-12) {
                 continue;
             }
 
-            Vec3 normal = cross.normalize();
+            double length = Math.sqrt(lengthSqr);
+            Vec3 normal = new Vec3(cross.x / length, cross.y / length, cross.z / length);
             deformedVertex(vertices, pose, a, normal, packedLight, packedOverlay, red, green, blue, opacity);
             deformedVertex(vertices, pose, b, normal, packedLight, packedOverlay, red, green, blue, opacity);
             deformedVertex(vertices, pose, c, normal, packedLight, packedOverlay, red, green, blue, opacity);
