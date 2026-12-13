@@ -1,0 +1,3776 @@
+{
+  "trains": [
+    {
+      "id": "jrm:jnr_101_kumoha_100",
+      "displayName": "JNR 101 Series (KuMoHa 100)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon.png",
+        "details": "trains/jnr_101_kansai/100-11.png",
+        "descriptionText": "trains/jnr_101_kansai/kumoha_100.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/kumoha_100.obj",
+        "mtl": "trains/jnr_101_kansai/kumoha_100.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "blend": {
+        "additive": [
+          "mat_tex_007.001",
+          "mat_tex_007.002"
+        ]
+      },
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_032",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_026.001",
+        "mat_tex_022.001",
+        "mat_tex_021.001",
+        "cab_seat",
+        "cab_wall",
+        "cab_up",
+        "cab_desk",
+        "cab_door_in"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        },
+        {
+          "id": "power_lights",
+          "file": "jrm:trains/jnr_101/scripts/power_lights.js",
+          "target": "body"
+        },
+        {
+          "id": "dest_sign",
+          "file": "dest_sign.js",
+          "target": "body"
+        },
+        {
+          "id": "pantograph",
+          "file": "jrm:trains/jnr_101_motor/scripts/pantograph.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": true,
+      "hasPantograph": true,
+      "pantographZPos": 6.75,
+      "collectorCurrentLimit_A": 300.0,
+      "hasCompressor": true,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "cab_cameras": [
+        {
+          "id": "driver",
+          "name": "Driver",
+          "horizontal_freedom": 80,
+          "vertical_freedom": 45,
+          "min_fov": 50,
+          "max_fov": 80
+        }
+      ],
+      "seats": [
+        {
+          "type": "driver",
+          "direction": "front",
+          "x": 0.769,
+          "y": 0.85,
+          "z": 8.828
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -8.5],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "cab_wall",
+            "min": [-1.3, 0.2, -8.52],
+            "max": [1.3, 2.45, -8.5]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -8.5],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -8.5],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jrm:jnr_101_moha_101",
+      "displayName": "JNR 101 Series (MoHa 101)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon2.png",
+        "details": "trains/jnr_101_kansai/101-21.png",
+        "descriptionText": "trains/jnr_101_kansai/moha_101.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/moha_101_saha_101.obj",
+        "mtl": "trains/jnr_101_kansai/moha_101_saha_101.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_022.005",
+        "mat_tex_021.005"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": true,
+      "hasPantograph": false,
+      "collectorCurrentLimit_A": 0.0,
+      "hasCompressor": true,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "seats": [
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -9.73],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "front_wall",
+            "min": [-1.3, 0.2, -9.75],
+            "max": [1.3, 2.45, -9.73]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -9.73],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "left_bench_5",
+            "min": [-1.3, 0.48, -9.63],
+            "max": [-0.75, 0.98, -8.03]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -9.73],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          },
+          {
+            "id": "right_bench_5",
+            "min": [0.75, 0.48, -9.63],
+            "max": [1.3, 0.98, -8.03]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jrm:jnr_101_saha_100",
+      "displayName": "JNR 101 Series (SaHa 100)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon2.png",
+        "details": "trains/jnr_101_kansai/100-59.png",
+        "descriptionText": "trains/jnr_101_kansai/saha_100.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/saha_100.obj",
+        "mtl": "trains/jnr_101_kansai/saha_100.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_022.005",
+        "mat_tex_021.005"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": false,
+      "hasPantograph": false,
+      "collectorCurrentLimit_A": 0.0,
+      "hasCompressor": false,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "seats": [
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -9.73],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "front_wall",
+            "min": [-1.3, 0.2, -9.75],
+            "max": [1.3, 2.45, -9.73]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -9.73],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "left_bench_5",
+            "min": [-1.3, 0.48, -9.63],
+            "max": [-0.75, 0.98, -8.03]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -9.73],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          },
+          {
+            "id": "right_bench_5",
+            "min": [0.75, 0.48, -9.63],
+            "max": [1.3, 0.98, -8.03]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jrm:jnr_101_saha_101",
+      "displayName": "JNR 101 Series (SaHa 101)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon2.png",
+        "details": "trains/jnr_101_kansai/101-59.png",
+        "descriptionText": "trains/jnr_101_kansai/saha_101.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/moha_101_saha_101.obj",
+        "mtl": "trains/jnr_101_kansai/moha_101_saha_101.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_022.005",
+        "mat_tex_021.005"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": false,
+      "hasPantograph": false,
+      "collectorCurrentLimit_A": 0.0,
+      "hasCompressor": false,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "seats": [
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -9.73],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "front_wall",
+            "min": [-1.3, 0.2, -9.75],
+            "max": [1.3, 2.45, -9.73]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -9.73],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "left_bench_5",
+            "min": [-1.3, 0.48, -9.63],
+            "max": [-0.75, 0.98, -8.03]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -9.73],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          },
+          {
+            "id": "right_bench_5",
+            "min": [0.75, 0.48, -9.63],
+            "max": [1.3, 0.98, -8.03]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jrm:jnr_101_moha_100",
+      "displayName": "JNR 101 Series (MoHa 100)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon2.png",
+        "details": "trains/jnr_101_kansai/100-28.png",
+        "descriptionText": "trains/jnr_101_kansai/moha_100.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/moha_100.obj",
+        "mtl": "trains/jnr_101_kansai/moha_100.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_022.001",
+        "mat_tex_021.001"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        },
+        {
+          "id": "pantograph",
+          "file": "jrm:trains/jnr_101_motor/scripts/pantograph.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": true,
+      "hasPantograph": true,
+      "pantographZPos": 6.75,
+      "collectorCurrentLimit_A": 300.0,
+      "hasCompressor": true,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "seats": [
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -9.73],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "front_wall",
+            "min": [-1.3, 0.2, -9.75],
+            "max": [1.3, 2.45, -9.73]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -9.73],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "left_bench_5",
+            "min": [-1.3, 0.48, -9.63],
+            "max": [-0.75, 0.98, -8.03]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -9.73],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          },
+          {
+            "id": "right_bench_5",
+            "min": [0.75, 0.48, -9.63],
+            "max": [1.3, 0.98, -8.03]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jrm:jnr_101_kumoha_101",
+      "displayName": "JNR 101 Series (KuMoHa 101)",
+      "ui": {
+        "icon": "trains/jnr_101_kansai/icon.png",
+        "details": "trains/jnr_101_kansai/101-28.png",
+        "descriptionText": "trains/jnr_101_kansai/kumoha_101.txt"
+      },
+      "model": {
+        "obj": "trains/jnr_101_kansai/kumoha_101.obj",
+        "mtl": "trains/jnr_101_kansai/kumoha_101.mtl"
+      },
+      "bogieModel": {
+        "obj": "trains/jnr_101/bogie.obj",
+        "mtl": "trains/jnr_101/bogie.mtl"
+      },
+      "length": 19.94726,
+      "width": 2.825,
+      "height": 3.190002,
+      "bogieModelLength": 3.64,
+      "bogieModelWidth": 1.80214,
+      "bogieModelHeight": 1.07432,
+      "trackHeightOffset": 0.32432,
+      "backfaceCulling": true,
+      "maxSpeedKmh": 100.0,
+      "accelerationKmhPerSec": 2.0,
+      "mass": 30.6,
+      "rollingResistance": 0.0015,
+      "serviceBrakeDecelKmhPerSec": 3.0,
+      "emergencyBrakeDecelKmhPerSec": 3.5,
+      "soundCfg": "trains/jnr_101/sound.cfg",
+      "blend": {
+        "additive": [
+          "mat_tex_007.001",
+          "mat_tex_007.002"
+        ]
+      },
+      "interiorLights": [
+        "mat_tex_030",
+        "mat_tex_031",
+        "mat_tex_027",
+        "mat_tex_024",
+        "mat_tex_033",
+        "mat_tex_023",
+        "mat_tex_039",
+        "mat_tex_038",
+        "mat_col_013",
+        "mat_tex_032",
+        "mat_tex_025",
+        "mat_tex_028",
+        "mat_tex_029",
+        "mat_tex_034",
+        "mat_tex_026.005",
+        "mat_tex_022.005",
+        "mat_tex_021.005",
+        "cab_seat",
+        "cab_wall",
+        "cab_up",
+        "cab_desk",
+        "cab_door_in"
+      ],
+      "scripts": [
+        {
+          "id": "bogie_wheels",
+          "file": "jrm:trains/jnr_101/scripts/wheels.js",
+          "target": "bogie"
+        },
+        {
+          "id": "door_leds",
+          "file": "jrm:trains/jnr_101/scripts/door_leds.js",
+          "target": "body"
+        },
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        },
+        {
+          "id": "power_lights",
+          "file": "jrm:trains/jnr_101/scripts/power_lights.js",
+          "target": "body"
+        },
+        {
+          "id": "dest_sign",
+          "file": "dest_sign.js",
+          "target": "body"
+        }
+      ],
+      "doors": {
+        "slideDistance": 0.65,
+        "speedSeconds": 1.0,
+        "soundDelaySeconds": 0.0,
+        "openDelaySeconds": 2.0,
+        "closeDelaySeconds": 2.0,
+        "doors": [
+          {
+            "id": "left_1",
+            "side": "left",
+            "parts": ["door_L_1", "door_L_2"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_2",
+            "side": "left",
+            "parts": ["door_L_3", "door_L_4"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_3",
+            "side": "left",
+            "parts": ["door_L_5", "door_L_6"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "left_4",
+            "side": "left",
+            "parts": ["door_L_7", "door_L_8"],
+            "axis": "z",
+            "direction": 1.0
+          },
+          {
+            "id": "right_1",
+            "side": "right",
+            "parts": ["door_R_1", "door_R_2"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_2",
+            "side": "right",
+            "parts": ["door_R_3", "door_R_4"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_3",
+            "side": "right",
+            "parts": ["door_R_5", "door_R_6"],
+            "axis": "z",
+            "direction": -1.0
+          },
+          {
+            "id": "right_4",
+            "side": "right",
+            "parts": ["door_R_7", "door_R_8"],
+            "axis": "z",
+            "direction": -1.0
+          }
+        ]
+      },
+      "bcVolume_m3": 0.032,
+      "mrVolume_m3": 0.3,
+      "applyPortArea_m2": 7e-05,
+      "releasePortArea_m2": 0.0001,
+      "emergencyPortArea_m2": 0.0002,
+      "dischargeCoeff": 0.72,
+      "emergencyBpDropRateKpaPerS": 120.0,
+      "emergencyBpAbsoluteKpa": 300.0,
+      "lapDeadbandKpa": 4.0,
+      "atsType": "ATS-P",
+      "atsP": {
+        "serviceDecelKmhPerSec": 3.0,
+        "patternMarginM": 30.0,
+        "warningSpeedMarginKmh": 2.0,
+        "brakeDelayS": 0.8,
+        "releaseHysteresisKmh": 1.0,
+        "brakeReleaseDelayS": 0.5
+      },
+      "electric": {
+        "lineVoltage_V": 1500.0,
+        "motorRatedPower_kW": 100.0,
+        "motorRatedCurrent_A": 300.0,
+        "motorRatedSpeed_rpm": 1860.0,
+        "gearRatio": 5.6,
+        "wheelRadius_m": 0.43,
+        "motorCount": 4,
+        "currentLimit_A": 300.0,
+        "notchCurrent_A": [
+          80.0,
+          158.0,
+          231.0,
+          300.0,
+          300.0
+        ],
+        "currentRiseRate_Aps": 200.0,
+        "currentFallRate_Aps": 400.0,
+        "efficiency": 0.9
+      },
+      "motorized": true,
+      "hasPantograph": false,
+      "collectorCurrentLimit_A": 0.0,
+      "hasCompressor": true,
+      "bogies": [
+        {
+          "id": "front",
+          "offset": 2.9
+        },
+        {
+          "id": "rear",
+          "offset": 2.9
+        }
+      ],
+      "couplers": {
+        "front": 10.02,
+        "rear": -10.02
+      },
+      "cab_cameras": [
+        {
+          "id": "driver",
+          "name": "Driver",
+          "horizontal_freedom": 80,
+          "vertical_freedom": 45,
+          "min_fov": 50,
+          "max_fov": 80
+        }
+      ],
+      "seats": [
+        {
+          "type": "driver",
+          "direction": "front",
+          "x": 0.769,
+          "y": 0.85,
+          "z": 8.828
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "right",
+          "x": -0.99,
+          "y": 0.85,
+          "z": -9.1271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.9729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -5.3729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.7729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -4.1729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -3.5729
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -1.2029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.6029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -0.0029
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 0.5971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 1.1971
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 3.5571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.1571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 4.7571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.3571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": 5.9571
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -8.5271
+        },
+        {
+          "type": "passenger",
+          "direction": "left",
+          "x": 0.99,
+          "y": 0.85,
+          "z": -9.1271
+        }
+      ],
+      "collisionArea": {
+        "floors": [
+          {
+            "id": "floor",
+            "min": [-1.36, 0, -8.5],
+            "max": [1.36, 0.2, 9.73]
+          }
+        ],
+        "solids": [
+          {
+            "id": "cab_wall",
+            "min": [-1.3, 0.2, -8.52],
+            "max": [1.3, 2.45, -8.5]
+          },
+          {
+            "id": "rear_wall",
+            "min": [-1.3, 0.2, 9.73],
+            "max": [1.3, 2.45, 9.75]
+          },
+          {
+            "id": "left_wall_1",
+            "min": [-1.34, 0.2, -8.5],
+            "max": [-1.3, 2.31, -7.8]
+          },
+          {
+            "id": "left_wall_2",
+            "min": [-1.34, 0.2, -6.5],
+            "max": [-1.3, 2.31, -3.03]
+          },
+          {
+            "id": "left_wall_3",
+            "min": [-1.34, 0.2, -1.73],
+            "max": [-1.3, 2.31, 1.73]
+          },
+          {
+            "id": "left_wall_4",
+            "min": [-1.34, 0.2, 3.03],
+            "max": [-1.3, 2.31, 6.5]
+          },
+          {
+            "id": "left_wall_5",
+            "min": [-1.34, 0.2, 7.8],
+            "max": [-1.3, 2.31, 9.73]
+          },
+          {
+            "id": "left_bench_1",
+            "min": [-1.3, 0.48, -6.27],
+            "max": [-0.75, 0.98, -3.26]
+          },
+          {
+            "id": "left_bench_2",
+            "min": [-1.3, 0.48, -1.5],
+            "max": [-0.75, 0.98, 1.5]
+          },
+          {
+            "id": "left_bench_3",
+            "min": [-1.3, 0.48, 3.26],
+            "max": [-0.75, 0.98, 6.27]
+          },
+          {
+            "id": "left_bench_4",
+            "min": [-1.3, 0.48, 8.03],
+            "max": [-0.75, 0.98, 9.63]
+          },
+          {
+            "id": "right_wall_1",
+            "min": [1.3, 0.2, -8.5],
+            "max": [1.34, 2.31, -7.8]
+          },
+          {
+            "id": "right_wall_2",
+            "min": [1.3, 0.2, -6.5],
+            "max": [1.34, 2.31, -3.03]
+          },
+          {
+            "id": "right_wall_3",
+            "min": [1.3, 0.2, -1.73],
+            "max": [1.34, 2.31, 1.73]
+          },
+          {
+            "id": "right_wall_4",
+            "min": [1.3, 0.2, 3.03],
+            "max": [1.34, 2.31, 6.5]
+          },
+          {
+            "id": "right_wall_5",
+            "min": [1.3, 0.2, 7.8],
+            "max": [1.34, 2.31, 9.73]
+          },
+          {
+            "id": "right_bench_1",
+            "min": [0.75, 0.48, -6.27],
+            "max": [1.3, 0.98, -3.26]
+          },
+          {
+            "id": "right_bench_2",
+            "min": [0.75, 0.48, -1.5],
+            "max": [1.3, 0.98, 1.5]
+          },
+          {
+            "id": "right_bench_3",
+            "min": [0.75, 0.48, 3.26],
+            "max": [1.3, 0.98, 6.27]
+          },
+          {
+            "id": "right_bench_4",
+            "min": [0.75, 0.48, 8.03],
+            "max": [1.3, 0.98, 9.63]
+          }
+        ],
+        "doorways": [
+          {
+            "id": "left_1",
+            "min": [-1.36, 0.2, -7.8],
+            "max": [-1.34, 2.05, -6.5],
+            "side": "left"
+          },
+          {
+            "id": "left_2",
+            "min": [-1.36, 0.2, -3.03],
+            "max": [-1.34, 2.05, -1.73],
+            "side": "left"
+          },
+          {
+            "id": "left_3",
+            "min": [-1.36, 0.2, 1.73],
+            "max": [-1.34, 2.05, 3.03],
+            "side": "left"
+          },
+          {
+            "id": "left_4",
+            "min": [-1.36, 0.2, 6.5],
+            "max": [-1.34, 2.05, 7.8],
+            "side": "left"
+          },
+          {
+            "id": "right_1",
+            "min": [1.34, 0.2, -7.8],
+            "max": [1.36, 2.05, -6.5],
+            "side": "right"
+          },
+          {
+            "id": "right_2",
+            "min": [1.34, 0.2, -3.03],
+            "max": [1.36, 2.05, -1.73],
+            "side": "right"
+          },
+          {
+            "id": "right_3",
+            "min": [1.34, 0.2, 1.73],
+            "max": [1.36, 2.05, 3.03],
+            "side": "right"
+          },
+          {
+            "id": "right_4",
+            "min": [1.34, 0.2, 6.5],
+            "max": [1.36, 2.05, 7.8],
+            "side": "right"
+          }
+        ]
+      }
+    }
+  ]
+}

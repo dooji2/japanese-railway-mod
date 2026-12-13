@@ -1,0 +1,142 @@
+newmtl mat_tex_031.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/windows_back.bmp
+
+newmtl mat_tex_030.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/windows.bmp
+
+newmtl mat_col_010.002
+Kd 0.250980 0.250980 0.250980
+d 1
+
+newmtl mat_col_014.002
+Kd 0.784314 0.784314 0.784314
+d 1
+
+newmtl mat_col_013.002
+Kd 0.784314 0.784314 0.784314
+d 1
+
+newmtl mat_tex_015.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101_kansai/textures/mid_side2.png
+
+newmtl mat_col_003.002
+Kd 0.478431 0.619608 0.345098
+d 1
+
+newmtl mat_tex_014.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101_kansai/textures/mid_side2.png
+
+newmtl mat_tex_038.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/seat.bmp
+
+newmtl mat_tex_041.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/seat4.bmp
+
+newmtl mat_tex_039.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/seat2.bmp
+
+newmtl mat_tex_040.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/seat3.bmp
+
+newmtl mat_tex_019.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101_kansai/textures/yane.png
+
+newmtl mat_tex_023.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/handle3.bmp
+
+newmtl mat_tex_034.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/floor.bmp
+
+newmtl mat_tex_001.002
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101_kansai/textures/blk.png
+
+newmtl mat_tex_029.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/wall_back_sub_2.bmp
+
+newmtl mat_tex_028.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/wall_back_sub.bmp
+
+newmtl mat_tex_027.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/wall_back.bmp
+
+newmtl mat_tex_021.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/door_in.bmp
+
+newmtl mat_tex_020.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101_kansai/textures/door.png
+
+newmtl mat_col_009.002
+Kd 0.000000 0.000000 0.000000
+d 1
+
+newmtl mat_tex_022.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/door_in_2.bmp
+
+newmtl mat_tex_033.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/ceiling.bmp
+
+newmtl mat_tex_024.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/ceiling_front.bmp
+
+newmtl mat_col_008.001
+Kd 0.098039 0.078431 0.078431
+d 1
+
+newmtl mat_tex_000.023
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/tc-under.bmp
+
+newmtl mat_tex_025.005
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/info_bar.bmp
+
+newmtl mat_col_001.002
+Kd 0.588235 0.588235 0.588235
+d 1
+
+newmtl mat_col_010.003
+Kd 0.501961 0.501961 0.501961
+d 1
+
