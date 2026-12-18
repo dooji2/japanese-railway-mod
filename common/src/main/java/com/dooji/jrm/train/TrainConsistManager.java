@@ -169,6 +169,20 @@ public class TrainConsistManager {
             return false;
         }
 
+        TrainConsist consist = getConsist(train);
+        if (consist != null) {
+            if (consist.indexOf(train) >= 0) {
+                return true;
+            }
+
+            if (!consist.restoreCar(train)) {
+                return false;
+            }
+
+            register(consist);
+            return true;
+        }
+
         List<PendingCar> pendingCars = pending.computeIfAbsent(leadId, ignored -> new ArrayList<>());
         boolean updated = false;
         for (int i = 0; i < pendingCars.size(); i++) {
@@ -433,6 +447,7 @@ public class TrainConsistManager {
 
         int iterations = 8;
         double maxCorrection = 0.25 + Math.abs(travelDelta) / iterations;
+        boolean trackMovement = Math.abs(travelDelta) > 1.0e-6;
         for (int iteration = 0; iteration < iterations; iteration++) {
             Vec3 desiredCouplerPosition = previousTrain.getCouplerPosition(previousCar.consistRearEnd());
             Vec3 currentCouplerPosition = currentTrain.getCouplerPosition(currentCar.consistFrontEnd());
@@ -447,7 +462,7 @@ public class TrainConsistManager {
                 break;
             }
 
-            currentTrain.rail().shiftAlongRailProjected(Mth.clamp(correction, -maxCorrection, maxCorrection), currentCar.consistFrontEnd(), couplerAxis);
+            currentTrain.rail().shiftAlongRailProjected(Mth.clamp(correction, -maxCorrection, maxCorrection), currentCar.consistFrontEnd(), couplerAxis, trackMovement);
         }
     }
 

@@ -19,10 +19,11 @@ import java.util.WeakHashMap;
 
 final class TrainBogieClientRailState {
     private static final double connectionToleranceSqr = 1.0e-4;
+    private static final double lerpTicks = 3.0;
     private static final double minLerpStepLimit = 1.5;
     private static final double lerpStepLimitMultiplier = 1.5;
     private static final int maxRailPredictionTicks = 3;
-    private static final Map<Level, Long> lastRailGameTimeByLevel = new WeakHashMap<>();
+    private static final Map<Level, PredictionState> predictionByLevel = new WeakHashMap<>();
 
     private final TrainBogieEntity bogie;
 
@@ -35,8 +36,7 @@ final class TrainBogieClientRailState {
     private RailSegment lastSyncedSegment;
     private float lastSyncedRailDistance;
     private long lastSyncedTargetUpdateTick;
-    private long lastPredictionGameTime = Long.MIN_VALUE;
-    private int railPredictionTicks;
+    private boolean railPredictionStale;
     private float lastTargetDistance;
     private double lastSyncedDelta = Double.NaN;
     private double lastSyncedStepMagnitude;
@@ -49,7 +49,8 @@ final class TrainBogieClientRailState {
     }
 
     static void updateRailGameTime(Level level, long gameTime) {
-        lastRailGameTimeByLevel.merge(level, gameTime, Math::max);
+        PredictionState prediction = predictionByLevel.computeIfAbsent(level, key -> new PredictionState(gameTime));
+        prediction.gameTime = Math.max(prediction.gameTime, gameTime);
     }
 
     static long clientTickCount() {
@@ -87,7 +88,11 @@ final class TrainBogieClientRailState {
         }
 
         long gameTime = bogie.syncedRailGameTime();
-        long latestGameTime = lastRailGameTimeByLevel.getOrDefault(bogie.level(), gameTime);
+        PredictionState prediction = predictionByLevel.computeIfAbsent(bogie.level(), key -> new PredictionState(gameTime));
+        double syncedStep = bogie.syncedRailStep();
+        boolean moving = Math.abs(syncedStep) > 0.005;
+        prediction.tick(tick, moving);
+        long latestGameTime = prediction.gameTime;
         long elapsedTicks = latestGameTime - gameTime;
         boolean sameSyncedEndpoints = lastSyncedSegment != null
                 && lastSyncedSegment.startPos().asLong() == start && lastSyncedSegment.endPos().asLong() == end;
@@ -95,20 +100,12 @@ final class TrainBogieClientRailState {
             lastSyncedTargetUpdateTick = latestGameTime;
         }
 
-        if (lastPredictionGameTime != latestGameTime) {
-            lastPredictionGameTime = latestGameTime;
-            railPredictionTicks = 0;
-        } else if (railPredictionTicks <= maxRailPredictionTicks) {
-            railPredictionTicks++;
-        }
-
         boolean staleRailTarget = latestGameTime - lastSyncedTargetUpdateTick > maxRailPredictionTicks;
-        if (staleRailTarget) {
-            railPredictionTicks = maxRailPredictionTicks + 1;
-        }
+        boolean holdPrediction = prediction.lerpDelay < 0.0 && prediction.lerpStepTicks == 0.0;
+        railPredictionStale = staleRailTarget || prediction.predictionTicks > maxRailPredictionTicks;
 
         boolean segmentChanged = railTrace == null || railStart != start || railEnd != end;
-        if (!staleRailTarget && tickPredictedRail(segmentChanged, sameSyncedEndpoints, syncedDistance)) {
+        if (!staleRailTarget && tickPredictedRail(segmentChanged, sameSyncedEndpoints, syncedDistance, holdPrediction)) {
             lastSyncedRailDistance = syncedDistance;
             return;
         }
@@ -125,13 +122,14 @@ final class TrainBogieClientRailState {
 
         RailSegment syncedSegment = syncedTrace.railSegment();
         boolean sameSyncedSegment = syncedSegment.equals(lastSyncedSegment);
-        if (!sameSyncedSegment) {
-            lastSyncedDelta = lastSyncedSegment == null ? Double.NaN
-                    : syncedDistance - sharedBoundaryDistance(syncedTrace, RailTrace.cached(lastSyncedSegment));
-        } else if (syncedDistance != lastSyncedRailDistance) {
-            lastSyncedDelta = syncedDistance - lastSyncedRailDistance;
+        if (!sameSyncedSegment || syncedDistance != lastSyncedRailDistance) {
+            lastSyncedDelta = sameSyncedSegment ? syncedDistance - lastSyncedRailDistance : syncedSegmentDelta(syncedTrace, syncedDistance);
+            if (Double.isNaN(lastSyncedDelta)) {
+                lastSyncedDelta = syncedStep;
+            }
+
             double syncedStepMagnitude = Math.abs(lastSyncedDelta);
-            if (syncedStepMagnitude > 0.005) {
+            if (syncedStepMagnitude > 0.005 && (sameSyncedSegment || moving)) {
                 lastSyncedStepMagnitude = syncedStepMagnitude;
             }
         }
@@ -144,32 +142,47 @@ final class TrainBogieClientRailState {
             TrainEntity train = bogie.getTrain();
             double speed = train == null ? 0.0 : Math.abs(train.getSpeed());
             if (speed > 0.005) {
-                targetDistance += (float) (Math.copySign(speed, lastSyncedDelta) * Math.min(elapsedTicks, maxRailPredictionTicks));
+                double step = moving ? syncedStep : Math.copySign(speed, lastSyncedDelta);
+                targetDistance += (float) (step * Math.min(elapsedTicks, maxRailPredictionTicks));
             }
         }
 
         boolean sameTarget = sameSyncedSegment && Math.abs(targetDistance - lastTargetDistance) <= 1.0e-6f;
         lastTargetDistance = targetDistance;
-        if (sameTarget && !segmentChanged && !staleRailTarget && railPredictionTicks > maxRailPredictionTicks
+        if (sameTarget && !segmentChanged && !staleRailTarget && railPredictionStale
                 && (targetDistance - lerpDistance) * lastDistanceStep < 0.0 && canPredictRailMovement(bogie.getTrain())) {
             return;
         }
 
+        if (holdPrediction && !staleRailTarget && !segmentChanged && moving
+                && (targetDistance - lerpDistance) * syncedStep <= 0.0 && canPredictRailMovement(bogie.getTrain())) {
+            return;
+        }
+
+        boolean canAlign = moving && elapsedTicks <= maxRailPredictionTicks;
+        boolean alignRailPose = canAlign && prediction.lerpDelay > maxRailPredictionTicks;
         if (segmentChanged) {
             if (railTrace == null) {
-                lerpDistance = targetDistance;
-                railTrace = syncedTrace;
-                railStart = start;
-                railEnd = end;
-                railPredictionAhead = false;
-                applyDistanceSample();
+                double step = canAlign ? syncedStep : 0.0;
+                double movementTicks = canAlign ? bogie.syncedRailMovementDistance() / step : 0.0;
+                double delay = Math.min(prediction.lerpDelay, movementTicks * (lerpTicks - 1.0) / lerpTicks);
+                double offsetTicks = canAlign ? elapsedTicks - delay : 0.0;
+                double previousOffsetTicks = Math.max(-movementTicks, offsetTicks - prediction.lerpStepTicks);
+                setRailPose(syncedTrace, syncedDistance, previousOffsetTicks, step);
+                bogie.resetClientOldPose();
+                if (previousOffsetTicks == offsetTicks) {
+                    return;
+                }
+
+                setRailPose(syncedTrace, syncedDistance, offsetTicks, step);
                 return;
             }
 
-            if (applySegmentChange(syncedTrace, targetDistance, sameTarget)) {
+            if (applySegmentChange(syncedTrace, targetDistance, sameTarget && !holdPrediction, alignRailPose)) {
                 return;
             }
 
+            alignRailPose = false;
             Vec3 physicalPos = bogie.position();
             RailHit hit = syncedTrace.nearest(physicalPos);
             lerpDistance = hit.bestDistanceAlong();
@@ -182,15 +195,49 @@ final class TrainBogieClientRailState {
             railEnd = end;
         }
 
-        double predictedStep = resolvePredictedStep(sameTarget);
-        double clientStep = limitLerpStep(Math.abs(predictedStep) > 1.0e-9 ? predictedStep : (targetDistance - lerpDistance) / 3.0);
-        lastDistanceStep = advanceRailLocally(clientStep);
+        double predictedStep = resolvePredictedStep(sameTarget && !holdPrediction);
+        double clientStep = Math.abs(predictedStep) > 1.0e-9 ? predictedStep : (targetDistance - lerpDistance) / lerpTicks;
+        lastDistanceStep = advanceRailLocally(alignRailPose ? clientStep : limitLerpStep(clientStep));
         snapDistanceToTarget(start, end, targetDistance);
 
         applyDistanceSample();
     }
 
-    private boolean tickPredictedRail(boolean segmentChanged, boolean sameSyncedEndpoints, float syncedDistance) {
+    private void setRailPose(RailTrace trace, double distance, double offsetTicks, double step) {
+        railTrace = trace;
+        railStart = trace.railSegment().startPos().asLong();
+        railEnd = trace.railSegment().endPos().asLong();
+        lerpDistance = distance;
+        railPredictionAhead = false;
+        lastDistanceStep = step;
+        if (Math.abs(offsetTicks) > 1.0e-9) {
+            lastDistanceStep = advanceRailLocally(offsetTicks * step) / offsetTicks;
+            if (offsetTicks < 0.0) {
+                railPredictionAhead = false;
+            }
+        }
+
+        applyDistanceSample();
+    }
+
+    private double syncedSegmentDelta(RailTrace trace, double distance) {
+        if (lastSyncedSegment == null) {
+            return Double.NaN;
+        }
+
+        RailTrace previousTrace = RailTrace.cached(lastSyncedSegment);
+        double previousBoundary = sharedBoundaryDistance(previousTrace, trace);
+        double nextBoundary = sharedBoundaryDistance(trace, previousTrace);
+        if (Double.isNaN(previousBoundary) || Double.isNaN(nextBoundary)) {
+            return Double.NaN;
+        }
+
+        double previousOffset = previousOffsetFromBoundary(lastSyncedRailDistance, previousBoundary, previousTrace.length());
+        double nextOffset = nextOffsetFromBoundary(distance, nextBoundary, trace.length());
+        return Math.copySign(nextOffset - previousOffset, nextBoundary == 0.0 ? 1.0 : -1.0);
+    }
+
+    private boolean tickPredictedRail(boolean segmentChanged, boolean sameSyncedEndpoints, float syncedDistance, boolean holdPrediction) {
         if (!railPredictionAhead || !segmentChanged || !sameSyncedEndpoints || (syncedDistance - lastSyncedRailDistance) * lastSyncedDelta < 0.0) {
             railPredictionAhead = false;
             return false;
@@ -207,7 +254,7 @@ final class TrainBogieClientRailState {
             return false;
         }
 
-        if (railPredictionTicks > maxRailPredictionTicks) {
+        if (railPredictionStale || holdPrediction) {
             return true;
         }
 
@@ -218,7 +265,7 @@ final class TrainBogieClientRailState {
     }
 
     private double resolvePredictedStep(boolean sameTarget) {
-        if (!sameTarget || railPredictionTicks > maxRailPredictionTicks) {
+        if (!sameTarget || railPredictionStale) {
             return 0.0;
         }
 
@@ -234,7 +281,7 @@ final class TrainBogieClientRailState {
         }
     }
 
-    private boolean applySegmentChange(RailTrace nextTrace, double targetDistance, boolean sameTarget) {
+    private boolean applySegmentChange(RailTrace nextTrace, double targetDistance, boolean sameTarget, boolean alignRailPose) {
         double previousLength = railTrace.length();
         double nextLength = nextTrace.length();
         double previousBoundary = sharedBoundaryDistance(railTrace, nextTrace);
@@ -247,7 +294,8 @@ final class TrainBogieClientRailState {
         double previousOffset = previousOffsetFromBoundary(previousClientDistance, previousBoundary, previousLength);
         double targetOffset = nextOffsetFromBoundary(targetDistance, nextBoundary, nextLength);
         double predictedStep = Math.abs(resolvePredictedStep(sameTarget));
-        double nextOffset = previousOffset + limitLerpStep(predictedStep > 1.0e-9 ? predictedStep : (targetOffset - previousOffset) / 3.0);
+        double clientStep = predictedStep > 1.0e-9 ? predictedStep : (targetOffset - previousOffset) / lerpTicks;
+        double nextOffset = previousOffset + (alignRailPose ? clientStep : limitLerpStep(clientStep));
         if (nextOffset < 0.0) {
             lerpDistance = distanceOnPreviousSegment(nextOffset, previousBoundary, previousLength);
             applyDistanceSample();
@@ -273,7 +321,15 @@ final class TrainBogieClientRailState {
 
         RailSegment previousSegment = railTrace.railSegment();
         RailCursor predictionCursor = new RailCursor(bogie.level(), previousSegment, lerpDistance, 1.0);
-        predictionCursor.move(distanceStep);
+        double travelled = predictionCursor.move(distanceStep);
+        while (!predictionCursor.isBlocked() && Math.abs(distanceStep - travelled) > 1e-6) {
+            double step = predictionCursor.move(distanceStep - travelled);
+            travelled += step;
+            if (Math.abs(step) <= 1e-6) {
+                break;
+            }
+        }
+
         RailSegment nextSegment = predictionCursor.segment();
         if (nextSegment == null) {
             lerpDistance += distanceStep;
@@ -288,7 +344,7 @@ final class TrainBogieClientRailState {
         }
 
         lerpDistance = predictionCursor.distanceAlong();
-        return distanceStep * predictionCursor.direction();
+        return travelled * predictionCursor.direction();
     }
 
     private void applyDistanceSample() {
@@ -362,17 +418,18 @@ final class TrainBogieClientRailState {
     }
 
     private boolean canPredictRailMovement(TrainEntity train) {
-        return train == null ? railPredictionTicks <= maxRailPredictionTicks : Math.abs(train.getSpeed()) > 0.005;
+        return train == null ? !railPredictionStale && Math.abs(bogie.syncedRailStep()) > 0.005 : Math.abs(train.getSpeed()) > 0.005;
     }
 
     private double predictedRailStep(TrainEntity train) {
-        double stepMagnitude = train == null ? lastSyncedStepMagnitude : Math.abs(train.getSpeed());
-        if (stepMagnitude <= 0.005) {
-            stepMagnitude = Math.abs(lastDistanceStep);
+        double step = bogie.syncedRailStep();
+        double stepMagnitude = Math.abs(step);
+        if (!railPredictionAhead && stepMagnitude > 0.005) {
+            return step;
         }
 
         if (stepMagnitude <= 0.005) {
-            return lastDistanceStep;
+            stepMagnitude = Math.abs(train.getSpeed());
         }
 
         if (!railPredictionAhead && Math.abs(lastSyncedDelta) > 0.005) {
@@ -411,5 +468,56 @@ final class TrainBogieClientRailState {
     private static double distanceOnPreviousSegment(double offset, double boundary, double traceLength) {
         double distance = boundary >= traceLength * 0.5 ? boundary + offset : -offset;
         return Mth.clamp(distance, 0.0, traceLength);
+    }
+
+    private static final class PredictionState {
+        private long gameTime;
+        private long lastGameTime;
+        private long lastClientTick = Long.MIN_VALUE;
+        private int predictionTicks;
+        private double lerpDelay;
+        private double lerpStepTicks;
+        private boolean hasMovingBogies;
+
+        private PredictionState(long gameTime) {
+            this.gameTime = gameTime;
+        }
+
+        private void tick(long tick, boolean moving) {
+            if (lastClientTick == tick) {
+                hasMovingBogies |= moving;
+                return;
+            }
+
+            long elapsedTicks = gameTime - lastGameTime;
+            lerpStepTicks = 0.0;
+            if (lastClientTick != tick - 1) {
+                lerpDelay = 0.0;
+                predictionTicks = 0;
+            } else if (elapsedTicks > 0) {
+                lerpDelay = elapsedTicks > maxRailPredictionTicks + 1 && !hasMovingBogies ? 1.0 : lerpDelay + elapsedTicks;
+                lerpStepTicks = lerpDelay / lerpTicks;
+                predictionTicks = 0;
+            } else {
+                if (predictionTicks < maxRailPredictionTicks && lerpDelay >= 0.0) {
+                    lerpStepTicks = 1.0;
+                } else if (lerpDelay > 0.0) {
+                    lerpStepTicks = lerpDelay / lerpTicks;
+                }
+
+                if (predictionTicks <= maxRailPredictionTicks) {
+                    predictionTicks++;
+                }
+            }
+
+            lerpDelay -= lerpStepTicks;
+            if (Math.abs(lerpDelay) < 1.0e-3) {
+                lerpDelay = 0.0;
+            }
+
+            hasMovingBogies = moving;
+            lastGameTime = gameTime;
+            lastClientTick = tick;
+        }
     }
 }

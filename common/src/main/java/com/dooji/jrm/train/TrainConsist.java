@@ -23,7 +23,7 @@ public class TrainConsist {
     private static final double stopHoldSpeedMs = 0.15;
 
     public static final class CarState {
-        private final TrainEntity train;
+        private TrainEntity train;
         private final TrainDefinition definition;
         private final double lengthMeters;
         private final double massKg;
@@ -325,6 +325,22 @@ public class TrainConsist {
 
     public void setLastTractiveForceN(double forceN) {
         lastTractiveForceN = forceN;
+    }
+
+    boolean restoreCar(TrainEntity train) {
+        for (CarState car : cars) {
+            TrainEntity previous = car.train;
+            if (previous.isRemoved() && previous.level() == train.level() && previous.getUUID().equals(train.getUUID())) {
+                car.train = train;
+                if (controlLead == previous) {
+                    controlLead = train;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public boolean isLead(TrainEntity train) {

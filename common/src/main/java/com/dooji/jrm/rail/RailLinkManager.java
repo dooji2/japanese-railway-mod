@@ -1,5 +1,6 @@
 package com.dooji.jrm.rail;
 
+import com.dooji.jrm.network.ScriptSync;
 import com.dooji.jrm.network.SelectionHintPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
@@ -127,11 +128,19 @@ public class RailLinkManager {
         }
 
         node.clearLinks();
-        RailNetworkRegistry.get(level).removeNode(blockPos);
+        RailNetworkRegistry railNetwork = RailNetworkRegistry.get(level);
+        boolean junctionRemoved = railNetwork.hasIndexedJunction(blockPos);
+        railNetwork.removeNode(blockPos);
         RailSegmentIndex.get(level).refreshNode(level, blockPos);
 
         for (BlockPos link : links) {
+            boolean wasJunction = railNetwork.hasIndexedJunction(link);
             removeLink(level, link, blockPos);
+            junctionRemoved |= wasJunction && !railNetwork.hasIndexedJunction(link);
+        }
+
+        if (junctionRemoved) {
+            ScriptSync.broadcastTrack(level);
         }
 
         ScenarioPlatformMarkerRegistry.removeInvalidMarkers(level);

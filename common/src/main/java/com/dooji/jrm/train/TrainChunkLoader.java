@@ -25,7 +25,7 @@ public final class TrainChunkLoader {
 
     public static void update(TrainEntity train) {
         ServerLevel level = (ServerLevel) train.level();
-        updateTrainChunks(level, train.getUUID(), desiredChunks(train));
+        updateTrainChunks(level, train.getUUID(), desiredChunks(level, train));
     }
 
     public static void clear(TrainEntity train) {
@@ -33,49 +33,71 @@ public final class TrainChunkLoader {
         updateTrainChunks(level, train.getUUID(), Set.of());
     }
 
-    private static Set<Long> desiredChunks(TrainEntity train) {
+    private static Set<Long> desiredChunks(ServerLevel level, TrainEntity train) {
+        TrainConsist consist = TrainConsistManager.getConsist(train);
+        TrainEntity lead = consist != null ? consist.lead() : null;
+        if (lead != null && !lead.isRemoved() && level.isPositionEntityTicking(lead.blockPosition()) && shouldForceMovement(lead)) {
+            if (lead != train) {
+                return Set.of();
+            }
+
+            Set<Long> chunks = new HashSet<>();
+            for (TrainConsist.CarState car : consist.mutableCars()) {
+                addChunks(car.train(), chunks);
+            }
+
+            return chunks;
+        }
+
         if (!shouldForce(train)) {
             return Set.of();
         }
 
+        Set<Long> chunks = new HashSet<>();
+        addChunks(train, chunks);
+        return chunks;
+    }
+
+    private static void addChunks(TrainEntity train, Set<Long> chunks) {
         int minChunkX = chunkX(train);
         int maxChunkX = minChunkX;
         int minChunkZ = chunkZ(train);
         int maxChunkZ = minChunkZ;
 
-        Entity frontEntity = train.level().getEntity(train.getFrontBogieEntityId());
-        if (frontEntity instanceof TrainBogieEntity frontBogie) {
+        TrainBogieEntity frontBogie = train.findBogie(train.getFrontBogieUuid());
+        if (frontBogie != null) {
             minChunkX = Math.min(minChunkX, chunkX(frontBogie));
             maxChunkX = Math.max(maxChunkX, chunkX(frontBogie));
             minChunkZ = Math.min(minChunkZ, chunkZ(frontBogie));
             maxChunkZ = Math.max(maxChunkZ, chunkZ(frontBogie));
         }
 
-        Entity rearEntity = train.level().getEntity(train.getRearBogieEntityId());
-        if (rearEntity instanceof TrainBogieEntity rearBogie) {
+        TrainBogieEntity rearBogie = train.findBogie(train.getRearBogieUuid());
+        if (rearBogie != null) {
             minChunkX = Math.min(minChunkX, chunkX(rearBogie));
             maxChunkX = Math.max(maxChunkX, chunkX(rearBogie));
             minChunkZ = Math.min(minChunkZ, chunkZ(rearBogie));
             maxChunkZ = Math.max(maxChunkZ, chunkZ(rearBogie));
         }
 
-        Set<Long> chunks = new HashSet<>();
         for (int chunkX = minChunkX - 1; chunkX <= maxChunkX + 1; chunkX++) {
             for (int chunkZ = minChunkZ - 1; chunkZ <= maxChunkZ + 1; chunkZ++) {
                 chunks.add(ChunkPos.asLong(chunkX, chunkZ));
             }
         }
-
-        return chunks;
     }
 
     private static boolean shouldForce(TrainEntity train) {
         TrainControlState control = train.control();
+        return shouldForceMovement(train)
+                || doorAnimating(control.getDoorLeftProgress(), control.isDoorLeftTargetOpen())
+                || doorAnimating(control.getDoorRightProgress(), control.isDoorRightTargetOpen());
+    }
+
+    private static boolean shouldForceMovement(TrainEntity train) {
         UUID consistId = TrainConsistManager.getConsistId(train);
         return Math.abs(train.getSpeed()) > 1.0e-4
-                || control.getThrottleNotch() != 0
-                || doorAnimating(control.getDoorLeftProgress(), control.isDoorLeftTargetOpen())
-                || doorAnimating(control.getDoorRightProgress(), control.isDoorRightTargetOpen())
+                || train.control().getThrottleNotch() != 0
                 || consistId != null && ScenarioTrainAiController.isRunning(train.level(), consistId);
     }
 

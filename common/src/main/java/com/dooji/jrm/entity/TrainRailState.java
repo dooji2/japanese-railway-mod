@@ -13,7 +13,10 @@ import com.dooji.jrm.train.TrainBodyPose;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import com.dooji.jrm.train.TrainDefinition;
 import com.dooji.jrm.train.safety.ats.TrainAtsSystem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
@@ -143,7 +146,7 @@ public final class TrainRailState {
             return;
         }
 
-        bogie.advance(chosenDelta);
+        bogie.advance(chosenDelta, null, false);
     }
 
     private double chooseProjectedShift(double projectedDistance, double plusProjection, double minusProjection) {
@@ -179,46 +182,9 @@ public final class TrainRailState {
         return shiftedPosition.subtract(currentPosition).dot(axis);
     }
 
-    public boolean spawnBogies() {
-        if (train.getAnchor() == null) {
-            return false;
-        }
-
-        ensureDistances();
-        double frontDist = train.getFrontDistance();
-        double rearDist = train.getRearDistance();
-        if (Double.isNaN(frontDist) || Double.isNaN(rearDist)) {
-            return false;
-        }
-
-        RailTrace railTrace = ensureRailTrace();
-        if (railTrace == null) {
-            return false;
-        }
-
-        double length = railTrace.length();
-        if (frontDist > length || rearDist < 0.0) {
-            return false;
-        }
-
-        RailSegment railSegment = railTrace.railSegment();
-        return spawnBogies(new RailAnchor(railSegment, frontDist), new RailAnchor(railSegment, rearDist));
-    }
-
     public boolean spawnBogies(RailAnchor frontAnchor, RailAnchor rearAnchor) {
-        TrainBogieEntity front = new TrainBogieEntity(JRMEntities.trainBogie, train.level());
-        front.setTrainType(train.getTrainType());
-        front.setTrainId(train.getUUID());
-        front.setRailHeight(train.getRailHeight());
-        front.setIsFront(true);
-        front.setAnchor(frontAnchor);
-
-        TrainBogieEntity rear = new TrainBogieEntity(JRMEntities.trainBogie, train.level());
-        rear.setTrainType(train.getTrainType());
-        rear.setTrainId(train.getUUID());
-        rear.setRailHeight(train.getRailHeight());
-        rear.setIsFront(false);
-        rear.setAnchor(rearAnchor);
+        TrainBogieEntity front = createBogie(frontAnchor, 1.0, 1.0, true);
+        TrainBogieEntity rear = createBogie(rearAnchor, 1.0, 1.0, false);
 
         boolean okFront = train.level().addFreshEntity(front);
         boolean okRear = train.level().addFreshEntity(rear);
@@ -240,6 +206,16 @@ public final class TrainRailState {
         train.syncBogieEntityIds(front, rear);
         updateFromBogies(front, rear);
         return true;
+    }
+
+    private TrainBogieEntity createBogie(RailAnchor anchor, double travelDirection, double motionDirection, boolean front) {
+        TrainBogieEntity bogie = new TrainBogieEntity(JRMEntities.trainBogie, train.level());
+        bogie.setTrainType(train.getTrainType());
+        bogie.setTrainId(train.getUUID());
+        bogie.setRailHeight(train.getRailHeight());
+        bogie.setIsFront(front);
+        bogie.setAnchor(anchor, travelDirection, motionDirection);
+        return bogie;
     }
 
     public void ensureDistances() {
@@ -330,6 +306,10 @@ public final class TrainRailState {
     }
 
     public void shiftAlongRail(double distanceDelta, boolean driving) {
+        shiftAlongRail(distanceDelta, driving, true);
+    }
+
+    private void shiftAlongRail(double distanceDelta, boolean driving, boolean trackMovement) {
         TrainBogieEntity front = train.findBogie(train.getFrontBogieUuid());
         TrainBogieEntity rear = train.findBogie(train.getRearBogieUuid());
         if (front == null || rear == null) {
@@ -339,8 +319,8 @@ public final class TrainRailState {
         if (driving) {
             advanceBogies(front, rear, distanceDelta);
         } else {
-            front.advance(distanceDelta);
-            rear.advance(distanceDelta);
+            front.advance(distanceDelta, null, trackMovement);
+            rear.advance(distanceDelta, null, trackMovement);
         }
 
         updateFromBogies(front, rear);
@@ -353,11 +333,11 @@ public final class TrainRailState {
         RailCursor.RailMovement railMovement = Math.abs(distanceDelta) > 1.0e-6
                 ? (segment, from, to, entered) -> TrainAtsSystem.onRailTravel(train, segment, from, to, entered, forwardTravel)
                 : null;
-        front.advance(distanceDelta, useFrontBogie ? railMovement : null);
-        rear.advance(distanceDelta, useFrontBogie ? null : railMovement);
+        front.advance(distanceDelta, useFrontBogie ? railMovement : null, true);
+        rear.advance(distanceDelta, useFrontBogie ? null : railMovement, true);
     }
 
-    public void shiftAlongRailProjected(double projectedDistance, TrainCouplerEnd couplerEnd, Vec3 worldDirection) {
+    public void shiftAlongRailProjected(double projectedDistance, TrainCouplerEnd couplerEnd, Vec3 worldDirection, boolean trackMovement) {
         if (Math.abs(projectedDistance) <= 1.0e-6 || worldDirection == null || worldDirection.lengthSqr() <= 1.0e-9) {
             return;
         }
@@ -373,7 +353,7 @@ public final class TrainRailState {
             return;
         }
 
-        shiftAlongRail(chosenDelta, false);
+        shiftAlongRail(chosenDelta, false, trackMovement);
     }
 
     public int driveSignTowardPoint(TrainCouplerEnd couplerEnd, Vec3 targetPoint) {
@@ -406,20 +386,81 @@ public final class TrainRailState {
         return couplerPose(train.position(), train.getRailDirection(), couplerEnd).axis();
     }
 
-    void recoverBogies() {
-        if (train.level() == null || train.level().isClientSide || train.getAnchor() == null) {
+    void recoverBogies(TrainBogieEntity front, TrainBogieEntity rear) {
+        if (!(train.level() instanceof ServerLevel level) || train.getAnchor() == null) {
             return;
         }
 
-        TrainBogieEntity front = train.findBogie(train.getFrontBogieUuid());
-        TrainBogieEntity rear = train.findBogie(train.getRearBogieUuid());
+        if (front == null) {
+            front = recoverBogie(level, rear, true);
+        }
+
+        if (rear == null) {
+            rear = recoverBogie(level, front, false);
+        }
+
         if (front != null && rear != null) {
             train.setMissingBogieRecoveryTicks(0);
-            return;
+            train.syncBogieEntityIds(front, rear);
+            updateFromBogies(front, rear);
+        }
+    }
+
+    private TrainBogieEntity recoverBogie(ServerLevel level, TrainBogieEntity other, boolean front) {
+        RailAnchor anchor = other != null ? other.getAnchor() : train.getAnchor();
+        if (anchor == null) {
+            return null;
         }
 
-        discardBogies();
-        spawnBogies();
+        RailSegment railSegment = anchor.railSegment();
+        TrainDefinition def = train.getDefinition();
+        double frontOffset = def.resolvedFrontOffset();
+        double rearOffset = def.resolvedRearOffset();
+        int forwardSign = train.control().getForwardSign();
+        double motionDirection;
+        double travelSign;
+        double distance = front ? frontOffset : rearOffset;
+        if (other != null) {
+            motionDirection = other.getRailMotionDirection();
+            travelSign = other.getRailTravelDirection() * motionDirection;
+            distance -= front ? rearOffset : frontOffset;
+        } else {
+            Vec3 tangent = RailTrace.cached(railSegment).sampleAtDistance(anchor.distanceAlong()).tangent();
+            Vec3 axis = Vec3.directionFromRotation(0.0f, train.getYRot());
+            motionDirection = tangent.dot(axis) >= 0.0 ? forwardSign : -forwardSign;
+            travelSign = train.control().getDriveSign();
+        }
+
+        RailCursor cursor = new RailCursor(level, railSegment, anchor.distanceAlong(), motionDirection);
+        distance *= forwardSign;
+        double travelled = cursor.move(distance);
+        if (Math.abs(distance - travelled) > 1.0e-6) {
+            return null;
+        }
+
+        RailAnchor nextAnchor = cursor.toAnchor();
+        Vec3 position = nextAnchor.position(level);
+        if (!level.areEntitiesLoaded(ChunkPos.asLong(BlockPos.containing(position)))) {
+            return null;
+        }
+
+        TrainBogieEntity bogie = createBogie(nextAnchor, travelSign * cursor.direction(), cursor.direction(), front);
+        UUID bogieId = front ? train.getFrontBogieUuid() : train.getRearBogieUuid();
+        if (bogieId != null) {
+            bogie.setUUID(bogieId);
+        }
+
+        if (!level.addFreshEntity(bogie)) {
+            return null;
+        }
+
+        if (front) {
+            train.setFrontBogieUuid(bogie.getUUID());
+        } else {
+            train.setRearBogieUuid(bogie.getUUID());
+        }
+
+        return bogie;
     }
 
     private RailTrace ensureRailTrace() {

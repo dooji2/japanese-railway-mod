@@ -27,6 +27,7 @@ import com.dooji.jrm.train.walk.TrainWalkingController;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -310,9 +311,18 @@ public class TrainEntity extends Entity {
         TrainCouplingManager.tick(level());
         ScenarioTrainDriverController.tick(this);
         TrainConsist consist = getConsist();
-        updateServerSpeedState(consist, control.getDriveSign() == control.getForwardSign() ? front : rear);
+        boolean canMove = consist == null || !consist.isLead(this) || !hasMissingCar(consist);
+        if (canMove) {
+            updateServerSpeedState(consist, control.getDriveSign() == control.getForwardSign() ? front : rear);
+        }
+
         tickDoors();
-        tickServerRailMovement(consist, front, rear);
+        if (canMove) {
+            tickServerRailMovement(consist, front, rear);
+        } else {
+            setDeltaMovement(Vec3.ZERO);
+        }
+
         seats.tickSpawn();
         bodyMotion.updateSuspension(front, rear);
         control.updateCurrentAccel(speed);
@@ -320,13 +330,12 @@ public class TrainEntity extends Entity {
     }
 
     private void resolvePendingConsist() {
-        TrainConsist consist = getConsist();
-        if (consist != null || pendingConsistLead == null) {
+        if (pendingConsistLead == null) {
             return;
         }
 
-        boolean rebuilt = TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex, pendingConsistSize, pendingConsistInverted);
-        if (!rebuilt) {
+        boolean registered = TrainConsistManager.registerPending(this, pendingConsistLead, pendingConsistIndex, pendingConsistSize, pendingConsistInverted);
+        if (!registered) {
             return;
         }
 
@@ -352,7 +361,7 @@ public class TrainEntity extends Entity {
         }
 
         if (missingBogieRecoveryTicks >= 40) {
-            recoverBogies();
+            railState.recoverBogies(front, rear);
         }
 
         return true;
@@ -419,6 +428,19 @@ public class TrainEntity extends Entity {
         }
 
         railState.updateFromBogies(front, rear);
+    }
+
+    private boolean hasMissingCar(TrainConsist consist) {
+        for (TrainConsist.CarState car : consist.cars()) {
+            TrainEntity train = car.train();
+            if (train.isRemoved()
+                    || train.findBogie(train.getFrontBogieUuid()) == null
+                    || train.findBogie(train.getRearBogieUuid()) == null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private boolean hasBlockedCar(TrainConsist consist) {
@@ -802,9 +824,13 @@ public class TrainEntity extends Entity {
         return railState.couplerAxis(couplerEnd);
     }
 
-    TrainBogieEntity findBogie(UUID bogieId) {
+    public TrainBogieEntity findBogie(UUID bogieId) {
         if (bogieId == null || level() == null) {
             return null;
+        }
+
+        if (level() instanceof ServerLevel level) {
+            return level.getEntity(bogieId) instanceof TrainBogieEntity bogie ? bogie : null;
         }
 
         TrainDefinition def = getDefinition();
@@ -823,10 +849,6 @@ public class TrainEntity extends Entity {
 
     private boolean hasBlockedBogies() {
         return railState.hasBlockedBogies();
-    }
-
-    private void recoverBogies() {
-        railState.recoverBogies();
     }
 
     @Override

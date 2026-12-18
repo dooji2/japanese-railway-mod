@@ -23,13 +23,13 @@ public class RailCursor {
         rebuildTrace();
     }
 
-    public void move(double delta) {
-        move(delta, null);
+    public double move(double delta) {
+        return move(delta, null);
     }
 
-    public void move(double delta, RailMovement railMovement) {
+    public double move(double delta, RailMovement railMovement) {
         if (railSegment == null || railTrace == null) {
-            return;
+            return 0.0;
         }
 
         blocked = false;
@@ -47,7 +47,7 @@ public class RailCursor {
                 }
 
                 distanceAlong += step;
-                return;
+                return delta;
             }
 
             double nextDistance = movingTowardSegmentEnd ? length : 0.0;
@@ -70,7 +70,7 @@ public class RailCursor {
             if (nextSegment == null) {
                 distanceAlong = Mth.clamp(distanceAlong, 0.0, length);
                 blocked = true;
-                return;
+                break;
             }
 
             RailTrace nextTrace = RailTrace.cached(nextSegment);
@@ -80,7 +80,7 @@ public class RailCursor {
             if (Math.min(startDistanceSqr, endDistanceSqr) > connectionToleranceSqr) {
                 distanceAlong = Mth.clamp(distanceAlong, 0.0, length);
                 blocked = true;
-                return;
+                break;
             }
 
             railSegment = nextSegment;
@@ -93,6 +93,8 @@ public class RailCursor {
             distanceAlong = entersNextSegmentAtStart ? 0.0 : railTrace.length();
             enteredSegment = true;
         }
+
+        return delta - remainingDistance;
     }
 
     private void rebuildTrace() {

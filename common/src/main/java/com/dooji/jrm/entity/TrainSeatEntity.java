@@ -313,8 +313,8 @@ public class TrainSeatEntity extends Entity {
 
         TrainBogieEntity frontBogie = (TrainBogieEntity) front;
         TrainBogieEntity rearBogie = (TrainBogieEntity) rear;
-        frontBogie.updateClientRailPoseForSeatSampling();
-        rearBogie.updateClientRailPoseForSeatSampling();
+        frontBogie.updatePoseForSeat();
+        rearBogie.updatePoseForSeat();
         Vec3 frontPos = frontBogie.position();
         Vec3 rearPos = rearBogie.position();
         Vec3 direction = frontPos.subtract(rearPos);
