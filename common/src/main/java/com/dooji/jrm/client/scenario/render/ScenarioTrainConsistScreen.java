@@ -192,8 +192,9 @@ public class ScenarioTrainConsistScreen extends Screen {
             TrainDefinition definition = visibleTrains.get(i);
             int rowY = listY + i * ScenarioEditorPanels.rowHeight;
             boolean selected = previewCar != null && previewCar.modelId().equals(definition.id());
-            ScenarioEditorPanels.drawListRow(guiGraphics, ScenarioEditorPanels.padding, rowY, selected || ScenarioEditorPanels.hover(localMouseX, localMouseY, ScenarioEditorPanels.padding, rowY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.rowHeight));
-            guiGraphics.drawString(font, ScenarioEditorPanels.fit(definition.displayName(), ScenarioEditorPanels.sidebarWidth - 8), ScenarioEditorPanels.padding + 4, rowY + 5, 0xFFFFFFFF, true);
+            boolean hovered = ScenarioEditorPanels.hover(localMouseX, localMouseY, ScenarioEditorPanels.padding, rowY, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.rowHeight);
+            ScenarioEditorPanels.drawListRow(guiGraphics, ScenarioEditorPanels.padding, rowY, selected || hovered);
+            guiGraphics.drawString(font, ScenarioEditorPanels.fit(definition.displayName(), ScenarioEditorPanels.sidebarWidth - 8, hovered), ScenarioEditorPanels.padding + 4, rowY + 5, 0xFFFFFFFF, true);
         }
 
         ScenarioEditorPanels.renderPager(guiGraphics, ScenarioEditorPanels.padding, addY, trainPage, ScenarioEditorPanels.pages(trains.size(), trainRows), localMouseX, localMouseY);

@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -58,6 +59,7 @@ final class ScenarioEditorPanels {
     static final int iconButtonHeight = 24;
 
     static final int browseRows = 7;
+    static final int sidingRows = 8;
     static final int selectedRows = 4;
     static final int routeSelectedRows = 5;
     static final int pickerRows = 8;
@@ -90,6 +92,7 @@ final class ScenarioEditorPanels {
     static final int browsePagerY = 156;
     static final int browseAddY = 175;
     static final int browseBackY = browseAddY + actionButtonHeight + actionButtonGap;
+    static final int sidingPagerY = browsePagerY + actionButtonHeight + actionButtonGap;
 
     static final int editorTitleY = 7;
     static final int editorNameFieldY = 17;
@@ -186,13 +189,14 @@ final class ScenarioEditorPanels {
             TrainTask task = shownTasks.get(taskIndex);
             int y = listStartY + taskIndex * trainTaskRowHeight;
             boolean hovered = hover(mouseX, mouseY, leftX, y, sidebarWidth, trainTaskRowHeight);
+            boolean detailHovered = hovered && task.taskEntry().usesDepotAssignment() && mouseY >= y + 16;
             int actualIndex = Math.clamp(taskPage, 0, pages(tasks.size(), taskRows) - 1) * taskRows + taskIndex;
             boolean selected = actualIndex == ScenarioEditorClient.selectedTrainTaskIndex();
             drawTrainTaskRow(guiGraphics, leftX, y, hovered || selected);
             int titleWidth = task.taskEntry().usesTimeField() ? sidebarWidth - 38 : sidebarWidth - 8;
-            guiGraphics.drawString(font, fit(task.displayName(), titleWidth), leftX + 4, y + 4, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(task.displayName(), titleWidth, hovered && !detailHovered), leftX + 4, y + 4, 0xFFFFFFFF, true);
             if (task.taskEntry().usesDepotAssignment()) {
-                guiGraphics.drawString(font, fit(task.detailText(), sidebarWidth - 8), leftX + 4, y + 16, 0xFFFFFFFF, true);
+                guiGraphics.drawString(font, fit(task.detailText(), sidebarWidth - 8, detailHovered), leftX + 4, y + 16, 0xFFFFFFFF, true);
             }
 
             if (hovered && !task.taskEntry().isFixedTerminal()) {
@@ -214,7 +218,7 @@ final class ScenarioEditorPanels {
             int y = listStartY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, rightX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, rightX, y, hovered);
-            guiGraphics.drawString(font, fit(label, sidebarWidth - 20), rightX + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(label, sidebarWidth - 20, hovered), rightX + 4, y + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "+", rightX + sidebarWidth - 12, y + 5, 0xFFFFFFFF, true);
             }
@@ -245,7 +249,7 @@ final class ScenarioEditorPanels {
             int y = top + browseListY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, x, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, x, y, hovered);
-            guiGraphics.drawString(font, fit(names.get(i), sidebarWidth - (sidingPicker ? 8 : 34)), x + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(names.get(i), sidebarWidth - (sidingPicker ? 8 : 34), hovered), x + 4, y + 5, 0xFFFFFFFF, true);
 
             if (hovered && !sidingPicker) {
                 guiGraphics.drawString(font, "\u270E", x + sidebarWidth - 20, y + 5, 0xFFFFFFFF, true);
@@ -253,7 +257,7 @@ final class ScenarioEditorPanels {
             }
         }
 
-        renderPager(guiGraphics, x, top + browsePagerY, page, totalPages, mouseX, mouseY);
+        renderPager(guiGraphics, x, top + (sidingPicker ? sidingPagerY : browsePagerY), page, totalPages, mouseX, mouseY);
         if (!sidingPicker) {
             renderActionButton(guiGraphics, x, top + browseAddY, sidebarWidth, hover(mouseX, mouseY, x, top + browseAddY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.add"));
         } else if (names.isEmpty()) {
@@ -276,7 +280,7 @@ final class ScenarioEditorPanels {
             int y = top + editorSelectedListY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, primaryX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, primaryX, y, hovered);
-            guiGraphics.drawString(font, fit(selectedNames.get(i), stationsSection ? sidebarWidth - 20 : sidebarWidth - 58), primaryX + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(selectedNames.get(i), stationsSection ? sidebarWidth - 20 : sidebarWidth - 58, hovered), primaryX + 4, y + 5, 0xFFFFFFFF, true);
             if (hovered && !stationsSection) {
                 guiGraphics.drawString(font, "\u2191", primaryX + sidebarWidth - 31, y + 5, 0xFFFFFFFF, true);
                 guiGraphics.drawString(font, "\u2193", primaryX + sidebarWidth - 21, y + 5, 0xFFFFFFFF, true);
@@ -296,7 +300,7 @@ final class ScenarioEditorPanels {
             int y = top + pickerListY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, secondaryX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, secondaryX, y, hovered);
-            guiGraphics.drawString(font, fit(pickerNames.get(i), sidebarWidth - 20), secondaryX + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(pickerNames.get(i), sidebarWidth - 20, hovered), secondaryX + 4, y + 5, 0xFFFFFFFF, true);
 
             if (hovered) {
                 guiGraphics.drawString(font, "+", secondaryX + sidebarWidth - 12, y + 5, 0xFFFFFFFF, true);
@@ -552,9 +556,18 @@ final class ScenarioEditorPanels {
         return client.level == null ? List.of() : ScenarioNetworkRegistry.get(client.level).routes();
     }
 
-    static String fit(String text, int width) {
-        Font font = Minecraft.getInstance().font;
-        return font.width(text) <= width ? text : font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
+    static String fit(String text, int width, boolean hovered) {
+        Minecraft client = Minecraft.getInstance();
+        Font font = client.font;
+        if (font.width(text) <= width) {
+            return text;
+        }
+
+        if (hovered) {
+            client.screen.setTooltipForNextRenderPass(Component.literal(text));
+        }
+
+        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
     }
 
     static void renderTab(GuiGraphics guiGraphics, int x, int y, int width, boolean active, String text, int iconU, int iconV) {

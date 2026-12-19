@@ -50,6 +50,7 @@ public class ModelPickerScreen extends Screen {
     private ResourceLocation activeModelId;
     private boolean electrified;
     private EditBox cantInput;
+    private double scrollbarDragOffset = -1.0;
     private int scrollOffset = 0;
 
     public ModelPickerScreen(OpenModelPickerScreenPayload payload) {
@@ -121,8 +122,7 @@ public class ModelPickerScreen extends Screen {
         int guiTop = (this.height - 125) / 2;
         guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 125, 320, 320);
 
-        int maxOffset = Math.max(0, modelOptions.size() - 3);
-        scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+        clampScrollOffset();
 
         guiGraphics.enableScissor(guiLeft + 7, guiTop + 7, guiLeft + 150, guiTop + 118);
         for (int i = scrollOffset; i < scrollOffset + 3 && i < modelOptions.size(); i++) {
@@ -142,6 +142,15 @@ public class ModelPickerScreen extends Screen {
         int guiLeft = (this.width - 285) / 2;
         int guiTop = (this.height - 125) / 2;
 
+        if (button == 0 && modelOptions.size() > 3 && mouseX >= guiLeft + 152 && mouseX < guiLeft + 162
+                && mouseY >= guiTop + 7 && mouseY < guiTop + 118) {
+            int handleHeight = scrollbarHandleHeight();
+            int handleY = scrollbarHandleY(guiTop, handleHeight);
+            scrollbarDragOffset = mouseY >= handleY && mouseY < handleY + handleHeight ? mouseY - handleY : handleHeight / 2.0;
+            updateScrollbar(mouseY);
+            return true;
+        }
+
         for (int i = scrollOffset; i < scrollOffset + 3 && i < modelOptions.size(); i++) {
             int index = i - scrollOffset;
             int x = guiLeft + 7;
@@ -158,22 +167,45 @@ public class ModelPickerScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0 && scrollbarDragOffset >= 0.0) {
+            updateScrollbar(mouseY);
+            return true;
+        }
+
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && scrollbarDragOffset >= 0.0) {
+            scrollbarDragOffset = -1.0;
+            return true;
+        }
+
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY > 0) {
-            scrollOffset -= 1;
-            int maxOffset = Math.max(0, modelOptions.size() - 3);
-            scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+            scrollOffset--;
+            clampScrollOffset();
             return true;
         }
 
         if (scrollY < 0) {
-            scrollOffset += 1;
-            int maxOffset = Math.max(0, modelOptions.size() - 3);
-            scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+            scrollOffset++;
+            clampScrollOffset();
             return true;
         }
 
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private void clampScrollOffset() {
+        int maxOffset = Math.max(0, modelOptions.size() - 3);
+        scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
     }
 
     private void renderButton(
@@ -269,19 +301,25 @@ public class ModelPickerScreen extends Screen {
         });
     }
 
+    private int scrollbarHandleHeight() {
+        return Math.max(3, (int) Math.round(111 * (3 / (double) modelOptions.size())));
+    }
+
+    private int scrollbarHandleY(int guiTop, int handleHeight) {
+        return guiTop + 7 + (int) Math.round((scrollOffset / (double) (modelOptions.size() - 3)) * (111 - handleHeight));
+    }
+
+    private void updateScrollbar(double mouseY) {
+        int guiTop = (this.height - 125) / 2;
+        int maxOffset = modelOptions.size() - 3;
+        int travel = 111 - scrollbarHandleHeight();
+        scrollOffset = Math.clamp((int) Math.round((mouseY - guiTop - 7 - scrollbarDragOffset) / travel * maxOffset), 0, maxOffset);
+    }
+
     private void renderScrollbar(GuiGraphics guiGraphics, int guiLeft, int guiTop) {
-        int total = modelOptions.size();
-        if (total <= 3) {
-            return;
-        }
-
         int trackX = guiLeft + 152;
-        int trackY = guiTop + 7;
-
-        int handleHeight = Math.max(3, (int) Math.round(111 * (3 / (double) total)));
-        int maxOffset = Math.max(0, total - 3);
-        int travel = 111 - handleHeight;
-        int handleY = trackY + (maxOffset == 0 ? 0 : (int) Math.round((scrollOffset / (double) maxOffset) * travel));
+        int handleHeight = scrollbarHandleHeight();
+        int handleY = scrollbarHandleY(guiTop, handleHeight);
 
         guiGraphics.blit(modelPickerTexture, trackX, handleY, 284, 0, 10, 1, 320, 320);
         for (int pixelOffset = 0; pixelOffset < handleHeight - 2; pixelOffset++) {

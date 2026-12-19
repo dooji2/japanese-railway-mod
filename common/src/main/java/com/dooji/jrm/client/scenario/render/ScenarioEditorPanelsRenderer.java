@@ -91,8 +91,8 @@ public final class ScenarioEditorPanelsRenderer {
             int pages;
             if (sidingPicker) {
                 List<SidingMarker> sidings = ScenarioEditorPanels.filteredSidings(browseSearch);
-                pages = ScenarioEditorPanels.pages(sidings.size(), ScenarioEditorPanels.browseRows);
-                names = ScenarioEditorPanels.page(sidings, browsePage, ScenarioEditorPanels.browseRows).stream().map(SidingMarker::displayName).toList();
+                pages = ScenarioEditorPanels.pages(sidings.size(), ScenarioEditorPanels.sidingRows);
+                names = ScenarioEditorPanels.page(sidings, browsePage, ScenarioEditorPanels.sidingRows).stream().map(SidingMarker::displayName).toList();
             } else {
                 List<ScenarioEditorPanels.BrowseEntry> entries = ScenarioEditorPanels.browseEntries(activeSection == Section.STATIONS, browseSearch);
                 pages = ScenarioEditorPanels.pages(entries.size(), ScenarioEditorPanels.browseRows);
@@ -474,12 +474,12 @@ public final class ScenarioEditorPanelsRenderer {
 
     private static boolean clickBrowse(int mouseX, int mouseY, int left, int top) {
         int x = left + ScenarioEditorPanels.padding;
-        if (clickPager(mouseX, mouseY, x, top + ScenarioEditorPanels.browsePagerY, PagerTarget.BROWSE)) {
+        if (clickPager(mouseX, mouseY, x, top + (activeSection == Section.SIDINGS ? ScenarioEditorPanels.sidingPagerY : ScenarioEditorPanels.browsePagerY), PagerTarget.BROWSE)) {
             return true;
         }
 
         if (activeSection == Section.SIDINGS) {
-            List<SidingMarker> sidings = ScenarioEditorPanels.page(ScenarioEditorPanels.filteredSidings(browseSearch), browsePage, ScenarioEditorPanels.browseRows);
+            List<SidingMarker> sidings = ScenarioEditorPanels.page(ScenarioEditorPanels.filteredSidings(browseSearch), browsePage, ScenarioEditorPanels.sidingRows);
             for (int i = 0; i < sidings.size(); i++) {
                 int y = top + ScenarioEditorPanels.browseListY + i * ScenarioEditorPanels.rowHeight;
                 if (ScenarioEditorPanels.hover(mouseX, mouseY, x, y, ScenarioEditorPanels.sidebarWidth, ScenarioEditorPanels.rowHeight)) {
@@ -602,7 +602,7 @@ public final class ScenarioEditorPanelsRenderer {
             int count = switch (pagerTarget) {
                 case BROWSE -> ScenarioEditorPanels.pages(
                         activeSection == Section.SIDINGS ? ScenarioEditorPanels.filteredSidings(browseSearch).size() : ScenarioEditorPanels.browseEntries(activeSection == Section.STATIONS, browseSearch).size(),
-                        ScenarioEditorPanels.browseRows
+                        activeSection == Section.SIDINGS ? ScenarioEditorPanels.sidingRows : ScenarioEditorPanels.browseRows
                 );
                 case SELECTED -> ScenarioEditorPanels.pages(ScenarioEditorPanels.filteredSelected(editingPlatformIds).size(), ScenarioEditorPanels.currentSelectedRows(activeSection == Section.STATIONS));
                 case PICKER -> ScenarioEditorPanels.pages(ScenarioEditorPanels.filteredPicker(activeSection == Section.STATIONS, editingPlatformIds, pickerSearch).size(), ScenarioEditorPanels.pickerRows);

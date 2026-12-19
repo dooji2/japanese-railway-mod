@@ -164,7 +164,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
             boolean hovered = ScenarioEditorPanels.hover(mouseX, mouseY, leftListX, rowY, listWidth, ScenarioEditorPanels.rowHeight);
             ScenarioEditorPanels.drawListRow(guiGraphics, leftListX, rowY, hovered);
-            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleWatchedOptions.get(rowIndex)), listWidth - 20), leftListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleWatchedOptions.get(rowIndex)), listWidth - 20, hovered), leftListX + 4, rowY + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "x", leftListX + listWidth - 11, rowY + 5, 0xFFFFFFFF, true);
             }
@@ -174,7 +174,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             int rowY = topPos + listY + rowIndex * ScenarioEditorPanels.rowHeight;
             boolean hovered = ScenarioEditorPanels.hover(mouseX, mouseY, rightListX, rowY, listWidth, ScenarioEditorPanels.rowHeight);
             ScenarioEditorPanels.drawListRow(guiGraphics, rightListX, rowY, hovered);
-            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleAvailableOptions.get(rowIndex)), listWidth - 20), rightListX + 4, rowY + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, ScenarioEditorPanels.fit(ScenarioPlatformMarkerClient.platformLabel(visibleAvailableOptions.get(rowIndex)), listWidth - 20, hovered), rightListX + 4, rowY + 5, 0xFFFFFFFF, true);
             if (hovered) {
                 guiGraphics.drawString(font, "+", rightListX + listWidth - 12, rowY + 5, 0xFFFFFFFF, true);
             }
