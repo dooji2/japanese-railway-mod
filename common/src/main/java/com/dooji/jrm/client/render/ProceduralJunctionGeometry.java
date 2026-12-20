@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public final class ProceduralJunctionGeometry {
+    private static final double railSampleStep = 0.12;
     private static final Map<LayoutKey, Optional<Layout>> layoutCache = new HashMap<>();
 
     private ProceduralJunctionGeometry() {
@@ -204,20 +205,31 @@ public final class ProceduralJunctionGeometry {
     }
 
     private static double findBladeHeel(Path straight, Path diverging, RailModelRegistry.ProceduralJunction config, int divergingSide, Crossing crossing, double outgoingRenderLength) {
+        double halfGauge = config.gauge() * 0.5;
         double high = Math.min(outgoingRenderLength - 0.2, Math.min(crossing.straightDistance(), crossing.divergingDistance()) - 0.45);
         double low = Math.max(0.5, Math.min(config.bladeLength(), high));
         double requiredSeparation = Math.max(config.railHeadWidth() + 0.002, config.railFootWidth() + 0.006);
-        if (high < 0.5 || bladeSeparation(straight, diverging, config.gauge() * 0.5, divergingSide, high) < requiredSeparation) {
+        if (high < 0.5 || bladeSeparation(straight, diverging, halfGauge, divergingSide, high) < requiredSeparation) {
             return Double.NaN;
         }
 
-        if (bladeSeparation(straight, diverging, config.gauge() * 0.5, divergingSide, low) >= requiredSeparation) {
+        if (low == high) {
+            return high;
+        }
+
+        RailGeometry.RailSample start = straight.sample(0.0);
+        RailGeometry.RailSample otherStart = diverging.sample(0.0);
+        double startSeparation = Math.max(railSeparation(start, otherStart, divergingSide * halfGauge, divergingSide), railSeparation(otherStart, start, -divergingSide * halfGauge, -divergingSide));
+        boolean requireClearance = hasBladeClearance(straight, diverging, config, divergingSide, startSeparation, high);
+        if (bladeSeparation(straight, diverging, halfGauge, divergingSide, low) >= requiredSeparation
+                && (!requireClearance || hasBladeClearance(straight, diverging, config, divergingSide, startSeparation, low))) {
             return low;
         }
 
         for (int i = 0; i < 32; i++) {
             double middle = (low + high) * 0.5;
-            if (bladeSeparation(straight, diverging, config.gauge() * 0.5, divergingSide, middle) >= requiredSeparation) {
+            if (bladeSeparation(straight, diverging, halfGauge, divergingSide, middle) >= requiredSeparation
+                    && (!requireClearance || hasBladeClearance(straight, diverging, config, divergingSide, startSeparation, middle))) {
                 high = middle;
             } else {
                 low = middle;
@@ -227,13 +239,48 @@ public final class ProceduralJunctionGeometry {
         return high;
     }
 
+    public static int sampleCount(double length) {
+        return Math.max(1, Mth.ceil(length / railSampleStep));
+    }
+
+    public static double bladeHeadScale(RailModelRegistry.ProceduralJunction config, double distance, double endDistance) {
+        double taperLength = Math.max(0.1, Math.min(config.bladeTaperLength(), endDistance));
+        return Mth.lerp(Mth.smoothstep(Mth.clamp(distance / taperLength, 0.0, 1.0)), 0.025, 1.0);
+    }
+
+    public static double openBladeOffset(RailModelRegistry.ProceduralJunction config, double startSeparation, double progress) {
+        double startOffset = Math.max(0.0, config.railHeadWidth() * 0.5 * (1.0 + 0.025) + config.bladeOpenGap() - startSeparation);
+        double reverse = 1.0 - progress;
+        return startOffset * reverse * reverse * (1.0 + progress * 0.5);
+    }
+
+    public static double bladeClearance(RailModelRegistry.ProceduralJunction config) {
+        return Math.min(config.bladeOpenGap(), Math.min(config.flangewayWidth(), Math.max(0.0, config.railFootWidth() - config.railHeadWidth())));
+    }
+
+    private static boolean hasBladeClearance(Path straight, Path diverging, RailModelRegistry.ProceduralJunction config, int divergingSide, double startSeparation, double endDistance) {
+        double halfGauge = config.gauge() * 0.5;
+        double clearance = bladeClearance(config);
+        int count = sampleCount(endDistance);
+        for (int i = 1; i <= count; i++) {
+            double distance = endDistance * i / count;
+            double separation = bladeSeparation(straight, diverging, halfGauge, divergingSide, distance);
+            double requiredSeparation = config.railHeadWidth() * 0.5 * (1.0 + bladeHeadScale(config, distance, endDistance)) + clearance;
+            if (separation + openBladeOffset(config, startSeparation, (double) i / count) < requiredSeparation) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static double bladeSeparation(Path straight, Path diverging, double halfGauge, int divergingSide, double distance) {
         RailGeometry.RailSample a = straight.sample(distance);
         RailGeometry.RailSample b = diverging.sample(distance);
         return Math.min(railSeparation(a, b, divergingSide * halfGauge, divergingSide), railSeparation(b, a, -divergingSide * halfGauge, -divergingSide));
     }
 
-    private static double railSeparation(RailGeometry.RailSample blade, RailGeometry.RailSample stock, double railOffset, int side) {
+    public static double railSeparation(RailGeometry.RailSample blade, RailGeometry.RailSample stock, double railOffset, int side) {
         Vec3 right = rightDirection(blade.tangent());
         return side * offset(stock, railOffset).subtract(blade.position().add(right.scale(railOffset))).dot(right);
     }

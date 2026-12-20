@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 
 public final class RailJunctionRenderCache {
-    private static final double railSampleStep = 0.12;
     private static final double railFootClearance = 0.006;
     private static final double crossingNoseScale = 0.08;
     private static final Map<JunctionKey, CachedJunction> junctionCache = new HashMap<>();
@@ -107,14 +106,11 @@ public final class RailJunctionRenderCache {
         double bladeHeelDistance = layout.bladeHeelDistance();
         double straightCrossingDistance = layout.crossing().straightDistance();
         double divergingCrossingDistance = layout.crossing().divergingDistance();
-        double wingRailLength = layout.config().wingRailLength();
         renderStraightRail(context, -layout.stemRenderLength(), layout.outgoingRenderLength(), -divergingSide * halfGauge);
         renderStraightRail(context, -layout.stemRenderLength(), 0.0, divergingSide * halfGauge);
-        renderRail(context, diverging, 0.0, layout.outgoingRenderLength(), divergingSide * halfGauge);
+        renderSections(context, sampleSections(diverging, 0.0, layout.outgoingRenderLength(), divergingSide * halfGauge));
         renderBlade(context, straight, diverging, divergingSide * halfGauge, divergingSide, !layout.divergingSelected(), bladeHeelDistance);
         renderBlade(context, diverging, straight, -divergingSide * halfGauge, -divergingSide, layout.divergingSelected(), bladeHeelDistance);
-        renderRail(context, straight, bladeHeelDistance, Math.max(bladeHeelDistance, straightCrossingDistance - wingRailLength), divergingSide * halfGauge);
-        renderRail(context, diverging, bladeHeelDistance, Math.max(bladeHeelDistance, divergingCrossingDistance - wingRailLength), -divergingSide * halfGauge);
         renderWingRail(context, straight, straightCrossingDistance, divergingSide * halfGauge, diverging, divergingCrossingDistance, -divergingSide * halfGauge);
         renderWingRail(context, diverging, divergingCrossingDistance, -divergingSide * halfGauge, straight, straightCrossingDistance, divergingSide * halfGauge);
         renderCrossingRail(context, straight, straightCrossingDistance, divergingSide * halfGauge, diverging, divergingCrossingDistance, -divergingSide * halfGauge);
@@ -126,19 +122,27 @@ public final class RailJunctionRenderCache {
     private static void renderBlade(RenderContext context, Path route, Path stockRoute, double lateralOffset, int stockSide, boolean closed, double endDistance) {
         RailModelRegistry.ProceduralJunction config = context.layout().config();
         List<Section> sections = new ArrayList<>();
-        int count = sampleCount(endDistance);
+        double startSeparation = 0.0;
+        double gap = closed ? 0.002 : ProceduralJunctionGeometry.bladeClearance(config);
+        int count = ProceduralJunctionGeometry.sampleCount(endDistance);
         for (int i = 0; i <= count; i++) {
             double distance = endDistance * i / count;
             double progress = (double) i / count;
-            double headScale = Mth.lerp(Mth.smoothstep(Mth.clamp(distance / Math.max(0.1, Math.min(config.bladeTaperLength(), endDistance)), 0.0, 1.0)), 0.025, 1.0);
+            double headScale = ProceduralJunctionGeometry.bladeHeadScale(config, distance, endDistance);
             RailGeometry.RailSample sample = route.sample(distance);
-            Vec3 center = offset(sample, lateralOffset);
-            Vec3 tangent = flatten(sample.tangent());
-            double separation = stockSide * offset(stockRoute.sample(distance), lateralOffset).subtract(center).dot(rightDirection(tangent));
-            double gap = closed ? 0.002 : config.bladeOpenGap() * (1.0 - Mth.smoothstep(progress));
+            double separation = ProceduralJunctionGeometry.railSeparation(sample, stockRoute.sample(distance), lateralOffset, stockSide);
             double requiredSeparation = config.railHeadWidth() * 0.5 * (1.0 + headScale) + gap;
-            center = center.add(rightDirection(tangent).scale(-stockSide * Math.max(0.0, requiredSeparation - separation)));
-            double footScale = Math.min(headScale * Mth.smoothstep(progress), 2.0 * (Math.max(separation, requiredSeparation) - config.railFootWidth() * 0.5 - railFootClearance) / config.railFootWidth());
+            double bladeOffset = Math.max(0.0, requiredSeparation - separation);
+            if (!closed) {
+                if (i == 0) {
+                    startSeparation = separation;
+                }
+
+                bladeOffset = Math.max(bladeOffset, ProceduralJunctionGeometry.openBladeOffset(config, startSeparation, progress));
+            }
+
+            Vec3 center = offset(sample, lateralOffset - stockSide * bladeOffset);
+            double footScale = Math.min(headScale * Mth.smoothstep(progress), 2.0 * (separation + bladeOffset - config.railFootWidth() * 0.5 - railFootClearance) / config.railFootWidth());
             sections.add(new Section(center, headScale, Mth.clamp(footScale, 0.0, 1.0)));
         }
 
@@ -153,7 +157,7 @@ public final class RailJunctionRenderCache {
         double flareStart = Math.max(otherCrossingDistance + 0.08, endDistance - 0.22);
         RailGeometry.RailSample otherProbe = otherRoute.sample(otherCrossingDistance - 0.1);
         int outwardSide = offset(route.sample(crossingDistance - 0.1), lateralOffset).subtract(offset(otherProbe, otherLateralOffset)).dot(rightDirection(otherProbe.tangent())) >= 0.0 ? 1 : -1;
-        List<Section> sections = sampleSections(route, Math.min(entryDistance, Math.max(context.layout().bladeHeelDistance(), crossingDistance - config.wingRailLength())), entryDistance, lateralOffset);
+        List<Section> sections = sampleSections(route, context.layout().bladeHeelDistance(), entryDistance, lateralOffset);
         Vec3 entryPosition = offset(route.sample(entryDistance), lateralOffset);
         Vec3 wingExitPosition = offset(otherRoute.sample(otherCrossingDistance), otherLateralOffset).add(rightDirection(otherRoute.sample(otherCrossingDistance).tangent()).scale(outwardSide * railOffset));
         Vec3 entryTangent = flatten(route.sample(entryDistance).tangent());
@@ -165,7 +169,7 @@ public final class RailJunctionRenderCache {
         double wingExitTangentDistance = (delta.x * entryTangent.z - delta.z * entryTangent.x) / divisor;
         Vec3 controlPoint = Math.abs(tangentCross) < 1.0e-6 || entryTangentDistance < 0.0 || wingExitTangentDistance >= 0.0 ? entryPosition.add(wingExitPosition).scale(0.5) : entryPosition.add(entryTangent.scale(entryTangentDistance));
         double wingFootScale = Mth.clamp(2.0 * (railOffset - railFootClearance) / config.railFootWidth() - 1.0, 0.15, 1.0);
-        int curveCount = sampleCount(entryPosition.distanceTo(wingExitPosition));
+        int curveCount = ProceduralJunctionGeometry.sampleCount(entryPosition.distanceTo(wingExitPosition));
         for (int i = 1; i <= curveCount; i++) {
             double progress = (double) i / curveCount;
             double reverse = 1.0 - progress;
@@ -173,7 +177,7 @@ public final class RailJunctionRenderCache {
             sections.add(new Section(center, 1.0, Mth.lerp(progress, 1.0, wingFootScale)));
         }
 
-        int endCount = sampleCount(endDistance - otherCrossingDistance);
+        int endCount = ProceduralJunctionGeometry.sampleCount(endDistance - otherCrossingDistance);
         for (int i = 1; i <= endCount; i++) {
             double distance = Mth.lerp((double) i / endCount, otherCrossingDistance, endDistance);
             RailGeometry.RailSample sample = otherRoute.sample(distance);
@@ -189,7 +193,7 @@ public final class RailJunctionRenderCache {
         double railHeadWidth = context.layout().config().railHeadWidth();
         double crossingNoseLength = Math.min(crossingNoseScale * railHeadWidth / (2.0 * Math.sin(context.layout().crossing().angleRadians() * 0.5)), context.layout().outgoingRenderLength() - crossingDistance - 0.03);
         List<Section> sections = new ArrayList<>();
-        int count = sampleCount(context.layout().outgoingRenderLength() - crossingDistance - crossingNoseLength);
+        int count = ProceduralJunctionGeometry.sampleCount(context.layout().outgoingRenderLength() - crossingDistance - crossingNoseLength);
         for (int i = 0; i <= count; i++) {
             double distance = Mth.lerp((double) i / count, crossingDistance + crossingNoseLength, context.layout().outgoingRenderLength());
             Vec3 center = offset(route.sample(distance), lateralOffset);
@@ -208,7 +212,7 @@ public final class RailJunctionRenderCache {
         double startDistance = Math.max(0.35, endDistance - config.checkRailLength());
         double footScale = Mth.clamp(2.0 * (railOffset - railFootClearance) / config.railFootWidth() - 1.0, 0.15, 1.0);
         List<Section> sections = new ArrayList<>();
-        int count = sampleCount(endDistance - startDistance);
+        int count = ProceduralJunctionGeometry.sampleCount(endDistance - startDistance);
         for (int i = 0; i <= count; i++) {
             double distance = Mth.lerp((double) i / count, startDistance, endDistance);
             double edgeDistance = Math.min(distance - startDistance, endDistance - distance);
@@ -221,7 +225,7 @@ public final class RailJunctionRenderCache {
 
     private static void renderStraightRail(RenderContext context, double startDistance, double endDistance, double lateralOffset) {
         List<Section> sections = new ArrayList<>();
-        int count = sampleCount(endDistance - startDistance);
+        int count = ProceduralJunctionGeometry.sampleCount(endDistance - startDistance);
         for (int i = 0; i <= count; i++) {
             double distance = Mth.lerp((double) i / count, startDistance, endDistance);
             RailGeometry.RailSample sample;
@@ -241,15 +245,9 @@ public final class RailJunctionRenderCache {
         renderSections(context, sections);
     }
 
-    private static void renderRail(RenderContext context, Path route, double startDistance, double endDistance, double lateralOffset) {
-        if (endDistance - startDistance > 0.03) {
-            renderSections(context, sampleSections(route, startDistance, endDistance, lateralOffset));
-        }
-    }
-
     private static List<Section> sampleSections(Path route, double startDistance, double endDistance, double lateralOffset) {
         List<Section> sections = new ArrayList<>();
-        int count = sampleCount(endDistance - startDistance);
+        int count = ProceduralJunctionGeometry.sampleCount(endDistance - startDistance);
         for (int i = 0; i <= count; i++) {
             double distance = Mth.lerp((double) i / count, startDistance, endDistance);
             sections.add(new Section(offset(route.sample(distance), lateralOffset), 1.0, 1.0));
@@ -326,10 +324,6 @@ public final class RailJunctionRenderCache {
     private static Vec3 rightDirection(Vec3 tangent) {
         Vec3 direction = flatten(tangent);
         return new Vec3(direction.z, 0.0, -direction.x);
-    }
-
-    private static int sampleCount(double length) {
-        return Math.max(1, Mth.ceil(length / railSampleStep));
     }
 
     private record JunctionKey(ResourceKey<Level> dimension, ResourceLocation modelId, RailSegment stem, RailSegment straight, RailSegment diverging, int side, boolean divergingSelected) {}
