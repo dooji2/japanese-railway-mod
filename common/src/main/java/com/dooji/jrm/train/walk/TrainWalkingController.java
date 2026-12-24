@@ -426,14 +426,17 @@ public final class TrainWalkingController {
 
     private TrainCollisionResolver.LocalBody restoreSavedBody(TrainCollisionResolver.TrainCollisionContext collisionContext, TrainCollisionResolver.LocalBody body) {
         TrainDoorway doorway = TrainCollisionResolver.openDoorwayAtBody(collisionContext, body);
-        if (doorway != null) {
-            TrainCollisionResolver.LocalBody doorBody = findInsideBody(collisionContext, body, doorway);
-            if (doorBody != null) {
-                return doorBody;
+        if (doorway == null) {
+            AABB bodyBounds = body.bounds();
+            for (TrainDoorway candidate : collisionContext.doorways()) {
+                if (bodyBounds.intersects(candidate.asBox().bounds())) {
+                    doorway = candidate;
+                    break;
+                }
             }
         }
 
-        return putOnFloor(collisionContext, body);
+        return doorway == null ? putOnFloor(collisionContext, body) : findInsideBody(collisionContext, body, doorway);
     }
 
     private boolean shouldClear(ServerPlayer player) {

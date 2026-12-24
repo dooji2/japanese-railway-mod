@@ -142,6 +142,12 @@ public class TrainConsist {
             return inverted;
         }
 
+        int consistSpeedSign() {
+            TrainControlState control = train.control();
+            int speedAxisSign = control.getDriveSign() * control.getForwardSign();
+            return speedAxisSign * (inverted ? -1 : 1);
+        }
+
         public TrainCouplerEnd consistFrontEnd() {
             return inverted ? TrainCouplerEnd.REAR : TrainCouplerEnd.FRONT;
         }
@@ -382,31 +388,25 @@ public class TrainConsist {
     }
 
     public boolean setLead(TrainEntity train) {
-        if (train == null || cars.isEmpty()) {
+        int index = indexOf(train);
+        if (index < 0 || (index != 0 && index != cars.size() - 1)) {
             return false;
         }
 
-        int index = -1;
-        for (int i = 0; i < cars.size(); i++) {
-            if (cars.get(i).train == train) {
-                index = i;
-                break;
-            }
+        if (train != controlLead && controlLead.getSpeed() != 0.0) {
+            TrainControlState control = train.control();
+            int consistSpeedSign = cars.get(indexOf(controlLead)).consistSpeedSign();
+            int localSpeedSign = consistSpeedSign * (cars.get(index).inverted() ? -1 : 1);
+            control.setDriveSignLocal(control.getForwardSign() * localSpeedSign);
+            control.setReverserLocal(controlLead.control().getReverser() == 0 ? 0 : localSpeedSign);
+            train.data().set(TrainEntityDataKeys.dataReverser, control.getReverser());
+            train.setSpeed(controlLead.getSpeed());
         }
 
-        if (index < 0) {
-            return false;
+        if (index != 0) {
+            reverseOrder();
         }
 
-        if (index == 0) {
-            controlLead = train;
-            return true;
-        }
-        if (index != cars.size() - 1) {
-            return false;
-        }
-
-        reverseOrder();
         controlLead = train;
         return true;
     }
@@ -456,14 +456,7 @@ public class TrainConsist {
 
         double rollingResistanceForce = computeTotalRollingResistance(speedMs);
         double aerodynamicDragForce = computeTotalAerodynamicDrag(speedMs);
-        TrainControlState leadControl = lead.control();
-        double consistSpeedSign = leadControl.getDriveSign() * leadControl.getForwardSign();
-        for (CarState car : cars) {
-            if (car.train == lead) {
-                consistSpeedSign *= car.inverted ? -1.0 : 1.0;
-                break;
-            }
-        }
+        int consistSpeedSign = cars.get(indexOf(lead)).consistSpeedSign();
 
         double gradeForce = 0.0;
         for (CarState car : cars) {

@@ -110,10 +110,10 @@ public class TrainBogieEntity extends Entity {
     }
 
     @Override
-    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
-        super.onSyncedDataUpdated(key);
-        if (key.equals(syncRailGameTime) && level().isClientSide) {
-            TrainBogieClientRailState.updateRailGameTime(level(), entityData.get(syncRailGameTime));
+    public void onSyncedDataUpdated(List<SynchedEntityData.DataValue<?>> newData) {
+        super.onSyncedDataUpdated(newData);
+        if (level().isClientSide && newData.stream().anyMatch(value -> value.id() == syncRailGameTime.id())) {
+            clientRail.updateRailGameTime(entityData.get(syncRailGameTime));
         }
     }
 

@@ -10,7 +10,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -27,10 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public final class RailNetworkRegistry extends SavedData {
     private static final String dataName = "jrm_rail_network";
-    private static final Map<ResourceKey<Level>, RailNetworkRegistry> clientRegistryByDimension = new HashMap<>();
+    private static final Map<Level, RailNetworkRegistry> clientRegistryByLevel = new WeakHashMap<>();
     private static final ResourceLocation defaultModelId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "default");
 
     private long revision;
@@ -40,13 +40,14 @@ public final class RailNetworkRegistry extends SavedData {
     private final Map<BlockPos, JunctionData> junctionDataByNode = new HashMap<>();
     private final Map<Long, RailGeometry.RailCant> cantBySegmentKey = new HashMap<>();
     private final Map<Long, Double> segmentLengthByKey = new HashMap<>();
+    private boolean junctionStatesSynced;
 
     public static RailNetworkRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
             return serverLevel.getDataStorage().computeIfAbsent(new SavedData.Factory<>(RailNetworkRegistry::new, RailNetworkRegistry::load, DataFixTypes.LEVEL), dataName);
         }
 
-        return clientRegistryByDimension.computeIfAbsent(level.dimension(), key -> new RailNetworkRegistry());
+        return clientRegistryByLevel.computeIfAbsent(level, key -> new RailNetworkRegistry());
     }
 
     public void refreshNode(Level level, BlockPos nodePos) {
@@ -252,14 +253,10 @@ public final class RailNetworkRegistry extends SavedData {
     }
 
     public JunctionState junctionState(Level level, BlockPos nodePos) {
-        if (level != null && level.isClientSide) {
-            JunctionData syncedJunction = junctionDataByNode.get(nodePos);
-            if (syncedJunction != null) {
-                return syncedJunction.toState(nodePos);
-            }
+        if (!junctionStatesSynced) {
+            refreshJunction(level, nodePos);
         }
 
-        refreshJunction(level, nodePos);
         JunctionData junctionData = junctionDataByNode.get(nodePos);
         return junctionData == null ? null : junctionData.toState(nodePos);
     }
@@ -306,6 +303,7 @@ public final class RailNetworkRegistry extends SavedData {
     }
 
     public void setJunctionStates(List<JunctionState> junctionStates) {
+        junctionStatesSynced = true;
         junctionDataByNode.clear();
         for (JunctionState junctionState : junctionStates) {
             junctionDataByNode.put(junctionState.nodePos(), new JunctionData(junctionState.facing(), junctionState.divergingSelected(), true));

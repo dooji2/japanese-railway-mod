@@ -28,6 +28,28 @@ public abstract class CameraMixin {
     @Invoker("setRotation")
     protected abstract void invokeSetRotation(float yaw, float pitch);
 
+    @Inject(
+            method = "setup",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/Camera;setRotation(FF)V",
+                    ordinal = 0,
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void rotateWalkingCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTicks, CallbackInfo ci) {
+        if (entity != Minecraft.getInstance().player || entity.isPassenger()) {
+            return;
+        }
+
+        TrainEntity train = TrainWalkingManager.clientTrain(entity);
+        Float yawDelta = TrainWalkingManager.clientLastBodyYawDelta(train);
+        if (yawDelta != null && Math.abs(yawDelta) > 1.0e-5F) {
+            float renderCorrection = -yawDelta * (1.0f - partialTicks);
+            invokeSetRotation(this.yRot + renderCorrection, this.xRot);
+        }
+    }
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void applyInertia(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTicks, CallbackInfo ci) {
         if (detached) {
@@ -68,15 +90,6 @@ public abstract class CameraMixin {
                 camera.getUpVector().set(0.0f, 1.0f, 0.0f).rotate(rotation);
                 camera.getLeftVector().set(-1.0f, 0.0f, 0.0f).rotate(rotation);
             }
-
-            return;
-        }
-
-        TrainEntity train = TrainWalkingManager.clientTrain(entity);
-        Float yawDelta = TrainWalkingManager.clientLastBodyYawDelta(train);
-        if (yawDelta != null && Math.abs(yawDelta) > 1.0e-5F) {
-            float renderCorrection = -yawDelta * (1.0f - partialTicks);
-            invokeSetRotation(this.yRot + renderCorrection, this.xRot);
         }
     }
 }

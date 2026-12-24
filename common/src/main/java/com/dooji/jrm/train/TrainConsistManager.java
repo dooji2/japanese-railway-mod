@@ -211,18 +211,14 @@ public class TrainConsistManager {
             return;
         }
 
-        TrainConsist consist = consists.remove(train.getUUID());
+        TrainConsist consist = getConsist(train);
         if (consist == null) {
             return;
         }
 
         List<TrainConsist.Entry> entries = consist.entries();
         int removedIndex = consist.indexOf(train);
-        for (TrainConsist.CarState car : consist.cars()) {
-            consists.remove(car.train().getUUID());
-        }
-
-        consistsById.remove(consist.consistId());
+        unregister(consist);
         if (removedIndex < 0) {
             return;
         }
@@ -403,7 +399,11 @@ public class TrainConsistManager {
             return;
         }
 
-        for (TrainConsist.CarState car : consist.cars()) {
+        List<TrainConsist.CarState> cars = consist.cars();
+        TrainEntity lead = consist.lead();
+        double consistSpeed = lead.getSpeed() * cars.get(consist.indexOf(lead)).consistSpeedSign();
+        for (TrainConsist.CarState car : cars) {
+            car.train().setSpeed(consistSpeed * car.consistSpeedSign());
             consists.remove(car.train().getUUID());
         }
 

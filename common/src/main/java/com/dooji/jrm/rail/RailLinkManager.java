@@ -106,11 +106,18 @@ public class RailLinkManager {
             return false;
         }
 
-        if (!level.isClientSide) {
-            RailNetworkRegistry.get(level).refreshNode(level, aPos);
-            RailNetworkRegistry.get(level).refreshNode(level, bPos);
+        if (level instanceof ServerLevel serverLevel) {
+            RailNetworkRegistry railNetwork = RailNetworkRegistry.get(level);
+            boolean wasJunctionA = railNetwork.hasIndexedJunction(aPos);
+            boolean wasJunctionB = railNetwork.hasIndexedJunction(bPos);
+            railNetwork.refreshNode(level, aPos);
+            railNetwork.refreshNode(level, bPos);
             RailSegmentIndex.get(level).refreshNode(level, aPos);
             RailSegmentIndex.get(level).refreshNode(level, bPos);
+
+            if ((!wasJunctionA && railNetwork.hasIndexedJunction(aPos)) || (!wasJunctionB && railNetwork.hasIndexedJunction(bPos))) {
+                ScriptSync.broadcastTrack(serverLevel);
+            }
         }
 
         return true;
