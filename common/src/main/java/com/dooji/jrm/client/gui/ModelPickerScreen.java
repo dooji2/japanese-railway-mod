@@ -40,16 +40,22 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class ModelPickerScreen extends Screen {
     private static final ResourceLocation modelPickerTexture = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/model_picker_base.png");
     private static final Map<ResourceLocation, String> descriptionCache = new HashMap<>();
+    private static final int searchHeight = 20;
+    private static final int rowHeight = 37;
+    private static final int listHeight = 111 - searchHeight;
     private List<ModelOption> modelOptions = List.of();
+    private List<ModelOption> filteredOptions = List.of();
     private final OpenModelPickerScreenPayload payload;
     private ResourceLocation activeModelId;
     private boolean electrified;
     private EditBox cantInput;
+    private EditBox searchBox;
     private double scrollbarDragOffset = -1.0;
     private int scrollOffset = 0;
 
@@ -60,6 +66,9 @@ public class ModelPickerScreen extends Screen {
 
     @Override
     protected void init() {
+        int guiLeft = (this.width - 285) / 2;
+        int guiTop = (this.height - 125) / 2;
+
         if (payload.targetType() == OpenModelPickerScreenPayload.TargetType.RAIL_SEGMENT) {
             modelOptions = RailModelRegistry.listOptions().stream()
                     .map(option -> new ModelOption(option.modelId(), option.icon(), option.details(), option.descriptionText()))
@@ -67,7 +76,6 @@ public class ModelPickerScreen extends Screen {
             activeModelId = RailNodeBlockEntity.getSegmentModelId(this.minecraft.level, payload.railSegment());
             Boolean clientElectrified = RailClientSegmentCache.getElectrified(this.minecraft.level, payload.railSegment());
             electrified = clientElectrified != null ? clientElectrified : RailNetworkRegistry.get(this.minecraft.level).isElectrified(payload.railSegment());
-            int guiTop = (this.height - 125) / 2;
             addRenderableWidget(Button.builder(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"), button -> {
                 electrified = !electrified;
                 button.setMessage(Component.translatable(electrified ? "screen.jrm.model_picker.electrified_on" : "screen.jrm.model_picker.electrified_off"));
@@ -113,6 +121,43 @@ public class ModelPickerScreen extends Screen {
         if (activeModelId == null && !modelOptions.isEmpty()) {
             activeModelId = modelOptions.get(0).modelId();
         }
+
+        String search = searchBox == null ? "" : searchBox.getValue();
+        searchBox = new EditBox(font, guiLeft + 7, guiTop + 7, 143, searchHeight, Component.empty());
+        searchBox.setHint(Component.translatable("screen.jrm.model_picker.find_models"));
+        searchBox.setMaxLength(64);
+        searchBox.setValue(search);
+        searchBox.setResponder(value -> {
+            scrollOffset = 0;
+            scrollbarDragOffset = -1.0;
+            updateFilter(value);
+        });
+        addWidget(searchBox);
+
+        updateFilter(search);
+        for (int i = 0; i < filteredOptions.size(); i++) {
+            if (filteredOptions.get(i).modelId().equals(activeModelId)) {
+                int y = i * rowHeight;
+                if (y < scrollOffset || y + rowHeight > scrollOffset + listHeight) {
+                    scrollOffset = y;
+                    clampScrollOffset();
+                }
+
+                break;
+            }
+        }
+    }
+
+    private void updateFilter(String search) {
+        String lowered = search.toLowerCase(Locale.ROOT).replace('_', ' ');
+        filteredOptions = modelOptions.stream()
+                .filter(option -> lowered.isEmpty()
+                        || option.modelId().toString().replace('_', ' ').contains(lowered)
+                        || (payload.targetType() == OpenModelPickerScreenPayload.TargetType.TRAIN_ENTITY && TrainRegistry.get(option.modelId()).displayName().toLowerCase(Locale.ROOT).contains(lowered))
+                        || description(option.descriptionText()).toLowerCase(Locale.ROOT).contains(lowered)
+                        || (option.icon() == null && Component.translatable("screen.jrm.model_picker.default").getString().toLowerCase(Locale.ROOT).contains(lowered)))
+                .toList();
+        clampScrollOffset();
     }
 
     @Override
@@ -122,19 +167,18 @@ public class ModelPickerScreen extends Screen {
         int guiTop = (this.height - 125) / 2;
         guiGraphics.blit(modelPickerTexture, guiLeft, guiTop, 0, 0, 285, 125, 320, 320);
 
-        clampScrollOffset();
-
-        guiGraphics.enableScissor(guiLeft + 7, guiTop + 7, guiLeft + 150, guiTop + 118);
-        for (int i = scrollOffset; i < scrollOffset + 3 && i < modelOptions.size(); i++) {
-            renderButton(guiGraphics, guiLeft, guiTop, mouseX, mouseY, i - scrollOffset, modelOptions.get(i), modelOptions.get(i).modelId().equals(activeModelId));
+        guiGraphics.enableScissor(guiLeft + 7, guiTop + 7 + searchHeight, guiLeft + 150, guiTop + 118);
+        for (int i = scrollOffset / rowHeight; i < filteredOptions.size() && i * rowHeight - scrollOffset < listHeight; i++) {
+            renderButton(guiGraphics, guiLeft, guiTop, mouseX, mouseY, i, filteredOptions.get(i), filteredOptions.get(i).modelId().equals(activeModelId));
         }
         guiGraphics.disableScissor();
 
-        if (modelOptions.size() > 3) {
+        if (maxScrollOffset() > 0) {
             renderScrollbar(guiGraphics, guiLeft, guiTop);
         }
 
         renderDescription(guiGraphics, guiLeft, guiTop, mouseX, mouseY);
+        searchBox.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -142,7 +186,7 @@ public class ModelPickerScreen extends Screen {
         int guiLeft = (this.width - 285) / 2;
         int guiTop = (this.height - 125) / 2;
 
-        if (button == 0 && modelOptions.size() > 3 && mouseX >= guiLeft + 152 && mouseX < guiLeft + 162
+        if (button == 0 && maxScrollOffset() > 0 && mouseX >= guiLeft + 152 && mouseX < guiLeft + 162
                 && mouseY >= guiTop + 7 && mouseY < guiTop + 118) {
             int handleHeight = scrollbarHandleHeight();
             int handleY = scrollbarHandleY(guiTop, handleHeight);
@@ -151,15 +195,16 @@ public class ModelPickerScreen extends Screen {
             return true;
         }
 
-        for (int i = scrollOffset; i < scrollOffset + 3 && i < modelOptions.size(); i++) {
-            int index = i - scrollOffset;
-            int x = guiLeft + 7;
-            int y = guiTop + 7 + (37 * index);
+        if (mouseY >= guiTop + 7 + searchHeight && mouseY < guiTop + 118) {
+            for (int i = scrollOffset / rowHeight; i < filteredOptions.size() && i * rowHeight - scrollOffset < listHeight; i++) {
+                int x = guiLeft + 7;
+                int y = guiTop + 7 + searchHeight + rowHeight * i - scrollOffset;
 
-            boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
-            if (isHovered) {
-                activeModelId = modelOptions.get(i).modelId();
-                return true;
+                boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + rowHeight);
+                if (isHovered) {
+                    activeModelId = filteredOptions.get(i).modelId();
+                    return true;
+                }
             }
         }
 
@@ -189,13 +234,13 @@ public class ModelPickerScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollY > 0) {
-            scrollOffset--;
+            scrollOffset -= rowHeight;
             clampScrollOffset();
             return true;
         }
 
         if (scrollY < 0) {
-            scrollOffset++;
+            scrollOffset += rowHeight;
             clampScrollOffset();
             return true;
         }
@@ -203,9 +248,12 @@ public class ModelPickerScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
+    private int maxScrollOffset() {
+        return Math.max(0, filteredOptions.size() * rowHeight - listHeight);
+    }
+
     private void clampScrollOffset() {
-        int maxOffset = Math.max(0, modelOptions.size() - 3);
-        scrollOffset = Math.clamp(scrollOffset, 0, maxOffset);
+        scrollOffset = Math.clamp(scrollOffset, 0, maxScrollOffset());
     }
 
     private void renderButton(
@@ -213,13 +261,14 @@ public class ModelPickerScreen extends Screen {
             int mouseY, int index, ModelOption option, boolean isActive
     ) {
         int x = guiLeft + 7;
-        int y = guiTop + 7 + (37 * index);
+        int y = guiTop + 7 + searchHeight + rowHeight * index - scrollOffset;
 
         int iconX = x + 4;
         int iconY = y + 4;
         int detailsX = iconX + 29 + 1;
 
-        boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37);
+        boolean isHovered = (mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + rowHeight)
+                && mouseY >= guiTop + 7 + searchHeight && mouseY < guiTop + 118;
         if (isActive) {
             guiGraphics.blit(modelPickerTexture, x, y, 0, 162, 143, 37, 320, 320);
         } else if (isHovered) {
@@ -240,14 +289,15 @@ public class ModelPickerScreen extends Screen {
 
     private void renderDescription(GuiGraphics guiGraphics, int guiLeft, int guiTop, int mouseX, int mouseY) {
         ModelOption activeOption = null;
-        for (int i = scrollOffset; i < scrollOffset + 3 && i < modelOptions.size(); i++) {
-            int index = i - scrollOffset;
-            int x = guiLeft + 7;
-            int y = guiTop + 7 + (37 * index);
+        if (mouseY >= guiTop + 7 + searchHeight && mouseY < guiTop + 118) {
+            for (int i = scrollOffset / rowHeight; i < filteredOptions.size() && i * rowHeight - scrollOffset < listHeight; i++) {
+                int x = guiLeft + 7;
+                int y = guiTop + 7 + searchHeight + rowHeight * i - scrollOffset;
 
-            if ((mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + 37)) {
-                activeOption = modelOptions.get(i);
-                break;
+                if ((mouseX >= x && mouseX < x + 143) && (mouseY >= y && mouseY < y + rowHeight)) {
+                    activeOption = filteredOptions.get(i);
+                    break;
+                }
             }
         }
 
@@ -302,16 +352,16 @@ public class ModelPickerScreen extends Screen {
     }
 
     private int scrollbarHandleHeight() {
-        return Math.max(3, (int) Math.round(111 * (3 / (double) modelOptions.size())));
+        return Math.max(3, (int) Math.round(111 * (listHeight / (double) (filteredOptions.size() * rowHeight))));
     }
 
     private int scrollbarHandleY(int guiTop, int handleHeight) {
-        return guiTop + 7 + (int) Math.round((scrollOffset / (double) (modelOptions.size() - 3)) * (111 - handleHeight));
+        return guiTop + 7 + (int) Math.round((scrollOffset / (double) maxScrollOffset()) * (111 - handleHeight));
     }
 
     private void updateScrollbar(double mouseY) {
         int guiTop = (this.height - 125) / 2;
-        int maxOffset = modelOptions.size() - 3;
+        int maxOffset = maxScrollOffset();
         int travel = 111 - scrollbarHandleHeight();
         scrollOffset = Math.clamp((int) Math.round((mouseY - guiTop - 7 - scrollbarDragOffset) / travel * maxOffset), 0, maxOffset);
     }
