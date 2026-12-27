@@ -203,6 +203,7 @@ public final class ScenarioPidsArrivalsService {
         for (int visitIndex = 0; visitIndex < upcomingVisits.size(); visitIndex++) {
             StopVisitPreview visit = upcomingVisits.get(visitIndex);
             ScenarioAssignedRouteStops.AssignedStop assignedStop = visit.assignedStop();
+            ScenarioTrainRouteRegistry.TaskEntry taskEntry = assignedStop.taskEntry();
             int platformMarkerId = assignedStop.platformMarkerId();
             PlatformMarker platformMarker = markersById.get(platformMarkerId);
             if (platformMarker == null) {
@@ -213,7 +214,7 @@ public final class ScenarioPidsArrivalsService {
             if (visitIndex > 0 && visit.stopIndex() < upcomingVisits.get(visitIndex - 1).stopIndex()) {
                 relativeCycleScheduling = true;
                 loopCycleAnchorTimeMillis = scheduledArrivalTimeMillis > 0L ? scheduledArrivalTimeMillis + ScenarioTrainScheduling.scheduledDwellTicks(upcomingVisits.get(visitIndex - 1).assignedStop().platformMarker()) * 50L : -1L;
-                loopCycleAnchorScheduledMinutes = assignedStop.scheduledMinutes();
+                loopCycleAnchorScheduledMinutes = taskEntry.scheduledMinutes();
                 scheduledStartTimeMillisByTaskEntryIndex.clear();
                 latestScheduledTaskStartTimeMillis = loopCycleAnchorTimeMillis;
             }
@@ -221,10 +222,10 @@ public final class ScenarioPidsArrivalsService {
             long taskScheduledStartTimeMillis = scheduledStartTimeMillisByTaskEntryIndex.getOrDefault(assignedStop.taskEntryIndex(), -1L);
             if (taskScheduledStartTimeMillis <= 0L) {
                 taskScheduledStartTimeMillis = relativeCycleScheduling && loopCycleAnchorTimeMillis > 0L
-                        ? ScenarioTrainScheduling.loopCycleScheduledStartTimeMillis(loopCycleAnchorTimeMillis, loopCycleAnchorScheduledMinutes, assignedStop.scheduledMinutes())
+                        ? ScenarioTrainScheduling.loopCycleScheduledStartTimeMillis(loopCycleAnchorTimeMillis, loopCycleAnchorScheduledMinutes, taskEntry.scheduledMinutes())
                         : latestScheduledTaskStartTimeMillis > 0L
-                                ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(level, assignedStop.scheduledMinutes(), latestScheduledTaskStartTimeMillis)
-                                : ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, assignedStop.scheduledMinutes(), scheduleBaseTimeMillis);
+                                ? ScenarioTrainScheduling.nextScheduledStartTimeMillis(level, taskEntry.scheduledMinutes(), latestScheduledTaskStartTimeMillis)
+                                : ScenarioTrainScheduling.initialScheduledStartTimeMillis(level, taskEntry.scheduledMinutes(), scheduleBaseTimeMillis);
                 scheduledStartTimeMillisByTaskEntryIndex.put(assignedStop.taskEntryIndex(), taskScheduledStartTimeMillis);
             }
             latestScheduledTaskStartTimeMillis = Math.max(latestScheduledTaskStartTimeMillis, taskScheduledStartTimeMillis);
@@ -294,7 +295,7 @@ public final class ScenarioPidsArrivalsService {
             PlatformArrival arrival = new PlatformArrival(
                     consistId,
                     leadTrain != null ? leadTrain.getUUID() : null,
-                    assignedStop.routeId(),
+                    taskEntry.routeId(),
                     assignedStop.routeDisplayName(),
                     platformMarkerId,
                     platformMarker.displayName(),
@@ -310,10 +311,10 @@ public final class ScenarioPidsArrivalsService {
                     remainingDistance,
                     dwellTicksRemaining,
                     scheduledArrivalTimeMillis,
-                    driverState.serviceType(),
-                    driverState.serviceName(),
-                    driverState.serviceBackgroundColor(),
-                    driverState.serviceTextColor()
+                    taskEntry.serviceType(),
+                    taskEntry.serviceName(),
+                    taskEntry.serviceBackgroundColor(),
+                    taskEntry.serviceTextColor()
             );
 
             if (driverState.loopRoute() && visitIndex == upcomingVisits.size() - 1 && scheduledArrivalTimeMillis > 0L) {
@@ -392,10 +393,10 @@ public final class ScenarioPidsArrivalsService {
 
         int resolvedStopIndex = Math.max(0, Math.min(stopIndex, assignedStops.size() - 1));
         ScenarioAssignedRouteStops.AssignedStop destinationStop = assignedStops.get(resolvedStopIndex);
-        UUID routeId = destinationStop.routeId();
+        UUID routeId = destinationStop.taskEntry().routeId();
         for (int routeStopIndex = resolvedStopIndex + 1; routeStopIndex < assignedStops.size(); routeStopIndex++) {
             ScenarioAssignedRouteStops.AssignedStop routeStop = assignedStops.get(routeStopIndex);
-            if (!routeStop.routeId().equals(routeId)) {
+            if (!routeStop.taskEntry().routeId().equals(routeId)) {
                 break;
             }
 

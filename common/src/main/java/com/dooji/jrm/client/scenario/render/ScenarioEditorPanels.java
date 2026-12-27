@@ -156,6 +156,7 @@ final class ScenarioEditorPanels {
         int rightX = leftX + sidebarWidth + 10;
         int detailX = rightX + sidebarWidth + 10;
         int controlsY = panelY + 18;
+        int operationNumberLabelY = panelY + 4;
         int detailLabelOneY = panelY + 38;
         int detailLabelTwoY = panelY + 72;
         int detailLabelThreeY = panelY + 106;
@@ -177,6 +178,7 @@ final class ScenarioEditorPanels {
         String loopKey = ScenarioEditorClient.selectedTrainLoopRoute() ? "screen.jrm.scenario_editor.loop_route_on" : "screen.jrm.scenario_editor.loop_route_off";
         renderActionButton(guiGraphics, leftX, controlsY, sidebarWidth, hover(mouseX, mouseY, leftX, controlsY, sidebarWidth, actionButtonHeight), translate(driverKey));
         renderActionButton(guiGraphics, rightX, controlsY, sidebarWidth, hover(mouseX, mouseY, rightX, controlsY, sidebarWidth, actionButtonHeight), translate(loopKey));
+        guiGraphics.drawString(font, translate("screen.jrm.scenario_editor.train_operation_number"), detailX + 2, operationNumberLabelY, 0xFFAAAAAA, true);
         guiGraphics.drawString(font, translate("screen.jrm.scenario_editor.train_service_type"), detailX + 2, detailLabelOneY, 0xFFAAAAAA, true);
         guiGraphics.drawString(font, translate("screen.jrm.scenario_editor.train_service_name"), detailX + 2, detailLabelTwoY, 0xFFAAAAAA, true);
         guiGraphics.drawString(font, translate("screen.jrm.scenario_editor.train_service_background"), detailX + 2, detailLabelThreeY, 0xFFAAAAAA, true);

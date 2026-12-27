@@ -239,6 +239,7 @@
   "screen.jrm.scenario_editor.stops": "Stops",
   "screen.jrm.scenario_editor.available_platforms": "Available platforms",
   "screen.jrm.scenario_editor.all_platforms": "All platforms",
+  "screen.jrm.scenario_editor.train_operation_number": "Operation Number",
   "screen.jrm.scenario_editor.train_service_type": "Service Type",
   "screen.jrm.scenario_editor.train_service_name": "Service Name",
   "screen.jrm.scenario_editor.train_service_background": "Service Background",

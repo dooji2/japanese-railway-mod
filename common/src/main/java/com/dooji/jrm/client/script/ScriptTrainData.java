@@ -14,6 +14,7 @@ import com.dooji.jrm.rail.RailCursor;
 import com.dooji.jrm.rail.RailSegmentRegistry;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
+import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry;
@@ -123,10 +124,11 @@ public final class ScriptTrainData {
         vars.put("next_platform_marker_id", 0.0);
         vars.put("next_platform_dwell_sec", 0.0);
         vars.put("onboard_passenger_count", 0.0);
-        vars.put("service_background_color", (double) ScenarioTrainDriverRegistry.defaultServiceBackgroundColor());
-        vars.put("service_text_color", (double) ScenarioTrainDriverRegistry.defaultServiceTextColor());
+        vars.put("service_background_color", (double) ScenarioTrainRouteRegistry.defaultServiceBackgroundColor());
+        vars.put("service_text_color", (double) ScenarioTrainRouteRegistry.defaultServiceTextColor());
         stringVars.put("service_type", "");
         stringVars.put("service_name", "");
+        stringVars.put("operation_number", "");
         stringVars.put("model_id", "");
         stringVars.put("current_route_name", "");
         stringVars.put("next_signal_aspect", "none");
@@ -302,10 +304,9 @@ public final class ScriptTrainData {
         vars.put("driver_enabled", scriptBool(driverState.enabled()));
         vars.put("driver_running", scriptBool(driverState.running()));
         vars.put("loop_route", scriptBool(driverState.loopRoute()));
-        vars.put("service_background_color", (double) driverState.serviceBackgroundColor());
-        vars.put("service_text_color", (double) driverState.serviceTextColor());
-        stringVars.put("service_type", driverState.serviceType());
-        stringVars.put("service_name", driverState.serviceName());
+        stringVars.put("service_type", ScenarioTrainRouteRegistry.defaultServiceType());
+        stringVars.put("service_name", ScenarioTrainRouteRegistry.defaultServiceName());
+        stringVars.put("operation_number", driverState.operationNumber());
 
         ScenarioTrainDriverRegistry.DriverRuntime driverRuntime = driverState.runtime();
         if (driverRuntime != null) {
@@ -319,7 +320,8 @@ public final class ScriptTrainData {
             stringVars.put("target_platform_side", normalizePlatformSide(driverRuntime.platformDoorSide()));
         }
 
-        List<UUID> routeIds = ScenarioTrainRouteRegistry.get(train.level()).route(consistId);
+        ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(train.level());
+        List<UUID> routeIds = routeRegistry.route(consistId);
         vars.put("route_assigned", scriptBool(!routeIds.isEmpty()));
         vars.put("route_count", (double) routeIds.size());
         currentRouteStops = List.of();
@@ -340,8 +342,18 @@ public final class ScriptTrainData {
 
         List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops = new ArrayList<>();
         List<Integer> routeStopCounts = new ArrayList<>();
-        for (UUID routeId : routeIds) {
-            ScenarioNetworkRegistry.RouteDefinition routeDefinition = routesById.get(routeId);
+        int globalTargetIndex = driverRuntime == null ? -1 : driverRuntime.globalTargetIndex();
+        int targetBaseIndex = 0;
+        for (ScenarioTrainRouteRegistry.TaskEntry taskEntry : routeRegistry.taskEntries(consistId)) {
+            if (taskEntry.type() != ScenarioTrainRouteRegistry.TaskType.ROUTE) {
+                if (globalTargetIndex >= targetBaseIndex && taskEntry.sidingMarkerId() != null && ScenarioSidingMarkerRegistry.get(train.level()).marker(taskEntry.sidingMarkerId()) != null) {
+                    targetBaseIndex++;
+                }
+
+                continue;
+            }
+
+            ScenarioNetworkRegistry.RouteDefinition routeDefinition = routesById.get(taskEntry.routeId());
             if (routeDefinition == null) {
                 continue;
             }
@@ -356,6 +368,14 @@ public final class ScriptTrainData {
             }
 
             routeStopCounts.add(routeStopCount);
+            if (globalTargetIndex >= targetBaseIndex && globalTargetIndex < targetBaseIndex + routeStopCount) {
+                vars.put("service_background_color", (double) taskEntry.serviceBackgroundColor());
+                vars.put("service_text_color", (double) taskEntry.serviceTextColor());
+                stringVars.put("service_type", taskEntry.serviceType());
+                stringVars.put("service_name", taskEntry.serviceName());
+            }
+
+            targetBaseIndex += routeStopCount;
         }
 
         vars.put("assigned_stop_count", (double) assignedStops.size());
@@ -365,7 +385,7 @@ public final class ScriptTrainData {
             return;
         }
 
-        int targetIndex = Math.min(driverRuntime.globalTargetIndex(), assignedStops.size() - 1);
+        int targetIndex = Math.min(globalTargetIndex, assignedStops.size() - 1);
         ScenarioPlatformMarkerRegistry.PlatformMarker nextStop = assignedStops.get(targetIndex);
         vars.put("has_next_stop", 1.0);
         vars.put("stops_remaining", (double) Math.max(assignedStops.size() - targetIndex, 0));
@@ -502,6 +522,7 @@ public final class ScriptTrainData {
             case "service_text_color" -> getVar("service_text_color");
             case "service_type" -> stringVars.getOrDefault("service_type", "");
             case "service_name" -> stringVars.getOrDefault("service_name", "");
+            case "operation_number" -> stringVars.getOrDefault("operation_number", "");
             case "model_id" -> stringVars.getOrDefault("model_id", "");
             case "current_route_name" -> stringVars.getOrDefault("current_route_name", "");
             case "next_signal_aspect" -> stringVars.getOrDefault("next_signal_aspect", "none");

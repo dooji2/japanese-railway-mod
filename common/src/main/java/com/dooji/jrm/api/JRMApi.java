@@ -235,18 +235,23 @@ final class JRMApi {
             ScenarioTrainDriverRegistry.DriverState state = driverRegistry.state(consistId);
             ScenarioTrainDriverRegistry.DriverRuntime runtime = state.runtime();
             List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries = routeRegistry.taskEntries(consistId);
+            List<Target> targets = targets(taskEntries, routesById, platformsById, sidingsById);
+            int globalTargetIndex = runtime == null ? -1 : runtime.globalTargetIndex();
+            Target target = globalTargetIndex >= 0 && globalTargetIndex < targets.size() ? targets.get(globalTargetIndex) : null;
+            ScenarioTrainRouteRegistry.TaskEntry taskEntry = target != null ? taskEntries.get(target.taskIndex()) : null;
             services.add(new Service(
                     consistId,
                     tasks(taskEntries),
-                    targets(taskEntries, routesById, platformsById, sidingsById),
+                    targets,
                     state.enabled(),
                     state.manualScheduleActive(),
                     state.loopRoute(),
-                    state.serviceType(),
-                    state.serviceName(),
-                    state.serviceBackgroundColor(),
-                    state.serviceTextColor(),
-                    runtime == null ? -1 : runtime.globalTargetIndex(),
+                    state.operationNumber(),
+                    taskEntry == null ? ScenarioTrainRouteRegistry.defaultServiceType() : taskEntry.serviceType(),
+                    taskEntry == null ? ScenarioTrainRouteRegistry.defaultServiceName() : taskEntry.serviceName(),
+                    taskEntry == null ? ScenarioTrainRouteRegistry.defaultServiceBackgroundColor() : taskEntry.serviceBackgroundColor(),
+                    taskEntry == null ? ScenarioTrainRouteRegistry.defaultServiceTextColor() : taskEntry.serviceTextColor(),
+                    globalTargetIndex,
                     runtime != null && runtime.dwelling(),
                     runtime == null ? 0L : runtime.dwellTicksRemaining(),
                     runtime == null ? 0L : runtime.delayTicks()
@@ -366,7 +371,11 @@ final class JRMApi {
                     taskEntry.routeId(),
                     normalizeText(taskEntry.normalizedTimeText()),
                     taskEntry.sidingMarkerId(),
-                    taskEntry.scheduledMinutes()
+                    taskEntry.scheduledMinutes(),
+                    taskEntry.serviceType(),
+                    taskEntry.serviceName(),
+                    taskEntry.serviceBackgroundColor(),
+                    taskEntry.serviceTextColor()
             ));
         }
 

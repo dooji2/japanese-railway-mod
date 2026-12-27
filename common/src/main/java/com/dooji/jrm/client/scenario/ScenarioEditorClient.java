@@ -8,7 +8,6 @@ import com.dooji.jrm.network.ScenarioTrainDriverTogglePayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.registry.JRMItems;
 import com.dooji.jrm.scenario.MarkerType;
-import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -32,10 +31,7 @@ public final class ScenarioEditorClient {
     private static boolean selectedTrainLoopRoute;
     private static final List<ScenarioTrainRouteRegistry.TaskEntry> selectedTrainTasks = new ArrayList<>();
     private static int selectedTrainTaskIndex = -1;
-    private static String selectedTrainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
-    private static String selectedTrainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
-    private static int selectedTrainServiceBackgroundColor = ScenarioTrainDriverRegistry.defaultServiceBackgroundColor();
-    private static int selectedTrainServiceTextColor = ScenarioTrainDriverRegistry.defaultServiceTextColor();
+    private static String selectedTrainOperationNumber = "";
 
     private ScenarioEditorClient() {
     }
@@ -142,10 +138,7 @@ public final class ScenarioEditorClient {
         selectedTrainLoopRoute = false;
         selectedTrainTasks.clear();
         selectedTrainTaskIndex = -1;
-        selectedTrainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
-        selectedTrainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
-        selectedTrainServiceBackgroundColor = ScenarioTrainDriverRegistry.defaultServiceBackgroundColor();
-        selectedTrainServiceTextColor = ScenarioTrainDriverRegistry.defaultServiceTextColor();
+        selectedTrainOperationNumber = "";
     }
 
     public static boolean selectedTrainDriverEnabled() {
@@ -164,36 +157,25 @@ public final class ScenarioEditorClient {
         return selectedTrainTaskIndex;
     }
 
-    public static String selectedTrainServiceType() {
-        return selectedTrainServiceType;
+    public static String selectedTrainOperationNumber() {
+        return selectedTrainOperationNumber;
     }
 
-    public static void setSelectedTrainServiceType(String serviceType) {
-        selectedTrainServiceType = normalizeServiceText(serviceType, ScenarioTrainDriverRegistry.defaultServiceType());
+    public static void setSelectedTrainOperationNumber(String operationNumber) {
+        selectedTrainOperationNumber = operationNumber;
     }
 
-    public static String selectedTrainServiceName() {
-        return selectedTrainServiceName;
+    public static ScenarioTrainRouteRegistry.TaskEntry selectedTrainTaskEntry() {
+        return selectedTrainTaskIndex < 0 || selectedTrainTaskIndex >= selectedTrainTasks.size() ? null : selectedTrainTasks.get(selectedTrainTaskIndex);
     }
 
-    public static void setSelectedTrainServiceName(String serviceName) {
-        selectedTrainServiceName = normalizeServiceText(serviceName, ScenarioTrainDriverRegistry.defaultServiceName());
-    }
+    public static void setSelectedTrainTaskService(String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = selectedTrainTaskEntry();
+        if (taskEntry == null || taskEntry.type() != ScenarioTrainRouteRegistry.TaskType.ROUTE) {
+            return;
+        }
 
-    public static int selectedTrainServiceBackgroundColor() {
-        return selectedTrainServiceBackgroundColor;
-    }
-
-    public static void setSelectedTrainServiceBackgroundColor(int serviceBackgroundColor) {
-        selectedTrainServiceBackgroundColor = serviceBackgroundColor & 0xFFFFFF;
-    }
-
-    public static int selectedTrainServiceTextColor() {
-        return selectedTrainServiceTextColor;
-    }
-
-    public static void setSelectedTrainServiceTextColor(int serviceTextColor) {
-        selectedTrainServiceTextColor = serviceTextColor & 0xFFFFFF;
+        selectedTrainTasks.set(selectedTrainTaskIndex, taskEntry.withService(serviceType, serviceName, serviceBackgroundColor, serviceTextColor));
     }
 
     public static void setSelectedTrainTaskIndex(int selectedIndex) {
@@ -294,10 +276,7 @@ public final class ScenarioEditorClient {
         Services.PLATFORM.sendToServer(new SaveScenarioTrainRoutePayload(
                 selectedTrainConsistId,
                 ScenarioTrainRouteRegistry.normalizeTaskEntries(selectedTrainTasks),
-                selectedTrainServiceType,
-                selectedTrainServiceName,
-                selectedTrainServiceBackgroundColor,
-                selectedTrainServiceTextColor
+                selectedTrainOperationNumber
         ));
     }
 
@@ -338,7 +317,7 @@ public final class ScenarioEditorClient {
         Services.PLATFORM.sendToServer(new ScenarioTrainDriverStartPayload(selectedTrainConsistId));
     }
 
-    public static void applySelectedTrain(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, boolean driverEnabled, boolean loopRoute, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+    public static void applySelectedTrain(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, boolean driverEnabled, boolean loopRoute, String operationNumber) {
         Minecraft client = Minecraft.getInstance();
         selectedTrainConsistId = consistId;
         selectedTrainDriverEnabled = driverEnabled;
@@ -346,10 +325,7 @@ public final class ScenarioEditorClient {
         selectedTrainTasks.clear();
         selectedTrainTasks.addAll(ScenarioTrainRouteRegistry.normalizeTaskEntries(taskEntries));
         selectedTrainTaskIndex = selectedTrainTasks.isEmpty() ? -1 : 0;
-        selectedTrainServiceType = normalizeServiceText(serviceType, ScenarioTrainDriverRegistry.defaultServiceType());
-        selectedTrainServiceName = normalizeServiceText(serviceName, ScenarioTrainDriverRegistry.defaultServiceName());
-        selectedTrainServiceBackgroundColor = serviceBackgroundColor & 0xFFFFFF;
-        selectedTrainServiceTextColor = serviceTextColor & 0xFFFFFF;
+        selectedTrainOperationNumber = operationNumber;
         if (client.player != null && isHoldingScenarioEditor(client.player) && !(client.screen instanceof ScenarioEditorScreen)) {
             client.setScreen(new ScenarioEditorScreen());
         }
@@ -359,11 +335,6 @@ public final class ScenarioEditorClient {
         List<ScenarioTrainRouteRegistry.TaskEntry> normalizedTaskEntries = ScenarioTrainRouteRegistry.normalizeTaskEntries(selectedTrainTasks);
         selectedTrainTasks.clear();
         selectedTrainTasks.addAll(normalizedTaskEntries);
-    }
-
-    private static String normalizeServiceText(String value, String fallback) {
-        String trimmedValue = value == null ? "" : value.trim();
-        return trimmedValue.isEmpty() ? fallback : trimmedValue;
     }
 
     public static void onClientTick(Minecraft client) {

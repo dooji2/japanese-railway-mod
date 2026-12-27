@@ -13,8 +13,8 @@ function drawSign(graphics, text, x, y, width, fontSize, scale) {
 
 const surface = drawMat("mat_tex_004.001", 600, 600, 0);
 const destination = String(train.destination_station_name);
-const operationNumber = "";
-if (state.destination !== destination) {
+const operationNumber = String(train.operation_number);
+if (state.destination !== destination || state.operationNumber !== operationNumber) {
     const graphics = surface.graphics();
     surface.clear();
     graphics.drawImage(readImg("jrm:trains/jnr_101/textures/dpn.bmp"), 0, 0);
@@ -26,4 +26,5 @@ if (state.destination !== destination) {
 
     drawSign(graphics, destination, 475, 126, 112, 46, 0.55);
     state.destination = destination;
+    state.operationNumber = operationNumber;
 }

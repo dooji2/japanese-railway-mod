@@ -2,7 +2,6 @@ package com.dooji.jrm.client.scenario.render;
 
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
-import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -41,6 +40,7 @@ final class ScenarioEditorPanelsState {
     static EditBox browseSearchBox;
     static EditBox nameBox;
     static EditBox pickerSearchBox;
+    static EditBox trainOperationNumberBox;
     static EditBox trainServiceTypeBox;
     static EditBox trainServiceNameBox;
     static EditBox trainServiceBackgroundColorBox;
@@ -48,10 +48,7 @@ final class ScenarioEditorPanelsState {
     static final List<EditBox> trainRouteTimeBoxes = new ArrayList<>();
     static final Map<Integer, String> trainRouteTimeDrafts = new HashMap<>();
     static UUID trainEditorConsistId;
-    static String trainServiceType = ScenarioTrainDriverRegistry.defaultServiceType();
-    static String trainServiceName = ScenarioTrainDriverRegistry.defaultServiceName();
-    static String trainServiceBackgroundColor = formatHexColor(ScenarioTrainDriverRegistry.defaultServiceBackgroundColor());
-    static String trainServiceTextColor = formatHexColor(ScenarioTrainDriverRegistry.defaultServiceTextColor());
+    static ScenarioTrainRouteRegistry.TaskEntry trainEditorTaskEntry;
 
     private ScenarioEditorPanelsState() {
     }
@@ -71,22 +68,11 @@ final class ScenarioEditorPanelsState {
             pickerSearch = value;
             pickerPage = 0;
         });
-        trainServiceTypeBox = createBox(screen, font, 32, value -> {
-            trainServiceType = value;
-            ScenarioEditorClient.setSelectedTrainServiceType(value);
-        });
-        trainServiceNameBox = createBox(screen, font, 64, value -> {
-            trainServiceName = value;
-            ScenarioEditorClient.setSelectedTrainServiceName(value);
-        });
-        trainServiceBackgroundColorBox = createBox(screen, font, 16, value -> {
-            trainServiceBackgroundColor = value;
-            applyTrainColor(value, true);
-        });
-        trainServiceTextColorBox = createBox(screen, font, 16, value -> {
-            trainServiceTextColor = value;
-            applyTrainColor(value, false);
-        });
+        trainOperationNumberBox = createBox(screen, font, 64, ScenarioEditorClient::setSelectedTrainOperationNumber);
+        trainServiceTypeBox = createBox(screen, font, 32, value -> updateTrainService());
+        trainServiceNameBox = createBox(screen, font, 64, value -> updateTrainService());
+        trainServiceBackgroundColorBox = createBox(screen, font, 16, value -> updateTrainService());
+        trainServiceTextColorBox = createBox(screen, font, 16, value -> updateTrainService());
         trainRouteTimeBoxes.clear();
         trainRouteTimeDrafts.clear();
         for (int i = 0; i < ScenarioEditorPanels.trainTaskRows; i++) {
@@ -99,10 +85,8 @@ final class ScenarioEditorPanelsState {
         browseSearchBox.setValue(browseSearch);
         nameBox.setValue(editName);
         pickerSearchBox.setValue(pickerSearch);
-        trainServiceTypeBox.setValue(trainServiceType);
-        trainServiceNameBox.setValue(trainServiceName);
-        trainServiceBackgroundColorBox.setValue(trainServiceBackgroundColor);
-        trainServiceTextColorBox.setValue(trainServiceTextColor);
+        trainEditorTaskEntry = null;
+        syncTrainEditorState();
         applyWidgetLayout();
     }
 
@@ -117,6 +101,10 @@ final class ScenarioEditorPanelsState {
 
         if (pickerSearchBox != null && pickerSearchBox.visible) {
             pickerSearchBox.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+
+        if (trainOperationNumberBox != null && trainOperationNumberBox.visible) {
+            trainOperationNumberBox.render(guiGraphics, mouseX, mouseY, partialTick);
         }
 
         if (trainServiceTypeBox != null && trainServiceTypeBox.visible) {
@@ -174,37 +162,43 @@ final class ScenarioEditorPanelsState {
         UUID selectedTrainConsistId = ScenarioEditorClient.selectedTrainConsistId();
         if (selectedTrainConsistId == null) {
             trainEditorConsistId = null;
+            trainEditorTaskEntry = null;
             trainDepotPickerTaskIndex = -1;
             trainRouteTimeDrafts.clear();
             return;
         }
 
-        if (selectedTrainConsistId.equals(trainEditorConsistId)) {
+        if (!selectedTrainConsistId.equals(trainEditorConsistId)) {
+            trainEditorConsistId = selectedTrainConsistId;
+            trainEditorTaskEntry = null;
+            trainDepotPickerTaskIndex = -1;
+            trainRouteTimeDrafts.clear();
+        }
+
+        String operationNumber = ScenarioEditorClient.selectedTrainOperationNumber();
+        if (!Objects.equals(trainOperationNumberBox.getValue(), operationNumber)) {
+            trainOperationNumberBox.setValue(operationNumber);
+        }
+
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = ScenarioEditorClient.selectedTrainTaskEntry();
+        if (taskEntry == trainEditorTaskEntry) {
             return;
         }
 
-        trainEditorConsistId = selectedTrainConsistId;
-        trainDepotPickerTaskIndex = -1;
-        trainRouteTimeDrafts.clear();
-        trainServiceType = ScenarioEditorClient.selectedTrainServiceType();
-        trainServiceName = ScenarioEditorClient.selectedTrainServiceName();
-        trainServiceBackgroundColor = formatHexColor(ScenarioEditorClient.selectedTrainServiceBackgroundColor());
-        trainServiceTextColor = formatHexColor(ScenarioEditorClient.selectedTrainServiceTextColor());
-        if (trainServiceTypeBox != null) {
-            trainServiceTypeBox.setValue(trainServiceType);
-        }
-
-        if (trainServiceNameBox != null) {
-            trainServiceNameBox.setValue(trainServiceName);
-        }
-
-        if (trainServiceBackgroundColorBox != null) {
-            trainServiceBackgroundColorBox.setValue(trainServiceBackgroundColor);
-        }
-
-        if (trainServiceTextColorBox != null) {
-            trainServiceTextColorBox.setValue(trainServiceTextColor);
-        }
+        trainServiceTypeBox.setFocused(false);
+        trainServiceNameBox.setFocused(false);
+        trainServiceBackgroundColorBox.setFocused(false);
+        trainServiceTextColorBox.setFocused(false);
+        boolean route = taskEntry != null && taskEntry.type() == ScenarioTrainRouteRegistry.TaskType.ROUTE;
+        trainServiceTypeBox.setEditable(route);
+        trainServiceNameBox.setEditable(route);
+        trainServiceBackgroundColorBox.setEditable(route);
+        trainServiceTextColorBox.setEditable(route);
+        trainServiceTypeBox.setValue(route ? taskEntry.serviceType() : "");
+        trainServiceNameBox.setValue(route ? taskEntry.serviceName() : "");
+        trainServiceBackgroundColorBox.setValue(route ? formatHexColor(taskEntry.serviceBackgroundColor()) : "");
+        trainServiceTextColorBox.setValue(route ? formatHexColor(taskEntry.serviceTextColor()) : "");
+        trainEditorTaskEntry = taskEntry;
     }
 
     static void applyWidgetLayout() {
@@ -247,6 +241,7 @@ final class ScenarioEditorPanelsState {
             int columnsX = panelX + (panelWidth - columnsWidth) / 2;
             int leftX = columnsX;
             int detailX = columnsX + ScenarioEditorPanels.scaled((ScenarioEditorPanels.sidebarWidth + 10) * 2, scale);
+            int operationNumberY = panelY + ScenarioEditorPanels.scaled(14, scale);
             int firstFieldY = panelY + ScenarioEditorPanels.scaled(48, scale);
             int secondFieldY = panelY + ScenarioEditorPanels.scaled(82, scale);
             int thirdFieldY = panelY + ScenarioEditorPanels.scaled(116, scale);
@@ -254,6 +249,7 @@ final class ScenarioEditorPanelsState {
             int taskListY = panelY + ScenarioEditorPanels.scaled(66, scale);
             int fieldWidth = ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale);
             int fieldHeight = ScenarioEditorPanels.scaled(20, scale);
+            show(trainOperationNumberBox, detailX, operationNumberY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_operation_number").withStyle(ChatFormatting.GRAY));
             show(trainServiceTypeBox, detailX, firstFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_type").withStyle(ChatFormatting.GRAY));
             show(trainServiceNameBox, detailX, secondFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_name").withStyle(ChatFormatting.GRAY));
             show(trainServiceBackgroundColorBox, detailX, thirdFieldY, fieldWidth, fieldHeight, Component.translatable("screen.jrm.scenario_editor.train_service_background").withStyle(ChatFormatting.GRAY));
@@ -276,6 +272,7 @@ final class ScenarioEditorPanelsState {
                 );
             }
         } else {
+            hide(trainOperationNumberBox);
             hide(trainServiceTypeBox);
             hide(trainServiceNameBox);
             hide(trainServiceBackgroundColorBox);
@@ -470,18 +467,21 @@ final class ScenarioEditorPanelsState {
         }
     }
 
-    private static void applyTrainColor(String value, boolean background) {
-        Integer parsedColor = parseHexColor(value);
-        if (parsedColor == null) {
+    private static void updateTrainService() {
+        ScenarioTrainRouteRegistry.TaskEntry taskEntry = ScenarioEditorClient.selectedTrainTaskEntry();
+        if (taskEntry == null || taskEntry != trainEditorTaskEntry) {
             return;
         }
 
-        if (background) {
-            ScenarioEditorClient.setSelectedTrainServiceBackgroundColor(parsedColor);
-            return;
-        }
-
-        ScenarioEditorClient.setSelectedTrainServiceTextColor(parsedColor);
+        Integer backgroundColor = parseHexColor(trainServiceBackgroundColorBox.getValue());
+        Integer textColor = parseHexColor(trainServiceTextColorBox.getValue());
+        ScenarioEditorClient.setSelectedTrainTaskService(
+                trainServiceTypeBox.getValue(),
+                trainServiceNameBox.getValue(),
+                backgroundColor != null ? backgroundColor : taskEntry.serviceBackgroundColor(),
+                textColor != null ? textColor : taskEntry.serviceTextColor()
+        );
+        trainEditorTaskEntry = ScenarioEditorClient.selectedTrainTaskEntry();
     }
 
     private static Integer parseHexColor(String value) {

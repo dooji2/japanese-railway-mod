@@ -54,7 +54,7 @@ final class ScenarioAssignedRouteStops {
                     continue;
                 }
 
-                assignedStops.add(new AssignedStop(routeDefinition.routeId(), routeDefinition.displayName(), platformMarker, taskEntryIndex, scheduledStart, taskEntry.scheduledMinutes()));
+                assignedStops.add(new AssignedStop(routeDefinition.displayName(), platformMarker, taskEntryIndex, scheduledStart, taskEntry));
                 scheduledStart = false;
             }
         }
@@ -62,7 +62,7 @@ final class ScenarioAssignedRouteStops {
         return List.copyOf(assignedStops);
     }
 
-    record AssignedStop(UUID routeId, String routeDisplayName, PlatformMarker platformMarker, int taskEntryIndex, boolean scheduledStart, int scheduledMinutes) {
+    record AssignedStop(String routeDisplayName, PlatformMarker platformMarker, int taskEntryIndex, boolean scheduledStart, ScenarioTrainRouteRegistry.TaskEntry taskEntry) {
         int platformMarkerId() {
             return platformMarker.markerId();
         }

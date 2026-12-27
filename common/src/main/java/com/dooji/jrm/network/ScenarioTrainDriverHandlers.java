@@ -128,10 +128,10 @@ public final class ScenarioTrainDriverHandlers {
         return true;
     }
 
-    public static void handleRouteSave(ServerPlayer player, UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+    public static void handleRouteSave(ServerPlayer player, UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, String operationNumber) {
         boolean running = ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId).running() || ScenarioTrainAiController.isRunning(player.serverLevel(), consistId);
         ScenarioTrainRouteRegistry.get(player.serverLevel()).setTaskEntries(consistId, taskEntries);
-        ScenarioTrainDriverRegistry.get(player.serverLevel()).setService(consistId, serviceType, serviceName, serviceBackgroundColor, serviceTextColor);
+        ScenarioTrainDriverRegistry.get(player.serverLevel()).setOperationNumber(consistId, operationNumber);
         ScenarioTrainDriverController.onRouteChanged(player.serverLevel(), consistId);
         if (ScenarioTrainDriverRegistry.get(player.serverLevel()).state(consistId).enabled()) {
             ScenarioTrainDriverController.startNow(player.serverLevel(), consistId);
@@ -173,10 +173,7 @@ public final class ScenarioTrainDriverHandlers {
                 routeRegistry.taskEntries(consistId),
                 driverState.enabled(),
                 driverState.loopRoute(),
-                driverState.serviceType(),
-                driverState.serviceName(),
-                driverState.serviceBackgroundColor(),
-                driverState.serviceTextColor()
+                driverState.operationNumber()
         ));
     }
 }

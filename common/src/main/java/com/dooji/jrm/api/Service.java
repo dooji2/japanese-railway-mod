@@ -10,6 +10,7 @@ public record Service(
         boolean enabled,
         boolean manualSchedule,
         boolean loop,
+        String operationNumber,
         String type,
         String name,
         int backgroundColor,

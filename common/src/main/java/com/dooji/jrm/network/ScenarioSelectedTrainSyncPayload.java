@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, boolean driverEnabled, boolean loopRoute, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) implements CustomPacketPayload {
+public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, boolean driverEnabled, boolean loopRoute, String operationNumber) implements CustomPacketPayload {
     public static final Type<ScenarioSelectedTrainSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scenario_selected_train_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ScenarioSelectedTrainSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -23,10 +23,7 @@ public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<ScenarioTrai
 
                 buffer.writeBoolean(payload.driverEnabled());
                 buffer.writeBoolean(payload.loopRoute());
-                buffer.writeUtf(payload.serviceType(), 64);
-                buffer.writeUtf(payload.serviceName(), 64);
-                buffer.writeInt(payload.serviceBackgroundColor());
-                buffer.writeInt(payload.serviceTextColor());
+                buffer.writeUtf(payload.operationNumber(), 64);
             },
             buffer -> {
                 UUID consistId = buffer.readUUID();
@@ -36,7 +33,7 @@ public record ScenarioSelectedTrainSyncPayload(UUID consistId, List<ScenarioTrai
                     taskEntries.add(ScenarioTrainRouteRegistry.readTaskEntry(buffer));
                 }
 
-                return new ScenarioSelectedTrainSyncPayload(consistId, List.copyOf(taskEntries), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(64), buffer.readUtf(64), buffer.readInt(), buffer.readInt());
+                return new ScenarioSelectedTrainSyncPayload(consistId, List.copyOf(taskEntries), buffer.readBoolean(), buffer.readBoolean(), buffer.readUtf(64));
             }
     );
 

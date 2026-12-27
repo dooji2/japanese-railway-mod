@@ -10,7 +10,7 @@ import com.dooji.jrm.rail.menu.StationSignOverlayMenu;
 import com.dooji.jrm.registry.JRMBlockEntities;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry.LinkMarker;
-import com.dooji.jrm.scenario.ScenarioTrainDriverRegistry;
+import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import com.dooji.jrm.signal.RailSignalRegistry.SignalRouteAspects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -694,7 +694,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         public static RailwayPidsRowDisplay empty() {
-            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", "", ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(), ScenarioTrainDriverRegistry.defaultServiceTextColor(), -1L, -1L, -1L);
+            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", "", ScenarioTrainRouteRegistry.defaultServiceBackgroundColor(), ScenarioTrainRouteRegistry.defaultServiceTextColor(), -1L, -1L, -1L);
         }
 
         private static String sanitizeRailwayPidsValue(String value) {

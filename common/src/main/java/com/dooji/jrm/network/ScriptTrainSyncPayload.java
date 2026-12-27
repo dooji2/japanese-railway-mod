@@ -37,10 +37,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     buffer.writeBoolean(driverState.enabled());
                     buffer.writeBoolean(driverState.manualScheduleActive());
                     buffer.writeBoolean(driverState.loopRoute());
-                    buffer.writeUtf(driverState.serviceType(), 64);
-                    buffer.writeUtf(driverState.serviceName(), 64);
-                    buffer.writeInt(driverState.serviceBackgroundColor());
-                    buffer.writeInt(driverState.serviceTextColor());
+                    buffer.writeUtf(driverState.operationNumber(), 64);
                     buffer.writeBoolean(driverState.runtime() != null);
                     if (driverState.runtime() != null) {
                         buffer.writeVarInt(driverState.runtime().globalTargetIndex());
@@ -94,10 +91,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     boolean enabled = buffer.readBoolean();
                     boolean manualScheduleActive = buffer.readBoolean();
                     boolean loopRoute = buffer.readBoolean();
-                    String serviceType = buffer.readUtf(64);
-                    String serviceName = buffer.readUtf(64);
-                    int serviceBackgroundColor = buffer.readInt();
-                    int serviceTextColor = buffer.readInt();
+                    String operationNumber = buffer.readUtf(64);
                     DriverRuntime runtime = null;
                     if (buffer.readBoolean()) {
                         runtime = new DriverRuntime(
@@ -109,7 +103,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                         );
                     }
 
-                    driverStatesByConsist.add(new DriverState(consistId, enabled, manualScheduleActive, loopRoute, serviceType, serviceName, serviceBackgroundColor, serviceTextColor, runtime));
+                    driverStatesByConsist.add(new DriverState(consistId, enabled, manualScheduleActive, loopRoute, operationNumber, runtime));
                 }
 
                 int scriptStateCount = buffer.readVarInt();
@@ -168,10 +162,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                     driverState.enabled(),
                     driverState.manualScheduleActive(),
                     driverState.loopRoute(),
-                    driverState.serviceType(),
-                    driverState.serviceName(),
-                    driverState.serviceBackgroundColor(),
-                    driverState.serviceTextColor(),
+                    driverState.operationNumber(),
                     runtime
             ));
         }
@@ -206,10 +197,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
             boolean enabled,
             boolean manualScheduleActive,
             boolean loopRoute,
-            String serviceType,
-            String serviceName,
-            int serviceBackgroundColor,
-            int serviceTextColor,
+            String operationNumber,
             DriverRuntime runtime
     ) {
         public ScenarioTrainDriverRegistry.DriverState toRegistryState() {
@@ -224,10 +212,7 @@ public record ScriptTrainSyncPayload(List<RouteState> routesByConsist, List<Driv
                             runtime.onboardPassengerCount(),
                             runtime.scheduledTargetArrivalTimeMillis()
                     ),
-                    serviceType,
-                    serviceName,
-                    serviceBackgroundColor,
-                    serviceTextColor
+                    operationNumber
             ).normalized();
         }
     }

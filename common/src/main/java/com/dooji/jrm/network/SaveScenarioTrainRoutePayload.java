@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-public record SaveScenarioTrainRoutePayload(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) implements CustomPacketPayload {
+public record SaveScenarioTrainRoutePayload(UUID consistId, List<ScenarioTrainRouteRegistry.TaskEntry> taskEntries, String operationNumber) implements CustomPacketPayload {
     public static final Type<SaveScenarioTrainRoutePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "save_scenario_train_route"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SaveScenarioTrainRoutePayload> STREAM_CODEC = StreamCodec.of(
             (buffer, payload) -> {
@@ -21,10 +21,7 @@ public record SaveScenarioTrainRoutePayload(UUID consistId, List<ScenarioTrainRo
                     ScenarioTrainRouteRegistry.writeTaskEntry(buffer, taskEntry);
                 }
 
-                buffer.writeUtf(payload.serviceType(), 64);
-                buffer.writeUtf(payload.serviceName(), 64);
-                buffer.writeInt(payload.serviceBackgroundColor());
-                buffer.writeInt(payload.serviceTextColor());
+                buffer.writeUtf(payload.operationNumber(), 64);
             },
             buffer -> {
                 UUID consistId = buffer.readUUID();
@@ -34,7 +31,7 @@ public record SaveScenarioTrainRoutePayload(UUID consistId, List<ScenarioTrainRo
                     taskEntries.add(ScenarioTrainRouteRegistry.readTaskEntry(buffer));
                 }
 
-                return new SaveScenarioTrainRoutePayload(consistId, List.copyOf(taskEntries), buffer.readUtf(64), buffer.readUtf(64), buffer.readInt(), buffer.readInt());
+                return new SaveScenarioTrainRoutePayload(consistId, List.copyOf(taskEntries), buffer.readUtf(64));
             }
     );
 

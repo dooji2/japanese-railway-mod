@@ -144,7 +144,7 @@ public final class ScenarioEditorPanelsRenderer {
         int bottomY = ScenarioEditorPanels.topHeight + ScenarioEditorPanels.contentGapY;
 
         if (hitVisibleBox(mouseX, mouseY, browseSearchBox) || hitVisibleBox(mouseX, mouseY, nameBox) || hitVisibleBox(mouseX, mouseY, pickerSearchBox)
-                || hitVisibleBox(mouseX, mouseY, trainServiceTypeBox) || hitVisibleBox(mouseX, mouseY, trainServiceNameBox)
+                || hitVisibleBox(mouseX, mouseY, trainOperationNumberBox) || hitVisibleBox(mouseX, mouseY, trainServiceTypeBox) || hitVisibleBox(mouseX, mouseY, trainServiceNameBox)
                 || hitVisibleBox(mouseX, mouseY, trainServiceBackgroundColorBox) || hitVisibleBox(mouseX, mouseY, trainServiceTextColorBox)) {
             return false;
         }

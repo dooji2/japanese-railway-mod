@@ -627,10 +627,7 @@ public final class JRMNetworking {
                 context.player(),
                 payload.consistId(),
                 payload.taskEntries(),
-                payload.serviceType(),
-                payload.serviceName(),
-                payload.serviceBackgroundColor(),
-                payload.serviceTextColor()
+                payload.operationNumber()
         ));
     }
 

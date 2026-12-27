@@ -21,6 +21,10 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
     private static final String dataName = "jrm_scenario_train_routes";
     private static final Map<ResourceKey<Level>, ScenarioTrainRouteRegistry> clientRegistryByDimension = new HashMap<>();
     private static final String defaultRouteTime = "08:00";
+    private static final String defaultServiceType = "普通";
+    private static final String defaultServiceName = "";
+    private static final int defaultServiceBackgroundColor = 0x732436;
+    private static final int defaultServiceTextColor = 0xF3D6DF;
 
     private final Map<UUID, List<TaskEntry>> tasksByConsist = new HashMap<>();
 
@@ -59,6 +63,22 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
 
     public static String defaultRouteTime() {
         return defaultRouteTime;
+    }
+
+    public static String defaultServiceType() {
+        return defaultServiceType;
+    }
+
+    public static String defaultServiceName() {
+        return defaultServiceName;
+    }
+
+    public static int defaultServiceBackgroundColor() {
+        return defaultServiceBackgroundColor;
+    }
+
+    public static int defaultServiceTextColor() {
+        return defaultServiceTextColor;
     }
 
     public static TaskEntry defaultReturnToDepotTask() {
@@ -112,6 +132,12 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
                 if (taskEntry.sidingMarkerId() != null) {
                     taskEntryTag.putInt("SidingMarkerId", taskEntry.sidingMarkerId());
                 }
+                if (taskEntry.type() == TaskType.ROUTE) {
+                    taskEntryTag.putString("ServiceType", taskEntry.serviceType());
+                    taskEntryTag.putString("ServiceName", taskEntry.serviceName());
+                    taskEntryTag.putInt("ServiceBackgroundColor", taskEntry.serviceBackgroundColor());
+                    taskEntryTag.putInt("ServiceTextColor", taskEntry.serviceTextColor());
+                }
 
                 entryTags.add(taskEntryTag);
             }
@@ -141,7 +167,11 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
                             taskType,
                             taskEntryTag.contains("RouteId") ? taskEntryTag.getUUID("RouteId") : null,
                             taskEntryTag.contains("Time", Tag.TAG_STRING) ? taskEntryTag.getString("Time") : null,
-                            taskEntryTag.contains("SidingMarkerId", Tag.TAG_INT) ? taskEntryTag.getInt("SidingMarkerId") : null
+                            taskEntryTag.contains("SidingMarkerId", Tag.TAG_INT) ? taskEntryTag.getInt("SidingMarkerId") : null,
+                            taskEntryTag.getString("ServiceType"),
+                            taskEntryTag.getString("ServiceName"),
+                            taskEntryTag.contains("ServiceBackgroundColor", Tag.TAG_INT) ? taskEntryTag.getInt("ServiceBackgroundColor") : defaultServiceBackgroundColor,
+                            taskEntryTag.contains("ServiceTextColor", Tag.TAG_INT) ? taskEntryTag.getInt("ServiceTextColor") : defaultServiceTextColor
                     ).normalized());
                 }
             }
@@ -170,6 +200,12 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
         if (normalizedTaskEntry.sidingMarkerId() != null) {
             buffer.writeVarInt(normalizedTaskEntry.sidingMarkerId());
         }
+        if (normalizedTaskEntry.type() == TaskType.ROUTE) {
+            buffer.writeUtf(normalizedTaskEntry.serviceType(), 64);
+            buffer.writeUtf(normalizedTaskEntry.serviceName(), 64);
+            buffer.writeInt(normalizedTaskEntry.serviceBackgroundColor());
+            buffer.writeInt(normalizedTaskEntry.serviceTextColor());
+        }
     }
 
     public static TaskEntry readTaskEntry(RegistryFriendlyByteBuf buffer) {
@@ -178,7 +214,11 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
         UUID routeId = buffer.readBoolean() ? buffer.readUUID() : null;
         String timeText = buffer.readBoolean() ? buffer.readUtf(5) : null;
         Integer sidingMarkerId = buffer.readBoolean() ? buffer.readVarInt() : null;
-        return new TaskEntry(taskTypes[typeIndex], routeId, timeText, sidingMarkerId).normalized();
+        if (taskTypes[typeIndex] == TaskType.ROUTE) {
+            return new TaskEntry(TaskType.ROUTE, routeId, timeText, null, buffer.readUtf(64), buffer.readUtf(64), buffer.readInt(), buffer.readInt()).normalized();
+        }
+
+        return new TaskEntry(taskTypes[typeIndex], routeId, timeText, sidingMarkerId, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor).normalized();
     }
 
     private static List<TaskEntry> normalizeEntries(List<TaskEntry> taskEntries) {
@@ -254,24 +294,37 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
             TaskType type,
             UUID routeId,
             String timeText,
-            Integer sidingMarkerId
+            Integer sidingMarkerId,
+            String serviceType,
+            String serviceName,
+            int serviceBackgroundColor,
+            int serviceTextColor
     ) {
         public static TaskEntry route(UUID routeId, String timeText) {
-            return new TaskEntry(TaskType.ROUTE, routeId, timeText, null);
+            return new TaskEntry(TaskType.ROUTE, routeId, timeText, null, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
         }
 
         public static TaskEntry goToDepot(Integer sidingMarkerId) {
-            return new TaskEntry(TaskType.GO_TO_DEPOT, null, null, sidingMarkerId);
+            return new TaskEntry(TaskType.GO_TO_DEPOT, null, null, sidingMarkerId, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
         }
 
         public static TaskEntry returnToDepot(Integer sidingMarkerId) {
-            return new TaskEntry(TaskType.RETURN_TO_DEPOT, null, null, sidingMarkerId);
+            return new TaskEntry(TaskType.RETURN_TO_DEPOT, null, null, sidingMarkerId, defaultServiceType, defaultServiceName, defaultServiceBackgroundColor, defaultServiceTextColor);
         }
 
         public TaskEntry normalized() {
             TaskType normalizedType = type == null ? TaskType.ROUTE : type;
             return switch (normalizedType) {
-                case ROUTE -> route(routeId, normalizeTimeText(timeText));
+                case ROUTE -> new TaskEntry(
+                        TaskType.ROUTE,
+                        routeId,
+                        normalizeTimeText(timeText),
+                        null,
+                        serviceType == null || serviceType.trim().isEmpty() ? defaultServiceType : serviceType.trim(),
+                        serviceName == null ? defaultServiceName : serviceName.trim(),
+                        serviceBackgroundColor & 0xFFFFFF,
+                        serviceTextColor & 0xFFFFFF
+                );
                 case GO_TO_DEPOT -> goToDepot(normalizeOptionalSidingMarkerId(sidingMarkerId));
                 case RETURN_TO_DEPOT -> returnToDepot(normalizeOptionalSidingMarkerId(sidingMarkerId));
             };
@@ -305,11 +358,15 @@ public final class ScenarioTrainRouteRegistry extends SavedData {
         }
 
         public TaskEntry withTimeText(String nextTimeText) {
-            return new TaskEntry(type, routeId, nextTimeText, sidingMarkerId).normalized();
+            return new TaskEntry(type, routeId, nextTimeText, sidingMarkerId, serviceType, serviceName, serviceBackgroundColor, serviceTextColor).normalized();
+        }
+
+        public TaskEntry withService(String nextServiceType, String nextServiceName, int nextServiceBackgroundColor, int nextServiceTextColor) {
+            return new TaskEntry(type, routeId, timeText, sidingMarkerId, nextServiceType, nextServiceName, nextServiceBackgroundColor, nextServiceTextColor).normalized();
         }
 
         public TaskEntry withSidingMarkerId(Integer nextSidingMarkerId) {
-            return new TaskEntry(type, routeId, timeText, nextSidingMarkerId).normalized();
+            return new TaskEntry(type, routeId, timeText, nextSidingMarkerId, serviceType, serviceName, serviceBackgroundColor, serviceTextColor).normalized();
         }
     }
 

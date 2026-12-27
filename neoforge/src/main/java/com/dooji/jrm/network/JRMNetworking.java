@@ -681,10 +681,7 @@ public final class JRMNetworking {
                 player,
                 payload.consistId(),
                 payload.taskEntries(),
-                payload.serviceType(),
-                payload.serviceName(),
-                payload.serviceBackgroundColor(),
-                payload.serviceTextColor()
+                payload.operationNumber()
         ));
     }
 
@@ -779,7 +776,7 @@ public final class JRMNetworking {
     }
 
     private static void handleScenarioSelectedTrainSyncClient(ScenarioSelectedTrainSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.serviceType(), payload.serviceName(), payload.serviceBackgroundColor(), payload.serviceTextColor()));
+        context.enqueueWork(() -> ScenarioEditorClient.applySelectedTrain(payload.consistId(), payload.taskEntries(), payload.driverEnabled(), payload.loopRoute(), payload.operationNumber()));
     }
 
     private static void handleScenarioTrainSpawnResultClient(ScenarioTrainSpawnResultPayload payload, IPayloadContext context) {
