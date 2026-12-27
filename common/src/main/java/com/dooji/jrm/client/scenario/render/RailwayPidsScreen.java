@@ -42,6 +42,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     private String watchedSearch = "";
     private String availableSearch = "";
     private String directionHeading = "";
+    private Component directionHeadingLabel = Component.empty();
     private int watchedPage;
     private int availablePage;
     private boolean stateLoaded;
@@ -80,7 +81,6 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         });
         availableSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
 
-        Component directionHeadingLabel = Component.translatable("screen.jrm.railway_pids.direction_heading");
         directionHeadingBox = addRenderableWidget(new EditBox(font, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight, directionHeadingLabel));
         directionHeadingBox.setMaxLength(ObjModelBlockEntity.maxRailwayPidsDirectionHeadingLength);
         directionHeadingBox.setValue(directionHeading);
@@ -302,6 +302,12 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             directionHeadingBox.setValue(blockEntity.railwayPidsDirectionHeading());
             PidsModel model = PidsModelRegistry.get(blockEntity.railwayPidsModelId());
             legacyModel = model == null || model.script() == null;
+            if (!legacyModel) {
+                directionHeadingLabel = Component.translatable(model.directionHeadingLabel());
+                directionHeadingBox.setMessage(directionHeadingLabel);
+                directionHeadingBox.setHint(directionHeadingLabel);
+            }
+
             directionHeadingBox.visible = !legacyModel;
             stateLoaded = true;
             clampPages();

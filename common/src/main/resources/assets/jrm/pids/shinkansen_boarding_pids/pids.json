@@ -1,0 +1,19 @@
+{
+  "pids": [
+    {
+      "id": "jrm:shinkansen_boarding_pids",
+      "model": {
+        "obj": "jrm:pids/shinkansen_boarding_pids/model/shinkansen_boarding_pids.obj",
+        "mtl": "jrm:pids/shinkansen_boarding_pids/model/shinkansen_boarding_pids.mtl"
+      },
+      "screenMaterial": "screen",
+      "script": "screen.js",
+      "ui": {
+        "directionHeadingLabel": "screen.jrm.railway_pids.car_number",
+        "icon": "jrm:textures/item/shinkansen_boarding_pids.png",
+        "details": "jrm:textures/gui/pids/shinkansen_boarding_pids.png",
+        "descriptionText": "jrm:pids/shinkansen_boarding_pids/description.txt"
+      }
+    }
+  ]
+}

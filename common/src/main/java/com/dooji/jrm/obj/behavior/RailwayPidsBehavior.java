@@ -40,7 +40,8 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
                 arrival.getServiceBackgroundColor(),
                 arrival.getServiceTextColor(),
                 arrivalTicks,
-                arrival.getScheduledArrivalTimeMillis()
+                arrival.getScheduledArrivalTimeMillis(),
+                arrival.getScheduledDepartureTimeMillis()
         );
     }
 

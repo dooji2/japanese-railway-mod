@@ -609,6 +609,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         rowTag.putInt("ServiceTextColor", normalizedRow.serviceTextColor());
         rowTag.putLong("EstimatedArrivalTicks", normalizedRow.estimatedArrivalTicks());
         rowTag.putLong("ScheduledArrivalTimeMillis", normalizedRow.scheduledArrivalTimeMillis());
+        rowTag.putLong("ScheduledDepartureTimeMillis", normalizedRow.scheduledDepartureTimeMillis());
         return rowTag;
     }
 
@@ -630,7 +631,8 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
                 rowTag.getInt("ServiceBackgroundColor"),
                 rowTag.getInt("ServiceTextColor"),
                 rowTag.getLong("EstimatedArrivalTicks"),
-                rowTag.getLong("ScheduledArrivalTimeMillis")
+                rowTag.getLong("ScheduledArrivalTimeMillis"),
+                rowTag.getLong("ScheduledDepartureTimeMillis")
         );
     }
 
@@ -673,7 +675,7 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return normalizeRailwayPidsWatchedPlatformIds(ids);
     }
 
-    public record RailwayPidsRowDisplay(String destinationName, String routeName, String hourText, String minuteTensText, String minuteOnesText, String numberText, String platformText, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor, long estimatedArrivalTicks, long scheduledArrivalTimeMillis) {
+    public record RailwayPidsRowDisplay(String destinationName, String routeName, String hourText, String minuteTensText, String minuteOnesText, String numberText, String platformText, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor, long estimatedArrivalTicks, long scheduledArrivalTimeMillis, long scheduledDepartureTimeMillis) {
         public RailwayPidsRowDisplay {
             destinationName = sanitizeRailwayPidsValue(destinationName);
             routeName = sanitizeRailwayPidsValue(routeName);
@@ -688,10 +690,11 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             serviceTextColor &= 0xFFFFFF;
             estimatedArrivalTicks = Math.max(-1L, estimatedArrivalTicks);
             scheduledArrivalTimeMillis = Math.max(-1L, scheduledArrivalTimeMillis);
+            scheduledDepartureTimeMillis = Math.max(-1L, scheduledDepartureTimeMillis);
         }
 
         public static RailwayPidsRowDisplay empty() {
-            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", "", ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(), ScenarioTrainDriverRegistry.defaultServiceTextColor(), -1L, -1L);
+            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", "", ScenarioTrainDriverRegistry.defaultServiceBackgroundColor(), ScenarioTrainDriverRegistry.defaultServiceTextColor(), -1L, -1L, -1L);
         }
 
         private static String sanitizeRailwayPidsValue(String value) {

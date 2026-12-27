@@ -47,7 +47,7 @@ public final class PidsModelRegistry {
         RailwayPidsDisplay.clear();
         models.clear();
         options.clear();
-        models.put(legacyId, new PidsModel(ObjBlockModelRegistry.get(legacyId), null, ""));
+        models.put(legacyId, new PidsModel(ObjBlockModelRegistry.get(legacyId), null, "", ""));
         options.put(legacyId, new PidsModelOption(legacyId,
                 JRMResources.parsePath("textures/item/railway_pids_1980.png"), JRMResources.parsePath("textures/gui/pids/railway_pids_1980.png"),
                 JRMResources.parsePath("pids/railway_pids_1980/description.txt")));
@@ -91,7 +91,8 @@ public final class PidsModelRegistry {
                     ResourceLocation icon = JRMResources.parsePath(GsonHelper.getAsString(ui, "icon"));
                     ResourceLocation details = JRMResources.parsePath(GsonHelper.getAsString(ui, "details"));
                     ResourceLocation descriptionText = JRMResources.parsePath(GsonHelper.getAsString(ui, "descriptionText"));
-                    models.put(pidsId, new PidsModel(model, script, screenMaterial));
+                    String directionHeadingLabel = GsonHelper.getAsString(ui, "directionHeadingLabel", "screen.jrm.railway_pids.direction_heading");
+                    models.put(pidsId, new PidsModel(model, script, screenMaterial, directionHeadingLabel));
                     options.put(pidsId, new PidsModelOption(pidsId, icon, details, descriptionText));
                 }
             } catch (Exception exception) {
@@ -100,6 +101,6 @@ public final class PidsModelRegistry {
         }
     }
 
-    public record PidsModel(ObjModel model, TrainScript script, String screenMaterial) {}
+    public record PidsModel(ObjModel model, TrainScript script, String screenMaterial, String directionHeadingLabel) {}
     public record PidsModelOption(ResourceLocation modelId, ResourceLocation icon, ResourceLocation details, ResourceLocation descriptionText) {}
 }

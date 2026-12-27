@@ -144,6 +144,7 @@ public final class ScriptObjects {
         ScriptableObject.putProperty(row, "service_text_color", display.serviceTextColor());
         ScriptableObject.putProperty(row, "estimated_arrival_ticks", (double) display.estimatedArrivalTicks());
         ScriptableObject.putProperty(row, "scheduled_arrival_time_ms", (double) display.scheduledArrivalTimeMillis());
+        ScriptableObject.putProperty(row, "scheduled_departure_time_ms", (double) display.scheduledDepartureTimeMillis());
         return row;
     }
 

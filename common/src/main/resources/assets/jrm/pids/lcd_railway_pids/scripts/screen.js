@@ -48,11 +48,11 @@ const destinations = second.destination && second.destination !== first.destinat
 text(direction_heading || destinations, 274, 47, 37, 534, false, white);
 
 for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
-    const arrival = arrivals[rowIndex];
-    const destination = arrival.destination;
-    const rowY = 66 + rowIndex * 65;
+    let arrival = arrivals[rowIndex];
+    let destination = arrival.destination;
+    let rowY = 66 + rowIndex * 65;
     if (rowIndex === 0 || destination) {
-        const separatorY = rowY - 3;
+        let separatorY = rowY - 3;
         graphics.setPaint(new GradientPaint(0, separatorY, new Color(0x49616c), 416, separatorY, new Color(0xe5f2f5), true));
         graphics.fillRect(0, separatorY, 832, 3);
     }
@@ -61,7 +61,7 @@ for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
         continue;
     }
 
-    const service = arrival.service_name || arrival.service_type;
+    let service = arrival.service_name || arrival.service_type;
     if (service) {
         graphics.setColor(new Color(0x263542));
         graphics.fillRect(24, rowY + 9, 222, 47);
@@ -69,13 +69,13 @@ for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
     }
 
     if (arrival.scheduled_arrival_time_ms >= 0) {
-        const date = new Date(arrival.scheduled_arrival_time_ms);
-        const time = ("0" + date.getHours()).slice(-2) + ":" + ("0" + date.getMinutes()).slice(-2);
+        let date = new Date(arrival.scheduled_arrival_time_ms);
+        let time = ("0" + date.getHours()).slice(-2) + ":" + ("0" + date.getMinutes()).slice(-2);
         text(time, 293, rowY + 55, 69, 193, false, white);
     }
 
     if (arrival.platform) {
-        const platform = arrival.platform.replace(/^(?:platform\s+|p\s*)(?=\d)/i, "");
+        let platform = arrival.platform.replace(/^(?:platform\s+|p\s*)(?=\d)/i, "");
         badge(493, rowY + 8, 46, 47);
         text("P", 498, rowY + 29, 19, 36, true, dark);
         text(platform, 498, rowY + 47, 20, 36, true, dark);

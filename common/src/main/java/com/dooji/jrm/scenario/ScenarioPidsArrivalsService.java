@@ -198,6 +198,7 @@ public final class ScenarioPidsArrivalsService {
         boolean currentStopIsLive = routeProgress != null && !routeProgress.dwelling() && activePlatformMarkerId == upcomingVisits.get(0).assignedStop().platformMarkerId();
         boolean currentStopIsBoarding = routeProgress != null && routeProgress.dwelling() && activePlatformMarkerId == upcomingVisits.get(0).assignedStop().platformMarkerId();
         int previousTaskEntryIndex = -1;
+        PlatformArrival previousArrival = null;
 
         for (int visitIndex = 0; visitIndex < upcomingVisits.size(); visitIndex++) {
             StopVisitPreview visit = upcomingVisits.get(visitIndex);
@@ -205,6 +206,7 @@ public final class ScenarioPidsArrivalsService {
             int platformMarkerId = assignedStop.platformMarkerId();
             PlatformMarker platformMarker = markersById.get(platformMarkerId);
             if (platformMarker == null) {
+                previousArrival = null;
                 continue;
             }
 
@@ -242,6 +244,11 @@ public final class ScenarioPidsArrivalsService {
                 if (previousTaskEntryIndex != assignedStop.taskEntryIndex() && departureTimeMillis > 0L) {
                     departureTimeMillis = Math.max(departureTimeMillis, taskScheduledStartTimeMillis);
                 }
+
+                if (previousArrival != null) {
+                    previousArrival.scheduledDepartureTimeMillis = departureTimeMillis;
+                }
+
                 scheduledArrivalTimeMillis = departureTimeMillis > 0L && scheduledLegTicks >= 0L ? departureTimeMillis + scheduledLegTicks * 50L : -1L;
             }
 
@@ -284,7 +291,7 @@ public final class ScenarioPidsArrivalsService {
             double remainingDistance = live && routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
             long dwellTicksRemaining = boarding && routeProgress != null ? routeProgress.dwellTicksRemaining() : 0L;
 
-            arrivalsByPlatformMarkerId.computeIfAbsent(platformMarkerId, key -> new ArrayList<>()).add(new PlatformArrival(
+            PlatformArrival arrival = new PlatformArrival(
                     consistId,
                     leadTrain != null ? leadTrain.getUUID() : null,
                     assignedStop.routeId(),
@@ -307,8 +314,15 @@ public final class ScenarioPidsArrivalsService {
                     driverState.serviceName(),
                     driverState.serviceBackgroundColor(),
                     driverState.serviceTextColor()
-            ));
+            );
 
+            if (driverState.loopRoute() && visitIndex == upcomingVisits.size() - 1 && scheduledArrivalTimeMillis > 0L) {
+                arrival.scheduledDepartureTimeMillis = scheduledArrivalTimeMillis + ScenarioTrainScheduling.scheduledDwellTicks(platformMarker) * 50L;
+            }
+
+            arrivalsByPlatformMarkerId.computeIfAbsent(platformMarkerId, key -> new ArrayList<>()).add(arrival);
+
+            previousArrival = arrival;
             previousTaskEntryIndex = assignedStop.taskEntryIndex();
             if (visitIndex >= upcomingVisits.size() - 1 || runningArrivalTicks < 0L) {
                 continue;
@@ -516,6 +530,7 @@ public final class ScenarioPidsArrivalsService {
         private final double remainingDistance;
         private final long dwellTicksRemaining;
         private final long scheduledArrivalTimeMillis;
+        private long scheduledDepartureTimeMillis = -1L;
         private final String serviceType;
         private final String serviceName;
         private final int serviceBackgroundColor;
@@ -616,6 +631,10 @@ public final class ScenarioPidsArrivalsService {
 
         public long getScheduledArrivalTimeMillis() {
             return scheduledArrivalTimeMillis;
+        }
+
+        public long getScheduledDepartureTimeMillis() {
+            return scheduledDepartureTimeMillis;
         }
 
         public String getServiceType() {

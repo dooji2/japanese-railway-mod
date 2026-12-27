@@ -13,6 +13,7 @@ import org.mozilla.javascript.Scriptable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,17 +21,20 @@ import java.util.Set;
 
 public final class RailwayPidsDisplay {
     private static final int maxCachedScreens = 32;
+    private static final ObjRenderer.ObjRenderOptions defaultOptions = ObjRenderer.ObjRenderOptions.builder()
+            .backfaceCulling(true)
+            .build();
     private static final LinkedHashMap<DisplayKey, RailwayPidsDisplay> displays = new LinkedHashMap<>(16, 0.75f, true);
     private static final List<ResourceLocation> freeTextures = new ArrayList<>();
     private static int nextTextureId;
-    private final String screenMaterial;
-    private ScriptDrawSurface surface;
+    private final PidsModel model;
+    private final Map<String, ScriptDrawSurface> surfaces = new HashMap<>();
+    private final Map<String, Float> screenBrightness = new HashMap<>();
+    private final Set<String> fullBrightMaterials = new HashSet<>();
     private ObjRenderer.ObjRenderOptions options;
-    private float screenBrightness;
-    private boolean fullBright;
 
-    private RailwayPidsDisplay(String screenMaterial) {
-        this.screenMaterial = screenMaterial;
+    private RailwayPidsDisplay(PidsModel model) {
+        this.model = model;
     }
 
     public static ObjRenderer.ObjRenderOptions renderOptions(ObjModelBlockEntity blockEntity, PidsModel model) {
@@ -40,43 +44,42 @@ public final class RailwayPidsDisplay {
             return display.options;
         }
 
-        display = new RailwayPidsDisplay(model.screenMaterial());
+        display = new RailwayPidsDisplay(model);
         Context context = Context.enter();
         try {
             context.setLanguageVersion(Context.VERSION_ES6);
             Scriptable scope = ScriptObjects.createPidsScope(context, display, key.firstRow(), key.secondRow(), key.platformCount(), key.directionHeading(), key.platformNumber());
             model.script().program().exec(context, scope, scope);
-            if (display.surface != null) {
-                display.surface.upload();
+
+            Map<String, Integer> tints = new HashMap<>();
+            Map<String, ResourceLocation> materialTextures = new HashMap<>();
+            for (Map.Entry<String, ScriptDrawSurface> entry : display.surfaces.entrySet()) {
+                entry.getValue().upload();
+                tints.put(entry.getKey(), 0xFFFFFF);
+                materialTextures.put(entry.getKey(), entry.getValue().texture());
             }
+
+            ResourceLocation texture = materialTextures.get(model.screenMaterial());
+            if (texture != null && model.model().materialBounds().containsKey("platform_number")) {
+                tints.put("platform_number", 0xFFFFFF);
+                materialTextures.putIfAbsent("platform_number", texture);
+            }
+
+            display.options = ObjRenderer.ObjRenderOptions.builder()
+                    .backfaceCulling(true)
+                    .tints(tints)
+                    .materialTextures(materialTextures)
+                    .screenBrightness(display.screenBrightness)
+                    .fullBrightMaterials(display.fullBrightMaterials)
+                    .build();
         } catch (RuntimeException exception) {
             display.release();
+            display.options = defaultOptions;
             Constants.LOGGER.warn("Failed to render PIDS script for {}", key.modelId(), exception);
         } finally {
             Context.exit();
         }
 
-        ObjRenderer.ObjRenderOptions.Builder options = ObjRenderer.ObjRenderOptions.builder().backfaceCulling(true);
-        if (display.surface != null) {
-            ResourceLocation texture = display.surface.texture();
-            Map<String, Integer> tints = new HashMap<>();
-            Map<String, ResourceLocation> materialTextures = new HashMap<>();
-            tints.put(display.screenMaterial, 0xFFFFFF);
-            materialTextures.put(display.screenMaterial, texture);
-            if (model.model().materialBounds().containsKey("platform_number")) {
-                tints.put("platform_number", 0xFFFFFF);
-                materialTextures.put("platform_number", texture);
-            }
-
-            options.tints(tints)
-                    .materialTextures(materialTextures)
-                    .screenBrightness(Map.of(display.screenMaterial, display.screenBrightness));
-            if (display.fullBright) {
-                options.fullBrightMaterials(Set.of(display.screenMaterial));
-            }
-        }
-
-        display.options = options.build();
         if (displays.size() >= maxCachedScreens) {
             RailwayPidsDisplay removed = displays.pollFirstEntry().getValue();
             RenderSystem.recordRenderCall(removed::release);
@@ -87,10 +90,11 @@ public final class RailwayPidsDisplay {
     }
 
     ScriptDrawSurface drawMaterial(String material, int width, int height, double brightnessPercent, boolean fullBright) {
-        if (!screenMaterial.equals(material)) {
+        if (!model.model().materialMeshes().containsKey(material)) {
             return null;
         }
 
+        ScriptDrawSurface surface = surfaces.get(material);
         if (surface == null) {
             ResourceLocation texture;
             if (freeTextures.isEmpty()) {
@@ -100,10 +104,16 @@ public final class RailwayPidsDisplay {
             }
 
             surface = new ScriptDrawSurface(texture, width, height);
+            surfaces.put(material, surface);
         }
 
-        screenBrightness = (float) Mth.clamp(brightnessPercent / 100.0, 0.0, 1.0);
-        this.fullBright = fullBright;
+        screenBrightness.put(material, (float) Mth.clamp(brightnessPercent / 100.0, 0.0, 1.0));
+        if (fullBright) {
+            fullBrightMaterials.add(material);
+        } else {
+            fullBrightMaterials.remove(material);
+        }
+
         return surface;
     }
 
@@ -116,11 +126,12 @@ public final class RailwayPidsDisplay {
     }
 
     private void release() {
-        if (surface != null) {
+        for (ScriptDrawSurface surface : surfaces.values()) {
             surface.close();
             freeTextures.add(surface.texture());
-            surface = null;
         }
+
+        surfaces.clear();
     }
 
     private record DisplayKey(ResourceLocation modelId, RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow, int platformCount, String directionHeading, String platformNumber) {}

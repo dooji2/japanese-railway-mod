@@ -302,6 +302,7 @@
   "screen.jrm.railway_pids.watched_platforms": "Watched Platforms",
   "screen.jrm.railway_pids.search": "Find platforms",
   "screen.jrm.railway_pids.direction_heading": "Direction heading",
+  "screen.jrm.railway_pids.car_number": "Car number",
   "screen.jrm.railway_pids.save": "Save",
   "screen.jrm.railway_pids.close": "Close",
   "screen.jrm.railway_pids_overlay.title": "PIDS Overlays",
