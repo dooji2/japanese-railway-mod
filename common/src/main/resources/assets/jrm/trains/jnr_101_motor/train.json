@@ -43,7 +43,6 @@
         "mat_tex_027",
         "mat_tex_024",
         "mat_tex_033",
-        "mat_tex_033",
         "mat_tex_023",
         "mat_tex_039",
         "mat_tex_038",
@@ -55,9 +54,20 @@
         "mat_tex_034",
         "mat_tex_026.001",
         "mat_tex_022.001",
-        "mat_tex_021.001"
+        "mat_tex_021.001",
+        "cab_seat",
+        "cab_wall",
+        "cab_frame",
+        "cab_up",
+        "cab_desk",
+        "cab_door_in"
       ],
       "scripts": [
+        {
+          "id": "gangway",
+          "file": "jrm:trains/jnr_101/scripts/gangway.js",
+          "target": "body"
+        },
         {
           "id": "bogie_wheels",
           "file": "jrm:trains/jnr_101/scripts/wheels.js",

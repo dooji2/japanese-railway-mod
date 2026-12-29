@@ -43,7 +43,6 @@
         "mat_tex_027",
         "mat_tex_024",
         "mat_tex_033",
-        "mat_tex_033",
         "mat_tex_023",
         "mat_tex_039",
         "mat_tex_038",
@@ -55,9 +54,20 @@
         "mat_tex_034",
         "mat_tex_026.005",
         "mat_tex_022.005",
-        "mat_tex_021.005"
+        "mat_tex_021.005",
+        "cab_seat",
+        "cab_wall",
+        "cab_frame",
+        "cab_up",
+        "cab_desk",
+        "cab_door_in"
       ],
       "scripts": [
+        {
+          "id": "gangway",
+          "file": "gangway.js",
+          "target": "body"
+        },
         {
           "id": "bogie_wheels",
           "file": "wheels.js",
@@ -182,7 +192,7 @@
         "currentFallRate_Aps": 400.0,
         "efficiency": 0.9
       },
-      "motorized": false,
+      "motorized": true,
       "hasPantograph": false,
       "collectorCurrentLimit_A": 0.0,
       "hasCompressor": false,

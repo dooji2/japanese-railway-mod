@@ -219,3 +219,6 @@ Kd 1 1 1
 d 1
 map_Kd jrm:trains/jnr_101/textures/side1_int.bmp
 
+newmtl cab_frame
+Kd 0.784314 0.784314 0.784314
+d 1

@@ -1,36 +1,6 @@
 # Blender 5.2.0 LTS MTL File: 'None'
 # www.blender.org
 
-newmtl front.001
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 2
-map_Kd jrm:trains/jnr_101/textures/dpn_int.bmp
-
-newmtl mat_col_000.001
-Ns 0.000000
-Ka 1.000000 1.000000 1.000000
-Kd 0.509804 0.509804 0.509804
-Ks 0.000000 0.000000 0.000000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 1
-
-newmtl mat_col_001.001
-Ns 0.000000
-Ka 1.000000 1.000000 1.000000
-Kd 0.588235 0.588235 0.588235
-Ks 0.000000 0.000000 0.000000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 1
-
 newmtl mat_col_001.003
 Ns 0.000000
 Ka 1.000000 1.000000 1.000000
@@ -180,26 +150,6 @@ Ni 1.500000
 d 1.000000
 illum 1
 map_Kd jrm:trains/jnr_101/textures/glow_white.png
-
-newmtl mat_tex_008.001
-Ns 0.000000
-Ka 1.000000 1.000000 1.000000
-Ks 0.000000 0.000000 0.000000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 1
-map_Kd jrm:trains/jnr_101/textures/horo.bmp
-
-newmtl mat_tex_008.002
-Ns 0.000000
-Ka 1.000000 1.000000 1.000000
-Ks 0.000000 0.000000 0.000000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 1
-map_Kd jrm:trains/jnr_101/textures/horo.bmp
 
 newmtl mat_tex_009.001
 Ns 0.000000
@@ -491,22 +441,41 @@ d 1.000000
 illum 1
 map_Kd jrm:trains/jnr_101/textures/seat4.bmp
 
-newmtl outside.001
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 2
+newmtl mat_tex_017
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/step.png
+
+newmtl cab_seat
+Kd 0.176471 0.309804 0.458824
+d 1
+
+newmtl inset
+Kd 1 1 1
+d 1
+map_Kd jrm:trains/jnr_101/textures/inset.png
+
+newmtl seal
+Kd 0.180392 0.215686 0.188235
+d 1
+
+newmtl cab_wall
+Kd 0.505882 0.568627 0.474510
+d 1
+
+newmtl cab_up
+Kd 0.811765 0.815686 0.721569
+d 1
+
+newmtl cab_desk
+Kd 0.180392 0.282353 0.243137
+d 1
+
+newmtl cab_door_in
+Kd 1 1 1
+d 1
 map_Kd jrm:trains/jnr_101/textures/side1_int.bmp
 
-newmtl outside.002
-Ns 250.000000
-Ka 1.000000 1.000000 1.000000
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 2
-map_Kd jrm:trains/jnr_101/textures/side1_int.bmp
+newmtl cab_frame
+Kd 0.784314 0.784314 0.784314
+d 1

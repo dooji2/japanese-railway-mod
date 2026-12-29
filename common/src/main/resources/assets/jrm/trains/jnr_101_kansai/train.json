@@ -57,6 +57,7 @@
         "mat_tex_021.001",
         "cab_seat",
         "cab_wall",
+        "cab_frame",
         "cab_up",
         "cab_desk",
         "cab_door_in"
@@ -3201,6 +3202,7 @@
         "mat_tex_021.005",
         "cab_seat",
         "cab_wall",
+        "cab_frame",
         "cab_up",
         "cab_desk",
         "cab_door_in"
