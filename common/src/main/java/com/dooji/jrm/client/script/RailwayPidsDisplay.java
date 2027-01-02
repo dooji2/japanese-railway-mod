@@ -4,7 +4,8 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.model.PidsModelRegistry.PidsModel;
 import com.dooji.jrm.client.obj.ObjRenderer;
 import com.dooji.jrm.obj.ObjModelBlockEntity;
-import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsRowDisplay;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsArrivalData;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsLineData;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -38,7 +39,7 @@ public final class RailwayPidsDisplay {
     }
 
     public static ObjRenderer.ObjRenderOptions renderOptions(ObjModelBlockEntity blockEntity, PidsModel model) {
-        DisplayKey key = new DisplayKey(blockEntity.railwayPidsModelId(), blockEntity.railwayPidsFirstRow(), blockEntity.railwayPidsSecondRow(), blockEntity.railwayPidsWatchedPlatformCount(), blockEntity.railwayPidsDirectionHeading(), blockEntity.railwayPidsPlatformNumber());
+        DisplayKey key = new DisplayKey(blockEntity.railwayPidsModelId(), blockEntity.railwayPidsFirstArrival(), blockEntity.railwayPidsSecondArrival(), blockEntity.railwayPidsWatchedPlatformCount(), blockEntity.railwayPidsDirectionHeading(), blockEntity.railwayPidsLineData());
         RailwayPidsDisplay display = displays.get(key);
         if (display != null) {
             return display.options;
@@ -48,7 +49,7 @@ public final class RailwayPidsDisplay {
         Context context = Context.enter();
         try {
             context.setLanguageVersion(Context.VERSION_ES6);
-            Scriptable scope = ScriptObjects.createPidsScope(context, display, key.firstRow(), key.secondRow(), key.platformCount(), key.directionHeading(), key.platformNumber());
+            Scriptable scope = ScriptObjects.createPidsScope(context, display, key.firstArrival(), key.secondArrival(), key.platformCount(), key.directionHeading(), key.lineData());
             model.script().program().exec(context, scope, scope);
 
             Map<String, Integer> tints = new HashMap<>();
@@ -134,5 +135,5 @@ public final class RailwayPidsDisplay {
         surfaces.clear();
     }
 
-    private record DisplayKey(ResourceLocation modelId, RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow, int platformCount, String directionHeading, String platformNumber) {}
+    private record DisplayKey(ResourceLocation modelId, RailwayPidsArrivalData firstArrival, RailwayPidsArrivalData secondArrival, int platformCount, String directionHeading, RailwayPidsLineData lineData) {}
 }

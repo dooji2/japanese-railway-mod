@@ -80,6 +80,8 @@ public final class JRMNetworking {
         PayloadTypeRegistry.playC2S().register(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(SaveScenarioLinePayload.TYPE, SaveScenarioLinePayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(ScenarioLineDeletePayload.TYPE, ScenarioLineDeletePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainSpawnPayload.TYPE, ScenarioTrainSpawnPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC);
@@ -139,6 +141,8 @@ public final class JRMNetworking {
         ServerPlayNetworking.registerGlobalReceiver(ScenarioStationDeletePayload.TYPE, JRMNetworking::handleScenarioStationDelete);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioRoutePayload.TYPE, JRMNetworking::handleSaveScenarioRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioRouteDeletePayload.TYPE, JRMNetworking::handleScenarioRouteDelete);
+        ServerPlayNetworking.registerGlobalReceiver(SaveScenarioLinePayload.TYPE, JRMNetworking::handleSaveScenarioLine);
+        ServerPlayNetworking.registerGlobalReceiver(ScenarioLineDeletePayload.TYPE, JRMNetworking::handleScenarioLineDelete);
         ServerPlayNetworking.registerGlobalReceiver(SaveScenarioTrainRoutePayload.TYPE, JRMNetworking::handleSaveScenarioTrainRoute);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainSpawnPayload.TYPE, JRMNetworking::handleScenarioTrainSpawn);
         ServerPlayNetworking.registerGlobalReceiver(ScenarioTrainDriverTogglePayload.TYPE, JRMNetworking::handleScenarioTrainDriverToggle);
@@ -622,6 +626,25 @@ public final class JRMNetworking {
         });
     }
 
+    private static void handleSaveScenarioLine(SaveScenarioLinePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            ScenarioNetworkRegistry.get(player.serverLevel()).upsertLine(payload.line());
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
+    private static void handleScenarioLineDelete(ScenarioLineDeletePayload payload, ServerPlayNetworking.Context context) {
+        context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            if (!ScenarioNetworkRegistry.get(player.serverLevel()).removeLine(payload.lineId())) {
+                return;
+            }
+
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> ScenarioTrainDriverHandlers.handleRouteSave(
                 context.player(),
@@ -721,13 +744,11 @@ public final class JRMNetworking {
     }
 
     private static void sendScenarioNetworkSync(ServerPlayer player) {
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
-        ServerPlayNetworking.send(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
+        ServerPlayNetworking.send(player, ScenarioNetworkSyncPayload.build(player.serverLevel()));
     }
 
     private static void broadcastScenarioNetworkSync(ServerPlayer player) {
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
-        ScenarioNetworkSyncPayload payload = new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes());
+        ScenarioNetworkSyncPayload payload = ScenarioNetworkSyncPayload.build(player.serverLevel());
         for (ServerPlayer target : player.serverLevel().players()) {
             ServerPlayNetworking.send(target, payload);
         }

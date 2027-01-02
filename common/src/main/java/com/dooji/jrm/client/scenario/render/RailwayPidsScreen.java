@@ -24,12 +24,10 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     private static final int screenWidth = 255;
     private static final int screenHeight = ScenarioEditorPanels.bottomHeight;
     private static final int listWidth = ScenarioEditorPanels.sidebarWidth;
-    private static final int leftRows = 6;
     private static final int rightRows = 8;
     private static final int titleY = 7;
     private static final int searchY = 17;
     private static final int listY = 40;
-    private static final int leftPagerY = 141;
     private static final int overlaysY = 158;
     private static final int saveY = 175;
     private static final int closeY = 192;
@@ -42,7 +40,9 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     private String watchedSearch = "";
     private String availableSearch = "";
     private String directionHeading = "";
-    private Component directionHeadingLabel = Component.empty();
+    private Component directionHeadingLabel;
+    private int leftRows = 6;
+    private int leftPagerY = saveY - ScenarioEditorPanels.pagerButtonHeight - 3;
     private int watchedPage;
     private int availablePage;
     private boolean stateLoaded;
@@ -81,12 +81,13 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
         });
         availableSearchBox.setHint(Component.translatable("screen.jrm.railway_pids.search"));
 
-        directionHeadingBox = addRenderableWidget(new EditBox(font, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight, directionHeadingLabel));
+        Component label = directionHeadingLabel != null ? directionHeadingLabel : Component.empty();
+        directionHeadingBox = addRenderableWidget(new EditBox(font, leftListX, topPos + overlaysY, listWidth, ScenarioEditorPanels.actionButtonHeight, label));
         directionHeadingBox.setMaxLength(ObjModelBlockEntity.maxRailwayPidsDirectionHeadingLength);
         directionHeadingBox.setValue(directionHeading);
         directionHeadingBox.setResponder(value -> directionHeading = value);
-        directionHeadingBox.setHint(directionHeadingLabel);
-        directionHeadingBox.visible = stateLoaded && !legacyModel;
+        directionHeadingBox.setHint(label);
+        directionHeadingBox.visible = directionHeadingLabel != null;
 
         setInitialFocus(watchedSearchBox);
         Services.PLATFORM.sendToServer(new ScenarioMarkersRequestPayload());
@@ -302,13 +303,18 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
             directionHeadingBox.setValue(blockEntity.railwayPidsDirectionHeading());
             PidsModel model = PidsModelRegistry.get(blockEntity.railwayPidsModelId());
             legacyModel = model == null || model.script() == null;
-            if (!legacyModel) {
+            if (!legacyModel && !model.directionHeadingLabel().isEmpty()) {
                 directionHeadingLabel = Component.translatable(model.directionHeadingLabel());
                 directionHeadingBox.setMessage(directionHeadingLabel);
                 directionHeadingBox.setHint(directionHeadingLabel);
             }
 
-            directionHeadingBox.visible = !legacyModel;
+            directionHeadingBox.visible = directionHeadingLabel != null;
+            if (legacyModel || directionHeadingBox.visible) {
+                leftRows = 5;
+                leftPagerY = overlaysY - ScenarioEditorPanels.pagerButtonHeight - 3;
+            }
+
             stateLoaded = true;
             clampPages();
         }
@@ -317,12 +323,7 @@ public class RailwayPidsScreen extends AbstractContainerScreen<RailwayPidsMenu> 
     private List<PlatformOption> filteredWatchedOptions() {
         String loweredSearch = watchedSearch.trim().toLowerCase();
         List<PlatformOption> options = new ArrayList<>();
-        for (Integer watchedPlatformId : watchedPlatformIds) {
-            PlatformOption option = ScenarioPlatformMarkerClient.platformOption(watchedPlatformId);
-            if (option == null) {
-                continue;
-            }
-
+        for (PlatformOption option : ScenarioEditorPanels.filteredSelected(watchedPlatformIds)) {
             String label = ScenarioPlatformMarkerClient.platformLabel(option).toLowerCase();
             if (!loweredSearch.isEmpty() && !label.contains(loweredSearch)) {
                 continue;

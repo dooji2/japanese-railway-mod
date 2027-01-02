@@ -96,6 +96,8 @@ public final class JRMNetworking {
         registrar.playToServer(ScenarioStationDeletePayload.TYPE, ScenarioStationDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioStationDelete);
         registrar.playToServer(SaveScenarioRoutePayload.TYPE, SaveScenarioRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioRoute);
         registrar.playToServer(ScenarioRouteDeletePayload.TYPE, ScenarioRouteDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioRouteDelete);
+        registrar.playToServer(SaveScenarioLinePayload.TYPE, SaveScenarioLinePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioLine);
+        registrar.playToServer(ScenarioLineDeletePayload.TYPE, ScenarioLineDeletePayload.STREAM_CODEC, JRMNetworking::handleScenarioLineDelete);
         registrar.playToServer(SaveScenarioTrainRoutePayload.TYPE, SaveScenarioTrainRoutePayload.STREAM_CODEC, JRMNetworking::handleSaveScenarioTrainRoute);
         registrar.playToServer(ScenarioTrainSpawnPayload.TYPE, ScenarioTrainSpawnPayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainSpawn);
         registrar.playToServer(ScenarioTrainDriverTogglePayload.TYPE, ScenarioTrainDriverTogglePayload.STREAM_CODEC, JRMNetworking::handleScenarioTrainDriverToggle);
@@ -675,6 +677,25 @@ public final class JRMNetworking {
         });
     }
 
+    private static void handleSaveScenarioLine(SaveScenarioLinePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            ScenarioNetworkRegistry.get(player.serverLevel()).upsertLine(payload.line());
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
+    private static void handleScenarioLineDelete(ScenarioLineDeletePayload payload, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        context.enqueueWork(() -> {
+            if (!ScenarioNetworkRegistry.get(player.serverLevel()).removeLine(payload.lineId())) {
+                return;
+            }
+
+            broadcastScenarioNetworkSync(player);
+        });
+    }
+
     private static void handleSaveScenarioTrainRoute(SaveScenarioTrainRoutePayload payload, IPayloadContext context) {
         ServerPlayer player = (ServerPlayer) context.player();
         context.enqueueWork(() -> ScenarioTrainDriverHandlers.handleRouteSave(
@@ -759,7 +780,7 @@ public final class JRMNetworking {
                 return;
             }
 
-            ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
+            ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes(), payload.lines());
         });
     }
 
@@ -834,13 +855,11 @@ public final class JRMNetworking {
     }
 
     private static void sendScenarioNetworkSync(ServerPlayer player) {
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
-        PacketDistributor.sendToPlayer(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
+        PacketDistributor.sendToPlayer(player, ScenarioNetworkSyncPayload.build(player.serverLevel()));
     }
 
     private static void broadcastScenarioNetworkSync(ServerPlayer player) {
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
-        ScenarioNetworkSyncPayload payload = new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes());
+        ScenarioNetworkSyncPayload payload = ScenarioNetworkSyncPayload.build(player.serverLevel());
         for (ServerPlayer target : player.serverLevel().players()) {
             PacketDistributor.sendToPlayer(target, payload);
         }

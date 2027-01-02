@@ -10,7 +10,6 @@ import com.dooji.jrm.scenario.ScenarioGantryMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioLinkMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioMarkerData;
 import com.dooji.jrm.scenario.ScenarioPlatformDoorMarkerRegistry;
-import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSoundMarkerRegistry;
@@ -33,8 +32,7 @@ public final class ScriptSync {
 
     public static void sendAll(ServerPlayer player) {
         Services.PLATFORM.sendToPlayer(player, CompatibleModulesSyncPayload.buildServer());
-        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(player.serverLevel());
-        Services.PLATFORM.sendToPlayer(player, new ScenarioNetworkSyncPayload(networkRegistry.stations(), networkRegistry.routes()));
+        Services.PLATFORM.sendToPlayer(player, ScenarioNetworkSyncPayload.build(player.serverLevel()));
         Services.PLATFORM.sendToPlayer(player, new ScenarioMarkersSyncPayload(allMarkers(player.serverLevel())));
         Services.PLATFORM.sendToPlayer(player, ScriptTrainSyncPayload.build(player.serverLevel()));
         Services.PLATFORM.sendToPlayer(player, ScriptTrackSyncPayload.build(player.serverLevel()));

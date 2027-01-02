@@ -330,8 +330,9 @@ public final class ScriptTrainData {
             return;
         }
 
+        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(train.level());
         Map<UUID, ScenarioNetworkRegistry.RouteDefinition> routesById = new HashMap<>();
-        for (ScenarioNetworkRegistry.RouteDefinition routeDefinition : ScenarioNetworkRegistry.get(train.level()).routes()) {
+        for (ScenarioNetworkRegistry.RouteDefinition routeDefinition : networkRegistry.routes()) {
             routesById.put(routeDefinition.routeId(), routeDefinition);
         }
 
@@ -379,7 +380,7 @@ public final class ScriptTrainData {
         }
 
         vars.put("assigned_stop_count", (double) assignedStops.size());
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(markersById);
+        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = networkRegistry.stationsByPlatformMarkerId();
         routeStops = buildRouteStops(0, assignedStops.size(), assignedStops, stationsByPlatformMarkerId);
         if (driverRuntime == null || assignedStops.isEmpty()) {
             return;
@@ -734,19 +735,6 @@ public final class ScriptTrainData {
 
         stringVars.put(prefix + "_station_name", stationName == null ? "" : stationName);
         stringVars.put(prefix + "_platform", stop.platformNumber() == null ? "" : stop.platformNumber());
-    }
-
-    private Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId(Map<Integer, ScenarioPlatformMarkerRegistry.PlatformMarker> markersById) {
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = new HashMap<>();
-        for (ScenarioNetworkRegistry.StationDefinition stationDefinition : ScenarioNetworkRegistry.get(train.level()).stations()) {
-            for (Integer platformMarkerId : stationDefinition.platformMarkerIds()) {
-                if (markersById.containsKey(platformMarkerId)) {
-                    stationsByPlatformMarkerId.put(platformMarkerId, stationDefinition);
-                }
-            }
-        }
-
-        return stationsByPlatformMarkerId;
     }
 
     private List<RouteStopData> buildRouteStops(int startIndex, int stopCount, List<ScenarioPlatformMarkerRegistry.PlatformMarker> assignedStops, Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId) {

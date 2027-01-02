@@ -6,6 +6,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.StringUtil;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -13,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
 
     private final List<StationDefinition> stations = new ArrayList<>();
     private final List<RouteDefinition> routes = new ArrayList<>();
+    private final Map<UUID, LineDefinition> linesById = new LinkedHashMap<>();
     
     public static ScenarioNetworkRegistry get(Level level) {
         if (level instanceof ServerLevel serverLevel) {
@@ -42,9 +45,29 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return List.copyOf(routes);
     }
 
-    public void setData(List<StationDefinition> nextStations, List<RouteDefinition> nextRoutes) {
+    public List<LineDefinition> lines() {
+        return List.copyOf(linesById.values());
+    }
+
+    public LineDefinition line(UUID lineId) {
+        return linesById.get(lineId);
+    }
+
+    public Map<Integer, StationDefinition> stationsByPlatformMarkerId() {
+        Map<Integer, StationDefinition> stationsByPlatformMarkerId = new HashMap<>();
+        for (StationDefinition station : stations) {
+            for (Integer platformMarkerId : station.platformMarkerIds()) {
+                stationsByPlatformMarkerId.put(platformMarkerId, station);
+            }
+        }
+
+        return stationsByPlatformMarkerId;
+    }
+
+    public void setData(List<StationDefinition> nextStations, List<RouteDefinition> nextRoutes, List<LineDefinition> nextLines) {
         stations.clear();
         routes.clear();
+        linesById.clear();
 
         for (StationDefinition station : nextStations) {
             StationDefinition normalized = normalizeStation(station);
@@ -54,6 +77,11 @@ public final class ScenarioNetworkRegistry extends SavedData {
         for (RouteDefinition route : nextRoutes) {
             RouteDefinition normalized = normalizeRoute(route);
             routes.add(normalized);
+        }
+
+        for (LineDefinition line : nextLines) {
+            LineDefinition normalized = normalizeLine(line);
+            linesById.put(normalized.lineId(), normalized);
         }
 
         setDirty();
@@ -68,7 +96,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
             }
 
             if (normalized.teleportPosition() == null && existing.teleportPosition() != null) {
-                normalized = new StationDefinition(normalized.stationId(), normalized.displayName(), normalized.platformMarkerIds(), existing.teleportPosition());
+                normalized = new StationDefinition(normalized.stationId(), normalized.displayName(), normalized.platformMarkerIds(), existing.teleportPosition(), normalized.major());
             }
 
             stations.set(stationIndex, normalized);
@@ -88,6 +116,17 @@ public final class ScenarioNetworkRegistry extends SavedData {
             }
 
             stations.remove(stationIndex);
+            for (Map.Entry<UUID, LineDefinition> entry : linesById.entrySet()) {
+                LineDefinition line = entry.getValue();
+                if (!line.stationNumbers().containsKey(stationId)) {
+                    continue;
+                }
+
+                Map<UUID, String> stationNumbers = new HashMap<>(line.stationNumbers());
+                stationNumbers.remove(stationId);
+                entry.setValue(new LineDefinition(line.lineId(), line.displayName(), line.code(), line.color(), line.platformMarkerIds(), Map.copyOf(stationNumbers)));
+            }
+
             setDirty();
             return true;
         }
@@ -126,6 +165,21 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return false;
     }
 
+    public void upsertLine(LineDefinition line) {
+        LineDefinition normalized = normalizeLine(line);
+        linesById.put(normalized.lineId(), normalized);
+        setDirty();
+    }
+
+    public boolean removeLine(UUID lineId) {
+        if (linesById.remove(lineId) == null) {
+            return false;
+        }
+
+        setDirty();
+        return true;
+    }
+
     public void removePlatformMarkerReferences(List<Integer> removedMarkerIds) {
         if (removedMarkerIds == null || removedMarkerIds.isEmpty()) {
             return;
@@ -140,7 +194,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
                 continue;
             }
 
-            stations.set(stationIndex, new StationDefinition(station.stationId(), station.displayName(), filteredMarkerIds, station.teleportPosition()));
+            stations.set(stationIndex, new StationDefinition(station.stationId(), station.displayName(), filteredMarkerIds, station.teleportPosition(), station.major()));
             changed = true;
         }
 
@@ -152,6 +206,17 @@ public final class ScenarioNetworkRegistry extends SavedData {
             }
 
             routes.set(routeIndex, new RouteDefinition(route.routeId(), route.displayName(), filteredMarkerIds));
+            changed = true;
+        }
+
+        for (Map.Entry<UUID, LineDefinition> entry : linesById.entrySet()) {
+            LineDefinition line = entry.getValue();
+            List<Integer> filteredMarkerIds = filterPlatformMarkerIds(line.platformMarkerIds(), removedMarkerIdSet);
+            if (filteredMarkerIds.equals(line.platformMarkerIds())) {
+                continue;
+            }
+
+            entry.setValue(new LineDefinition(line.lineId(), line.displayName(), line.code(), line.color(), filteredMarkerIds, line.stationNumbers()));
             changed = true;
         }
 
@@ -167,6 +232,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
             CompoundTag stationTag = new CompoundTag();
             stationTag.putUUID("StationId", station.stationId());
             stationTag.putString("DisplayName", station.displayName());
+            stationTag.putBoolean("Major", station.major());
             stationTag.putIntArray("PlatformMarkerIds", station.platformMarkerIds());
             if (station.teleportPosition() != null) {
                 stationTag.put("TeleportPosition", saveVec3(station.teleportPosition()));
@@ -184,8 +250,29 @@ public final class ScenarioNetworkRegistry extends SavedData {
             routeList.add(routeTag);
         }
 
+        ListTag lineList = new ListTag();
+        for (LineDefinition line : linesById.values()) {
+            CompoundTag lineTag = new CompoundTag();
+            lineTag.putUUID("LineId", line.lineId());
+            lineTag.putString("DisplayName", line.displayName());
+            lineTag.putString("Code", line.code());
+            lineTag.putInt("Color", line.color());
+            lineTag.putIntArray("PlatformMarkerIds", line.platformMarkerIds());
+            ListTag stationNumberList = new ListTag();
+            for (Map.Entry<UUID, String> entry : line.stationNumbers().entrySet()) {
+                CompoundTag stationNumberTag = new CompoundTag();
+                stationNumberTag.putUUID("StationId", entry.getKey());
+                stationNumberTag.putString("Number", entry.getValue());
+                stationNumberList.add(stationNumberTag);
+            }
+
+            lineTag.put("StationNumbers", stationNumberList);
+            lineList.add(lineTag);
+        }
+
         tag.put("Stations", stationList);
         tag.put("Routes", routeList);
+        tag.put("Lines", lineList);
         return tag;
     }
 
@@ -195,7 +282,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
         ListTag stationList = tag.getList("Stations", Tag.TAG_COMPOUND);
         for (int stationIndex = 0; stationIndex < stationList.size(); stationIndex++) {
             CompoundTag stationTag = stationList.getCompound(stationIndex);
-            StationDefinition normalized = registry.normalizeStation(new StationDefinition(stationTag.getUUID("StationId"), stationTag.getString("DisplayName"), intsToList(stationTag.getIntArray("PlatformMarkerIds")), loadVec3(stationTag.getCompound("TeleportPosition"))));
+            StationDefinition normalized = registry.normalizeStation(new StationDefinition(stationTag.getUUID("StationId"), stationTag.getString("DisplayName"), intsToList(stationTag.getIntArray("PlatformMarkerIds")), loadVec3(stationTag.getCompound("TeleportPosition")), stationTag.getBoolean("Major")));
             registry.stations.add(normalized);
         }
 
@@ -206,6 +293,20 @@ public final class ScenarioNetworkRegistry extends SavedData {
             registry.routes.add(normalized);
         }
 
+        ListTag lineList = tag.getList("Lines", Tag.TAG_COMPOUND);
+        for (int lineIndex = 0; lineIndex < lineList.size(); lineIndex++) {
+            CompoundTag lineTag = lineList.getCompound(lineIndex);
+            Map<UUID, String> stationNumbers = new HashMap<>();
+            ListTag stationNumberList = lineTag.getList("StationNumbers", Tag.TAG_COMPOUND);
+            for (int stationNumberIndex = 0; stationNumberIndex < stationNumberList.size(); stationNumberIndex++) {
+                CompoundTag stationNumberTag = stationNumberList.getCompound(stationNumberIndex);
+                stationNumbers.put(stationNumberTag.getUUID("StationId"), stationNumberTag.getString("Number"));
+            }
+
+            LineDefinition normalized = registry.normalizeLine(new LineDefinition(lineTag.getUUID("LineId"), lineTag.getString("DisplayName"), lineTag.getString("Code"), lineTag.getInt("Color"), intsToList(lineTag.getIntArray("PlatformMarkerIds")), stationNumbers));
+            registry.linesById.put(normalized.lineId(), normalized);
+        }
+
         return registry;
     }
 
@@ -213,7 +314,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
         UUID stationId = station.stationId() != null ? station.stationId() : UUID.randomUUID();
         String displayName = normalizeName(station.displayName(), "Station", stationId);
         List<Integer> platformMarkerIds = dedupePositiveIds(station.platformMarkerIds());
-        return new StationDefinition(stationId, displayName, platformMarkerIds, station.teleportPosition());
+        return new StationDefinition(stationId, displayName, platformMarkerIds, station.teleportPosition(), station.major());
     }
 
     private RouteDefinition normalizeRoute(RouteDefinition route) {
@@ -221,6 +322,22 @@ public final class ScenarioNetworkRegistry extends SavedData {
         String displayName = normalizeName(route.displayName(), "Route", routeId);
         List<Integer> platformMarkerIds = keepPositiveIds(route.platformMarkerIds());
         return new RouteDefinition(routeId, displayName, platformMarkerIds);
+    }
+
+    private LineDefinition normalizeLine(LineDefinition line) {
+        UUID lineId = line.lineId();
+        String displayName = normalizeName(line.displayName(), "Line", lineId);
+        String code = StringUtil.truncateStringIfNecessary(line.code().trim(), 64, false);
+        List<Integer> platformMarkerIds = dedupePositiveIds(line.platformMarkerIds());
+        Map<UUID, String> stationNumbers = new HashMap<>();
+        for (Map.Entry<UUID, String> entry : line.stationNumbers().entrySet()) {
+            String number = StringUtil.truncateStringIfNecessary(entry.getValue().trim(), 16, false);
+            if (!number.isEmpty()) {
+                stationNumbers.put(entry.getKey(), number);
+            }
+        }
+
+        return new LineDefinition(lineId, displayName, code, line.color() & 0xFFFFFF, platformMarkerIds, Map.copyOf(stationNumbers));
     }
 
     private static String normalizeName(String displayName, String prefix, UUID id) {
@@ -294,6 +411,7 @@ public final class ScenarioNetworkRegistry extends SavedData {
         return result;
     }
 
-    public record StationDefinition(UUID stationId, String displayName, List<Integer> platformMarkerIds, Vec3 teleportPosition) {}
+    public record StationDefinition(UUID stationId, String displayName, List<Integer> platformMarkerIds, Vec3 teleportPosition, boolean major) {}
     public record RouteDefinition(UUID routeId, String displayName, List<Integer> platformMarkerIds) {}
+    public record LineDefinition(UUID lineId, String displayName, String code, int color, List<Integer> platformMarkerIds, Map<UUID, String> stationNumbers) {}
 }

@@ -80,7 +80,7 @@ public final class JRMClientNetworking {
                         return;
                     }
 
-                    ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes());
+                    ScenarioNetworkRegistry.get(Minecraft.getInstance().level).setData(payload.stations(), payload.routes(), payload.lines());
                 }));
         ClientPlayNetworking.registerGlobalReceiver(RailSegmentsSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> RailWorldRenderer.applySnapshot(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ScenarioMapDataPayload.TYPE, (payload, context) -> context.client().execute(() -> ScenarioEditorMapRenderer.applyNetworkData(payload)));

@@ -9,7 +9,8 @@ import com.dooji.jrm.network.TrainPantographPayload;
 import com.dooji.jrm.network.TrainReverserPayload;
 import com.dooji.jrm.network.TrainTakeLeadPayload;
 import com.dooji.jrm.network.TrainThrottlePayload;
-import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsRowDisplay;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsArrivalData;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsLineData;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.train.TrainCouplerEnd;
 import net.minecraft.client.Minecraft;
@@ -83,13 +84,17 @@ public final class ScriptObjects {
         return scope;
     }
 
-    static Scriptable createPidsScope(Context context, RailwayPidsDisplay display, RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow, int platformCount, String directionHeading, String platformNumber) {
+    static Scriptable createPidsScope(Context context, RailwayPidsDisplay display, RailwayPidsArrivalData firstArrival, RailwayPidsArrivalData secondArrival, int platformCount, String directionHeading, RailwayPidsLineData lineData) {
         Scriptable scope = createChildScope(context);
         ScriptableObject.putProperty(scope, "platform_count", platformCount);
-        ScriptableObject.putProperty(scope, "platform_number", platformNumber);
+        ScriptableObject.putProperty(scope, "platform_number", lineData.platformNumber());
         ScriptableObject.putProperty(scope, "direction_heading", directionHeading);
-        Object[] rows = {pidsRow(context, scope, firstRow), pidsRow(context, scope, secondRow)};
-        ScriptableObject.putProperty(scope, "arrivals", context.newArray(scope, rows));
+        ScriptableObject.putProperty(scope, "line_name", lineData.lineName());
+        ScriptableObject.putProperty(scope, "line_code", lineData.lineCode());
+        ScriptableObject.putProperty(scope, "line_color", lineData.lineColor());
+        ScriptableObject.putProperty(scope, "major_stations", context.newArray(scope, lineData.majorStations().toArray()));
+        Object[] arrivals = {pidsArrival(context, scope, firstArrival), pidsArrival(context, scope, secondArrival)};
+        ScriptableObject.putProperty(scope, "arrivals", context.newArray(scope, arrivals));
         bindFunction(scope, "drawMat", args -> args.length >= 4
                 ? Context.javaToJS(display.drawMaterial(stringArg(args, 0), intArg(args, 1), intArg(args, 2), numberArg(args, 3), boolArg(args, 4)), scope)
                 : Undefined.instance);
@@ -133,19 +138,22 @@ public final class ScriptObjects {
         return scope;
     }
 
-    private static Scriptable pidsRow(Context context, Scriptable scope, RailwayPidsRowDisplay display) {
-        Scriptable row = context.newObject(scope);
-        ScriptableObject.putProperty(row, "destination", display.destinationName());
-        ScriptableObject.putProperty(row, "route_name", display.routeName());
-        ScriptableObject.putProperty(row, "platform", display.platformText());
-        ScriptableObject.putProperty(row, "service_type", display.serviceType());
-        ScriptableObject.putProperty(row, "service_name", display.serviceName());
-        ScriptableObject.putProperty(row, "service_background_color", display.serviceBackgroundColor());
-        ScriptableObject.putProperty(row, "service_text_color", display.serviceTextColor());
-        ScriptableObject.putProperty(row, "estimated_arrival_ticks", (double) display.estimatedArrivalTicks());
-        ScriptableObject.putProperty(row, "scheduled_arrival_time_ms", (double) display.scheduledArrivalTimeMillis());
-        ScriptableObject.putProperty(row, "scheduled_departure_time_ms", (double) display.scheduledDepartureTimeMillis());
-        return row;
+    private static Scriptable pidsArrival(Context context, Scriptable scope, RailwayPidsArrivalData arrivalData) {
+        Scriptable arrival = context.newObject(scope);
+        ScriptableObject.putProperty(arrival, "destination", arrivalData.destinationName());
+        ScriptableObject.putProperty(arrival, "destination_line_code", arrivalData.destinationLineCode());
+        ScriptableObject.putProperty(arrival, "destination_station_number", arrivalData.destinationStationNumber());
+        ScriptableObject.putProperty(arrival, "destination_line_color", arrivalData.destinationLineColor());
+        ScriptableObject.putProperty(arrival, "route_name", arrivalData.routeName());
+        ScriptableObject.putProperty(arrival, "platform", arrivalData.platformText());
+        ScriptableObject.putProperty(arrival, "service_type", arrivalData.serviceType());
+        ScriptableObject.putProperty(arrival, "service_name", arrivalData.serviceName());
+        ScriptableObject.putProperty(arrival, "service_background_color", arrivalData.serviceBackgroundColor());
+        ScriptableObject.putProperty(arrival, "service_text_color", arrivalData.serviceTextColor());
+        ScriptableObject.putProperty(arrival, "estimated_arrival_ticks", (double) arrivalData.estimatedArrivalTicks());
+        ScriptableObject.putProperty(arrival, "scheduled_arrival_time_ms", (double) arrivalData.scheduledArrivalTimeMillis());
+        ScriptableObject.putProperty(arrival, "scheduled_departure_time_ms", (double) arrivalData.scheduledDepartureTimeMillis());
+        return arrival;
     }
 
     private static Scriptable createChildScope(Context context) {

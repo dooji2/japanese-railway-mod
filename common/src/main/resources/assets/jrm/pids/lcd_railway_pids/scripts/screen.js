@@ -1,7 +1,6 @@
 const surface = drawMat("screen", 928, 196, 100, true);
 const graphics = surface.graphics();
 const face = readFont("jrm:fonts/mplusrounded1c_regular.ttf");
-const yellow = new Color(0xd9e39a);
 const white = new Color(0xe4f9fc);
 const dark = new Color(0x171c25);
 
@@ -21,8 +20,8 @@ function text(value, x, baseline, size, width, center, color, style = Font.BOLD)
     graphics.drawString(value, x + offset, baseline);
 }
 
-function badge(x, y, width, height) {
-    graphics.setColor(yellow);
+function badge(x, y, width, height, color) {
+    graphics.setColor(color);
     graphics.fillRoundRect(x, y, width, height, 13, 13);
     graphics.setColor(white);
     graphics.fillRoundRect(x + 5, y + 5, width - 10, height - 10, 8, 8);
@@ -32,20 +31,23 @@ graphics.setColor(dark);
 graphics.fillRect(0, 0, 832, 196);
 graphics.setPaint(new GradientPaint(0, 0, new Color(0x253141), 832, 88, dark));
 graphics.fillRect(0, 0, 832, 64);
-badge(23, 8, 55, 51);
-text("JB", 28, 45, 32, 45, true, dark);
+if (line_code) {
+    badge(23, 8, 55, 51, new Color(line_color));
+    text(line_code, 28, 45, 32, 45, true, dark);
+}
 
 const first = arrivals[0];
 const second = arrivals[1];
-const routeName = !second.destination || first.route_name === second.route_name ? first.route_name : "";
-const serviceType = routeName && (!second.destination || first.service_type === second.service_type) ? first.service_type : "";
-text(routeName || "発車案内", 89, serviceType ? 29 : 42, 23, 170, false, white);
+const serviceType = !second.destination || first.service_type === second.service_type ? first.service_type : "";
+const lineX = line_code ? 89 : 23;
+text(line_name || "発車案内", lineX, serviceType ? 29 : 42, 23, 259 - lineX, false, white);
 if (serviceType) {
-    text("（" + serviceType + "）", 88, 52, 22, 170, false, white);
+    text("（" + serviceType + "）", lineX, 52, 22, 259 - lineX, false, white);
 }
 
-const destinations = second.destination && second.destination !== first.destination ? first.destination + " / " + second.destination : first.destination;
-text(direction_heading || destinations, 274, 47, 37, 534, false, white);
+if (major_stations.length) {
+    text(major_stations.join("・") + "方面", 274, 47, 37, 534, false, white);
+}
 
 for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
     let arrival = arrivals[rowIndex];
@@ -63,22 +65,21 @@ for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
 
     let service = arrival.service_name || arrival.service_type;
     if (service) {
-        graphics.setColor(new Color(0x263542));
+        graphics.setColor(new Color(arrival.service_background_color));
         graphics.fillRect(24, rowY + 9, 222, 47);
-        text(service, 29, rowY + 47, 42, 212, true, white);
+        text(service, 29, rowY + 47, 42, 212, true, new Color(arrival.service_text_color));
     }
 
-    if (arrival.scheduled_arrival_time_ms >= 0) {
-        let date = new Date(arrival.scheduled_arrival_time_ms);
+    if (arrival.scheduled_departure_time_ms >= 0) {
+        let date = new Date(arrival.scheduled_departure_time_ms);
         let time = ("0" + date.getHours()).slice(-2) + ":" + ("0" + date.getMinutes()).slice(-2);
         text(time, 293, rowY + 55, 69, 193, false, white);
     }
 
-    if (arrival.platform) {
-        let platform = arrival.platform.replace(/^(?:platform\s+|p\s*)(?=\d)/i, "");
-        badge(493, rowY + 8, 46, 47);
-        text("P", 498, rowY + 29, 19, 36, true, dark);
-        text(platform, 498, rowY + 47, 20, 36, true, dark);
+    if (arrival.destination_line_code && arrival.destination_station_number) {
+        badge(493, rowY + 8, 46, 47, new Color(arrival.destination_line_color));
+        text(arrival.destination_line_code, 498, rowY + 29, 19, 36, true, dark);
+        text(arrival.destination_station_number, 498, rowY + 47, 20, 36, true, dark);
     }
 
     text(destination, 550, rowY + 54, 53, 258, false, white, Font.PLAIN);
@@ -86,7 +87,7 @@ for (let rowIndex = 0; rowIndex < 2; rowIndex++) {
 
 graphics.setColor(new Color(0x151515));
 graphics.fillRect(832, 0, 96, 196);
-if (platform_number) {
+if (platform_count === 1 && platform_number) {
     const font = face.deriveFont(Font.BOLD, 192);
     const outline = font.createGlyphVector(graphics.getFontMetrics(font).getFontRenderContext(), platform_number).getOutline();
     const bounds = outline.getBounds2D();

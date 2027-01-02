@@ -2,11 +2,11 @@ package com.dooji.jrm.client.scenario.render;
 
 import com.dooji.jrm.client.gui.ScenarioEditorScreen;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.StationDefinition;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -25,6 +25,11 @@ final class ScenarioEditorPanelsState {
 
     static String browseSearch = "";
     static String editName = "";
+    static String editLineCode = "";
+    static int editLineColor = 0xFFFFFF;
+    static boolean editMajor;
+    static boolean stationNumberMode;
+    static final Map<UUID, String> editStationNumbers = new HashMap<>();
     static String pickerSearch = "";
 
     static UUID editingId;
@@ -39,7 +44,12 @@ final class ScenarioEditorPanelsState {
     static ScenarioEditorScreen currentScreen;
     static EditBox browseSearchBox;
     static EditBox nameBox;
+    static EditBox lineCodeBox;
+    static EditBox lineColorBox;
     static EditBox pickerSearchBox;
+    static final List<EditBox> stationNumberBoxes = new ArrayList<>();
+    static List<StationDefinition> visibleStations = List.of();
+    static int filteredStationCount;
     static EditBox trainOperationNumberBox;
     static EditBox trainServiceTypeBox;
     static EditBox trainServiceNameBox;
@@ -64,10 +74,30 @@ final class ScenarioEditorPanelsState {
         });
 
         nameBox = createBox(screen, font, 64, value -> editName = value);
+        lineCodeBox = createBox(screen, font, 64, value -> editLineCode = value);
+        lineColorBox = createBox(screen, font, 16, value -> {
+            Integer color = parseHexColor(value);
+            if (color != null) {
+                editLineColor = color;
+            }
+        });
         pickerSearchBox = createBox(screen, font, 32, value -> {
             pickerSearch = value;
             pickerPage = 0;
         });
+        stationNumberBoxes.clear();
+        for (int i = 0; i < ScenarioEditorPanels.pickerRows; i++) {
+            int visibleIndex = i;
+            stationNumberBoxes.add(createBox(screen, font, 16, value -> {
+                UUID stationId = visibleStations.get(visibleIndex).stationId();
+                if (value.isEmpty()) {
+                    editStationNumbers.remove(stationId);
+                } else {
+                    editStationNumbers.put(stationId, value);
+                }
+            }));
+        }
+
         trainOperationNumberBox = createBox(screen, font, 64, ScenarioEditorClient::setSelectedTrainOperationNumber);
         trainServiceTypeBox = createBox(screen, font, 32, value -> updateTrainService());
         trainServiceNameBox = createBox(screen, font, 64, value -> updateTrainService());
@@ -83,62 +113,23 @@ final class ScenarioEditorPanelsState {
         }
 
         browseSearchBox.setValue(browseSearch);
-        nameBox.setValue(editName);
-        pickerSearchBox.setValue(pickerSearch);
+        syncEditBoxes();
         trainEditorTaskEntry = null;
         syncTrainEditorState();
         applyWidgetLayout();
     }
 
-    static void renderWidgets(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        if (browseSearchBox != null && browseSearchBox.visible) {
-            browseSearchBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (nameBox != null && nameBox.visible) {
-            nameBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (pickerSearchBox != null && pickerSearchBox.visible) {
-            pickerSearchBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (trainOperationNumberBox != null && trainOperationNumberBox.visible) {
-            trainOperationNumberBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (trainServiceTypeBox != null && trainServiceTypeBox.visible) {
-            trainServiceTypeBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (trainServiceNameBox != null && trainServiceNameBox.visible) {
-            trainServiceNameBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (trainServiceBackgroundColorBox != null && trainServiceBackgroundColorBox.visible) {
-            trainServiceBackgroundColorBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        if (trainServiceTextColorBox != null && trainServiceTextColorBox.visible) {
-            trainServiceTextColorBox.render(guiGraphics, mouseX, mouseY, partialTick);
-        }
-
-        for (EditBox timeBox : trainRouteTimeBoxes) {
-            if (timeBox != null && timeBox.visible) {
-                timeBox.render(guiGraphics, mouseX, mouseY, partialTick);
-            }
-        }
-    }
-
-    static boolean hitVisibleBox(int mouseX, int mouseY, EditBox box) {
-        return box != null && box.visible && box.isMouseOver(mouseX, mouseY);
-    }
-
     static void edit(UUID id) {
         editingId = id;
         editingPlatformIds.clear();
-        ScenarioEditorPanels.Draft draft = ScenarioEditorPanels.loadDraft(activeSection == Section.STATIONS, id);
+        ScenarioEditorPanels.Draft draft = ScenarioEditorPanels.loadDraft(activeSection, id);
         editName = draft.name();
+        editLineCode = draft.code();
+        editLineColor = draft.color();
+        editMajor = draft.major();
+        stationNumberMode = false;
+        editStationNumbers.clear();
+        editStationNumbers.putAll(draft.stationNumbers());
         editingPlatformIds.addAll(draft.markerIds());
         pickerSearch = "";
         selectedPage = 0;
@@ -211,7 +202,7 @@ final class ScenarioEditorPanelsState {
         int top = ScenarioEditorPanels.layoutTop(currentScreen.height, scale);
         int bottomY = top + ScenarioEditorPanels.scaled(ScenarioEditorPanels.topHeight + ScenarioEditorPanels.contentGapY, scale);
 
-        boolean networkEditor = activeSection == Section.STATIONS || activeSection == Section.ROUTES;
+        boolean networkEditor = activeSection == Section.STATIONS || activeSection == Section.LINES || activeSection == Section.ROUTES;
         boolean showBrowse = activeTab == Tab.NETWORK && (networkEditor || activeSection == Section.SIDINGS) && activeMode == Mode.BROWSE;
         boolean showEditor = activeTab == Tab.NETWORK && networkEditor && activeMode == Mode.EDIT;
         boolean showTrainFields = activeTab == Tab.NETWORK
@@ -226,11 +217,62 @@ final class ScenarioEditorPanelsState {
         }
 
         if (showEditor) {
-            show(nameBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.editorNameFieldY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.station_name" : "screen.jrm.scenario_editor.route_name").withStyle(ChatFormatting.GRAY));
-            show(pickerSearchBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding + ScenarioEditorPanels.sidebarWidth + ScenarioEditorPanels.columnGap, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.pickerSearchY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(activeSection == Section.STATIONS ? "screen.jrm.scenario_editor.find_platforms" : "screen.jrm.scenario_editor.find_all").withStyle(ChatFormatting.GRAY));
+            show(nameBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.editorNameFieldY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(switch (activeSection) {
+                case STATIONS -> "screen.jrm.scenario_editor.station_name";
+                case LINES -> "screen.jrm.scenario_editor.line_name";
+                default -> "screen.jrm.scenario_editor.route_name";
+            }).withStyle(ChatFormatting.GRAY));
+            show(pickerSearchBox, left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding + ScenarioEditorPanels.sidebarWidth + ScenarioEditorPanels.columnGap, scale), bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.pickerSearchY, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale), ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale), Component.translatable(activeSection == Section.ROUTES ? "screen.jrm.scenario_editor.find_all" : stationNumberMode ? "screen.jrm.scenario_editor.find_stations" : "screen.jrm.scenario_editor.find_platforms").withStyle(ChatFormatting.GRAY));
         } else {
             hide(nameBox);
             hide(pickerSearchBox);
+        }
+
+        if (showEditor && activeSection == Section.LINES) {
+            int x = left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding, scale);
+            int y = bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.editorLineFieldY, scale);
+            int width = ScenarioEditorPanels.scaled((ScenarioEditorPanels.sidebarWidth - ScenarioEditorPanels.columnGap) / 2, scale);
+            int height = ScenarioEditorPanels.scaled(ScenarioEditorPanels.searchHeight, scale);
+            int colorX = x + width + ScenarioEditorPanels.scaled(ScenarioEditorPanels.columnGap, scale);
+            show(lineCodeBox, x, y, width, height, Component.translatable("screen.jrm.scenario_editor.line_code").withStyle(ChatFormatting.GRAY));
+            show(lineColorBox, colorX, y, x + ScenarioEditorPanels.scaled(ScenarioEditorPanels.sidebarWidth, scale) - colorX, height, Component.translatable("screen.jrm.scenario_editor.line_color").withStyle(ChatFormatting.GRAY));
+        } else {
+            hide(lineCodeBox);
+            hide(lineColorBox);
+        }
+
+        List<StationDefinition> filteredLineStations = showEditor && stationNumberMode
+                ? ScenarioEditorPanels.filteredLineStations(editingPlatformIds, pickerSearch)
+                : List.of();
+        filteredStationCount = filteredLineStations.size();
+        List<StationDefinition> stations = ScenarioEditorPanels.page(filteredLineStations, pickerPage, ScenarioEditorPanels.pickerRows);
+        boolean stationsChanged = !visibleStations.equals(stations);
+        visibleStations = stations;
+        int numberX = left + ScenarioEditorPanels.scaled(ScenarioEditorPanels.padding + ScenarioEditorPanels.sidebarWidth * 2 + ScenarioEditorPanels.columnGap - ScenarioEditorPanels.stationNumberFieldWidth - ScenarioEditorPanels.stationNumberFieldInsetX, scale);
+        for (int i = 0; i < stationNumberBoxes.size(); i++) {
+            EditBox numberBox = stationNumberBoxes.get(i);
+            if (i >= stations.size()) {
+                hide(numberBox);
+                continue;
+            }
+
+            if (stationsChanged) {
+                numberBox.setFocused(false);
+            }
+
+            String value = editStationNumbers.getOrDefault(stations.get(i).stationId(), "");
+            if (!Objects.equals(numberBox.getValue(), value)) {
+                numberBox.setValue(value);
+            }
+
+            show(
+                    numberBox,
+                    numberX,
+                    bottomY + ScenarioEditorPanels.scaled(ScenarioEditorPanels.pickerListY + i * ScenarioEditorPanels.rowHeight + ScenarioEditorPanels.stationNumberFieldInsetY, scale),
+                    ScenarioEditorPanels.scaled(ScenarioEditorPanels.stationNumberFieldWidth, scale),
+                    ScenarioEditorPanels.scaled(ScenarioEditorPanels.stationNumberFieldHeight, scale),
+                    null
+            );
         }
 
         if (showTrainFields) {
@@ -431,40 +473,16 @@ final class ScenarioEditorPanelsState {
     }
 
     static void focus(EditBox box) {
-        if (browseSearchBox != null) {
-            browseSearchBox.setFocused(false);
-        }
-
-        if (nameBox != null) {
-            nameBox.setFocused(false);
-        }
-
-        if (pickerSearchBox != null) {
-            pickerSearchBox.setFocused(false);
-        }
-
-        for (EditBox timeBox : trainRouteTimeBoxes) {
-            if (timeBox != null) {
-                timeBox.setFocused(false);
-            }
-        }
-
-        if (box != null) {
-            box.setFocused(true);
-            if (currentScreen != null) {
-                currentScreen.setFocused(box);
-            }
+        if (currentScreen != null) {
+            currentScreen.setFocused(box);
         }
     }
 
-    static void syncEditBoxes() {
-        if (nameBox != null) {
-            nameBox.setValue(editName);
-        }
-
-        if (pickerSearchBox != null) {
-            pickerSearchBox.setValue(pickerSearch);
-        }
+    private static void syncEditBoxes() {
+        nameBox.setValue(editName);
+        lineCodeBox.setValue(editLineCode);
+        lineColorBox.setValue(formatHexColor(editLineColor));
+        pickerSearchBox.setValue(pickerSearch);
     }
 
     private static void updateTrainService() {
@@ -510,6 +528,7 @@ final class ScenarioEditorPanelsState {
     enum Section {
         HOME,
         STATIONS,
+        LINES,
         ROUTES,
         TRAINS,
         SIDINGS

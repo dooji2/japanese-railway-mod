@@ -41,12 +41,9 @@ public class ScenarioEditorScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
         ScenarioEditorPanelsRenderer.renderInteraction(guiGraphics, mouseX, mouseY, mapData, markers);
-        if (mapData == null) {
-            ScenarioEditorPanelsRenderer.renderWidgets(guiGraphics, mouseX, mouseY, partialTick);
-        }
     }
 
     @Override
@@ -71,7 +68,7 @@ public class ScenarioEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (ScenarioEditorPanelsRenderer.mouseClicked((int) mouseX, (int) mouseY, button)) {
+        if (getChildAt(mouseX, mouseY).isEmpty() && ScenarioEditorPanelsRenderer.mouseClicked((int) mouseX, (int) mouseY, button)) {
             return true;
         }
 

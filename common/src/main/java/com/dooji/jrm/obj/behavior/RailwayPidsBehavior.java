@@ -1,7 +1,12 @@
 package com.dooji.jrm.obj.behavior;
 
 import com.dooji.jrm.obj.ObjModelBlockEntity;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsArrivalData;
+import com.dooji.jrm.obj.ObjModelBlockEntity.RailwayPidsLineData;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.LineDefinition;
 import com.dooji.jrm.scenario.ScenarioPidsArrivalsService;
+import com.dooji.jrm.scenario.ScenarioPidsArrivalsService.ArrivalsSnapshot;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 
 import net.minecraft.server.level.ServerLevel;
 
@@ -18,17 +23,41 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
         }
 
         List<Integer> watchedPlatformIds = blockEntity.railwayPidsWatchedPlatformIds();
-        List<ScenarioPidsArrivalsService.PlatformArrival> arrivals = watchedArrivals(level, watchedPlatformIds);
-        ObjModelBlockEntity.RailwayPidsRowDisplay firstRow = arrivals.isEmpty() ? ObjModelBlockEntity.RailwayPidsRowDisplay.empty() : rowDisplay(arrivals.get(0));
-        ObjModelBlockEntity.RailwayPidsRowDisplay secondRow = arrivals.size() < 2 ? ObjModelBlockEntity.RailwayPidsRowDisplay.empty() : rowDisplay(arrivals.get(1));
-        String platformNumber = watchedPlatformIds.isEmpty() ? "" : ScenarioPidsArrivalsService.getPlatformNumber(level, watchedPlatformIds.getFirst());
-        blockEntity.setRailwayPidsDisplay(firstRow, secondRow, platformNumber);
+        if (watchedPlatformIds.isEmpty()) {
+            blockEntity.setRailwayPidsDisplay(RailwayPidsArrivalData.empty(), RailwayPidsArrivalData.empty(), RailwayPidsLineData.empty());
+            return;
+        }
+
+        ArrivalsSnapshot snapshot = ScenarioPidsArrivalsService.arrivalsSnapshot(level);
+        List<ScenarioPidsArrivalsService.PlatformArrival> arrivals = watchedArrivals(snapshot, watchedPlatformIds);
+        RailwayPidsArrivalData firstArrival = arrivals.isEmpty() ? RailwayPidsArrivalData.empty() : arrivalData(arrivals.get(0));
+        RailwayPidsArrivalData secondArrival = arrivals.size() < 2 ? RailwayPidsArrivalData.empty() : arrivalData(arrivals.get(1));
+        blockEntity.setRailwayPidsDisplay(firstArrival, secondArrival, lineData(snapshot, watchedPlatformIds));
     }
 
-    private static ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay(ScenarioPidsArrivalsService.PlatformArrival arrival) {
+    private static RailwayPidsLineData lineData(ArrivalsSnapshot snapshot, List<Integer> watchedPlatformIds) {
+        PlatformMarker firstMarker = snapshot.markersById().get(watchedPlatformIds.getFirst());
+        String platformNumber = firstMarker != null ? firstMarker.platformNumber() : "";
+        if (!snapshot.markersById().keySet().containsAll(watchedPlatformIds)) {
+            return new RailwayPidsLineData(platformNumber, "", "", 0, List.of());
+        }
+
+        LineDefinition line = snapshot.resolvePlatformLine(watchedPlatformIds);
+        List<String> directionStations = snapshot.resolveDirectionStationNames(watchedPlatformIds, line);
+        if (line == null) {
+            return new RailwayPidsLineData(platformNumber, "", "", 0, directionStations);
+        }
+
+        return new RailwayPidsLineData(platformNumber, line.displayName(), line.code(), line.color(), directionStations);
+    }
+
+    private static RailwayPidsArrivalData arrivalData(ScenarioPidsArrivalsService.PlatformArrival arrival) {
         long arrivalTicks = quantizedArrivalTicks(arrival.getEstimatedArrivalTicks());
-        return new ObjModelBlockEntity.RailwayPidsRowDisplay(
+        return new RailwayPidsArrivalData(
                 arrival.getDestinationStationName(),
+                arrival.getDestinationLineCode(),
+                arrival.getDestinationStationNumber(),
+                arrival.getDestinationLineColor(),
                 arrival.getRouteName(),
                 "",
                 "",
@@ -45,18 +74,14 @@ public final class RailwayPidsBehavior implements ObjBlockBehavior {
         );
     }
 
-    private static List<ScenarioPidsArrivalsService.PlatformArrival> watchedArrivals(ServerLevel level, List<Integer> watchedPlatformIds) {
-        if (watchedPlatformIds.isEmpty()) {
-            return List.of();
-        }
-
+    private static List<ScenarioPidsArrivalsService.PlatformArrival> watchedArrivals(ArrivalsSnapshot snapshot, List<Integer> watchedPlatformIds) {
         List<ScenarioPidsArrivalsService.PlatformArrival> arrivals = new ArrayList<>();
         for (Integer watchedPlatformId : watchedPlatformIds) {
             if (watchedPlatformId == null || watchedPlatformId <= 0) {
                 continue;
             }
 
-            arrivals.addAll(ScenarioPidsArrivalsService.getPlatformArrivals(level, watchedPlatformId));
+            arrivals.addAll(snapshot.platformArrivals(watchedPlatformId));
         }
 
         arrivals.sort(java.util.Comparator

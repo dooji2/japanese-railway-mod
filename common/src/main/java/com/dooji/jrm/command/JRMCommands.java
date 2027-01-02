@@ -244,9 +244,8 @@ public final class JRMCommands {
         }
 
         Vec3 pos = Vec3Argument.getVec3(context, "pos");
-        ScenarioNetworkRegistry registry = ScenarioNetworkRegistry.get(level);
-        registry.upsertStation(new StationDefinition(station.stationId(), station.displayName(), station.platformMarkerIds(), pos));
-        ScenarioNetworkSyncPayload payload = new ScenarioNetworkSyncPayload(registry.stations(), registry.routes());
+        ScenarioNetworkRegistry.get(level).upsertStation(new StationDefinition(station.stationId(), station.displayName(), station.platformMarkerIds(), pos, station.major()));
+        ScenarioNetworkSyncPayload payload = ScenarioNetworkSyncPayload.build(level);
         for (ServerPlayer target : level.players()) {
             Services.PLATFORM.sendToPlayer(target, payload);
         }

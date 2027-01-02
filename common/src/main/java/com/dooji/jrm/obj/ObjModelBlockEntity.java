@@ -16,6 +16,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -70,11 +72,11 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
     private String railwaySignOverlayId = "";
     private String railwayPidsOverlayId = "";
     private ResourceLocation railwayPidsModelId;
-    private RailwayPidsRowDisplay railwayPidsFirstRow = RailwayPidsRowDisplay.empty();
-    private RailwayPidsRowDisplay railwayPidsSecondRow = RailwayPidsRowDisplay.empty();
+    private RailwayPidsArrivalData railwayPidsFirstArrival = RailwayPidsArrivalData.empty();
+    private RailwayPidsArrivalData railwayPidsSecondArrival = RailwayPidsArrivalData.empty();
     private final List<Integer> railwayPidsWatchedPlatformIds = new ArrayList<>();
     private String railwayPidsDirectionHeading = "";
-    private String railwayPidsPlatformNumber = "";
+    private RailwayPidsLineData railwayPidsLineData = RailwayPidsLineData.empty();
 
     public ObjModelBlockEntity(BlockPos blockPos, BlockState state) {
         this(resolveBlockEntityType(state), blockPos, state);
@@ -342,28 +344,28 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         sync();
     }
 
-    public RailwayPidsRowDisplay railwayPidsFirstRow() {
-        return railwayPidsFirstRow;
+    public RailwayPidsArrivalData railwayPidsFirstArrival() {
+        return railwayPidsFirstArrival;
     }
 
-    public RailwayPidsRowDisplay railwayPidsSecondRow() {
-        return railwayPidsSecondRow;
+    public RailwayPidsArrivalData railwayPidsSecondArrival() {
+        return railwayPidsSecondArrival;
     }
 
-    public String railwayPidsPlatformNumber() {
-        return railwayPidsPlatformNumber;
+    public RailwayPidsLineData railwayPidsLineData() {
+        return railwayPidsLineData;
     }
 
-    public void setRailwayPidsDisplay(RailwayPidsRowDisplay firstRow, RailwayPidsRowDisplay secondRow, String platformNumber) {
-        RailwayPidsRowDisplay normalizedFirstRow = firstRow != null ? firstRow : RailwayPidsRowDisplay.empty();
-        RailwayPidsRowDisplay normalizedSecondRow = secondRow != null ? secondRow : RailwayPidsRowDisplay.empty();
-        if (railwayPidsFirstRow.equals(normalizedFirstRow) && railwayPidsSecondRow.equals(normalizedSecondRow) && railwayPidsPlatformNumber.equals(platformNumber)) {
+    public void setRailwayPidsDisplay(RailwayPidsArrivalData firstArrival, RailwayPidsArrivalData secondArrival, RailwayPidsLineData lineData) {
+        RailwayPidsArrivalData normalizedFirstArrival = firstArrival != null ? firstArrival : RailwayPidsArrivalData.empty();
+        RailwayPidsArrivalData normalizedSecondArrival = secondArrival != null ? secondArrival : RailwayPidsArrivalData.empty();
+        if (railwayPidsFirstArrival.equals(normalizedFirstArrival) && railwayPidsSecondArrival.equals(normalizedSecondArrival) && railwayPidsLineData.equals(lineData)) {
             return;
         }
 
-        railwayPidsFirstRow = normalizedFirstRow;
-        railwayPidsSecondRow = normalizedSecondRow;
-        railwayPidsPlatformNumber = platformNumber;
+        railwayPidsFirstArrival = normalizedFirstArrival;
+        railwayPidsSecondArrival = normalizedSecondArrival;
+        railwayPidsLineData = lineData;
         sync();
     }
 
@@ -431,12 +433,12 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         railwaySignOverlayId = sanitizeOverlayId(tag.getString("RailwaySignOverlayId"));
         railwayPidsOverlayId = sanitizeOverlayId(tag.getString("RailwayPidsOverlayId"));
         railwayPidsModelId = tag.contains("RailwayPidsModelId", Tag.TAG_STRING) ? ResourceLocation.tryParse(tag.getString("RailwayPidsModelId")) : null;
-        railwayPidsFirstRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsFirstRow"));
-        railwayPidsSecondRow = loadRailwayPidsRow(tag.getCompound("RailwayPidsSecondRow"));
+        railwayPidsFirstArrival = loadRailwayPidsArrival(tag.getCompound("RailwayPidsFirstRow"));
+        railwayPidsSecondArrival = loadRailwayPidsArrival(tag.getCompound("RailwayPidsSecondRow"));
         railwayPidsWatchedPlatformIds.clear();
         railwayPidsWatchedPlatformIds.addAll(loadRailwayPidsWatchedPlatformIds(tag));
         railwayPidsDirectionHeading = normalizeRailwayPidsDirectionHeading(tag.getString("RailwayPidsDirectionHeading"));
-        railwayPidsPlatformNumber = tag.getString("RailwayPidsPlatformNumber");
+        railwayPidsLineData = loadRailwayPidsLine(tag.getCompound("RailwayPidsLineData"));
 
         behavior.load(this, tag);
         behavior.onRailAnchorChanged(this, railAnchor);
@@ -493,16 +495,14 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
                 tag.putString("RailwayPidsOverlayId", railwayPidsOverlayId);
             }
 
-            tag.put("RailwayPidsFirstRow", saveRailwayPidsRow(railwayPidsFirstRow));
-            tag.put("RailwayPidsSecondRow", saveRailwayPidsRow(railwayPidsSecondRow));
+            tag.put("RailwayPidsFirstRow", saveRailwayPidsArrival(railwayPidsFirstArrival));
+            tag.put("RailwayPidsSecondRow", saveRailwayPidsArrival(railwayPidsSecondArrival));
             saveRailwayPidsWatchedPlatformIds(tag, railwayPidsWatchedPlatformIds);
             if (!railwayPidsDirectionHeading.isEmpty()) {
                 tag.putString("RailwayPidsDirectionHeading", railwayPidsDirectionHeading);
             }
 
-            if (!railwayPidsPlatformNumber.isEmpty()) {
-                tag.putString("RailwayPidsPlatformNumber", railwayPidsPlatformNumber);
-            }
+            tag.put("RailwayPidsLineData", saveRailwayPidsLine(railwayPidsLineData));
         }
 
         behavior.save(this, tag);
@@ -593,46 +593,77 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return StringUtil.truncateStringIfNecessary(StringUtil.filterText(directionHeading).trim(), maxRailwayPidsDirectionHeadingLength, false);
     }
 
-    private static CompoundTag saveRailwayPidsRow(RailwayPidsRowDisplay rowDisplay) {
-        CompoundTag rowTag = new CompoundTag();
-        RailwayPidsRowDisplay normalizedRow = rowDisplay != null ? rowDisplay : RailwayPidsRowDisplay.empty();
-        rowTag.putString("DestinationName", normalizedRow.destinationName());
-        rowTag.putString("RouteName", normalizedRow.routeName());
-        rowTag.putString("HourText", normalizedRow.hourText());
-        rowTag.putString("MinuteTensText", normalizedRow.minuteTensText());
-        rowTag.putString("MinuteOnesText", normalizedRow.minuteOnesText());
-        rowTag.putString("NumberText", normalizedRow.numberText());
-        rowTag.putString("PlatformText", normalizedRow.platformText());
-        rowTag.putString("ServiceType", normalizedRow.serviceType());
-        rowTag.putString("ServiceName", normalizedRow.serviceName());
-        rowTag.putInt("ServiceBackgroundColor", normalizedRow.serviceBackgroundColor());
-        rowTag.putInt("ServiceTextColor", normalizedRow.serviceTextColor());
-        rowTag.putLong("EstimatedArrivalTicks", normalizedRow.estimatedArrivalTicks());
-        rowTag.putLong("ScheduledArrivalTimeMillis", normalizedRow.scheduledArrivalTimeMillis());
-        rowTag.putLong("ScheduledDepartureTimeMillis", normalizedRow.scheduledDepartureTimeMillis());
-        return rowTag;
-    }
-
-    private static RailwayPidsRowDisplay loadRailwayPidsRow(CompoundTag rowTag) {
-        if (rowTag == null || rowTag.isEmpty()) {
-            return RailwayPidsRowDisplay.empty();
+    private static CompoundTag saveRailwayPidsLine(RailwayPidsLineData lineData) {
+        CompoundTag lineTag = new CompoundTag();
+        lineTag.putString("PlatformNumber", lineData.platformNumber());
+        lineTag.putString("LineName", lineData.lineName());
+        lineTag.putString("LineCode", lineData.lineCode());
+        lineTag.putInt("LineColor", lineData.lineColor());
+        ListTag stations = new ListTag();
+        for (String station : lineData.majorStations()) {
+            stations.add(StringTag.valueOf(station));
         }
 
-        return new RailwayPidsRowDisplay(
-                rowTag.getString("DestinationName"),
-                rowTag.getString("RouteName"),
-                rowTag.getString("HourText"),
-                rowTag.getString("MinuteTensText"),
-                rowTag.getString("MinuteOnesText"),
-                rowTag.getString("NumberText"),
-                rowTag.getString("PlatformText"),
-                rowTag.getString("ServiceType"),
-                rowTag.getString("ServiceName"),
-                rowTag.getInt("ServiceBackgroundColor"),
-                rowTag.getInt("ServiceTextColor"),
-                rowTag.getLong("EstimatedArrivalTicks"),
-                rowTag.getLong("ScheduledArrivalTimeMillis"),
-                rowTag.getLong("ScheduledDepartureTimeMillis")
+        lineTag.put("MajorStations", stations);
+        return lineTag;
+    }
+
+    private static RailwayPidsLineData loadRailwayPidsLine(CompoundTag lineTag) {
+        ListTag stationList = lineTag.getList("MajorStations", Tag.TAG_STRING);
+        List<String> stations = new ArrayList<>();
+        for (int stationIndex = 0; stationIndex < stationList.size(); stationIndex++) {
+            stations.add(stationList.getString(stationIndex));
+        }
+
+        return new RailwayPidsLineData(lineTag.getString("PlatformNumber"), lineTag.getString("LineName"), lineTag.getString("LineCode"), lineTag.getInt("LineColor"), List.copyOf(stations));
+    }
+
+    private static CompoundTag saveRailwayPidsArrival(RailwayPidsArrivalData arrivalData) {
+        CompoundTag arrivalTag = new CompoundTag();
+        RailwayPidsArrivalData normalizedArrival = arrivalData != null ? arrivalData : RailwayPidsArrivalData.empty();
+        arrivalTag.putString("DestinationName", normalizedArrival.destinationName());
+        arrivalTag.putString("DestinationLineCode", normalizedArrival.destinationLineCode());
+        arrivalTag.putString("DestinationStationNumber", normalizedArrival.destinationStationNumber());
+        arrivalTag.putInt("DestinationLineColor", normalizedArrival.destinationLineColor());
+        arrivalTag.putString("RouteName", normalizedArrival.routeName());
+        arrivalTag.putString("HourText", normalizedArrival.hourText());
+        arrivalTag.putString("MinuteTensText", normalizedArrival.minuteTensText());
+        arrivalTag.putString("MinuteOnesText", normalizedArrival.minuteOnesText());
+        arrivalTag.putString("NumberText", normalizedArrival.numberText());
+        arrivalTag.putString("PlatformText", normalizedArrival.platformText());
+        arrivalTag.putString("ServiceType", normalizedArrival.serviceType());
+        arrivalTag.putString("ServiceName", normalizedArrival.serviceName());
+        arrivalTag.putInt("ServiceBackgroundColor", normalizedArrival.serviceBackgroundColor());
+        arrivalTag.putInt("ServiceTextColor", normalizedArrival.serviceTextColor());
+        arrivalTag.putLong("EstimatedArrivalTicks", normalizedArrival.estimatedArrivalTicks());
+        arrivalTag.putLong("ScheduledArrivalTimeMillis", normalizedArrival.scheduledArrivalTimeMillis());
+        arrivalTag.putLong("ScheduledDepartureTimeMillis", normalizedArrival.scheduledDepartureTimeMillis());
+        return arrivalTag;
+    }
+
+    private static RailwayPidsArrivalData loadRailwayPidsArrival(CompoundTag arrivalTag) {
+        if (arrivalTag == null || arrivalTag.isEmpty()) {
+            return RailwayPidsArrivalData.empty();
+        }
+
+        return new RailwayPidsArrivalData(
+                arrivalTag.getString("DestinationName"),
+                arrivalTag.getString("DestinationLineCode"),
+                arrivalTag.getString("DestinationStationNumber"),
+                arrivalTag.getInt("DestinationLineColor"),
+                arrivalTag.getString("RouteName"),
+                arrivalTag.getString("HourText"),
+                arrivalTag.getString("MinuteTensText"),
+                arrivalTag.getString("MinuteOnesText"),
+                arrivalTag.getString("NumberText"),
+                arrivalTag.getString("PlatformText"),
+                arrivalTag.getString("ServiceType"),
+                arrivalTag.getString("ServiceName"),
+                arrivalTag.getInt("ServiceBackgroundColor"),
+                arrivalTag.getInt("ServiceTextColor"),
+                arrivalTag.getLong("EstimatedArrivalTicks"),
+                arrivalTag.getLong("ScheduledArrivalTimeMillis"),
+                arrivalTag.getLong("ScheduledDepartureTimeMillis")
         );
     }
 
@@ -675,9 +706,18 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
         return normalizeRailwayPidsWatchedPlatformIds(ids);
     }
 
-    public record RailwayPidsRowDisplay(String destinationName, String routeName, String hourText, String minuteTensText, String minuteOnesText, String numberText, String platformText, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor, long estimatedArrivalTicks, long scheduledArrivalTimeMillis, long scheduledDepartureTimeMillis) {
-        public RailwayPidsRowDisplay {
+    public record RailwayPidsLineData(String platformNumber, String lineName, String lineCode, int lineColor, List<String> majorStations) {
+        public static RailwayPidsLineData empty() {
+            return new RailwayPidsLineData("", "", "", 0, List.of());
+        }
+    }
+
+    public record RailwayPidsArrivalData(String destinationName, String destinationLineCode, String destinationStationNumber, int destinationLineColor, String routeName, String hourText, String minuteTensText, String minuteOnesText, String numberText, String platformText, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor, long estimatedArrivalTicks, long scheduledArrivalTimeMillis, long scheduledDepartureTimeMillis) {
+        public RailwayPidsArrivalData {
             destinationName = sanitizeRailwayPidsValue(destinationName);
+            destinationLineCode = sanitizeRailwayPidsValue(destinationLineCode);
+            destinationStationNumber = sanitizeRailwayPidsValue(destinationStationNumber);
+            destinationLineColor &= 0xFFFFFF;
             routeName = sanitizeRailwayPidsValue(routeName);
             hourText = sanitizeRailwayPidsValue(hourText);
             minuteTensText = sanitizeRailwayPidsValue(minuteTensText);
@@ -693,8 +733,8 @@ public class ObjModelBlockEntity extends BlockEntity implements MenuProvider {
             scheduledDepartureTimeMillis = Math.max(-1L, scheduledDepartureTimeMillis);
         }
 
-        public static RailwayPidsRowDisplay empty() {
-            return new RailwayPidsRowDisplay("", "", "", "", "", "", "", "", "", ScenarioTrainRouteRegistry.defaultServiceBackgroundColor(), ScenarioTrainRouteRegistry.defaultServiceTextColor(), -1L, -1L, -1L);
+        public static RailwayPidsArrivalData empty() {
+            return new RailwayPidsArrivalData("", "", "", 0, "", "", "", "", "", "", "", "", ScenarioTrainRouteRegistry.defaultServiceBackgroundColor(), ScenarioTrainRouteRegistry.defaultServiceTextColor(), -1L, -1L, -1L);
         }
 
         private static String sanitizeRailwayPidsValue(String value) {

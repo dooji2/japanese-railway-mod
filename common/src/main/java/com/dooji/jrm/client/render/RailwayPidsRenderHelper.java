@@ -61,9 +61,9 @@ public final class RailwayPidsRenderHelper {
         }
 
         for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
-            ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay = rowIndex == 0 ? blockEntity.railwayPidsFirstRow() : blockEntity.railwayPidsSecondRow();
+            ObjModelBlockEntity.RailwayPidsArrivalData arrivalData = rowIndex == 0 ? blockEntity.railwayPidsFirstArrival() : blockEntity.railwayPidsSecondArrival();
             for (String groupName : groupNames) {
-                ResourceLocation currentTexture = panelTexture(rowDisplay, groupName);
+                ResourceLocation currentTexture = panelTexture(arrivalData, groupName);
                 String p1 = partName(groupName, 1, rowIndex);
                 String p2 = partName(groupName, 2, rowIndex);
                 renderPanelHalf(model, poseStack, buffer, packedLight, packedOverlay, null, p1, currentTexture, 0.0f, 0.5f);
@@ -132,17 +132,17 @@ public final class RailwayPidsRenderHelper {
         }
     }
 
-    private static ResourceLocation panelTexture(ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay, String groupName) {
-        if (rowDisplay == null) {
+    private static ResourceLocation panelTexture(ObjModelBlockEntity.RailwayPidsArrivalData arrivalData, String groupName) {
+        if (arrivalData == null) {
             return null;
         }
 
         if ("destination".equals(groupName)) {
-            return flapTexture(rowDisplay.destinationName(), 512, 0.8);
+            return flapTexture(arrivalData.destinationName(), 512, 0.8);
         }
 
         if ("hour".equals(groupName) || "minute_1".equals(groupName) || "minute_2".equals(groupName)) {
-            String[] localTime = localTimeText(rowDisplay);
+            String[] localTime = localTimeText(arrivalData);
             if ("hour".equals(groupName)) {
                 String hourText = localTime[0].isEmpty() ? "" : localTime[0] + ":";
                 return flapTexture(hourText, 512, 1.22);
@@ -156,19 +156,19 @@ public final class RailwayPidsRenderHelper {
         }
 
         if ("number".equals(groupName)) {
-            return flapTexture(rowDisplay.numberText(), 192, 0.58);
+            return flapTexture(arrivalData.numberText(), 192, 0.58);
         }
 
         if ("platform".equals(groupName)) {
-            return flapTexture(rowDisplay.platformText(), 244, 1.22);
+            return flapTexture(arrivalData.platformText(), 244, 1.22);
         }
 
         if ("service_type".equals(groupName)) {
-            if (rowDisplay.serviceType().isEmpty() && rowDisplay.serviceName().isEmpty()) {
+            if (arrivalData.serviceType().isEmpty() && arrivalData.serviceName().isEmpty()) {
                 return null;
             }
 
-            return serviceTexture(rowDisplay);
+            return serviceTexture(arrivalData);
         }
 
         return null;
@@ -213,11 +213,11 @@ public final class RailwayPidsRenderHelper {
         return registerDynamicTexture(cacheKey, image);
     }
 
-    private static ResourceLocation serviceTexture(ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay) {
-        String serviceType = rowDisplay.serviceType();
-        String serviceName = rowDisplay.serviceName();
-        int backgroundColor = 0xFF000000 | rowDisplay.serviceBackgroundColor();
-        int foregroundColor = 0xFF000000 | rowDisplay.serviceTextColor();
+    private static ResourceLocation serviceTexture(ObjModelBlockEntity.RailwayPidsArrivalData arrivalData) {
+        String serviceType = arrivalData.serviceType();
+        String serviceName = arrivalData.serviceName();
+        int backgroundColor = 0xFF000000 | arrivalData.serviceBackgroundColor();
+        int foregroundColor = 0xFF000000 | arrivalData.serviceTextColor();
         String cacheKey = "service|" + serviceType + "|" + serviceName + "|" + Integer.toHexString(backgroundColor) + "|" + Integer.toHexString(foregroundColor);
         ResourceLocation existing = textTexturesByKey.get(cacheKey);
         if (existing != null) {
@@ -342,13 +342,13 @@ public final class RailwayPidsRenderHelper {
         }
     }
 
-    private static String[] localTimeText(ObjModelBlockEntity.RailwayPidsRowDisplay rowDisplay) {
-        if (rowDisplay != null && !rowDisplay.hourText().isEmpty() && !rowDisplay.minuteTensText().isEmpty() && !rowDisplay.minuteOnesText().isEmpty()) {
-            return new String[]{rowDisplay.hourText(), rowDisplay.minuteTensText() + rowDisplay.minuteOnesText()};
+    private static String[] localTimeText(ObjModelBlockEntity.RailwayPidsArrivalData arrivalData) {
+        if (arrivalData != null && !arrivalData.hourText().isEmpty() && !arrivalData.minuteTensText().isEmpty() && !arrivalData.minuteOnesText().isEmpty()) {
+            return new String[]{arrivalData.hourText(), arrivalData.minuteTensText() + arrivalData.minuteOnesText()};
         }
 
-        if (rowDisplay != null && rowDisplay.scheduledArrivalTimeMillis() >= 0L) {
-            ZonedDateTime localArrivalTime = Instant.ofEpochMilli(rowDisplay.scheduledArrivalTimeMillis()).atZone(ZoneId.systemDefault());
+        if (arrivalData != null && arrivalData.scheduledArrivalTimeMillis() >= 0L) {
+            ZonedDateTime localArrivalTime = Instant.ofEpochMilli(arrivalData.scheduledArrivalTimeMillis()).atZone(ZoneId.systemDefault());
             String hourText = String.format("%02d", localArrivalTime.getHour());
             String minuteText = String.format("%02d", localArrivalTime.getMinute());
             return new String[]{hourText, minuteText};

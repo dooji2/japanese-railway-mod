@@ -9,6 +9,7 @@
       "screenMaterial": "screen",
       "script": "screen.js",
       "ui": {
+        "directionHeadingLabel": "",
         "icon": "jrm:textures/item/lcd_railway_pids.png",
         "details": "jrm:textures/gui/pids/lcd_railway_pids.png",
         "descriptionText": "jrm:pids/lcd_railway_pids/description.txt"

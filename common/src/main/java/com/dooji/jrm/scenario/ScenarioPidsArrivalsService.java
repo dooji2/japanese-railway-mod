@@ -5,6 +5,9 @@ import com.dooji.jrm.rail.RailGraph;
 import com.dooji.jrm.scenario.ScenarioAssignedTrainTargets.AssignedTarget;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.PathSection;
 import com.dooji.jrm.scenario.ScenarioMarkerPaths.SegmentPoint;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.LineDefinition;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.RouteDefinition;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.StationDefinition;
 import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry.PlatformMarker;
 
 import net.minecraft.resources.ResourceKey;
@@ -15,8 +18,10 @@ import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class ScenarioPidsArrivalsService {
@@ -42,17 +47,12 @@ public final class ScenarioPidsArrivalsService {
         return arrivalsSnapshot(level).platformArrivals(platformMarkerId);
     }
 
-    public static String getPlatformNumber(ServerLevel level, int platformMarkerId) {
-        PlatformMarker marker = arrivalsSnapshot(level).markersById().get(platformMarkerId);
-        return marker != null ? marker.platformNumber() : "";
-    }
-
     public static List<PlatformArrival> getStationArrivals(ServerLevel level, UUID stationId) {
         if (level == null || stationId == null) {
             return List.of();
         }
 
-        for (ScenarioNetworkRegistry.StationDefinition station : ScenarioNetworkRegistry.get(level).stations()) {
+        for (StationDefinition station : ScenarioNetworkRegistry.get(level).stations()) {
             if (!station.stationId().equals(stationId)) {
                 continue;
             }
@@ -69,7 +69,7 @@ public final class ScenarioPidsArrivalsService {
         return List.of();
     }
 
-    private static ArrivalsSnapshot arrivalsSnapshot(ServerLevel level) {
+    public static ArrivalsSnapshot arrivalsSnapshot(ServerLevel level) {
         long snapshotTick = level.getGameTime() / snapshotIntervalTicks;
         long platformRevision = ScenarioPlatformMarkerRegistry.get(level).revision();
         ArrivalsSnapshot snapshot = arrivalsSnapshotByDimension.get(level.dimension());
@@ -83,8 +83,18 @@ public final class ScenarioPidsArrivalsService {
     }
 
     private static ArrivalsSnapshot buildArrivalsSnapshot(ServerLevel level, long snapshotTick, long platformRevision) {
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = stationsByPlatformMarkerId(level);
+        ScenarioNetworkRegistry networkRegistry = ScenarioNetworkRegistry.get(level);
         Map<Integer, PlatformMarker> markersById = markersById(level);
+        Map<Integer, StationDefinition> stationsByPlatformMarkerId = networkRegistry.stationsByPlatformMarkerId();
+        List<LineDefinition> lines = networkRegistry.lines();
+        Map<UUID, List<Integer>> platformMarkerIdsByRouteId = new HashMap<>();
+        Map<UUID, LineDefinition> destinationLinesByRouteId = new HashMap<>();
+        for (RouteDefinition route : networkRegistry.routes()) {
+            List<Integer> platformMarkerIds = route.platformMarkerIds().stream().filter(markersById::containsKey).toList();
+            platformMarkerIdsByRouteId.put(route.routeId(), platformMarkerIds);
+            destinationLinesByRouteId.put(route.routeId(), resolveDestinationLine(lines, platformMarkerIds));
+        }
+
         Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId = new HashMap<>();
         Map<UUID, List<ScenarioAssignedRouteStops.AssignedStop>> assignedStopsByConsistId = new HashMap<>();
         ScenarioTrainRouteRegistry routeRegistry = ScenarioTrainRouteRegistry.get(level);
@@ -124,6 +134,7 @@ public final class ScenarioPidsArrivalsService {
                     routeProgress,
                     leadTrain,
                     stationsByPlatformMarkerId,
+                    destinationLinesByRouteId,
                     markersById,
                     driverState,
                     scheduleBaseTimeMillis,
@@ -138,7 +149,7 @@ public final class ScenarioPidsArrivalsService {
             snapshotArrivalsByPlatformMarkerId.put(entry.getKey(), List.copyOf(platformArrivals));
         }
 
-        return new ArrivalsSnapshot(snapshotTick, platformRevision, markersById, Map.copyOf(snapshotArrivalsByPlatformMarkerId));
+        return new ArrivalsSnapshot(snapshotTick, platformRevision, Map.copyOf(markersById), Map.copyOf(snapshotArrivalsByPlatformMarkerId), Map.copyOf(stationsByPlatformMarkerId), List.copyOf(platformMarkerIdsByRouteId.values()), lines);
     }
 
     private static int normalizePlatformTargetIndex(ServerLevel level, UUID consistId, int globalTargetIndex) {
@@ -169,7 +180,8 @@ public final class ScenarioPidsArrivalsService {
             List<StopVisitPreview> upcomingVisits,
             ScenarioTrainAiController.RouteProgressSnapshot routeProgress,
             TrainEntity leadTrain,
-            Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId,
+            Map<Integer, StationDefinition> stationsByPlatformMarkerId,
+            Map<UUID, LineDefinition> destinationLinesByRouteId,
             Map<Integer, PlatformMarker> markersById,
             ScenarioTrainDriverRegistry.DriverState driverState,
             long scheduleBaseTimeMillis,
@@ -283,10 +295,12 @@ public final class ScenarioPidsArrivalsService {
             }
 
             ScenarioAssignedRouteStops.AssignedStop destinationStop = routeDestinationStop(assignedStops, visit.stopIndex());
-            String platformStationName = stationName(stationsByPlatformMarkerId, platformMarkerId, platformMarker.displayName());
+            StationDefinition destinationStation = destinationStop != null ? stationsByPlatformMarkerId.get(destinationStop.platformMarkerId()) : null;
+            String platformStationName = stationName(stationsByPlatformMarkerId.get(platformMarkerId), platformMarker.displayName());
             String destinationStationName = destinationStop != null
-                    ? stationName(stationsByPlatformMarkerId, destinationStop.platformMarkerId(), destinationStop.platformMarker().displayName())
+                    ? stationName(destinationStation, destinationStop.platformMarker().displayName())
                     : "";
+            LineDefinition destinationLine = destinationStation != null ? destinationLinesByRouteId.get(taskEntry.routeId()) : null;
             boolean live = visitIndex == 0 && (currentStopIsLive || currentStopIsBoarding);
             boolean boarding = visitIndex == 0 && currentStopIsBoarding;
             double remainingDistance = live && routeProgress != null ? routeProgress.remainingDistance() : Double.POSITIVE_INFINITY;
@@ -302,6 +316,9 @@ public final class ScenarioPidsArrivalsService {
                     platformMarker.platformNumber(),
                     platformStationName,
                     destinationStationName,
+                    destinationLine != null ? destinationLine.code() : "",
+                    destinationLine != null ? destinationLine.stationNumbers().getOrDefault(destinationStation.stationId(), "") : "",
+                    destinationLine != null ? destinationLine.color() : 0,
                     runningArrivalTicks,
                     live,
                     boarding,
@@ -474,17 +491,6 @@ public final class ScenarioPidsArrivalsService {
         return platformMarker != null ? ScenarioRailPathing.sectionsLength(platformMarker.pathSections()) : 0.0;
     }
 
-    private static Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId(ServerLevel level) {
-        Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId = new HashMap<>();
-        for (ScenarioNetworkRegistry.StationDefinition station : ScenarioNetworkRegistry.get(level).stations()) {
-            for (Integer platformMarkerId : station.platformMarkerIds()) {
-                stationsByPlatformMarkerId.put(platformMarkerId, station);
-            }
-        }
-
-        return stationsByPlatformMarkerId;
-    }
-
     private static Map<Integer, PlatformMarker> markersById(ServerLevel level) {
         Map<Integer, PlatformMarker> markersById = new HashMap<>();
         for (PlatformMarker platformMarker : ScenarioPlatformMarkerRegistry.get(level).markers()) {
@@ -494,18 +500,98 @@ public final class ScenarioPidsArrivalsService {
         return markersById;
     }
 
-    private static String stationName(Map<Integer, ScenarioNetworkRegistry.StationDefinition> stationsByPlatformMarkerId, int platformMarkerId, String fallbackName) {
-        ScenarioNetworkRegistry.StationDefinition station = stationsByPlatformMarkerId.get(platformMarkerId);
+    private static String stationName(StationDefinition station, String fallbackName) {
         return station != null ? station.displayName() : (fallbackName == null ? "" : fallbackName);
+    }
+
+    private static LineDefinition resolveDestinationLine(List<LineDefinition> lines, List<Integer> platformMarkerIds) {
+        List<LineDefinition> candidates = new ArrayList<>(lines);
+        for (int stopIndex = platformMarkerIds.size() - 1; stopIndex >= 0; stopIndex--) {
+            int platformMarkerId = platformMarkerIds.get(stopIndex);
+            candidates.removeIf(line -> !line.platformMarkerIds().contains(platformMarkerId));
+            if (candidates.size() <= 1) {
+                return candidates.isEmpty() ? null : candidates.getFirst();
+            }
+        }
+
+        return null;
     }
 
     private record StopVisitPreview(int stopIndex, ScenarioAssignedRouteStops.AssignedStop assignedStop, int stopsAway) {
     }
 
-    private record ArrivalsSnapshot(long snapshotTick, long platformRevision, Map<Integer, PlatformMarker> markersById, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId) {
-        private List<PlatformArrival> platformArrivals(int platformMarkerId) {
+    public record ArrivalsSnapshot(long snapshotTick, long platformRevision, Map<Integer, PlatformMarker> markersById, Map<Integer, List<PlatformArrival>> arrivalsByPlatformMarkerId, Map<Integer, StationDefinition> stationsByPlatformMarkerId, List<List<Integer>> routePlatformMarkerIds, List<LineDefinition> lines) {
+        public List<PlatformArrival> platformArrivals(int platformMarkerId) {
             List<PlatformArrival> arrivals = arrivalsByPlatformMarkerId.get(platformMarkerId);
             return arrivals != null ? arrivals : List.of();
+        }
+
+        public LineDefinition resolvePlatformLine(List<Integer> platformMarkerIds) {
+            LineDefinition platformLine = null;
+            for (LineDefinition line : lines) {
+                int matchingPlatformCount = 0;
+                for (Integer platformMarkerId : platformMarkerIds) {
+                    if (line.platformMarkerIds().contains(platformMarkerId)) {
+                        matchingPlatformCount++;
+                    }
+                }
+
+                if (matchingPlatformCount == 0) {
+                    continue;
+                }
+
+                if (platformLine != null || matchingPlatformCount != platformMarkerIds.size()) {
+                    return null;
+                }
+
+                platformLine = line;
+            }
+
+            return platformLine;
+        }
+
+        public List<String> resolveDirectionStationNames(List<Integer> departurePlatformMarkerIds, LineDefinition line) {
+            List<StationDefinition> departureStations = departurePlatformMarkerIds.stream().map(stationsByPlatformMarkerId::get).toList();
+            Set<Integer> remainingPlatformMarkerIds = new HashSet<>(departurePlatformMarkerIds);
+            List<List<StationDefinition>> stationsByDeparture = new ArrayList<>();
+            for (List<Integer> platformMarkerIds : routePlatformMarkerIds) {
+                for (int stopIndex = 0; stopIndex < platformMarkerIds.size() - 1; stopIndex++) {
+                    int departurePlatformMarkerId = platformMarkerIds.get(stopIndex);
+                    if (!departurePlatformMarkerIds.contains(departurePlatformMarkerId)) {
+                        continue;
+                    }
+
+                    remainingPlatformMarkerIds.remove(departurePlatformMarkerId);
+                    List<StationDefinition> upcomingStations = platformMarkerIds.subList(stopIndex + 1, platformMarkerIds.size()).stream()
+                            .filter(platformMarkerId -> line == null || line.platformMarkerIds().contains(platformMarkerId))
+                            .map(stationsByPlatformMarkerId::get)
+                            .filter(station -> station != null && station.major() && !departureStations.contains(station))
+                            .distinct()
+                            .toList();
+                    if (upcomingStations.isEmpty()) {
+                        return List.of();
+                    }
+
+                    stationsByDeparture.add(upcomingStations);
+                }
+            }
+
+            if (stationsByDeparture.isEmpty() || !remainingPlatformMarkerIds.isEmpty()) {
+                return List.of();
+            }
+
+            List<StationDefinition> commonStations = new ArrayList<>(stationsByDeparture.getFirst());
+            for (int departureIndex = 1; departureIndex < stationsByDeparture.size(); departureIndex++) {
+                commonStations.retainAll(stationsByDeparture.get(departureIndex));
+            }
+
+            for (int departureIndex = 1; departureIndex < stationsByDeparture.size(); departureIndex++) {
+                if (!stationsByDeparture.get(departureIndex).stream().filter(commonStations::contains).toList().equals(commonStations)) {
+                    return List.of();
+                }
+            }
+
+            return commonStations.stream().map(StationDefinition::displayName).distinct().toList();
         }
     }
 
@@ -522,6 +608,9 @@ public final class ScenarioPidsArrivalsService {
         private final String platformNumber;
         private final String platformStationName;
         private final String destinationStationName;
+        private final String destinationLineCode;
+        private final String destinationStationNumber;
+        private final int destinationLineColor;
         private final long estimatedArrivalTicks;
         private final boolean live;
         private final boolean boarding;
@@ -537,7 +626,7 @@ public final class ScenarioPidsArrivalsService {
         private final int serviceBackgroundColor;
         private final int serviceTextColor;
 
-        private PlatformArrival(UUID consistId, UUID leadTrainId, UUID routeId, String routeName, int platformMarkerId, String platformName, String platformNumber, String platformStationName, String destinationStationName, long estimatedArrivalTicks, boolean live, boolean boarding, int stopsAway, double currentSpeed, double cruiseSpeed, double remainingDistance, long dwellTicksRemaining, long scheduledArrivalTimeMillis, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
+        private PlatformArrival(UUID consistId, UUID leadTrainId, UUID routeId, String routeName, int platformMarkerId, String platformName, String platformNumber, String platformStationName, String destinationStationName, String destinationLineCode, String destinationStationNumber, int destinationLineColor, long estimatedArrivalTicks, boolean live, boolean boarding, int stopsAway, double currentSpeed, double cruiseSpeed, double remainingDistance, long dwellTicksRemaining, long scheduledArrivalTimeMillis, String serviceType, String serviceName, int serviceBackgroundColor, int serviceTextColor) {
             this.consistId = consistId;
             this.leadTrainId = leadTrainId;
             this.routeId = routeId;
@@ -547,6 +636,9 @@ public final class ScenarioPidsArrivalsService {
             this.platformNumber = platformNumber == null ? "" : platformNumber;
             this.platformStationName = platformStationName == null ? "" : platformStationName;
             this.destinationStationName = destinationStationName == null ? "" : destinationStationName;
+            this.destinationLineCode = destinationLineCode;
+            this.destinationStationNumber = destinationStationNumber;
+            this.destinationLineColor = destinationLineColor;
             this.estimatedArrivalTicks = estimatedArrivalTicks;
             this.live = live;
             this.boarding = boarding;
@@ -596,6 +688,18 @@ public final class ScenarioPidsArrivalsService {
 
         public String getDestinationStationName() {
             return destinationStationName;
+        }
+
+        public String getDestinationLineCode() {
+            return destinationLineCode;
+        }
+
+        public String getDestinationStationNumber() {
+            return destinationStationNumber;
+        }
+
+        public int getDestinationLineColor() {
+            return destinationLineColor;
         }
 
         public long getEstimatedArrivalTicks() {

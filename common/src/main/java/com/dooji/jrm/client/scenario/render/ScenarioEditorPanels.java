@@ -4,15 +4,20 @@ import com.dooji.jrm.Constants;
 import com.dooji.jrm.client.scenario.ScenarioEditorClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient;
 import com.dooji.jrm.client.scenario.ScenarioPlatformMarkerClient.PlatformOption;
+import com.dooji.jrm.client.scenario.render.ScenarioEditorPanelsState.Section;
 import com.dooji.jrm.network.ScenarioMapDataPayload;
+import com.dooji.jrm.network.ScenarioLineDeletePayload;
+import com.dooji.jrm.network.SaveScenarioLinePayload;
 import com.dooji.jrm.network.ScenarioRouteDeletePayload;
 import com.dooji.jrm.network.SaveScenarioRoutePayload;
 import com.dooji.jrm.network.ScenarioStationDeletePayload;
 import com.dooji.jrm.network.SaveScenarioStationPayload;
 import com.dooji.jrm.platform.Services;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry;
+import com.dooji.jrm.scenario.ScenarioNetworkRegistry.LineDefinition;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry.RouteDefinition;
 import com.dooji.jrm.scenario.ScenarioNetworkRegistry.StationDefinition;
+import com.dooji.jrm.scenario.ScenarioPlatformMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry;
 import com.dooji.jrm.scenario.ScenarioSidingMarkerRegistry.SidingMarker;
 import com.dooji.jrm.scenario.ScenarioTrainRouteRegistry;
@@ -26,6 +31,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 final class ScenarioEditorPanels {
@@ -62,7 +68,12 @@ final class ScenarioEditorPanels {
     static final int sidingRows = 8;
     static final int selectedRows = 4;
     static final int routeSelectedRows = 5;
-    static final int pickerRows = 8;
+    static final int pickerRows = 7;
+    static final int routePickerRows = 8;
+    static final int stationNumberFieldHeight = 12;
+    static final int stationNumberFieldWidth = 40;
+    static final int stationNumberFieldInsetX = 4;
+    static final int stationNumberFieldInsetY = 2;
 
     static final int tabInsetX = 4;
     static final int tabInsetY = 4;
@@ -96,8 +107,9 @@ final class ScenarioEditorPanels {
 
     static final int editorTitleY = 7;
     static final int editorNameFieldY = 17;
-    static final int editorListLabelY = 40;
     static final int editorSelectedListY = 51;
+    static final int editorLineFieldY = 40;
+    static final int editorLineSelectedListY = 74;
     static final int editorSelectedPagerY = 156;
     static final int editorSaveY = 175;
     static final int editorBackY = editorSaveY + actionButtonHeight + actionButtonGap;
@@ -105,7 +117,9 @@ final class ScenarioEditorPanels {
     static final int pickerTitleY = 7;
     static final int pickerSearchY = 17;
     static final int pickerListY = 40;
-    static final int pickerPagerY = 192;
+    static final int pickerActionY = 192;
+    static final int pickerPagerY = pickerActionY - pagerButtonHeight - 3;
+    static final int routePickerPagerY = pickerActionY;
 
     static final int mapHeight = bottomHeight - padding * 2;
 
@@ -130,8 +144,9 @@ final class ScenarioEditorPanels {
     static void renderHome(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, ScenarioMapDataPayload mapData) {
         int x = padding;
         renderIconButton(guiGraphics, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonOneY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.stations"), 16, 0);
-        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"), 0, 0);
-        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"), 32, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonTwoY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.lines"), 32, 16);
+        renderIconButton(guiGraphics, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonThreeY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.routes"), 0, 0);
+        renderIconButton(guiGraphics, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight, hover(mouseX, mouseY, x, top + homeButtonFourY, sidebarWidth, iconButtonHeight), translate("screen.jrm.scenario_editor.tab.trains"), 32, 0);
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, mapData);
     }
 
@@ -269,21 +284,30 @@ final class ScenarioEditorPanels {
         renderMap(guiGraphics, padding + sidebarWidth + columnGap, top + padding, screenWidth - padding * 2 - sidebarWidth - columnGap, mapHeight, null);
     }
 
-    static void renderEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, boolean stationsSection, boolean createMode, List<String> selectedNames, int selectedPage, int selectedPages, List<String> pickerNames, int pickerPage, int pickerPages) {
+    static void renderEditor(GuiGraphics guiGraphics, int top, int mouseX, int mouseY, Section section, boolean major, boolean stationNumberMode, boolean createMode, List<String> selectedNames, int selectedPage, int selectedPages, List<String> pickerNames, int pickerPage, int pickerPages) {
         Font font = Minecraft.getInstance().font;
         int primaryX = padding;
         int secondaryX = primaryX + sidebarWidth + columnGap;
         int mapX = secondaryX + sidebarWidth + columnGap;
 
-        drawCenteredBold(guiGraphics, font, createMode ? translate(stationsSection ? "screen.jrm.scenario_editor.create_station" : "screen.jrm.scenario_editor.create_route") : translate(stationsSection ? "screen.jrm.scenario_editor.edit_station" : "screen.jrm.scenario_editor.edit_route"), primaryX + sidebarWidth / 2, top + editorTitleY, 0xFFFFFFFF);
-        drawCenteredShadow(guiGraphics, font, translate(stationsSection ? "screen.jrm.scenario_editor.assigned_platforms" : "screen.jrm.scenario_editor.stops"), primaryX + sidebarWidth / 2, top + editorListLabelY, 0xFFFFFFFF);
+        boolean route = section == Section.ROUTES;
+        boolean line = section == Section.LINES;
+        int listStartY = top + (line ? editorLineSelectedListY : editorSelectedListY);
+        String titleKey = switch (section) {
+            case STATIONS -> createMode ? "screen.jrm.scenario_editor.create_station" : "screen.jrm.scenario_editor.edit_station";
+            case LINES -> createMode ? "screen.jrm.scenario_editor.create_line" : "screen.jrm.scenario_editor.edit_line";
+            default -> createMode ? "screen.jrm.scenario_editor.create_route" : "screen.jrm.scenario_editor.edit_route";
+        };
+
+        drawCenteredBold(guiGraphics, font, translate(titleKey), primaryX + sidebarWidth / 2, top + editorTitleY, 0xFFFFFFFF);
+        drawCenteredShadow(guiGraphics, font, translate(route ? "screen.jrm.scenario_editor.stops" : "screen.jrm.scenario_editor.assigned_platforms"), primaryX + sidebarWidth / 2, listStartY - 11, 0xFFFFFFFF);
 
         for (int i = 0; i < selectedNames.size(); i++) {
-            int y = top + editorSelectedListY + i * rowHeight;
+            int y = listStartY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, primaryX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, primaryX, y, hovered);
-            guiGraphics.drawString(font, fit(selectedNames.get(i), stationsSection ? sidebarWidth - 20 : sidebarWidth - 58, hovered), primaryX + 4, y + 5, 0xFFFFFFFF, true);
-            if (hovered && !stationsSection) {
+            guiGraphics.drawString(font, fit(selectedNames.get(i), route ? sidebarWidth - 58 : sidebarWidth - 20, hovered), primaryX + 4, y + 5, 0xFFFFFFFF, true);
+            if (hovered && route) {
                 guiGraphics.drawString(font, "\u2191", primaryX + sidebarWidth - 31, y + 5, 0xFFFFFFFF, true);
                 guiGraphics.drawString(font, "\u2193", primaryX + sidebarWidth - 21, y + 5, 0xFFFFFFFF, true);
             }
@@ -297,29 +321,44 @@ final class ScenarioEditorPanels {
         renderActionButton(guiGraphics, primaryX, top + editorSaveY, sidebarWidth, hover(mouseX, mouseY, primaryX, top + editorSaveY, sidebarWidth, actionButtonHeight), translate(createMode ? "screen.jrm.scenario_editor.create" : "screen.jrm.scenario_editor.save"));
         renderActionButton(guiGraphics, primaryX, top + editorBackY, sidebarWidth, hover(mouseX, mouseY, primaryX, top + editorBackY, sidebarWidth, actionButtonHeight), translate("screen.jrm.scenario_editor.go_back"));
 
-        drawCenteredBold(guiGraphics, font, translate(stationsSection ? "screen.jrm.scenario_editor.available_platforms" : "screen.jrm.scenario_editor.all_platforms"), secondaryX + sidebarWidth / 2, top + pickerTitleY, 0xFFFFFFFF);
+        drawCenteredBold(guiGraphics, font, translate(stationNumberMode ? "screen.jrm.scenario_editor.station_numbers" : route ? "screen.jrm.scenario_editor.all_platforms" : "screen.jrm.scenario_editor.available_platforms"), secondaryX + sidebarWidth / 2, top + pickerTitleY, 0xFFFFFFFF);
         for (int i = 0; i < pickerNames.size(); i++) {
             int y = top + pickerListY + i * rowHeight;
             boolean hovered = hover(mouseX, mouseY, secondaryX, y, sidebarWidth, rowHeight);
             drawListRow(guiGraphics, secondaryX, y, hovered);
-            guiGraphics.drawString(font, fit(pickerNames.get(i), sidebarWidth - 20, hovered), secondaryX + 4, y + 5, 0xFFFFFFFF, true);
+            guiGraphics.drawString(font, fit(pickerNames.get(i), stationNumberMode ? sidebarWidth - stationNumberFieldWidth - 12 : sidebarWidth - 20, hovered), secondaryX + 4, y + 5, 0xFFFFFFFF, true);
 
-            if (hovered) {
+            if (hovered && !stationNumberMode) {
                 guiGraphics.drawString(font, "+", secondaryX + sidebarWidth - 12, y + 5, 0xFFFFFFFF, true);
             }
         }
 
-        renderPager(guiGraphics, secondaryX, top + pickerPagerY, pickerPage, pickerPages, mouseX, mouseY);
+        renderPager(guiGraphics, secondaryX, top + (route ? routePickerPagerY : pickerPagerY), pickerPage, pickerPages, mouseX, mouseY);
+        if (section == Section.STATIONS) {
+            String majorKey = major ? "screen.jrm.scenario_editor.major_station_on" : "screen.jrm.scenario_editor.major_station_off";
+            renderActionButton(guiGraphics, secondaryX, top + pickerActionY, sidebarWidth, hover(mouseX, mouseY, secondaryX, top + pickerActionY, sidebarWidth, actionButtonHeight), translate(majorKey));
+        } else if (line) {
+            renderActionButton(guiGraphics, secondaryX, top + pickerActionY, sidebarWidth, hover(mouseX, mouseY, secondaryX, top + pickerActionY, sidebarWidth, actionButtonHeight), translate(stationNumberMode ? "screen.jrm.scenario_editor.platforms" : "screen.jrm.scenario_editor.station_numbers"));
+        }
+
         renderMap(guiGraphics, mapX, top + padding, screenWidth - mapX - padding, mapHeight, null);
     }
 
-    static List<BrowseEntry> browseEntries(boolean stationsSection, String search) {
+    static List<BrowseEntry> browseEntries(Section section, String search) {
         String lowered = search.toLowerCase();
-        if (stationsSection) {
+        if (section == Section.STATIONS) {
             return stations().stream()
                     .filter(station -> lowered.isEmpty() || station.displayName().toLowerCase().contains(lowered))
                     .sorted(Comparator.comparing(StationDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
                     .map(station -> new BrowseEntry(station.stationId(), station.displayName()))
+                    .toList();
+        }
+
+        if (section == Section.LINES) {
+            return lines().stream()
+                    .filter(line -> lowered.isEmpty() || line.displayName().toLowerCase().contains(lowered))
+                    .sorted(Comparator.comparing(LineDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
+                    .map(line -> new BrowseEntry(line.lineId(), line.displayName()))
                     .toList();
         }
 
@@ -345,11 +384,11 @@ final class ScenarioEditorPanels {
         return options;
     }
 
-    static List<PlatformOption> filteredPicker(boolean stationsSection, List<Integer> editingPlatformIds, String pickerSearch) {
+    static List<PlatformOption> filteredPicker(Section section, List<Integer> editingPlatformIds, String pickerSearch) {
         String lowered = pickerSearch.toLowerCase();
         List<PlatformOption> options = new ArrayList<>();
         for (PlatformOption option : ScenarioPlatformMarkerClient.platformOptions()) {
-            if (stationsSection && editingPlatformIds.contains(option.markerId())) {
+            if (section != Section.ROUTES && editingPlatformIds.contains(option.markerId())) {
                 continue;
             }
 
@@ -362,62 +401,69 @@ final class ScenarioEditorPanels {
         return options;
     }
 
-    static Draft loadDraft(boolean stationsSection, UUID id) {
-        if (stationsSection) {
+    static List<StationDefinition> filteredLineStations(List<Integer> editingPlatformIds, String search) {
+        String lowered = search.toLowerCase();
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || editingPlatformIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Integer, StationDefinition> stationsByPlatformMarkerId = ScenarioNetworkRegistry.get(client.level).stationsByPlatformMarkerId();
+        return ScenarioPlatformMarkerRegistry.get(client.level).markers().stream()
+                .filter(marker -> editingPlatformIds.contains(marker.markerId()))
+                .map(marker -> stationsByPlatformMarkerId.get(marker.markerId()))
+                .filter(station -> station != null && (lowered.isEmpty() || station.displayName().toLowerCase().contains(lowered)))
+                .distinct()
+                .sorted(Comparator.comparing(StationDefinition::displayName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    static Draft loadDraft(Section section, UUID id) {
+        if (section == Section.STATIONS) {
             for (StationDefinition station : stations()) {
                 if (station.stationId().equals(id)) {
-                    return new Draft(station.displayName(), station.platformMarkerIds());
+                    return new Draft(station.displayName(), station.platformMarkerIds(), "", 0xFFFFFF, station.major(), Map.of());
+                }
+            }
+        } else if (section == Section.LINES) {
+            Minecraft client = Minecraft.getInstance();
+            if (client.level != null) {
+                LineDefinition line = ScenarioNetworkRegistry.get(client.level).line(id);
+                if (line != null) {
+                    return new Draft(line.displayName(), line.platformMarkerIds(), line.code(), line.color(), false, line.stationNumbers());
                 }
             }
         } else {
             for (RouteDefinition route : routes()) {
                 if (route.routeId().equals(id)) {
-                    return new Draft(route.displayName(), route.platformMarkerIds());
+                    return new Draft(route.displayName(), route.platformMarkerIds(), "", 0xFFFFFF, false, Map.of());
                 }
             }
         }
 
-        return new Draft("", List.of());
+        return new Draft("", List.of(), "", 0xFFFFFF, false, Map.of());
     }
 
-    static void sendDelete(boolean stationsSection, UUID id) {
-        if (stationsSection) {
+    static void sendDelete(Section section, UUID id) {
+        if (section == Section.STATIONS) {
             Services.PLATFORM.sendToServer(new ScenarioStationDeletePayload(id));
+        } else if (section == Section.LINES) {
+            Services.PLATFORM.sendToServer(new ScenarioLineDeletePayload(id));
         } else {
             Services.PLATFORM.sendToServer(new ScenarioRouteDeletePayload(id));
         }
     }
 
-    static void sendSave(boolean stationsSection, UUID editingId, String editName, List<Integer> editingPlatformIds) {
+    static void sendSave(Section section, UUID editingId, String editName, List<Integer> editingPlatformIds, String editLineCode, int editLineColor, boolean editMajor, Map<UUID, String> editStationNumbers) {
         UUID resolvedId = editingId != null ? editingId : UUID.randomUUID();
         String resolvedName = editName.trim();
 
-        if (stationsSection) {
-            Services.PLATFORM.sendToServer(new SaveScenarioStationPayload(new StationDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds), null)));
+        if (section == Section.STATIONS) {
+            Services.PLATFORM.sendToServer(new SaveScenarioStationPayload(new StationDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds), null, editMajor)));
+        } else if (section == Section.LINES) {
+            Services.PLATFORM.sendToServer(new SaveScenarioLinePayload(new LineDefinition(resolvedId, resolvedName, editLineCode, editLineColor, List.copyOf(editingPlatformIds), Map.copyOf(editStationNumbers))));
         } else {
             Services.PLATFORM.sendToServer(new SaveScenarioRoutePayload(new RouteDefinition(resolvedId, resolvedName, List.copyOf(editingPlatformIds))));
-        }
-    }
-
-    static void addMarker(boolean stationsSection, List<Integer> editingPlatformIds, int markerId) {
-        if (stationsSection && editingPlatformIds.contains(markerId)) {
-            return;
-        }
-
-        editingPlatformIds.add(markerId);
-    }
-
-    static void removeMarker(boolean stationsSection, List<Integer> editingPlatformIds, int markerId) {
-        if (stationsSection) {
-            editingPlatformIds.removeIf(id -> id == markerId);
-            return;
-        }
-
-        for (int i = 0; i < editingPlatformIds.size(); i++) {
-            if (editingPlatformIds.get(i) == markerId) {
-                editingPlatformIds.remove(i);
-                return;
-            }
         }
     }
 
@@ -438,8 +484,12 @@ final class ScenarioEditorPanels {
         }
     }
 
-    static int currentSelectedRows(boolean stationsSection) {
-        return stationsSection ? selectedRows : routeSelectedRows;
+    static int currentSelectedRows(Section section) {
+        return section == Section.ROUTES ? routeSelectedRows : selectedRows;
+    }
+
+    static int currentPickerRows(Section section) {
+        return section == Section.ROUTES ? routePickerRows : pickerRows;
     }
 
     static List<AvailableTrainTask> availableTrainTasks() {
@@ -558,6 +608,11 @@ final class ScenarioEditorPanels {
         return client.level == null ? List.of() : ScenarioNetworkRegistry.get(client.level).routes();
     }
 
+    static List<LineDefinition> lines() {
+        Minecraft client = Minecraft.getInstance();
+        return client.level == null ? List.of() : ScenarioNetworkRegistry.get(client.level).lines();
+    }
+
     static String fit(String text, int width, boolean hovered) {
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
@@ -653,7 +708,7 @@ final class ScenarioEditorPanels {
     }
 
     record BrowseEntry(UUID id, String name) {}
-    record Draft(String name, List<Integer> markerIds) {}
+    record Draft(String name, List<Integer> markerIds, String code, int color, boolean major, Map<UUID, String> stationNumbers) {}
     record TrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName, String detailText) {}
     record AvailableTrainTask(ScenarioTrainRouteRegistry.TaskEntry taskEntry, String displayName) {}
 }
